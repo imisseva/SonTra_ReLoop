@@ -47,7 +47,7 @@ export function buildLandingSeo(siteUrl = getSiteUrl()) {
         '@type': 'Organization',
         name: 'Sơn Trà REloop',
         url: siteUrl,
-        logo: toAbsoluteUrl('/assets/figma/landing-logo.png', siteUrl),
+        logo: toAbsoluteUrl('/assets/logoTH.png', siteUrl),
         description,
       },
       {

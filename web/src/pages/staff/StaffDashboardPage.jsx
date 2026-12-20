@@ -12,6 +12,7 @@ import {
   Scale
 } from 'lucide-react';
 import { api } from '../../lib/axios';
+import BrandLogo from '../../components/BrandLogo';
 
 export const StaffDashboardPage = () => {
   const navigate = useNavigate();
@@ -61,8 +62,8 @@ export const StaffDashboardPage = () => {
       {/* Top Header Staff */}
       <header className="bg-[#254B3C] text-white px-6 sm:px-12 py-4 flex items-center justify-between shadow-md">
         <div className="flex items-center gap-3">
-          <div className="bg-[#2F5D4A] p-2 rounded-lg">
-            <ShieldCheck className="w-6 h-6 text-[#7ee3ab]" />
+          <div className="bg-white p-1.5 rounded-lg w-10 h-10 flex items-center justify-center overflow-hidden">
+            <BrandLogo className="w-full h-full object-contain" alt="Logo Sơn Trà REloop" />
           </div>
           <div>
             <h1 className="font-bold text-lg leading-tight">Cổng nhân viên — bán đảo Sơn Trà</h1>

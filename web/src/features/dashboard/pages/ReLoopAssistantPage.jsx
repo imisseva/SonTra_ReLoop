@@ -5,6 +5,7 @@ import { useChat } from "../../../hooks/useChat";
 import { difficultyLabel } from "../../../lib/chatMessage";
 import AssistantParts from "../components/AssistantParts";
 import TourDraftCard from "../components/TourDraftCard";
+import { AdminPageShell } from "../../../components/admin/AdminPageShell";
 
 const TOUR_CARD_FALLBACK_IMAGE = "/images/trails/dinh-ban-co.jpg";
 const PROMPT_STARTERS = [
@@ -42,6 +43,7 @@ export default function ReLoopAssistantPage() {
   };
 
   return (
+    <AdminPageShell className="admin-assistant-shell">
     <div className="sr-chat-shell">
       {/* Secondary Conversation History Sidebar */}
       <aside className="sr-chat-rail hidden lg:flex flex-col gap-3" aria-label="Lịch sử hội thoại">
@@ -308,5 +310,6 @@ export default function ReLoopAssistantPage() {
         </form>
       </section>
     </div>
+    </AdminPageShell>
   );
 }

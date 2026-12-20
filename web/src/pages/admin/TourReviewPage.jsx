@@ -4,7 +4,8 @@ import RouteMapPreview from "../../components/common/RouteMapPreview";
 import { adminTourService } from "../../services/adminTourService";
 import { extractErrorMessage } from "../../utils/apiError";
 import { realtimeBus } from "../../lib/realtimeBus";
-import { PageHeader } from "../../components/ui/SaasPrimitives";
+import { AdminPageHeader, AdminPageShell } from "../../components/admin/AdminPageShell";
+import { AdminStatCard } from "../../components/admin/AdminPrimitives";
 
 const TABS = [
   ["pending_approval", "Chờ duyệt"],
@@ -158,8 +159,8 @@ export default function TourReviewPage() {
   };
 
   return (
-    <div className="sr-page">
-      <PageHeader
+    <AdminPageShell>
+      <AdminPageHeader
         title="Duyệt & xuất bản tour"
         subtitle="Kiểm tra thông tin trải nghiệm, tuyến GPS checkpoint và lịch khởi hành trước khi đưa tour đến du khách."
         actions={
@@ -176,38 +177,10 @@ export default function TourReviewPage() {
       />
 
       {/* Band 1: Asymmetric Queue Lead */}
-      <section className="sr-grid-8-4" aria-label="Thống kê duyệt tour">
-        <article className="sr-hero-card">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-[var(--sr-text-muted)]">
-                Hàng đợi chờ BQL phê duyệt
-              </span>
-              <strong className="sr-metric-hero sr-tabular">
-                {metrics.pending_approval} tuyến chờ xuất bản
-              </strong>
-            </div>
-            <span className="sr-badge sr-badge-warn">
-              <span className="sr-badge-dot" aria-hidden="true" />
-              <span>Cần thẩm định GPS & sức chứa</span>
-            </span>
-          </div>
-        </article>
-
-        <article className="sr-card justify-between">
-          <div className="sr-kv-row">
-            <span className="text-[var(--sr-text-secondary)]">Đã xuất bản công khai</span>
-            <strong className="sr-tabular text-[var(--sr-accent-ink)]">
-              {metrics.published} tuyến
-            </strong>
-          </div>
-          <div className="sr-kv-row">
-            <span className="text-[var(--sr-text-secondary)]">Đã từ chối / Yêu cầu sửa</span>
-            <strong className="sr-tabular text-[var(--sr-urgent-ink)]">
-              {metrics.rejected} tuyến
-            </strong>
-          </div>
-        </article>
+      <section className="admin-stat-grid" aria-label="Thống kê duyệt tour">
+        <AdminStatCard label="Chờ duyệt" value={metrics.pending_approval} helper="Cần kiểm tra GPS & sức chứa" tone="warning" />
+        <AdminStatCard label="Đã xuất bản" value={metrics.published} helper="Đang hiển thị công khai" tone="success" />
+        <AdminStatCard label="Tạm ẩn / Từ chối" value={metrics.rejected} helper="Cần chỉnh sửa hoặc rà soát" tone="danger" />
       </section>
 
       {notice && (
@@ -543,6 +516,6 @@ export default function TourReviewPage() {
           </section>
         </div>
       )}
-    </div>
+    </AdminPageShell>
   );
 }

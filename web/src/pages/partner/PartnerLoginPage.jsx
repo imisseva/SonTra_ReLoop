@@ -11,19 +11,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../lib/axios';
 import { extractErrorMessage } from '../../utils/apiError';
-
-function LogoIcon({ className = 'w-7 h-7' }) {
-  return (
-    <svg
-      viewBox="0 0 256 256"
-      fill="currentColor"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M 128.005 191.173 C 128.448 156.208 156.93 128 192 128 L 192 64 L 128 64 C 128 99.346 99.346 128 64 128 L 64 192 L 128 192 Z M 192 256 L 64 256 C 28.654 256 0 227.346 0 192 L 0 64 L 64 64 L 64 0 L 192 0 C 227.346 0 256 28.654 256 64 L 256 192 L 192 192 Z" />
-    </svg>
-  );
-}
+import BrandLogo from '../../components/BrandLogo';
 
 export const PartnerLoginPage = () => {
   const navigate = useNavigate();
@@ -81,7 +69,7 @@ export const PartnerLoginPage = () => {
       <header className="h-[72px] flex items-center justify-between px-6 sm:px-12 border-b border-black/10 bg-[#F5F5F5]/85 backdrop-blur-md sticky top-0 z-10">
         <div className="flex items-center gap-3">
           <Link to="/partner" className="flex items-center gap-2.5 text-black hover:opacity-80 transition-opacity">
-            <LogoIcon className="w-7 h-7 text-black" />
+            <BrandLogo className="w-7 h-7" alt="Logo Sơn Trà REloop" />
             <span className="text-lg sm:text-xl font-semibold tracking-tight text-black">
               Sơn Trà REloop
             </span>

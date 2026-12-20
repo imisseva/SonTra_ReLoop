@@ -124,8 +124,6 @@ export function calculateClientTierQuote(item, adultsCount = 1, childrenCount = 
         tier_index: tier.tier_index,
         label: tier.label,
         quantity: qtyHere,
-        adults_count: adultsHere,
-        children_count: childrenHere,
         unit_price: tierPrice,
         subtotal,
       });

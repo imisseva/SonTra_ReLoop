@@ -25,6 +25,7 @@ import {
   HeartHandshake
 } from 'lucide-react';
 import { vendorApplicationService, formatDisplayId } from '../../services/vendorApplicationService';
+import BrandLogo from '../../components/BrandLogo';
 
 export const PartnerDashboardPage = () => {
   const navigate = useNavigate();
@@ -167,8 +168,8 @@ export const PartnerDashboardPage = () => {
       {/* 1. TOP B2B PORTAL HEADER */}
       <header className="h-[72px] bg-white border-b border-[#C5CCC7] px-4 sm:px-8 flex items-center justify-between sticky top-0 z-20 shadow-2xs">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#2F5D4A] !text-white flex items-center justify-center font-bold text-sm shadow-xs">
-            {brandName.charAt(0)}
+          <div className="w-10 h-10 rounded-2xl bg-white border border-[#C5CCC7] flex items-center justify-center overflow-hidden shadow-xs">
+            <BrandLogo className="w-full h-full object-contain" alt="Logo Sơn Trà REloop" />
           </div>
           <div>
             <div className="flex items-center gap-2">

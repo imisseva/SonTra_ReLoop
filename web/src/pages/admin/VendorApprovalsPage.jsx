@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import VendorAvatar from '../../components/vendor/VendorAvatar';
 import { 
   Building2, 
-  Search, 
   Filter, 
   CheckCircle2, 
   XCircle, 
@@ -33,7 +32,8 @@ import {
   EyeOff
 } from 'lucide-react';
 import { vendorApplicationService, formatDisplayId } from '../../services/vendorApplicationService';
-import { PageHeader } from '../../components/ui/SaasPrimitives';
+import { AdminPageHeader, AdminPageShell } from '../../components/admin/AdminPageShell';
+import { AdminStatCard, AdminSearchInput } from '../../components/admin/AdminPrimitives';
 import { extractErrorMessage } from '../../utils/apiError';
 
 export const VendorApprovalsPage = () => {
@@ -213,10 +213,10 @@ export const VendorApprovalsPage = () => {
   };
 
   return (
-    <div className="sr-page">
+    <AdminPageShell>
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-6 right-6 z-50">
+        <div role="status" className="admin-inline-toast">
           <div className={`px-4 py-3 rounded-xl shadow-lg border text-xs font-bold flex items-center gap-2.5 ${
             toastMessage.type === 'success' 
               ? 'bg-[var(--sr-accent)] !text-white border-[var(--sr-accent-hover)]'
@@ -230,7 +230,7 @@ export const VendorApprovalsPage = () => {
         </div>
       )}
 
-      <PageHeader
+      <AdminPageHeader
         title="Kiểm duyệt hồ sơ đối tác"
         subtitle="Thẩm định pháp lý, giấy phép kinh doanh và cam kết bảo tồn trước khi cấp tài khoản vận hành tour."
         actions={
@@ -247,44 +247,10 @@ export const VendorApprovalsPage = () => {
       />
 
       {/* Band 1: Queue Summary */}
-      <section className="sr-grid-8-4" aria-label="Thống kê hồ sơ đối tác">
-        <article className="sr-hero-card">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-[var(--sr-text-muted)]">
-                Hồ sơ chờ BQL thẩm định
-              </span>
-              <strong className="sr-metric-hero sr-tabular">
-                {stats.pending} hồ sơ chờ duyệt
-              </strong>
-            </div>
-            <span className="sr-badge sr-badge-warn">
-              <span className="sr-badge-dot" aria-hidden="true" />
-              <span>Cần xử lý trong 24h</span>
-            </span>
-          </div>
-        </article>
-
-        <article className="sr-card justify-between">
-          <div className="sr-kv-row">
-            <span className="text-[var(--sr-text-secondary)]">Đã phê duyệt hoạt động</span>
-            <strong className="sr-tabular text-[var(--sr-accent-ink)]">
-              {stats.approved} đối tác
-            </strong>
-          </div>
-          <div className="sr-kv-row">
-            <span className="text-[var(--sr-text-secondary)]">Yêu cầu bổ sung</span>
-            <strong className="sr-tabular text-[var(--sr-text-primary)]">
-              {stats.need_info} hồ sơ
-            </strong>
-          </div>
-          <div className="sr-kv-row">
-            <span className="text-[var(--sr-text-secondary)]">Đã từ chối</span>
-            <strong className="sr-tabular text-[var(--sr-urgent-ink)]">
-              {stats.rejected} hồ sơ
-            </strong>
-          </div>
-        </article>
+      <section className="admin-stat-grid" aria-label="Thống kê hồ sơ đối tác">
+        <AdminStatCard label="Chờ duyệt" value={stats.pending} helper="Hồ sơ cần thẩm định" tone="warning" />
+        <AdminStatCard label="Đã duyệt" value={stats.approved} helper="Đối tác đang hoạt động" tone="success" />
+        <AdminStatCard label="Từ chối" value={stats.rejected} helper={`${stats.need_info} hồ sơ cần bổ sung`} tone="danger" />
       </section>
 
       {/* Band 2: Filter Toolbar + Applications Table */}
@@ -310,16 +276,7 @@ export const VendorApprovalsPage = () => {
             ))}
           </div>
 
-          <div className="sr-toolbar-search">
-            <Search size={14} aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Tìm theo tên doanh nghiệp, GPKD, hotline"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm tên doanh nghiệp, GPKD, hotline..."
-            />
-          </div>
+          <AdminSearchInput value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} ariaLabel="Tìm doanh nghiệp, mã số thuế, email" placeholder="Tìm doanh nghiệp, GPKD, email..." />
         </div>
 
         {applications.length === 0 ? (
@@ -428,7 +385,7 @@ export const VendorApprovalsPage = () => {
       {/* FULL-FEATURED DOSSIER & DOCUMENT INSPECTION MODAL */}
       {drawerOpen && selectedApp && (
         <div role="dialog" aria-modal="true" aria-label="Chi tiết hồ sơ đối tác" className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs motion-backdrop-enter">
-          <div className="bg-white rounded-3xl border border-[var(--sr-border)] max-w-4xl w-full max-h-[94vh] flex flex-col shadow-2xl overflow-hidden motion-modal-enter">
+          <div className="bg-white rounded-3xl border border-[var(--sr-border)] max-w-4xl w-full max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl overflow-hidden motion-modal-enter">
             
             {/* 1. MODAL TOP HEADER */}
             <div className="px-6 py-4 border-b border-[var(--sr-border)] flex items-center justify-between bg-[var(--sr-bg-page)]">
@@ -906,7 +863,7 @@ export const VendorApprovalsPage = () => {
       {/* 5. MODAL BÀN GIAO TÀI KHOẢN ĐỐI TÁC THÀNH CÔNG (PBL6 DEMO READY) */}
       {credentialsModalOpen && approvedVendorData && (
         <div role="dialog" aria-modal="true" aria-label="Thông tin tài khoản đối tác" className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs motion-backdrop-enter">
-          <div className="bg-white rounded-3xl border border-[var(--sr-border)] max-w-2xl w-full max-h-[94vh] flex flex-col shadow-2xl overflow-hidden motion-modal-enter">
+          <div className="bg-white rounded-3xl border border-[var(--sr-border)] max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl overflow-hidden motion-modal-enter">
             
             {/* Modal Header */}
             <div className="px-6 py-5 bg-[var(--sr-bg-page)] border-b border-[var(--sr-border)] flex items-center justify-between">
@@ -1206,7 +1163,7 @@ export const VendorApprovalsPage = () => {
           </div>
         </div>
       )}
-    </div>
+    </AdminPageShell>
   );
 };
 

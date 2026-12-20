@@ -5,7 +5,23 @@ from django.db import migrations
 
 def add_paypal_gateway(apps, schema_editor):
     if schema_editor.connection.vendor == 'postgresql':
-        schema_editor.execute("ALTER TYPE public.payment_gateway ADD VALUE IF NOT EXISTS 'paypal'")
+        schema_editor.execute(
+            """
+            DO $$
+            BEGIN
+                IF EXISTS (
+                    SELECT 1
+                    FROM pg_type AS t
+                    JOIN pg_namespace AS n ON n.oid = t.typnamespace
+                    WHERE n.nspname = 'public'
+                      AND t.typname = 'payment_gateway'
+                ) THEN
+                    EXECUTE 'ALTER TYPE public.payment_gateway ADD VALUE IF NOT EXISTS ''paypal''';
+                END IF;
+            END
+            $$;
+            """
+        )
 
 
 class Migration(migrations.Migration):

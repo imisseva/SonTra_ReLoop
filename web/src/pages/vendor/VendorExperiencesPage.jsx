@@ -475,7 +475,7 @@ export const VendorExperiencesPage = () => {
     if (checkingFlashTourId !== null) return;
     const basePrice = Number(tour.price || 400000);
     setSelectedTourForFlash(tour);
-    setFlashPromoPrice(Math.round(basePrice * 0.85));
+    setFlashPromoPrice(Math.round(basePrice * 0.75));
     setUsePriceTiers(false);
     setFlashTiers([
       { label: "Bậc 1", quantity: 4, price: Math.round(basePrice * 0.75) },
@@ -514,7 +514,7 @@ export const VendorExperiencesPage = () => {
 
   const handleRegisterFlashSale = async (e) => {
     e.preventDefault();
-    if (!selectedTourForFlash || isSubmittingFlash || isLoadingFlashContext) return;
+    if (!selectedTourForFlash || isSubmittingFlash) return;
     setFlashError("");
     setFlashLoginRequired(false);
     if (selectedTourForFlash.status !== "published") {
@@ -588,9 +588,15 @@ export const VendorExperiencesPage = () => {
       showToast(result.message || "Đã gửi đăng ký và đang chờ BQL duyệt.");
       realtimeBus.emit("FLASH_SALE_SLOT_UPDATED", { tourId: payload.tour_id, sessionId: payload.session_id });
       setFlashModalOpen(false);
+      setSelectedTourForFlash(null);
     } catch (err) {
-      setFlashLoginRequired(err.response?.status === 401);
-      setFlashError(extractErrorMessage(err, "Không thể gửi đăng ký Flash Sale."));
+      const requiresLogin = err.response?.status === 401;
+      setFlashLoginRequired(requiresLogin);
+      setFlashError(
+        requiresLogin
+          ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại tài khoản đối tác."
+          : extractErrorMessage(err, "Không thể gửi đăng ký Flash Sale.")
+      );
     } finally {
       setIsSubmittingFlash(false);
     }
@@ -881,11 +887,22 @@ export const VendorExperiencesPage = () => {
                       <button
                         type="button"
                         onClick={() => handleOpenFlashSale(tour)}
-                        disabled={checkingFlashTourId === tour.id}
+                        disabled={
+                          checkingFlashTourId === tour.id || tour.status !== "published"
+                        }
+                        title={
+                          tour.status !== "published"
+                            ? "Tour cần được BQL phê duyệt trước khi đăng ký Flash Sale"
+                            : undefined
+                        }
                         className="sr-btn sr-btn-sm sr-btn-secondary"
                       >
                         <Zap size={13} aria-hidden="true" />
-                        <span>{checkingFlashTourId === tour.id ? "Đang kiểm tra..." : "Flash sale"}</span>
+                        <span>
+                          {checkingFlashTourId === tour.id
+                            ? "Đang kiểm tra..."
+                            : "Đăng ký flash sale"}
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -1424,7 +1441,13 @@ export const VendorExperiencesPage = () => {
 
       {/* Modal: Flash Sale Registration */}
       {flashModalOpen && selectedTourForFlash && (
-        <div className="sr-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="flash-title">
+        <div
+          className="sr-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Đăng ký Flash Sale"
+          aria-labelledby="flash-title"
+        >
           <form onSubmit={handleRegisterFlashSale} className="sr-modal-panel max-w-lg">
             <header className="flex items-center justify-between border-b border-[var(--sr-border)] px-5 py-4">
               <div>
@@ -1463,12 +1486,15 @@ export const VendorExperiencesPage = () => {
               <div className="sr-field">
                 <span className="sr-field-label">Chọn phiên Flash Sale đang mở</span>
                 {flashSessionOptions.length > 0 ? (
-                  <SaasSelect
-                    label=""
-                    value={String(flashSessionId)}
-                    options={flashSessionOptions}
-                    onChange={setFlashSessionId}
-                  />
+                  <select
+                    className="sr-input"
+                    value={flashSessionId}
+                    onChange={(event) => setFlashSessionId(Number(event.target.value))}
+                  >
+                    {flashSessionOptions.map((option) => (
+                      <option key={option.value} value={Number(option.value)}>{option.label}</option>
+                    ))}
+                  </select>
                 ) : (
                   <p className="text-xs text-[var(--sr-text-muted)]">
                     {isLoadingFlashContext

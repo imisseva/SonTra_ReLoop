@@ -16,7 +16,8 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "../../lib/axios";
-import { PageHeader, SaasSelect } from "../../components/ui/SaasPrimitives";
+import { SaasSelect } from "../../components/ui/SaasPrimitives";
+import { AdminPageHeader, AdminPageShell } from "../../components/admin/AdminPageShell";
 import VendorAvatar from "../../components/vendor/VendorAvatar";
 
 const DEPARTMENT_OPTIONS = [
@@ -531,8 +532,8 @@ export default function UserManagementPage() {
   };
 
   return (
-    <div className="sr-page">
-      <PageHeader
+    <AdminPageShell>
+      <AdminPageHeader
         title="Quản trị tài khoản & phân quyền"
         subtitle="Kiểm soát phân quyền cán bộ BQL, đơn vị lữ hành và tài khoản du khách trên toàn nền tảng"
         actions={
@@ -607,6 +608,6 @@ export default function UserManagementPage() {
           onToggleStatus={handleToggleStatus}
         />
       )}
-    </div>
+    </AdminPageShell>
   );
 }

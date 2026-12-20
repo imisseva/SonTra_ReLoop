@@ -1,0 +1,4 @@
+200 http://127.0.0.1:8000/ 95 bytes
+200 http://127.0.0.1:5173/ 2564 bytes
+200 http://127.0.0.1:5173/tour 2564 bytes
+MISSING root/.env.local, web/.env.local, backend/.env.local

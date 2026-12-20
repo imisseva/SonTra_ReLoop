@@ -18,6 +18,7 @@ import IncidentReportModal from "../features/dashboard/components/IncidentReport
 import NotificationBell from "../components/notifications/NotificationBell";
 import { UserEcoProvider, useUserEco } from "../context/UserEcoContext";
 import { resolveMediaUrl } from "../utils/imageUpload";
+import BrandLogo from "../components/BrandLogo";
 import flashSaleService from "../services/flashSaleService";
 import weatherService from "../services/weatherService";
 
@@ -197,11 +198,7 @@ function UserDashboardContent() {
               onClick={() => setSidebarOpen(false)}
             >
               <span className="sr-brand-mark overflow-hidden bg-transparent" aria-hidden="true">
-                <img
-                  src="/assets/figma/landing-logo.png"
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
+                <BrandLogo className="w-full h-full object-contain" alt="" />
               </span>
               <span className="sr-brand-copy">
                 <span className="sr-brand-name">Sơn Trà ReLoop</span>

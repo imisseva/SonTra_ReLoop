@@ -3,18 +3,19 @@ import { useNavigate, useOutletContext } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowRight,
+  BarChart3,
   Building2,
   ChevronRight,
   Compass,
+  CircleDollarSign,
   RefreshCw,
-  Route,
   ShieldCheck,
   Users,
   Wallet,
 } from "lucide-react";
 import { api } from "../../lib/axios";
 import { vendorApplicationService } from "../../services/vendorApplicationService";
-import { PageHeader } from "../../components/ui/SaasPrimitives";
+import { AdminPageHeader, AdminPageShell } from "../../components/admin/AdminPageShell";
 
 const PERIOD_OPTIONS = [
   ["7d", "7 ngày"],
@@ -34,7 +35,9 @@ export const AdminDashboardPage = () => {
   const [incidents, setIncidents] = useState([]);
   const [queueCounts, setQueueCounts] = useState({
     pendingVendors: 0,
+    approvedVendors: 0,
     pendingTours: 0,
+    publishedTours: 0,
     pendingMissions: 0,
   });
   const [loading, setLoading] = useState(true);
@@ -66,9 +69,17 @@ export const AdminDashboardPage = () => {
       setQueueCounts({
         pendingVendors:
           vendorStatsRes.status === "fulfilled" ? Number(vendorStatsRes.value?.pending || 0) : 0,
+        approvedVendors:
+          vendorStatsRes.status === "fulfilled"
+            ? Number(vendorStatsRes.value?.approved || vendorStatsRes.value?.active || 0)
+            : 0,
         pendingTours:
           tourQueueRes.status === "fulfilled"
             ? Number(tourQueueRes.value.data?.metrics?.pending_approval || 0)
+            : 0,
+        publishedTours:
+          tourQueueRes.status === "fulfilled"
+            ? Number(tourQueueRes.value.data?.metrics?.published || 0)
             : 0,
         pendingMissions:
           missionQueueRes.status === "fulfilled"
@@ -99,6 +110,10 @@ export const AdminDashboardPage = () => {
   const remainingFormatted = fundData?.remaining_fund_formatted || "0 đ";
 
   const allocations = Array.isArray(fundData?.allocations) ? fundData.allocations : [];
+  const fundTotal = Number(fundData?.total_fund_accumulated || metrics?.total_conservation_fund || 0);
+  const fundDisbursed = Number(fundData?.total_disbursed || 0);
+  const allocationRate = fundTotal > 0 ? Math.min(100, Math.round((fundDisbursed / fundTotal) * 100)) : 0;
+  const allocationMax = Math.max(...allocations.map((item) => Number(item.allocated_amount || 0)), 1);
 
   const pendingIncidents = incidents.filter(
     (inc) => inc.status === "pending" || inc.status === "open"
@@ -121,19 +136,19 @@ export const AdminDashboardPage = () => {
 
   const kpiCards = [
     {
-      label: "Đối tác chờ duyệt",
-      value: queueCounts.pendingVendors,
-      unit: "hồ sơ",
-      hint: queueCounts.pendingVendors > 0 ? "Cần thẩm định" : "Đã xử lý hết",
+      label: "Đối tác được duyệt",
+      value: queueCounts.approvedVendors,
+      unit: "đơn vị",
+      hint: queueCounts.pendingVendors > 0 ? `${queueCounts.pendingVendors} chờ duyệt` : "Không tồn đọng",
       tone: queueCounts.pendingVendors > 0 ? "is-low" : "",
       icon: Building2,
       to: "/admin/vendors",
     },
     {
-      label: "Tour chờ xuất bản",
-      value: queueCounts.pendingTours,
+      label: "Tour đã xuất bản",
+      value: queueCounts.publishedTours,
       unit: "tuyến",
-      hint: queueCounts.pendingTours > 0 ? "Chờ kiểm tra GPS" : "Không có tồn đọng",
+      hint: queueCounts.pendingTours > 0 ? `${queueCounts.pendingTours} chờ duyệt` : "Không tồn đọng",
       tone: queueCounts.pendingTours > 0 ? "is-low" : "",
       icon: Compass,
       to: "/admin/tours",
@@ -204,8 +219,8 @@ export const AdminDashboardPage = () => {
   ];
 
   return (
-    <div className="sr-page">
-      <PageHeader
+    <AdminPageShell>
+      <AdminPageHeader
         title="Tổng quan Sơn Trà"
         subtitle="Theo dõi quỹ bảo tồn 10% và các đầu việc cần xử lý"
         actions={
@@ -237,104 +252,84 @@ export const AdminDashboardPage = () => {
         }
       />
 
-      {/* Khu vực 1: Thẻ nổi bật Quỹ bảo tồn */}
-      <section aria-label="Tổng quan quỹ bảo tồn">
-        <article className="sr-home-feature">
-          <div className="sr-home-feature-body">
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="sr-badge sr-badge-moss">
-                  <span className="sr-badge-dot" aria-hidden="true" />
-                  <span>Quỹ bảo tồn 10% · BQL Sơn Trà</span>
-                </span>
-                <span className="sr-slot-pill sr-tabular">
-                  <Users size={13} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{certifiedVendors} đối tác chứng nhận</span>
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="sr-home-feature-title">Tổng quỹ bảo tồn tích lũy</h2>
-                <span className="text-2xl font-bold text-[var(--sr-accent)] sr-tabular tracking-tight">
-                  {fundFormatted}
-                </span>
-              </div>
-
-              <div className="sr-home-meta-row sr-tabular">
-                <span className="sr-home-meta-item">
-                  <Wallet size={15} strokeWidth={1.75} className="sr-home-meta-icon" aria-hidden="true" />
-                  <span>Đã giải ngân: {disbursedFormatted}</span>
-                </span>
-                <span className="sr-home-meta-item">
-                  <Users size={15} strokeWidth={1.75} className="sr-home-meta-icon" aria-hidden="true" />
-                  <span>{staffCount} cán bộ trực</span>
-                </span>
-                <span className="sr-home-meta-item">
-                  <Route size={15} strokeWidth={1.75} className="sr-home-meta-icon" aria-hidden="true" />
-                  <span>{allocations.length} đợt phân bổ</span>
-                </span>
-              </div>
-
-              {allocations.length > 0 ? (
-                <div className="flex flex-col gap-2 pt-1">
-                  {allocations.slice(0, 3).map((alloc) => (
-                    <div key={alloc.id} className="sr-kv-row">
-                      <div className="min-w-0 pr-3">
-                        <span className="block font-medium text-[var(--sr-text-primary)] truncate">
-                          {alloc.project_name}
-                        </span>
-                        <span className="text-xs text-[var(--sr-text-muted)]">
-                          {alloc.disbursed_at}
-                        </span>
-                      </div>
-                      <span className="font-semibold text-[var(--sr-text-primary)] sr-tabular shrink-0">
-                        {alloc.allocated_amount_formatted}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="m-0 py-4 text-sm text-[var(--sr-text-muted)]">
-                  {loading
-                    ? "Đang tải dữ liệu quỹ bảo tồn..."
-                    : "Chưa có đợt giải ngân quỹ bảo tồn nào."}
-                </p>
-              )}
-            </div>
-
-            <div className="sr-home-feature-footer border-t border-[var(--sr-border)] pt-3">
-              <div>
-                <span className="sr-home-price-label">Số dư khả dụng cho bảo tồn</span>
-                <div className="sr-home-price-row">
-                  <span className="sr-home-price-main sr-tabular">{remainingFormatted}</span>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  className="sr-btn sr-btn-secondary"
-                  onClick={() => navigate("/admin/reports")}
-                >
-                  Báo cáo & Thống kê
-                </button>
-                <button
-                  type="button"
-                  className="sr-btn sr-btn-primary"
-                  onClick={() => navigate("/admin/fund-allocation")}
-                >
-                  <span>Quỹ bảo tồn</span>
-                  <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
-                </button>
-              </div>
-            </div>
+      {/* Khu vực 1: Tóm tắt quỹ bảo tồn, không lặp lại số liệu ở nơi khác */}
+      <section className="sr-admin-fund-hero" aria-label="Tổng quan quỹ bảo tồn">
+        <div className="sr-admin-fund-heading">
+          <div>
+            <span className="sr-badge sr-badge-moss"><span className="sr-badge-dot" /> Quỹ bảo tồn 10% · BQL Sơn Trà</span>
+            <h2>Tổng quan nguồn lực bảo tồn</h2>
           </div>
+          <span className="sr-slot-pill sr-tabular"><Users size={13} aria-hidden="true" /> {certifiedVendors} đối tác chứng nhận</span>
+        </div>
+        <div className="sr-admin-fund-kpis">
+          <div><span>Tổng quỹ tích lũy</span><strong>{fundFormatted}</strong></div>
+          <div><span>Đã giải ngân</span><strong>{disbursedFormatted}</strong></div>
+          <div><span>Số dư khả dụng</span><strong>{remainingFormatted}</strong></div>
+          <div className="sr-admin-fund-progress">
+            <div><span>Tỷ lệ giải ngân</span><b>{allocationRate}%</b></div>
+            <div className="sr-admin-progress" aria-label={`Đã giải ngân ${allocationRate}%`}><span style={{ width: `${allocationRate}%` }} /></div>
+          </div>
+        </div>
+        <div className="sr-admin-fund-footer">
+          <span><Users size={14} /> {staffCount} cán bộ trực <em>·</em> {allocations.length} đợt phân bổ</span>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="sr-btn sr-btn-secondary sr-btn-sm" onClick={() => navigate("/admin/reports")}>Báo cáo & Thống kê</button>
+            <button type="button" className="sr-btn sr-btn-primary sr-btn-sm" onClick={() => navigate("/admin/fund-allocation")}>Quỹ bảo tồn <ArrowRight size={14} /></button>
+          </div>
+        </div>
+      </section>
+
+      <section className="sr-admin-insight-grid" aria-label="Phân tích quỹ bảo tồn">
+        <article className="sr-admin-panel sr-admin-fund-summary">
+          <div className="sr-admin-panel-head">
+            <div>
+              <p className="sr-admin-eyebrow">Tài chính bảo tồn</p>
+              <h2 className="sr-admin-panel-title">Sức khỏe quỹ</h2>
+            </div>
+            <CircleDollarSign size={20} aria-hidden="true" />
+          </div>
+          <div className="sr-admin-health-state">
+            <span className="sr-admin-health-dot" aria-hidden="true" />
+            <div><strong>Đang vận hành ổn định</strong><span>Quỹ được theo dõi theo các đợt giải ngân đã ghi nhận</span></div>
+          </div>
+          <div className="sr-admin-health-meta">
+            <div><span>Đợt phân bổ</span><strong>{allocations.length}</strong></div>
+            <div><span>Cán bộ trực</span><strong>{staffCount}</strong></div>
+            <div><span>Cập nhật gần nhất</span><strong>{metrics?.last_updated || "—"}</strong></div>
+          </div>
+        </article>
+
+        <article className="sr-admin-panel">
+          <div className="sr-admin-panel-head">
+            <div>
+              <p className="sr-admin-eyebrow">Theo dữ liệu đã giải ngân</p>
+              <h2 className="sr-admin-panel-title">Phân bổ gần nhất</h2>
+            </div>
+            <BarChart3 size={20} aria-hidden="true" />
+          </div>
+          {loading && allocations.length === 0 ? (
+            <div className="sr-admin-empty">Đang tải dữ liệu phân bổ...</div>
+          ) : allocations.length === 0 ? (
+            <div className="sr-admin-empty">Chưa có lịch sử giải ngân để phân tích.</div>
+          ) : (
+            <div className="sr-admin-bars">
+              {allocations.slice(0, 5).map((item) => (
+                <button key={item.id} type="button" className="sr-admin-bar-row" onClick={() => navigate("/admin/fund-allocation")}>
+                  <span className="sr-admin-bar-label" title={`${item.beneficiary_name || "Đơn vị nhận"} · ${item.project_name || ""}`}>
+                    {item.beneficiary_name || item.project_name || "Đơn vị nhận phân bổ"}
+                  </span>
+                  <span className="sr-admin-bar-track"><span style={{ width: `${Math.max(8, Math.round((Number(item.allocated_amount || 0) / allocationMax) * 100))}%` }} /></span>
+                  <strong>{item.allocated_amount_formatted}</strong>
+                </button>
+              ))}
+            </div>
+          )}
         </article>
       </section>
 
       {/* Khu vực 2: Hàng 4 thẻ chỉ số nghiệp vụ gọn */}
       <section
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        className="sr-admin-kpi-section grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
         aria-label="Chỉ số hàng đợi nghiệp vụ"
       >
         {kpiCards.map((card) => {
@@ -347,7 +342,7 @@ export const AdminDashboardPage = () => {
               className="sr-home-card !p-4 text-left flex flex-col gap-3 cursor-pointer hover:border-[var(--sr-sage)] transition-colors"
             >
               <div className="flex items-center justify-between gap-2 w-full">
-                <span className="text-xs font-medium text-[var(--sr-text-secondary)]">
+                  <span className="text-xs font-semibold text-[var(--sr-text-secondary)]">
                   {card.label}
                 </span>
                 <span className="sr-home-icon-box" aria-hidden="true">
@@ -362,7 +357,7 @@ export const AdminDashboardPage = () => {
                   </span>
                   <span className="text-xs text-[var(--sr-text-muted)]">{card.unit}</span>
                 </div>
-                <span className={`sr-slot-pill ${card.tone}`}>
+                  <span className={`sr-slot-pill ${card.tone}`}>
                   <span className="sr-slot-dot" aria-hidden="true" />
                   <span>{card.hint}</span>
                 </span>
@@ -372,11 +367,11 @@ export const AdminDashboardPage = () => {
         })}
       </section>
 
-      {/* Khu vực 3: Bảng nhật ký tuần tra & thẻ Tác vụ nhanh (giống bố cục User) */}
-      <section className="sr-home-bottom-grid" aria-label="Nhật ký tuần tra và tác vụ nhanh">
+      {/* Khu vực 3: Sự cố mới nhất & tác vụ nhanh */}
+      <section className="sr-home-bottom-grid sr-admin-activity-section" aria-label="Sự cố mới nhất và tác vụ nhanh">
         <div className="flex flex-col gap-3 min-w-0">
           <div className="sr-home-section-head">
-            <h2 className="sr-h2">Nhật ký tuần tra & sự cố mới nhất</h2>
+            <h2 className="sr-h2">Sự cố mới nhất</h2>
             <button
               type="button"
               className="sr-btn sr-btn-ghost sr-btn-sm"
@@ -391,7 +386,7 @@ export const AdminDashboardPage = () => {
             <div className="sr-table-wrap">
               <table className="sr-home-table">
                 <caption className="sr-only">
-                  Nhật ký hoạt động tuần tra và sự cố thực địa Sơn Trà
+                  Danh sách sự cố thực địa mới nhất tại Sơn Trà
                 </caption>
                 <thead>
                   <tr>
@@ -504,7 +499,7 @@ export const AdminDashboardPage = () => {
           </div>
         </div>
       </section>
-    </div>
+    </AdminPageShell>
   );
 };
 

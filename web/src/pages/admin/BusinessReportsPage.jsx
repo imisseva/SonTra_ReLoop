@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Download, Search, TrendingUp } from "lucide-react";
 import { api } from "../../lib/axios";
-import { PageHeader } from "../../components/ui/SaasPrimitives";
+import { AdminPageHeader, AdminPageShell } from "../../components/admin/AdminPageShell";
 
 const money = (value) => `${Number(value || 0).toLocaleString("vi-VN")} đ`;
 const formatDate = (value) => new Date(value).toLocaleDateString("vi-VN");
@@ -146,8 +146,8 @@ export default function BusinessReportsPage() {
   let cumulativePct = 0;
 
   return (
-    <div className="sr-page" aria-busy={loading}>
-      <PageHeader
+    <AdminPageShell aria-busy={loading}>
+      <AdminPageHeader
         title="Báo cáo kinh doanh & doanh thu"
         subtitle="Tổng hợp từ sổ cái đơn đã thanh toán trong kỳ, loại trừ đơn đối tác đã hủy"
         actions={
@@ -551,6 +551,6 @@ export default function BusinessReportsPage() {
           </footer>
         </>
       )}
-    </div>
+    </AdminPageShell>
   );
 }

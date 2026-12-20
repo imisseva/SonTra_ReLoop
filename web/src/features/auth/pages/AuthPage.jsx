@@ -1,5 +1,6 @@
 import { Mountain } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import BrandLogo from '../../../components/BrandLogo'
 
 export function AuthPage({ title, description, children, variant = 'login' }) {
   const isRegister = variant === 'register'
@@ -12,8 +13,8 @@ export function AuthPage({ title, description, children, variant = 'login' }) {
         <section className="auth-v2-panel" aria-labelledby={`${variant}-auth-title`}>
           <div className="auth-v2-panel__inner">
             <Link to="/" className="auth-v2-brand" aria-label="Trang chủ Sơn Trà ReLoop">
-              <span className="auth-v2-brand__badge" aria-hidden="true">
-                <Mountain size={18} strokeWidth={2.2} />
+              <span className="auth-v2-brand__badge overflow-hidden" aria-hidden="true">
+                <BrandLogo className="w-full h-full" />
               </span>
               <span className="auth-v2-brand__name">Sơn Trà ReLoop</span>
             </Link>

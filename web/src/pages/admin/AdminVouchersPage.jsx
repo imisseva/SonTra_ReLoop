@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import rewardService from "../../services/rewardService";
-import { PageHeader } from "../../components/ui/SaasPrimitives";
+import { AdminPageHeader, AdminPageShell } from "../../components/admin/AdminPageShell";
 
 const REDEEM_TYPE_OPTIONS = [
   { value: "discount", label: "Voucher giảm giá (Đổi điểm)" },
@@ -213,13 +213,13 @@ export default function AdminVouchersPage() {
   };
 
   return (
-    <div className="sr-page">
-      <PageHeader
+    <AdminPageShell>
+      <AdminPageHeader
         title="Quản lý Voucher"
         subtitle="Tạo voucher ưu đãi và thiết lập số RE-Points để người dùng đổi thưởng trên ứng dụng."
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-2xl bg-white px-5 py-4 border border-[#DCE5DF]">
           <div className="text-xs font-medium text-[#6B7A72]">Tổng voucher</div>
           <div className="text-2xl font-bold text-[#191C1A] mt-1">{stats.total}</div>
@@ -699,6 +699,6 @@ export default function AdminVouchersPage() {
           )}
         </div>
       </div>
-    </div>
+    </AdminPageShell>
   );
 }

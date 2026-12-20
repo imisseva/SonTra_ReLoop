@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import { useOutletContext } from "react-router-dom";
 import { api } from "../../lib/axios";
-import { PageHeader, SaasSelect } from "../../components/ui/SaasPrimitives";
+import { SaasSelect } from "../../components/ui/SaasPrimitives";
+import { AdminPageHeader, AdminPageShell } from "../../components/admin/AdminPageShell";
 
 const CATEGORY_OPTIONS = [
   { value: "wildlife_protection", label: "Cứu hộ & bảo vệ voọc chà vá chân nâu" },
@@ -217,13 +218,18 @@ export default function FundAllocationPage() {
     });
   }, [allocations, categoryFilter, periodFilter, globalSearch]);
 
+  const allocationsWithEvidence = allocations.filter((item) => item.evidence_url).length;
+  const evidenceCoverage = allocations.length
+    ? Math.round((allocationsWithEvidence / allocations.length) * 100)
+    : null;
+
   const radius = 68;
   const circumference = 2 * Math.PI * radius;
   let cumulativePct = 0;
 
   return (
-    <div className="sr-page">
-      <PageHeader
+    <AdminPageShell>
+      <AdminPageHeader
         title="Quỹ bảo tồn & Phân bổ"
         subtitle="Đối chiếu nguồn thu 10% từ mỗi vé tour và kiểm soát minh bạch các hạng mục giải ngân"
         actions={
@@ -452,7 +458,9 @@ export default function FundAllocationPage() {
           <div className="flex items-center gap-2.5 rounded-[10px] border border-[#CFE2D7] bg-[#EDF5F0] px-3.5 py-2.5 text-[13px] text-[#176B50]">
             <ShieldCheck size={17} className="shrink-0 text-[#176B50]" aria-hidden="true" />
             <span className="font-medium leading-snug">
-              100% lệnh giải ngân kèm chứng từ nghiệm thu BQL Sơn Trà.
+              {evidenceCoverage === null
+                ? "Chưa có dữ liệu xác thực chứng từ nghiệm thu."
+                : `${evidenceCoverage}% lệnh giải ngân có liên kết chứng từ nghiệm thu.`}
             </span>
           </div>
         </article>
@@ -809,6 +817,6 @@ export default function FundAllocationPage() {
           </div>
         </div>
       )}
-    </div>
+    </AdminPageShell>
   );
 }

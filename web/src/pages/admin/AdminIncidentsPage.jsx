@@ -13,7 +13,8 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../../lib/axios";
-import { PageHeader, SaasSelect } from "../../components/ui/SaasPrimitives";
+import { SaasSelect } from "../../components/ui/SaasPrimitives";
+import { AdminPageHeader, AdminPageShell } from "../../components/admin/AdminPageShell";
 
 const STATUS_OPTIONS = [
   { value: "pending", label: "Chờ BQL tiếp nhận" },
@@ -309,7 +310,7 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
       {embedded ? (
         statusFilterBar
       ) : (
-        <PageHeader
+        <AdminPageHeader
           title="Điều phối & xử lý sự cố thực địa"
           subtitle="Tiếp nhận phản ánh theo tọa độ GPS, phân đội tuần tra và cộng thưởng Green Points"
           actions={statusFilterBar}
@@ -543,7 +544,7 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
     return <div className="flex flex-col gap-4">{content}</div>;
   }
 
-  return <div className="sr-page">{content}</div>;
+  return <AdminPageShell>{content}</AdminPageShell>;
 };
 
 export default AdminIncidentsPage;

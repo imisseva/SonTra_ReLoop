@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, Download, Info, RefreshCw, RotateCcw, Search, X } from "lucide-react";
+import { BarChart3, Building2, ChevronDown, ChevronUp, CircleDollarSign, Download, Info, Landmark, RefreshCw, RotateCcw, WalletCards, X } from "lucide-react";
 import { api } from "../../lib/axios";
-import { PageHeader, SaasSelect } from "../../components/ui/SaasPrimitives";
+import { SaasSelect } from "../../components/ui/SaasPrimitives";
+import { AdminPageHeader, AdminPageShell } from "../../components/admin/AdminPageShell";
 import { extractErrorMessage } from "../../utils/apiError";
+import { AdminEmptyState, AdminSearchInput, AdminStatCard } from "../../components/admin/AdminPrimitives";
 
 const money = (value) => `${Number(value || 0).toLocaleString("vi-VN")} đ`;
 const formatDate = (value) =>
@@ -47,6 +49,7 @@ export default function BusinessPayoutsPage() {
   const [refundAmount, setRefundAmount] = useState("");
   const [refundNote, setRefundNote] = useState("");
   const [processingRefund, setProcessingRefund] = useState(false);
+  const [simulatingPayout, setSimulatingPayout] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -133,6 +136,19 @@ export default function BusinessPayoutsPage() {
 
   const summary = data?.summary || {};
   const unpaidOrdersTotal = pending.reduce((sum, row) => sum + row.unpaid_orders_count, 0);
+  const grossPending = Number(summary.gross_amount ?? summary.gross_total ?? 0);
+  const settledTotal = history
+    .filter((row) => row.status === "completed")
+    .reduce((sum, row) => sum + Number(row.total_amount || 0), 0);
+  const netPending = Number(summary.vendor_net_amount || 0);
+  const platformFee = Number(summary.platform_fee || 0);
+  const conservationFund = Number(summary.conservation_fund || 0);
+  const breakdownBase = grossPending || (netPending + platformFee + conservationFund);
+  const breakdownItems = [
+    { label: "Đối tác thực nhận", value: netPending, tone: "#356B57" },
+    { label: "Phí nền tảng", value: platformFee, tone: "#7C8580" },
+    { label: "Quỹ bảo tồn 10%", value: conservationFund, tone: "#C58A35" },
+  ];
 
   function exportCSV() {
     const header =
@@ -192,9 +208,25 @@ export default function BusinessPayoutsPage() {
     setStatus("all");
   }
 
+  async function simulatePayoutBatch() {
+    if (simulatingPayout) return;
+    setSimulatingPayout(true);
+    setActionMsg("");
+    setActionError("");
+    try {
+      const res = await api.post("/payments/payouts/execute/");
+      setActionMsg(res.data?.message || "Đã tạo bảng kê payout mô phỏng. Chưa chuyển tiền thật.");
+      setRevision((value) => value + 1);
+    } catch (err) {
+      setActionError(extractErrorMessage(err, "Không thể tạo bảng kê payout mô phỏng."));
+    } finally {
+      setSimulatingPayout(false);
+    }
+  }
+
   return (
-    <div className="sr-page" aria-busy={loading}>
-      <PageHeader
+    <AdminPageShell aria-busy={loading}>
+      <AdminPageHeader
         title="Đối soát sổ cái & Quyết toán đối tác"
         subtitle="Tổng hợp bút toán đơn đặt đã thanh toán, khấu trừ quỹ bảo tồn 10% và phí nền tảng trước giải ngân"
         actions={
@@ -271,66 +303,35 @@ export default function BusinessPayoutsPage() {
 
       {!loading && !error && data && (
         <>
-          {/* Band 1: 8/4 Settlement Lead + Ledger Deductions */}
-          <section className="sr-grid-8-4" aria-label="Tổng quan quyết toán đối tác">
-            <article className="sr-hero-card">
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-[var(--sr-text-muted)]">
-                  Chờ quyết toán cho đối tác (chưa ghép đợt)
-                </span>
-                <div className="flex flex-wrap items-center gap-3">
-                  <strong className="sr-metric-hero sr-tabular">
-                    {money(summary.vendor_net_amount)}
-                  </strong>
-                  <span className="sr-badge sr-badge-moss">
-                    <span className="sr-badge-dot" aria-hidden="true" />
-                    <span>
-                      {data.pending_vendors_count || 0} đối tác · {unpaidOrdersTotal} đơn hợp lệ
-                    </span>
-                  </span>
-                </div>
-              </div>
+          <section className="admin-payout-kpi-grid" aria-label="Chỉ số tài chính đối soát">
+            <AdminStatCard label="Doanh thu chờ quyết toán" value={money(grossPending)} helper={`${unpaidOrdersTotal} đơn hợp lệ trong sổ cái`} icon={CircleDollarSign} />
+            <AdminStatCard label="Đối tác chờ thanh toán" value={data.pending_vendors_count || 0} helper="Đơn vị chưa ghép đợt payout" icon={Building2} tone="warning" />
+            <AdminStatCard label="Quỹ bảo tồn khấu trừ" value={money(conservationFund)} helper="Khoản trích theo sổ cái hiện tại" icon={Landmark} tone="success" />
+            <AdminStatCard label="Phí nền tảng" value={money(platformFee)} helper="Phí trên các đơn đã thanh toán" icon={WalletCards} tone="neutral" />
+          </section>
 
-              <div className="sr-callout sr-callout-moss items-center justify-between">
-                <div className="flex items-start gap-2">
-                  <Info size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
-                  <div className="flex flex-col gap-0.5">
-                    <span className="font-semibold">Đối soát trước khi giải ngân</span>
-                    <span>{data.capabilities.reason}</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled
-                  title={data.capabilities.reason}
-                  className="sr-btn sr-btn-sm sr-btn-secondary shrink-0"
-                >
-                  Tạo lệnh giải ngân
-                </button>
+          <section className="admin-payout-analysis-grid" aria-label="Phân tích cơ cấu doanh thu">
+            <article className="admin-payout-card admin-cashflow-card">
+              <div className="admin-payout-card-heading">
+                <div><span className="admin-payout-eyebrow">Revenue breakdown</span><h2>Cơ cấu dòng tiền</h2></div>
+                <BarChart3 size={19} aria-hidden="true" />
+              </div>
+              <div className="admin-cashflow-total"><span>Doanh thu gộp</span><strong>{money(breakdownBase)}</strong></div>
+              <div className="admin-cashflow-bar" aria-label="Phân bổ doanh thu gộp">
+                {breakdownItems.map((item) => (
+                  <span key={item.label} title={`${item.label}: ${money(item.value)}`} style={{ width: `${breakdownBase ? Math.max(0, (item.value / breakdownBase) * 100) : 0}%`, backgroundColor: item.tone }} />
+                ))}
+              </div>
+              <div className="admin-cashflow-legend">
+                {breakdownItems.map((item) => <div key={item.label}><span style={{ backgroundColor: item.tone }} /><span>{item.label}</span><strong>{money(item.value)}</strong></div>)}
               </div>
             </article>
-
-            <article className="sr-card justify-between">
-              <h2 className="sr-h2 m-0">Khấu trừ trên bút toán chờ</h2>
-              <div className="flex flex-col">
-                <div className="sr-kv-row">
-                  <span className="text-[var(--sr-text-secondary)]">Quỹ bảo tồn liên quan</span>
-                  <strong className="sr-tabular text-[var(--sr-accent-ink)]">
-                    {money(summary.conservation_fund)}
-                  </strong>
-                </div>
-                <div className="sr-kv-row">
-                  <span className="text-[var(--sr-text-secondary)]">Phí nền tảng liên quan</span>
-                  <strong className="sr-tabular">{money(summary.platform_fee)}</strong>
-                </div>
-                <div className="sr-kv-row">
-                  <span className="text-[var(--sr-text-secondary)]">Đối tác chờ quyết toán</span>
-                  <strong className="sr-tabular">{data.pending_vendors_count || 0} đơn vị</strong>
-                </div>
-              </div>
-              <span className="text-xs text-[var(--sr-text-muted)]">
-                Nguồn: sổ cái đơn đã thanh toán, loại trừ đơn đã hủy.
-              </span>
+            <article className="admin-payout-card admin-settlement-status-card">
+              <div className="admin-payout-card-heading"><div><span className="admin-payout-eyebrow">Settlement status</span><h2>Trạng thái quyết toán</h2></div><Info size={19} aria-hidden="true" /></div>
+              <div className="admin-settlement-highlight"><strong>{money(netPending)}</strong><span>Tiền đối tác thực nhận đang chờ ghép đợt</span></div>
+              <div className="admin-settlement-meta"><div><span>Đã quyết toán</span><strong>{money(settledTotal)}</strong></div><div><span>Chế độ thanh toán</span><strong>Mô phỏng / thủ công</strong></div></div>
+              <p className="admin-payout-note"><Info size={14} /> {data.capabilities?.reason || "Chưa có thông tin khả năng tạo lệnh giải ngân."}</p>
+              <button type="button" disabled={simulatingPayout || data.capabilities?.execute !== true} onClick={simulatePayoutBatch} title={data.capabilities?.reason || "Chưa đủ điều kiện tạo lệnh giải ngân"} className="sr-btn sr-btn-sm sr-btn-secondary mt-3">{simulatingPayout ? "Đang tạo bảng kê…" : "Tạo lệnh giải ngân mô phỏng"}</button>
             </article>
           </section>
 
@@ -365,16 +366,7 @@ export default function BusinessPayoutsPage() {
               </div>
 
               <div className="sr-toolbar-group">
-                <div className="sr-toolbar-search">
-                  <Search size={14} aria-hidden="true" />
-                  <input
-                    type="text"
-                    aria-label="Tìm đối tác hoặc mã đơn, mã đợt"
-                    placeholder="Tìm đối tác, mã đơn, khách hàng..."
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                  />
-                </div>
+                <AdminSearchInput value={search} onChange={(event) => setSearch(event.target.value)} ariaLabel="Tìm đối tác hoặc mã đơn, mã đợt" placeholder="Tìm đối tác, mã đơn, khách hàng..." />
 
                 {tab === "history" && (
                   <SaasSelect
@@ -690,17 +682,17 @@ export default function BusinessPayoutsPage() {
                   })}
                   {!rows.length && (
                     <tr>
-                      <td
-                        colSpan={tab === "pending" ? 7 : 6}
-                        className="text-center text-sm text-[var(--sr-text-muted)] py-8"
-                      >
-                        {search || status !== "all"
-                          ? "Không có kết quả phù hợp bộ lọc."
-                          : tab === "pending"
-                            ? "Không có bút toán chờ quyết toán."
-                            : tab === "history"
-                              ? "Chưa có đợt giải ngân được ghi nhận."
-                              : "Chưa có yêu cầu hoàn tiền nào."}
+                      <td colSpan={tab === "pending" ? 7 : 6}>
+                        <AdminEmptyState
+                          title={search || status !== "all" ? "Không tìm thấy dữ liệu" : "Chưa có dữ liệu quyết toán"}
+                          description={search || status !== "all"
+                            ? "Thử thay đổi từ khóa hoặc bộ lọc trạng thái."
+                            : tab === "pending"
+                              ? "Chưa có bút toán nào đủ điều kiện ghép đợt quyết toán."
+                              : tab === "history"
+                                ? "Backend chưa ghi nhận đợt payout hoàn tất nào."
+                                : "Hiện chưa có yêu cầu hoàn tiền cần xử lý."}
+                        />
                       </td>
                     </tr>
                   )}
@@ -835,6 +827,6 @@ export default function BusinessPayoutsPage() {
           </div>
         </div>
       )}
-    </div>
+    </AdminPageShell>
   );
 }

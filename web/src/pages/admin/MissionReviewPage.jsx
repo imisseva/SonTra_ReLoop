@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import api from "../../lib/axios";
 import { extractErrorMessage } from "../../utils/apiError";
-import { PageHeader } from "../../components/ui/SaasPrimitives";
+import { AdminPageHeader, AdminPageShell } from "../../components/admin/AdminPageShell";
 
 const MISSION_TYPE_OPTIONS = [
   { value: "eco_action", label: "Hành động xanh (Ảnh minh chứng)" },
@@ -313,8 +313,8 @@ export default function MissionReviewPage() {
   };
 
   return (
-    <div className="sr-page">
-      <PageHeader
+    <AdminPageShell>
+      <AdminPageHeader
         title="Nhiệm vụ xanh Sơn Trà"
         subtitle="Tạo nhiệm vụ bảo tồn cho du khách và duyệt minh chứng thực địa trước khi cộng RE-Points"
         actions={
@@ -355,7 +355,7 @@ export default function MissionReviewPage() {
       )}
 
       {/* Summary KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <section className="sr-surface flex flex-col gap-1">
           <span className="text-xs text-[var(--sr-text-muted)]">
             Tổng nhiệm vụ xanh
@@ -1012,6 +1012,6 @@ export default function MissionReviewPage() {
           </section>
         </div>
       )}
-    </div>
+    </AdminPageShell>
   );
 }

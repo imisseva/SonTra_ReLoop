@@ -12,7 +12,8 @@ import {
   UserCheck,
 } from "lucide-react";
 import { api } from "../../lib/axios";
-import { PageHeader, SaasSelect } from "../../components/ui/SaasPrimitives";
+import { SaasSelect } from "../../components/ui/SaasPrimitives";
+import { AdminPageHeader, AdminPageShell } from "../../components/admin/AdminPageShell";
 import { extractErrorMessage } from "../../utils/apiError";
 
 const TABS = [
@@ -87,29 +88,23 @@ export default function AdminReviewsPage() {
         if (starFilter !== "all") params.rating = starFilter;
         if (search.trim()) params.search = search.trim();
 
-        const res = await api.get("/tours/admin/customer-reviews/", {
-          params,
-          signal,
-        });
-        if (!signal?.aborted && res.data?.data) {
+        const res = await api.get("/tours/admin/customer-reviews/", { params });
+        if (res.data?.data) {
           setData(res.data.data);
         }
       } catch (err) {
-        if (signal?.aborted) return;
         setError(
           extractErrorMessage(err, "Không tải được danh sách đánh giá khách hàng.")
         );
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        setLoading(false);
       }
     },
     [tab, vendorFilter, tourFilter, starFilter, search]
   );
 
   useEffect(() => {
-    const controller = new AbortController();
-    loadReviews(controller.signal);
-    return () => controller.abort();
+    loadReviews();
   }, [loadReviews]);
 
   const handleModerate = async (reviewId, action, note = "") => {
@@ -161,8 +156,8 @@ export default function AdminReviewsPage() {
     (data.flagged_vendors?.length || 0) > 0;
 
   return (
-    <div className="sr-page">
-      <PageHeader
+    <AdminPageShell>
+      <AdminPageHeader
         title="Kiểm duyệt & Giám sát đánh giá"
         subtitle="Rà soát đánh giá nhạy cảm, xử lý báo cáo vi phạm và theo dõi các tuyến dưới ngưỡng 3.5★"
         actions={
@@ -193,7 +188,7 @@ export default function AdminReviewsPage() {
       )}
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <section className="sr-surface flex flex-col gap-1">
           <span className="text-xs text-[var(--sr-text-muted)]">
             Điểm hài lòng toàn sàn
@@ -656,6 +651,6 @@ export default function AdminReviewsPage() {
           </div>
         )}
       </section>
-    </div>
+    </AdminPageShell>
   );
 }

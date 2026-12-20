@@ -30,7 +30,9 @@ import {
 } from 'lucide-react';
 import { api } from '../../lib/axios';
 import { realtimeBus } from '../../lib/realtimeBus';
-import { PageHeader, SaasSelect } from '../../components/ui/SaasPrimitives';
+import { SaasSelect } from '../../components/ui/SaasPrimitives';
+import { AdminPageHeader, AdminPageShell } from '../../components/admin/AdminPageShell';
+import { AdminStatCard } from '../../components/admin/AdminPrimitives';
 import AdminIncidentsPage from './AdminIncidentsPage';
 
 const VALID_TABS = new Set(['moderation', 'alerts', 'campaigns', 'incidents']);
@@ -358,8 +360,8 @@ export default function AdminContentPage() {
   };
 
   return (
-    <div className="sr-page">
-      <PageHeader
+    <AdminPageShell>
+      <AdminPageHeader
         title="Tin tức, sự kiện & sự cố"
         subtitle="Kiểm duyệt bài đăng cộng đồng, phát hành cảnh báo BQL, chiến dịch dọn rác và điều phối sự cố thực địa."
         actions={
@@ -444,44 +446,10 @@ export default function AdminContentPage() {
       {activeTab === 'moderation' ? (
         <>
           {/* Band 1: Moderation Summary */}
-          <section className="sr-grid-8-4" aria-label="Thống kê kiểm duyệt bài viết">
-            <article className="sr-hero-card">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs font-medium text-[var(--sr-text-muted)]">
-                    Hàng đợi chờ kiểm duyệt
-                  </span>
-                  <strong className="sr-metric-hero sr-tabular">
-                    {moderationMetrics.total_pending} bài chờ duyệt
-                  </strong>
-                </div>
-                <span className="sr-badge sr-badge-warn">
-                  <span className="sr-badge-dot" aria-hidden="true" />
-                  <span>Cần thẩm định trước khi hiển thị</span>
-                </span>
-              </div>
-            </article>
-
-            <article className="sr-card justify-between">
-              <div className="sr-kv-row">
-                <span className="text-[var(--sr-text-secondary)]">Đã phê duyệt công khai</span>
-                <strong className="sr-tabular text-[var(--sr-accent-ink)]">
-                  {moderationMetrics.total_published} bài
-                </strong>
-              </div>
-              <div className="sr-kv-row">
-                <span className="text-[var(--sr-text-secondary)]">Đã gỡ bỏ / từ chối</span>
-                <strong className="sr-tabular text-[var(--sr-urgent-ink)]">
-                  {moderationMetrics.total_archived} bài
-                </strong>
-              </div>
-              <div className="sr-kv-row">
-                <span className="text-[var(--sr-text-secondary)]">Tổng bài đăng</span>
-                <strong className="sr-tabular text-[var(--sr-text-primary)]">
-                  {moderationMetrics.total_all} bài
-                </strong>
-              </div>
-            </article>
+          <section className="admin-stat-grid" aria-label="Thống kê kiểm duyệt bài viết">
+            <AdminStatCard label="Chờ duyệt" value={moderationMetrics.total_pending} helper="Nội dung cần kiểm duyệt" tone="warning" />
+            <AdminStatCard label="Đã xuất bản" value={moderationMetrics.total_published} helper="Đang hiển thị công khai" tone="success" />
+            <AdminStatCard label="Đã gỡ bỏ" value={moderationMetrics.total_archived} helper={`${moderationMetrics.total_all} nội dung trong hệ thống`} tone="danger" />
           </section>
 
           {/* Band 2: Filter Toolbar + Moderation List inside one cohesive sr-table-card */}
@@ -1034,6 +1002,6 @@ export default function AdminContentPage() {
           </div>
         </div>
       )}
-    </div>
+    </AdminPageShell>
   );
 }

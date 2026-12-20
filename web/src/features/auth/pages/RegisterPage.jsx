@@ -76,7 +76,7 @@ export default function RegisterPage() {
     <AuthLayout>
       <AuthPage
         variant="register"
-        title="Tạo tài khoản Eco-Explorer"
+        title="Trải nghiệm thiên nhiên đích thực"
       >
         <form className="auth-v2-form auth-v2-form--register" onSubmit={submit} noValidate>
           <div className="auth-v2-grid-2">

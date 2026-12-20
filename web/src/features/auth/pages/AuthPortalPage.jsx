@@ -7,6 +7,7 @@ import { getHomePathForRole } from '../../../routes/ProtectedRoute'
 import { extractErrorMessage, extractFieldErrors, hasFormLevelError } from '../../../utils/apiError'
 import { authService } from '../api/authService'
 import { SocialAuthButtons } from '../components/SocialAuthButtons'
+import BrandLogo from '../../../components/BrandLogo'
 
 function getSafeNextPath(search) {
   try {
@@ -152,7 +153,7 @@ export default function AuthPortalPage() {
             <div className={`auth-motion-view auth-motion-view--login ${!isRegister ? 'is-active' : ''}`} aria-hidden={isRegister}>
               <Link to="/" className="auth-v2-brand" aria-label="Trang chủ Sơn Trà ReLoop">
                 <span className="auth-v2-brand__badge overflow-hidden" aria-hidden="true">
-                  <img src="/assets/figma/landing-logo.png" alt="" className="w-full h-full object-cover" />
+                  <BrandLogo className="w-full h-full object-contain" alt="" />
                 </span>
                 <span className="auth-v2-brand__name">Sơn Trà ReLoop</span>
               </Link>
@@ -228,7 +229,7 @@ export default function AuthPortalPage() {
             <div className={`auth-motion-view auth-motion-view--register ${isRegister ? 'is-active' : ''}`} aria-hidden={!isRegister}>
               <Link to="/" className="auth-v2-brand" aria-label="Trang chủ Sơn Trà ReLoop">
                 <span className="auth-v2-brand__badge overflow-hidden" aria-hidden="true">
-                  <img src="/assets/figma/landing-logo.png" alt="" className="w-full h-full object-cover" />
+                  <BrandLogo className="w-full h-full object-contain" alt="" />
                 </span>
                 <span className="auth-v2-brand__name">Sơn Trà ReLoop</span>
               </Link>

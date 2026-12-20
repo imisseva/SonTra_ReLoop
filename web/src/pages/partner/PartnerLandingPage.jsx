@@ -6,19 +6,7 @@ import { usePageSeo } from '../../hooks/usePageSeo'
 import { buildPartnerSeo } from '../../utils/seo'
 import OptimizedImage from '../../components/common/OptimizedImage'
 import { SiteFooter } from '../../components/SiteFooter'
-
-function LogoIcon({ className = 'w-7 h-7' }) {
-  return (
-    <svg
-      viewBox="0 0 256 256"
-      fill="currentColor"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M 128.005 191.173 C 128.448 156.208 156.93 128 192 128 L 192 64 L 128 64 C 128 99.346 99.346 128 64 128 L 64 192 L 128 192 Z M 192 256 L 64 256 C 28.654 256 0 227.346 0 192 L 0 64 L 64 64 L 64 0 L 192 0 C 227.346 0 256 28.654 256 64 L 256 192 L 192 192 Z" />
-    </svg>
-  )
-}
+import BrandLogo from '../../components/BrandLogo'
 
 const HERO_PARTNER_TOPICS = [
   { name: 'Tour Operator', style: { fontFamily: "'Be Vietnam Pro', sans-serif", fontWeight: 700, letterSpacing: '0.04em', fontSize: '13px', textTransform: 'uppercase' } },
@@ -157,7 +145,7 @@ export function PartnerLandingPage() {
         <nav className="absolute top-0 left-0 right-0 z-20 px-6 py-5 motion-fade-in">
           <div className="max-w-[88rem] mx-auto flex items-center justify-between gap-4">
             <Link to="/partner" className="flex items-center gap-2.5 text-black hover:opacity-80 transition-opacity shrink-0">
-              <LogoIcon className="w-7 h-7 text-black" />
+              <BrandLogo className="w-7 h-7" alt="Logo Sơn Trà REloop" />
               <span className="text-xl md:text-2xl font-semibold tracking-tight text-black">
                 Sơn Trà REloop
               </span>

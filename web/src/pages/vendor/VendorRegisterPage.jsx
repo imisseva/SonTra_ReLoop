@@ -14,7 +14,7 @@ import {
   Phone,
   Sparkles
 } from 'lucide-react'
-import logoImg from '../../assets/logo.jpg'
+import BrandLogo from '../../components/BrandLogo'
 
 export default function VendorRegisterPage() {
   const navigate = useNavigate()
@@ -56,7 +56,7 @@ export default function VendorRegisterPage() {
       {/* Top Navigation */}
       <header className="bg-white border-b border-[#C5CCC7] px-6 sm:px-12 py-4 flex items-center justify-between">
         <Link to="/" className="inline-flex items-center gap-2.5 font-fraunces font-bold text-lg text-[#191C1A]">
-          <img src={logoImg} alt="Logo" className="w-8 h-8 rounded-lg object-cover" />
+          <BrandLogo alt="Logo Sơn Trà REloop" className="w-8 h-8 rounded-lg" />
           <span>Sơn Trà REloop</span>
         </Link>
 

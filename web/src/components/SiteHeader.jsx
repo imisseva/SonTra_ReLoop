@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import logoImg from '../assets/logo.jpg'
+import BrandLogo from './BrandLogo'
 
 const customerNavItems = [
   { label: 'Trang chủ', href: '/' },
@@ -19,7 +19,7 @@ const partnerNavItems = [
 export function Brand({ isPartner = false }) {
   return (
     <Link to={isPartner ? '/partner' : '/'} className="brand motion-press" aria-label="Sơn Trà REloop">
-      <img src={logoImg} alt="Logo Sơn Trà REloop" />
+      <BrandLogo alt="Logo Sơn Trà REloop" />
       <span className="font-fraunces font-bold text-[#191C1A]">Sơn Trà REloop</span>
       {isPartner && (
         <span className="text-[11px] font-bold tracking-wider px-2 py-0.5 bg-[#DCEBE3] !text-[#173A2C] rounded-md font-be-vietnam border border-[#2F5D4A]/20 ml-1">

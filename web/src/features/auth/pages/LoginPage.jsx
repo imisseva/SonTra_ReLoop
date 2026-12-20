@@ -58,7 +58,7 @@ export default function LoginPage() {
     <AuthLayout>
       <AuthPage
         variant="login"
-        title="Tiếp tục hành trình xanh"
+        title="Tham gia cộng đồng xanh"
         description="Đăng nhập vào Sơn Trà ReLoop để quản lý vé tuyến, điểm xanh và lịch trình của bạn."
       >
         <form className="auth-v2-form" onSubmit={submit} noValidate>

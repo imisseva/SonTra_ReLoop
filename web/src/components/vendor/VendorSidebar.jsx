@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarDays, Compass, LayoutDashboard, LogOut, MessageSquare, Settings, Sparkles, Star, TrendingUp, Users, X } from 'lucide-react';
-import logoImg from '../../assets/logo.jpg';
 import { api } from '../../lib/axios';
 import VendorAvatar from './VendorAvatar';
+import BrandLogo from '../BrandLogo';
 
 function cachedProfile() {
   try {
@@ -98,14 +98,9 @@ export default function VendorSidebar({ open, onClose, vendorInfo, activeMenu: s
           {/* Logo & Brand Title */}
           <div className="flex items-center justify-between">
             <Link to="/vendor/dashboard" onClick={onClose} className="flex items-center gap-2.5 no-underline">
-              <img
-                src={logoImg}
+              <BrandLogo
                 alt="Logo Sơn Trà REloop"
-                className="w-10 h-10 rounded-xl object-cover border border-[#C5CCC7]"
-                onError={(e) => {
-                  e.target.onerror = null;
-                  e.target.src = "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=120&q=80";
-                }}
+                className="w-10 h-10 rounded-xl object-contain border border-[#C5CCC7] bg-white"
               />
               <div className="flex flex-col">
                 <span className="text-[#191C1A] text-base font-bold tracking-tight font-be-vietnam leading-tight">

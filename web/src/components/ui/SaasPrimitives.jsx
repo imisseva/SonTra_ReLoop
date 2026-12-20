@@ -18,6 +18,7 @@ export function SaasSelect({ label, value, options, onChange, className = "" }) 
   const selectedOption = options.find((opt) => opt.value === value) || options[0];
 
   useEffect(() => {
+    if (typeof document === "undefined") return undefined;
     const handleOutside = (event) => {
       const inWrap = wrapRef.current && wrapRef.current.contains(event.target);
       const inMenu = menuRef.current && menuRef.current.contains(event.target);
@@ -30,7 +31,7 @@ export function SaasSelect({ label, value, options, onChange, className = "" }) 
   }, []);
 
   useLayoutEffect(() => {
-    if (!open || !wrapRef.current) return undefined;
+    if (typeof window === "undefined" || !open || !wrapRef.current) return undefined;
     const updatePosition = () => {
       if (!wrapRef.current) return;
       const rect = wrapRef.current.getBoundingClientRect();

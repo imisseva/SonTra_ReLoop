@@ -29,7 +29,8 @@ import {
   useFlashSaleRealtime,
   useNowTick,
 } from '../../hooks/useFlashSaleRealtime';
-import { PageHeader, SaasSelect } from '../../components/ui/SaasPrimitives';
+import { SaasSelect } from '../../components/ui/SaasPrimitives';
+import { AdminPageHeader, AdminPageShell } from '../../components/admin/AdminPageShell';
 
 export const CampaignListPage = () => {
   const [loading, setLoading] = useState(true);
@@ -240,15 +241,15 @@ export const CampaignListPage = () => {
   const metrics = data.metrics;
 
   return (
-    <div className="sr-page">
+    <AdminPageShell>
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-6 right-6 z-50 bg-[var(--sr-text-primary)] text-white px-5 py-3 rounded-xl shadow-2xl border border-[var(--sr-accent)] flex items-center gap-3 text-xs font-bold">
+        <div role="status" className="admin-inline-toast bg-[var(--sr-text-primary)] text-white border-[var(--sr-accent)]">
           <span>{toastMessage}</span>
         </div>
       )}
 
-      <PageHeader
+      <AdminPageHeader
         title="Chiến dịch & giờ vàng"
         subtitle="Điều phối các đợt kích cầu du lịch sinh thái, khung giờ vàng săn tour và duyệt sản phẩm ưu đãi từ đối tác."
         actions={
@@ -903,7 +904,7 @@ export const CampaignListPage = () => {
           </div>
         </div>
       )}
-    </div>
+    </AdminPageShell>
   );
 };
 

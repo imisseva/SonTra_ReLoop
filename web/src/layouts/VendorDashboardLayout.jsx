@@ -21,6 +21,7 @@ import {
 import { api } from "../lib/axios";
 import NotificationBell from "../components/notifications/NotificationBell";
 import VendorAvatar from "../components/vendor/VendorAvatar";
+import BrandLogo from "../components/BrandLogo";
 import { VENDOR_LABELS } from "../constants/labels";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";
@@ -223,11 +224,7 @@ export default function VendorDashboardLayout() {
               onClick={() => setSidebarOpen(false)}
             >
               <span className="sr-brand-mark overflow-hidden bg-transparent" aria-hidden="true">
-                <img
-                  src="/assets/figma/landing-logo.png"
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
+                <BrandLogo className="w-full h-full object-contain" alt="" />
               </span>
               <span className="sr-brand-copy">
                 <span className="sr-brand-name">Sơn Trà REloop</span>

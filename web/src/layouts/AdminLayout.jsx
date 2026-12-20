@@ -25,6 +25,7 @@ import { api } from "../lib/axios";
 import { vendorApplicationService } from "../services/vendorApplicationService";
 import NotificationBell from "../components/notifications/NotificationBell";
 import AdminProfileModal from "../components/admin/AdminProfileModal";
+import BrandLogo from "../components/BrandLogo";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";
 
@@ -222,6 +223,12 @@ export default function AdminLayout() {
   ];
 
   const isFlushPage = location.pathname === "/admin/assistant";
+  const isMobileTabActive = (tab) => {
+    if (tab.id === "incidents") {
+      return location.pathname === "/admin/content" && new URLSearchParams(location.search).get("tab") === "incidents";
+    }
+    return location.pathname === tab.path;
+  };
 
   return (
     <div className="sr-shell">
@@ -245,8 +252,8 @@ export default function AdminLayout() {
               className="sr-brand-link"
               onClick={() => setSidebarOpen(false)}
             >
-              <span className="sr-brand-mark" aria-hidden="true">
-                <ShieldCheck size={16} strokeWidth={2} />
+              <span className="sr-brand-mark overflow-hidden bg-transparent" aria-hidden="true">
+                <BrandLogo className="w-full h-full object-contain" alt="" />
               </span>
               <span className="sr-brand-copy">
                 <span className="sr-brand-name">Sơn Trà REloop</span>
@@ -405,7 +412,7 @@ export default function AdminLayout() {
       <nav className="sr-mobile-dock" aria-label="Điều hướng nhanh quản trị">
         {mobileTabs.map((tab) => {
           const TabIcon = tab.icon;
-          const active = location.pathname === tab.path;
+          const active = isMobileTabActive(tab);
           return (
             <button
               key={tab.id}
