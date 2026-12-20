@@ -172,7 +172,7 @@ export default function TourGuideReviewForm({
       onSubmit={handleSubmit}
       className="rounded-xl border border-[var(--sr-border-strong)] bg-[var(--sr-bg-page)] p-4 flex flex-col gap-3.5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--sr-text-muted)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sr-text-muted)]">
         <span className="font-semibold text-[var(--sr-text-primary)]">
           {isEdit ? "Chỉnh sửa đánh giá (1 lần trong 48h)" : "Gửi đánh giá chuyến đi"}
         </span>
@@ -203,7 +203,7 @@ export default function TourGuideReviewForm({
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleChip(setTourTags, tag)}
-                className={`px-2.5 py-0.5 rounded-full border text-[11px] cursor-pointer transition-colors ${
+                className={`px-2.5 py-0.5 rounded-full border text-xs cursor-pointer transition-colors ${
                   active
                     ? "border-[var(--sr-accent)] bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)] font-semibold"
                     : "border-[var(--sr-border)] bg-[var(--sr-bg-page)] text-[var(--sr-text-secondary)]"
@@ -228,7 +228,7 @@ export default function TourGuideReviewForm({
                 className="w-6 h-6 rounded-full object-cover border border-[var(--sr-border)]"
               />
             ) : (
-              <span className="w-6 h-6 rounded-full bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)] text-[10px] font-bold flex items-center justify-center">
+              <span className="w-6 h-6 rounded-full bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)] text-xs font-bold flex items-center justify-center">
                 {guideInitials}
               </span>
             )}
@@ -252,7 +252,7 @@ export default function TourGuideReviewForm({
                   type="button"
                   aria-pressed={active}
                   onClick={() => toggleChip(setGuideTags, tag)}
-                  className={`px-2.5 py-0.5 rounded-full border text-[11px] cursor-pointer transition-colors ${
+                  className={`px-2.5 py-0.5 rounded-full border text-xs cursor-pointer transition-colors ${
                     active
                       ? "border-[var(--sr-accent)] bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)] font-semibold"
                       : "border-[var(--sr-border)] bg-[var(--sr-bg-page)] text-[var(--sr-text-secondary)]"
@@ -282,7 +282,7 @@ export default function TourGuideReviewForm({
                   type="button"
                   aria-pressed={active}
                   onClick={() => toggleChip(setLowReasons, reason)}
-                  className={`px-2.5 py-0.5 rounded-full border text-[11px] cursor-pointer ${
+                  className={`px-2.5 py-0.5 rounded-full border text-xs cursor-pointer ${
                     active
                       ? "border-amber-700 bg-amber-200 text-amber-950 font-semibold"
                       : "border-amber-300 bg-white text-amber-900"
@@ -309,7 +309,7 @@ export default function TourGuideReviewForm({
           placeholder="Chia sẻ chi tiết trải nghiệm cung đường trekking, sự hỗ trợ của HDV và công tác bảo tồn (tối thiểu 10 ký tự)..."
           className="sr-textarea text-xs bg-white"
         />
-        <div className="flex justify-between text-[11px] text-[var(--sr-text-muted)] sr-tabular">
+        <div className="flex justify-between text-xs text-[var(--sr-text-muted)] sr-tabular">
           <span>Tối thiểu 10 ký tự</span>
           <span>{comment.trim().length}/2000</span>
         </div>

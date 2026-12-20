@@ -77,12 +77,12 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#191C1A]/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto motion-backdrop-enter font-be-vietnam">
+    <div className="sr-user-scope fixed inset-0 z-50 bg-[#26352E]/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto motion-backdrop-enter">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="trekking-bookings-dialog-title"
-        className="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-7 shadow-2xl border border-[#C5CCC7] relative flex flex-col max-h-[92vh] overflow-hidden motion-modal-enter"
+        className="bg-white rounded-2xl max-w-4xl w-full p-5 sm:p-7 shadow-2xl border border-[#E5EAE5] relative flex flex-col max-h-[92vh] overflow-hidden motion-modal-enter"
       >
         
         {/* Close Button */}
@@ -90,34 +90,34 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
           type="button"
           aria-label="Đóng lịch sử đặt tour"
           onClick={onClose}
-          className="absolute top-5 right-5 p-2 rounded-full bg-[#F2F5F1] hover:bg-[#C5CCC7] text-[#4A514C] border-0 cursor-pointer transition-all z-10"
+          className="absolute top-5 right-5 p-2 rounded-full bg-[#F7F8F5] hover:bg-[#E5EAE5] text-[#516159] border-0 cursor-pointer transition-all z-10"
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Modal Header */}
-        <div className="space-y-1.5 pb-4 border-b border-[#C5CCC7] pr-10 shrink-0">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-bold">
+        <div className="space-y-1.5 pb-4 border-b border-[#E5EAE5] pr-10 shrink-0">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold">
             <Ticket className="w-3.5 h-3.5 text-emerald-600" />
             Lịch sử đặt chuyến
           </div>
-          <h3 id="trekking-bookings-dialog-title" className="text-xl sm:text-2xl font-bold font-fraunces text-[#191C1A] m-0">
+          <h3 id="trekking-bookings-dialog-title" className="text-xl sm:text-2xl font-bold font-fraunces text-[#26352E] m-0">
             Lịch sử đặt tour trekking Sơn Trà
           </h3>
-          <p className="text-xs text-[#4A514C] m-0">
+          <p className="text-xs text-[#516159] m-0">
             Theo dõi lịch khởi hành, trạng thái đặt chỗ và thông tin thanh toán của bạn.
           </p>
         </div>
 
         {/* Filter Pills */}
-        <div className="flex items-center gap-2 py-3 overflow-x-auto shrink-0 border-b border-[#C5CCC7]/60">
+        <div className="flex items-center gap-2 py-3 overflow-x-auto shrink-0 border-b border-[#E5EAE5]/60">
           <button
             type="button"
             onClick={() => setActiveFilter("all")}
             className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer ${
               activeFilter === "all" 
-                ? "bg-[#2F5D4A] text-white border-[#2F5D4A]"
-                : "bg-white text-[#4A514C] border-[#C5CCC7] hover:bg-[#F2F5F1]"
+                ? "bg-[#356B55] text-white border-[#356B55]"
+                : "bg-white text-[#516159] border-[#E5EAE5] hover:bg-[#F7F8F5]"
             }`}
           >
             Tất cả vé ({bookings.length})
@@ -139,8 +139,8 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
             onClick={() => setActiveFilter("confirmed")}
             className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer ${
               activeFilter === "confirmed" 
-                ? "bg-[#2F5D4A] text-white border-[#2F5D4A]"
-                : "bg-white text-[#4A514C] border-[#C5CCC7] hover:bg-[#F2F5F1]"
+                ? "bg-[#356B55] text-white border-[#356B55]"
+                : "bg-white text-[#516159] border-[#E5EAE5] hover:bg-[#F7F8F5]"
             }`}
           >
             Đã xác nhận ({bookings.filter(b => b.status === "confirmed").length})
@@ -150,14 +150,14 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
         {/* Modal Body */}
         {loading ? (
           <div className="py-20 text-center flex-1 flex flex-col items-center justify-center gap-3">
-            <div className="w-8 h-8 border-3 border-[#2F5D4A] border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs text-[#4A514C]">Đang tải lịch sử đặt tour từ hệ thống...</span>
+            <div className="w-8 h-8 border-3 border-[#356B55] border-t-transparent rounded-full animate-spin" />
+            <span className="text-xs text-[#516159]">Đang tải lịch sử đặt tour từ hệ thống...</span>
           </div>
         ) : filteredBookings.length === 0 ? (
           <div className="py-16 text-center flex-1 flex flex-col items-center justify-center gap-3">
-            <Compass className="w-12 h-12 text-[#4A514C]/40" />
-            <h4 className="font-fraunces text-base font-bold text-[#191C1A] m-0">Bạn chưa có vé trekking nào</h4>
-            <p className="text-xs text-[#4A514C] max-w-sm m-0">
+            <Compass className="w-12 h-12 text-[#516159]/40" />
+            <h4 className="font-fraunces text-base font-bold text-[#26352E] m-0">Bạn chưa có vé trekking nào</h4>
+            <p className="text-xs text-[#516159] max-w-sm m-0">
               Hãy chọn một tuyến trekking sinh thái hoặc săn vé giờ vàng flash sale để bắt đầu hành trình khám phá!
             </p>
           </div>
@@ -174,22 +174,22 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
                     onClick={() => setSelectedTicket(b)}
                     className={`p-3.5 rounded-2xl border transition-all cursor-pointer relative ${
                       isSelected 
-                        ? "bg-[#F2F5F1] border-[#2F5D4A] ring-2 ring-[#2F5D4A]/20 shadow-md"
-                        : "bg-white border-[#C5CCC7] hover:border-[#2F5D4A] hover:bg-[#F2F5F1]/50"
+                        ? "bg-[#F7F8F5] border-[#356B55] ring-2 ring-[#356B55]/20 shadow-md"
+                        : "bg-white border-[#E5EAE5] hover:border-[#356B55] hover:bg-[#F7F8F5]/50"
                     }`}
                   >
-                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#C5CCC7]/60">
+                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#E5EAE5]/60">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-mono font-bold text-xs text-[#2F5D4A]">
+                        <span className="font-mono font-bold text-xs text-[#356B55]">
                           #{b.order_code}
                         </span>
                         {b.is_flash_sale && (
-                          <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold border border-rose-200 flex items-center gap-0.5">
+                          <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200 flex items-center gap-0.5">
                             <Zap className="w-2.5 h-2.5 fill-rose-600" /> Flash sale
                           </span>
                         )}
                       </div>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#DCEBE3] text-[#2F5D4A] border border-[#C5CCC7]">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#EBF3EF] text-[#356B55] border border-[#E5EAE5]">
                         {b.payment_status_label || b.status_label || "Đã xác nhận"}
                       </span>
                     </div>
@@ -198,18 +198,18 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
                       <img 
                         src={b.tour_cover_image} 
                         alt="" 
-                        className="w-16 h-16 rounded-xl object-cover shrink-0 bg-[#F2F5F1]"
+                        className="w-16 h-16 rounded-xl object-cover shrink-0 bg-[#F7F8F5]"
                       />
                       <div className="flex-1 min-w-0 space-y-1">
-                        <h4 className="font-bold text-xs text-[#191C1A] line-clamp-1 m-0">
+                        <h4 className="font-bold text-xs text-[#26352E] line-clamp-1 m-0">
                           {b.tour_title}
                         </h4>
-                        <div className="flex items-center gap-1 text-[11px] text-[#4A514C]">
-                          <Calendar className="w-3 h-3 text-[#2F5D4A]" />
+                        <div className="flex items-center gap-1 text-xs text-[#516159]">
+                          <Calendar className="w-3 h-3 text-[#356B55]" />
                           <span>{b.scheduled_date} ({b.time_slot})</span>
                         </div>
                         <div className="flex items-center justify-between text-xs pt-1">
-                          <span className="text-[11px] text-[#4A514C]">{b.total_guests} vé</span>
+                          <span className="text-xs text-[#516159]">{b.total_guests} vé</span>
                           <span className="font-bold font-fraunces text-emerald-800">
                             {b.total_price_formatted}
                           </span>
@@ -217,8 +217,8 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
                       </div>
                     </div>
 
-                    <div className="pt-2 mt-2 border-t border-[#C5CCC7]/60 flex items-center justify-between">
-                      <span className="text-[10px] text-[#2F5D4A] font-bold">HDV & kiểm lâm trực tuyến</span>
+                    <div className="pt-2 mt-2 border-t border-[#E5EAE5]/60 flex items-center justify-between">
+                      <span className="text-xs text-[#356B55] font-bold">HDV & kiểm lâm trực tuyến</span>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -228,7 +228,7 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
                           const dateStr = b.departure_date_raw || '';
                           navigate(`/dashboard/inbox?tour_id=${tourId}&date=${dateStr}`);
                         }}
-                        className="text-[11px] font-bold text-[#2F5D4A] hover:text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
+                        className="text-xs font-bold text-[#356B55] hover:text-emerald-700 hover:underline flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
                       >
                         <MessageSquare className="w-3 h-3" />
                         <span>Khung chat đoàn</span>
@@ -241,18 +241,18 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
 
             {/* Right Column: Detailed E-Ticket Preview */}
             {selectedTicket && (
-              <div className="lg:col-span-7 bg-gradient-to-br from-[#191C1A] via-[#254B3C] to-[#254B3C] rounded-3xl p-5 sm:p-6 text-white shadow-xl flex flex-col justify-between space-y-4 relative overflow-hidden">
+              <div className="lg:col-span-7 bg-gradient-to-br from-[#26352E] via-[#2A5745] to-[#2A5745] rounded-2xl p-5 sm:p-6 text-white shadow-xl flex flex-col justify-between space-y-4 relative overflow-hidden">
                 {/* Background Decor */}
                 <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
 
                 {/* E-Ticket Header */}
                 <div className="flex items-center justify-between pb-3 border-b border-white/10 relative z-10">
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-amber-400 text-[#191C1A] flex items-center justify-center font-bold">
+                    <div className="w-8 h-8 rounded-xl bg-amber-400 text-[#26352E] flex items-center justify-center font-bold">
                       <Ticket className="w-4 h-4 fill-current" />
                     </div>
                     <div>
-                      <span className="text-[10px] tracking-wider text-emerald-300 font-bold block">
+                      <span className="text-xs tracking-wider text-emerald-300 font-bold block">
                         Phiếu đặt chỗ trekking Sơn Trà
                       </span>
                       <span className="font-mono font-bold text-sm text-white">
@@ -262,7 +262,7 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
                   </div>
 
                   {selectedTicket.is_flash_sale && (
-                    <span className="px-2.5 py-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center gap-1 shadow-sm">
+                    <span className="px-2.5 py-1 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center gap-1 shadow-sm">
                       <Zap className="w-3 h-3 fill-current" /> Giờ vàng Eco-Tour
                     </span>
                   )}
@@ -270,11 +270,11 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
 
                 {/* Tour Title & Meta */}
                 <div className="space-y-1 relative z-10">
-                  <span className="text-[11px] text-emerald-200">Hành trình:</span>
+                  <span className="text-xs text-emerald-200">Hành trình:</span>
                   <h3 className="font-fraunces font-bold text-base sm:text-lg text-white leading-snug m-0">
                     {selectedTicket.tour_title}
                   </h3>
-                  <p className="text-[11px] text-slate-300 flex items-center gap-2 m-0 pt-0.5">
+                  <p className="text-xs text-slate-300 flex items-center gap-2 m-0 pt-0.5">
                     <span>Thời lượng: {selectedTicket.tour_duration}h</span>
                     <span>•</span>
                     <span>Độ khó: {selectedTicket.tour_difficulty === 'easy' ? 'Dễ' : selectedTicket.tour_difficulty === 'moderate' ? 'Trung bình' : 'Thử thách'}</span>
@@ -284,7 +284,7 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
                 {/* Details Grid */}
                 <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-white/5 border border-white/10 text-xs relative z-10">
                   <div className="space-y-0.5">
-                    <span className="text-[10px] text-slate-400 block">Ngày khởi hành:</span>
+                    <span className="text-xs text-slate-400 block">Ngày khởi hành:</span>
                     <span className="font-bold text-white flex items-center gap-1">
                       <Calendar className="w-3.5 h-3.5 text-emerald-400" />
                       {selectedTicket.scheduled_date}
@@ -292,7 +292,7 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
                   </div>
 
                   <div className="space-y-0.5">
-                    <span className="text-[10px] text-slate-400 block">Khung giờ tập trung:</span>
+                    <span className="text-xs text-slate-400 block">Khung giờ tập trung:</span>
                     <span className="font-bold text-white flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-emerald-400" />
                       {selectedTicket.time_slot}
@@ -300,14 +300,14 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
                   </div>
 
                   <div className="space-y-0.5">
-                    <span className="text-[10px] text-slate-400 block">Hướng dẫn viên (Eco-Guide):</span>
+                    <span className="text-xs text-slate-400 block">Hướng dẫn viên (Eco-Guide):</span>
                     <span className="font-bold text-white truncate block">
                       {selectedTicket.guide_name}
                     </span>
                   </div>
 
                   <div className="space-y-0.5">
-                    <span className="text-[10px] text-slate-400 block">Số lượng khách:</span>
+                    <span className="text-xs text-slate-400 block">Số lượng khách:</span>
                     <span className="font-bold text-amber-300 flex items-center gap-1">
                       <Users className="w-3.5 h-3.5" />
                       {selectedTicket.total_guests} chỗ đã giữ
@@ -315,7 +315,7 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
                   </div>
 
                   <div className="col-span-2 space-y-0.5 pt-1 border-t border-white/5">
-                    <span className="text-[10px] text-slate-400 block">Điểm đón khách:</span>
+                    <span className="text-xs text-slate-400 block">Điểm đón khách:</span>
                     <span className="font-medium text-white flex items-center gap-1">
                       <MapPin className="w-3.5 h-3.5 text-rose-400 shrink-0" />
                       {selectedTicket.pickup_location}
@@ -324,35 +324,35 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
                 </div>
 
                 {/* QR Code & Total Row */}
-                <div className="flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-white text-[#191C1A] relative z-10 shadow-md">
+                <div className="flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-white text-[#26352E] relative z-10 shadow-md">
                   <div className="space-y-1">
-                    <span className="text-[10px] text-[#4A514C] block">{selectedTicket.payment_status === "paid" ? "Tổng đã thanh toán:" : "Số tiền cần thanh toán:"}</span>
-                    <div className="text-lg font-bold font-fraunces text-[#2F5D4A]">
+                    <span className="text-xs text-[#516159] block">{selectedTicket.payment_status === "paid" ? "Tổng đã thanh toán:" : "Số tiền cần thanh toán:"}</span>
+                    <div className="text-lg font-bold font-fraunces text-[#356B55]">
                       {selectedTicket.total_price_formatted}
                     </div>
-                    <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                    <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                       <ShieldCheck className="w-3 h-3" /> {selectedTicket.payment_status_label || "Chờ thanh toán"}
                     </span>
                   </div>
 
                   {/* QR Code Graphic */}
                   <div className="flex flex-col items-center gap-1 shrink-0">
-                    <div className="w-16 h-16 p-1 bg-white rounded-xl border border-[#C5CCC7] flex items-center justify-center">
-                      <QrCode className="w-full h-full text-[#191C1A]" />
+                    <div className="w-16 h-16 p-1 bg-white rounded-xl border border-[#E5EAE5] flex items-center justify-center">
+                      <QrCode className="w-full h-full text-[#26352E]" />
                     </div>
-                    <span className="text-[9px] font-mono text-[#4A514C]">Mã đặt chỗ</span>
+                    <span className="text-xs font-mono text-[#516159]">Mã đặt chỗ</span>
                   </div>
                 </div>
 
                 {/* Action Buttons */}
                 <div className="flex items-center justify-end gap-2 pt-1 relative z-10">
                   {selectedTicket.payment_method === 'paypal' && selectedTicket.payment_status === 'pending' && selectedTicket.status !== 'cancelled' && (
-                    <button type="button" onClick={() => { onClose(); navigate(`/payment/paypal/cancel?order_id=${selectedTicket.order_id}`); }} className="px-4 py-2 rounded-xl bg-white text-[#2F5D4A] font-bold text-xs">
+                    <button type="button" onClick={() => { onClose(); navigate(`/payment/paypal/cancel?order_id=${selectedTicket.order_id}`); }} className="px-4 py-2 rounded-xl bg-white text-[#356B55] font-bold text-xs">
                       Kiểm tra / tiếp tục PayPal
                     </button>
                   )}
                   {selectedTicket.payment_method === 'vnpay' && selectedTicket.payment_status === 'pending' && selectedTicket.status !== 'cancelled' && (
-                    <button type="button" onClick={() => { onClose(); navigate(`/payment/vnpay/return?order_id=${selectedTicket.order_id}`); }} className="px-4 py-2 rounded-xl bg-white text-[#2F5D4A] font-bold text-xs">
+                    <button type="button" onClick={() => { onClose(); navigate(`/payment/vnpay/return?order_id=${selectedTicket.order_id}`); }} className="px-4 py-2 rounded-xl bg-white text-[#356B55] font-bold text-xs">
                       Kiểm tra / tiếp tục VNPAY
                     </button>
                   )}
@@ -379,7 +379,7 @@ export default function MyTrekkingBookingsModal({ isOpen, onClose }) {
                   <button
                     type="button"
                     onClick={onClose}
-                    className="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#191C1A] font-black text-xs transition-colors cursor-pointer border-0 shadow-md"
+                    className="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#26352E] font-black text-xs transition-colors cursor-pointer border-0 shadow-md"
                   >
                     Đóng
                   </button>

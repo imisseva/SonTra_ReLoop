@@ -20,6 +20,7 @@ import { calculateClientTierQuote } from "../../../utils/flashSalePricing";
 import { paypalService, openPayPalCheckout } from "../../../services/paypalService";
 import { vnpayService, openVNPayCheckout } from "../../../services/vnpayService";
 import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
+import { UserEmptyState } from "../../../components/ui/UserPrimitives";
 import { resolveTrailImage } from "../../../utils/trailImages";
 import { trackBookingComplete } from "../../../utils/analytics";
 import VendorProfileModal from "../components/VendorProfileModal";
@@ -1508,7 +1509,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <span className="w-14 shrink-0 text-right text-[11px] text-[var(--sr-text-muted)] sr-tabular">
+                        <span className="w-14 shrink-0 text-right text-xs text-[var(--sr-text-muted)] sr-tabular">
                           {count} ({pct}%)
                         </span>
                       </button>
@@ -1520,11 +1521,11 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
               {/* Top Tags Summary */}
               {Array.isArray(reviewStats.top_tags) && reviewStats.top_tags.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-medium text-[var(--sr-text-muted)]">Điểm nổi bật:</span>
+                  <span className="text-xs font-medium text-[var(--sr-text-muted)]">Điểm nổi bật:</span>
                   {reviewStats.top_tags.map((item) => (
                     <span
                       key={item.tag}
-                      className="rounded-full border border-[var(--sr-border)] bg-white px-2.5 py-0.5 text-[11px] text-[var(--sr-accent-ink)] font-medium"
+                      className="rounded-full border border-[var(--sr-border)] bg-white px-2.5 py-0.5 text-xs text-[var(--sr-accent-ink)] font-medium"
                     >
                       {item.tag} ({item.count})
                     </span>
@@ -1615,21 +1616,21 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <div className="flex flex-wrap items-center gap-2">
                             <strong className="text-[var(--sr-text-primary)]">{rev.customer_name}</strong>
-                            <span className="text-[11px] text-[var(--sr-text-muted)] sr-tabular">
+                            <span className="text-xs text-[var(--sr-text-muted)] sr-tabular">
                               {rev.created_at}
                             </span>
                             {rev.edited_at && (
-                              <span className="text-[10px] text-[var(--sr-text-muted)] italic">
+                              <span className="text-xs text-[var(--sr-text-muted)] italic">
                                 (Đã chỉnh sửa)
                               </span>
                             )}
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sr-border)] bg-white px-2 py-0.5 text-[11px] font-semibold text-[var(--sr-text-primary)] sr-tabular">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sr-border)] bg-white px-2 py-0.5 text-xs font-semibold text-[var(--sr-text-primary)] sr-tabular">
                               Tour {starCount}★
                             </span>
                             {guideStar !== null && (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sr-border-strong)] bg-[var(--sr-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--sr-accent-ink)] sr-tabular">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sr-border-strong)] bg-[var(--sr-accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--sr-accent-ink)] sr-tabular">
                                 <UserCheck size={11} aria-hidden="true" />
                                 HDV {rev.guide_name ? `${rev.guide_name} ` : ""}{guideStar}★
                               </span>
@@ -1641,7 +1642,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                                 setReportReason("");
                               }}
                               title="Báo cáo vi phạm"
-                              className="inline-flex items-center gap-1 text-[11px] text-[var(--sr-text-muted)] hover:text-red-700 border-0 bg-transparent cursor-pointer p-0.5"
+                              className="inline-flex items-center gap-1 text-xs text-[var(--sr-text-muted)] hover:text-red-700 border-0 bg-transparent cursor-pointer p-0.5"
                             >
                               <Flag size={11} aria-hidden="true" />
                               <span>Báo cáo</span>
@@ -1654,7 +1655,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                             {allTags.map((tag, idx) => (
                               <span
                                 key={`${rev.id}-tag-${idx}`}
-                                className="rounded-full bg-white border border-[var(--sr-border)] px-2 py-0.5 text-[10px] text-[var(--sr-text-secondary)]"
+                                className="rounded-full bg-white border border-[var(--sr-border)] px-2 py-0.5 text-xs text-[var(--sr-text-secondary)]"
                               >
                                 {tag}
                               </span>
@@ -1688,7 +1689,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
 
                         {rev.vendor_reply && (
                           <div className="mt-1 rounded-lg border border-[var(--sr-border)] bg-white px-3 py-2 text-xs flex flex-col gap-1">
-                            <div className="flex items-center justify-between text-[11px] text-[var(--sr-accent-ink)]">
+                            <div className="flex items-center justify-between text-xs text-[var(--sr-accent-ink)]">
                               <strong>Phản hồi từ {rev.vendor_name || selected.vendor_name || "Đơn vị tổ chức"}</strong>
                               {rev.replied_at && <span className="text-[var(--sr-text-muted)] sr-tabular">{rev.replied_at}</span>}
                             </div>
@@ -1730,7 +1731,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                     {tierQuote.currentTier.label}: còn {tierQuote.currentTier.remaining_in_tier} suất giá {money(tierQuote.currentTier.price)}
                   </div>
                   {tierQuote.nextTier && (
-                    <div className="text-[11px] opacity-90">
+                    <div className="text-xs opacity-90">
                       Bậc tiếp theo ({tierQuote.nextTier.label}): {money(tierQuote.nextTier.price)} / khách
                     </div>
                   )}
@@ -1744,7 +1745,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                   Chọn chuyến khởi hành
                 </span>
                 {schedules.length > 1 && (
-                  <span className="text-[11px] text-[var(--sr-text-muted)]">
+                  <span className="text-xs text-[var(--sr-text-muted)]">
                     Chọn 1 khung giờ
                   </span>
                 )}
@@ -1818,7 +1819,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                                 {sch.formatted_date || sch.departure_date} · {String(sch.start_time || "").slice(0, 5)}
                               </span>
                             </span>
-                            <span className="sr-tabular shrink-0 text-[11px]">Còn {sch.remaining_slots} chỗ</span>
+                            <span className="sr-tabular shrink-0 text-xs">Còn {sch.remaining_slots} chỗ</span>
                           </button>
                         );
                       })}
@@ -1876,7 +1877,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                             {sch.formatted_date || sch.departure_date} · {String(sch.start_time || "").slice(0, 5)}
                           </span>
                           <div className="flex items-center gap-2">
-                            <span className="text-[11px] text-[var(--sr-text-muted)] sr-tabular">
+                            <span className="text-xs text-[var(--sr-text-muted)] sr-tabular">
                               Còn {sch.remaining_slots} chỗ
                             </span>
                             <button
@@ -1894,7 +1895,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex flex-col">
                           <span className="text-xs font-medium">Vé người lớn</span>
-                          <span className="text-[11px] text-[var(--sr-text-muted)] sr-tabular">
+                          <span className="text-xs text-[var(--sr-text-muted)] sr-tabular">
                             Giá gốc · {money(schAdultPrice)} / vé
                           </span>
                         </div>
@@ -1936,14 +1937,14 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                       </div>
 
                       {selected?.tour_type === "individual" ? (
-                        <div className="border-t border-[var(--sr-border)] pt-2 text-[11px] text-[var(--sr-text-muted)]">
+                        <div className="border-t border-[var(--sr-border)] pt-2 text-xs text-[var(--sr-text-muted)]">
                           Tour cá nhân chỉ áp dụng vé người lớn.
                         </div>
                       ) : (
                         <div className="border-t border-[var(--sr-border)] pt-2.5 flex items-center justify-between gap-2">
                           <div className="flex flex-col">
                             <span className="text-xs font-medium">Vé trẻ em</span>
-                            <span className="text-[11px] text-[var(--sr-text-muted)] sr-tabular">
+                            <span className="text-xs text-[var(--sr-text-muted)] sr-tabular">
                               70% giá gốc · {money(schChildPrice)} / vé
                             </span>
                           </div>
@@ -1989,7 +1990,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                 });
               })()}
               {selected?.campaign_item_id && selected?.max_tickets_per_customer && (
-                <span className="text-[11px] text-[var(--sr-text-muted)] px-1">
+                <span className="text-xs text-[var(--sr-text-muted)] px-1">
                   Tối đa {selected.max_tickets_per_customer} vé Flash Sale/khách
                 </span>
               )}
@@ -2026,7 +2027,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
               {voucherPickerOpen && (
                 <div className="flex flex-col gap-1.5 p-2 rounded-lg border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] max-h-60 overflow-y-auto">
                   {voucherItems.length === 0 ? (
-                    <div className="px-2 py-3 text-center text-[11px] text-[var(--sr-text-muted)]">
+                    <div className="px-2 py-3 text-center text-xs text-[var(--sr-text-muted)]">
                       Bạn chưa có voucher khả dụng. Hãy đổi thưởng bằng RE-Points tại Marketplace.
                     </div>
                   ) : (
@@ -2053,12 +2054,12 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                                 {v.title || v.code}
                               </span>
                               {v.discount_badge && (
-                                <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--sr-accent-soft)] text-[var(--sr-accent)]">
+                                <span className="shrink-0 text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--sr-accent-soft)] text-[var(--sr-accent)]">
                                   {v.discount_badge}
                                 </span>
                               )}
                             </div>
-                            <span className="text-[11px] text-[var(--sr-text-muted)] truncate">
+                            <span className="text-xs text-[var(--sr-text-muted)] truncate">
                               {!eligible
                                 ? reason
                                 : v.min_order_value && Number(v.min_order_value) > 0
@@ -2414,7 +2415,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
           actions={
             <div className="flex flex-wrap items-center gap-3">
               <div className="sr-tabs" role="tablist" aria-label="Phiên Flash sale">
-                {FLASH_SLOTS.slice(0, 3).map((slot) => (
+                {FLASH_SLOTS.map((slot) => (
                   <button
                     key={slot}
                     type="button"
@@ -2443,9 +2444,11 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                       ? "Chưa diễn ra"
                       : "Đã kết thúc"}
                 </span>
-                <span className="sr-urgent-text text-sm sr-tabular" role="timer" aria-live="off">
-                  {slotCountdownLabel}
-                </span>
+                {flashMode !== "expired" && (
+                  <span className="sr-urgent-text text-sm sr-tabular" role="timer" aria-live="off">
+                    {slotCountdownLabel}
+                  </span>
+                )}
               </div>
             </div>
           }
@@ -2529,7 +2532,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                 >
                   <div
                     className="sr-fs-media cursor-pointer"
-                    onClick={() => chooseTour(deal)}
+                    onClick={() => openDetail(deal)}
                   >
                     <img src={deal.cover_image_url} alt={deal.title} />
                     {Number(deal.discount || 0) > 0 && (
@@ -2540,7 +2543,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                   <div className="sr-fs-body">
                     <h3
                       className="sr-fs-title"
-                      onClick={() => chooseTour(deal)}
+                      onClick={() => openDetail(deal)}
                       title={deal.title}
                     >
                       {deal.title}
@@ -2621,7 +2624,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                 >
                   <div
                     className="sr-fs-row-thumb cursor-pointer"
-                    onClick={() => chooseTour(deal)}
+                    onClick={() => openDetail(deal)}
                   >
                     <img src={deal.cover_image_url} alt={deal.title} />
                     {Number(deal.discount || 0) > 0 && (
@@ -2633,7 +2636,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3
                         className="sr-fs-title"
-                        onClick={() => chooseTour(deal)}
+                        onClick={() => openDetail(deal)}
                         title={deal.title}
                       >
                         {deal.title}
@@ -2698,7 +2701,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                     </div>
 
                     <div className="flex flex-col items-end gap-1.5">
-                      <span className="text-[11px] text-[var(--sr-text-muted)]">
+                      <span className="text-xs text-[var(--sr-text-muted)]">
                         {m.isExpired ? "Đã kết thúc" : slotCountdownLabel}
                       </span>
                       <button
@@ -2845,7 +2848,50 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
             </button>
           </div>
         ) : visibleTours.length === 0 ? (
-          <div className="sr-surface">Không tìm thấy tuyến trekking phù hợp với bộ lọc.</div>
+          Boolean(globalSearch.trim() || filter !== "all" || tourTypeFilter !== "all") ? (
+            <UserEmptyState
+              icon={Navigation}
+              title="Không tìm thấy tuyến trekking phù hợp với bộ lọc"
+              description="Thử thay đổi từ khóa tìm kiếm, độ khó hoặc loại tour để xem thêm lựa chọn."
+              action={
+                <button
+                  type="button"
+                  className="sr-btn sr-btn-secondary sr-btn-sm"
+                  onClick={() => {
+                    setFilter("all");
+                    setTourTypeFilter("all");
+                  }}
+                >
+                  Đặt lại bộ lọc
+                </button>
+              }
+            />
+          ) : (
+            <UserEmptyState
+              icon={Navigation}
+              title="Hiện chưa có tuyến trekking đang mở"
+              description="Các đơn vị lữ hành đang cập nhật lịch khởi hành mới. Bạn có thể quay lại sau hoặc hỏi Trợ lý AI."
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    className="sr-btn sr-btn-secondary sr-btn-sm"
+                    onClick={loadToursList}
+                  >
+                    <RefreshCw size={14} aria-hidden="true" />
+                    <span>Tải lại</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="sr-btn sr-btn-primary sr-btn-sm"
+                    onClick={() => navigate("/dashboard/assistant")}
+                  >
+                    Hỏi Trợ lý AI
+                  </button>
+                </div>
+              }
+            />
+          )
         ) : (
           <div className="flex flex-col gap-3">
             {vendorGroups.map((group) => {
@@ -2900,7 +2946,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                               aria-label="Đã xác minh"
                             />
                           )}
-                          <span className="inline-flex items-center rounded-full border border-[var(--sr-border-strong)] bg-[var(--sr-accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--sr-accent-ink)]">
+                          <span className="inline-flex items-center rounded-full border border-[var(--sr-border-strong)] bg-[var(--sr-accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--sr-accent-ink)]">
                             {group.tours.length} tuyến
                           </span>
                         </div>
@@ -2981,7 +3027,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                                     </span>
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center rounded-full border border-[var(--sr-border-strong)] bg-[var(--sr-accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--sr-accent-ink)]">
+                                  <span className="inline-flex items-center rounded-full border border-[var(--sr-border-strong)] bg-[var(--sr-accent-soft)] px-2 py-0.5 text-xs font-medium text-[var(--sr-accent-ink)]">
                                     Tuyến mới · Đã duyệt BQL
                                   </span>
                                 )}

@@ -460,7 +460,7 @@ export default function CommunityFigmaPage() {
                       <div className="text-xs font-semibold text-[var(--sr-text-primary)] truncate">
                         {leader.name || leader.user_name}
                       </div>
-                      <div className="text-[11px] text-[var(--sr-text-muted)] truncate">
+                      <div className="text-xs text-[var(--sr-text-muted)] truncate">
                         {leader.stats}
                       </div>
                     </div>

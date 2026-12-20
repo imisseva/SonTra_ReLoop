@@ -61,14 +61,14 @@ export default function PayPalReturnPage() {
   const paid = data?.payment_status === 'paid' && !data?.needs_review;
   const expired = data?.expires_at && new Date(data.expires_at).getTime() <= Date.now();
   const heading = data?.needs_review ? 'Giao dịch cần đối soát' : paid ? 'Thanh toán Sandbox thành công' : data?.cancelled ? 'Đã hủy đơn và trả chỗ' : cancelledReturn ? 'Bạn chưa hoàn tất thanh toán' : 'Xác nhận thanh toán PayPal';
-  return <main className="min-h-screen bg-[#F2F5F1] p-4 sm:p-8 flex items-center justify-center text-[#191C1A]">
-    <section className="w-full max-w-xl rounded-3xl border border-[#C5CCC7] bg-white p-6 sm:p-8 shadow-sm space-y-5" aria-busy={busy}>
-      <p className="flex items-center gap-2 text-xs font-semibold text-[#2F5D4A]"><ShieldCheck size={18} />Sơn Trà REloop · PayPal Sandbox</p>
-      <div className="flex gap-3 items-center">{busy ? <LoaderCircle className="animate-spin text-[#2F5D4A] shrink-0" /> : paid ? <CheckCircle2 className="text-[#2F5D4A] shrink-0" /> : <CircleAlert className="text-amber-700 shrink-0" />}<h1 className="text-xl font-bold">{heading}</h1></div>
-      <p className="text-sm text-[#4A514C]">Đây là giao dịch thử nghiệm, không sử dụng tiền thật.</p>
+  return <main className="sr-user-scope min-h-screen bg-[#F7F8F5] p-4 sm:p-8 flex items-center justify-center text-[#26352E]">
+    <section className="w-full max-w-xl rounded-2xl border border-[#E5EAE5] bg-white p-6 sm:p-8 shadow-sm space-y-5" aria-busy={busy}>
+      <p className="flex items-center gap-2 text-xs font-semibold text-[#356B55]"><ShieldCheck size={18} />Sơn Trà REloop · PayPal Sandbox</p>
+      <div className="flex gap-3 items-center">{busy ? <LoaderCircle className="animate-spin text-[#356B55] shrink-0" /> : paid ? <CheckCircle2 className="text-[#356B55] shrink-0" /> : <CircleAlert className="text-amber-700 shrink-0" />}<h1 className="text-xl font-bold">{heading}</h1></div>
+      <p className="text-sm text-[#516159]">Đây là giao dịch thử nghiệm, không sử dụng tiền thật.</p>
       {!signedIn && <div className="rounded-xl bg-amber-50 p-4 text-sm">Đăng nhập trong tab mới, sau đó quay lại trang này và bấm kiểm tra kết quả.<br /><Link to="/login" target="_blank" rel="noopener noreferrer" className="inline-block mt-2 font-bold underline">Đăng nhập</Link></div>}
       {error && <p role="alert" className="rounded-xl bg-red-50 text-red-800 p-4 text-sm">{error}</p>}
-      {data && <dl className="rounded-2xl bg-[#F2F5F1] p-4 space-y-3 text-sm">
+      {data && <dl className="rounded-2xl bg-[#F7F8F5] p-4 space-y-3 text-sm">
         <div className="flex justify-between gap-3"><dt>Đơn đặt tour</dt><dd className="font-bold">{data.order_code}</dd></div>
         <div className="flex justify-between gap-3"><dt>Giá trị đơn</dt><dd>{Number(data.amount_vnd).toLocaleString('vi-VN')} VND</dd></div>
         <div className="flex justify-between gap-3"><dt>Số tiền PayPal</dt><dd className="font-bold">{data.amount_usd} USD</dd></div>
@@ -78,13 +78,13 @@ export default function PayPalReturnPage() {
       {data?.needs_review && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{data.needs_review} Vui lòng cung cấp mã đơn cho BQL.</p>}
       {expired && !paid && !data?.cancelled && <p className="text-sm text-amber-800">Đã hết hạn giữ chỗ. Hãy kiểm tra kết quả và hủy đơn chờ để trả chỗ trước khi đặt lại.</p>}
       <div className="flex flex-wrap gap-3">
-        {!paid && !data?.cancelled && <button disabled={busy || !validOrder} onClick={() => check(!cancelledReturn)} className="rounded-xl border border-[#C5CCC7] px-4 py-3 text-sm font-semibold disabled:opacity-40 inline-flex gap-2 items-center"><RefreshCw size={16} />Kiểm tra kết quả</button>}
+        {!paid && !data?.cancelled && <button disabled={busy || !validOrder} onClick={() => check(!cancelledReturn)} className="rounded-xl border border-[#E5EAE5] px-4 py-3 text-sm font-semibold disabled:opacity-40 inline-flex gap-2 items-center"><RefreshCw size={16} />Kiểm tra kết quả</button>}
         {signedIn && data && !paid && !data.cancelled && !data.needs_review && <>
-          <button disabled={busy || expired} onClick={resume} className="bg-[#2F5D4A] text-white px-4 py-3 rounded-xl text-sm font-semibold disabled:opacity-40">Tiếp tục thanh toán</button>
+          <button disabled={busy || expired} onClick={resume} className="bg-[#356B55] text-white px-4 py-3 rounded-xl text-sm font-semibold disabled:opacity-40">Tiếp tục thanh toán</button>
           <button disabled={busy} onClick={cancelOrder} className="border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm">Hủy đơn và trả chỗ</button>
         </>}
-        <Link to={paid ? '/dashboard/profile' : '/dashboard/trekking'} className="bg-[#2F5D4A] text-white px-4 py-3 rounded-xl text-sm font-semibold">{paid ? 'Xem chuyến đi của tôi' : 'Về danh sách tour'}</Link>
-        {paid && <button onClick={() => window.print()} className="border border-[#C5CCC7] px-4 py-3 rounded-xl text-sm">In biên nhận</button>}
+        <Link to={paid ? '/dashboard/profile' : '/dashboard/trekking'} className="bg-[#356B55] text-white px-4 py-3 rounded-xl text-sm font-semibold">{paid ? 'Xem chuyến đi của tôi' : 'Về danh sách tour'}</Link>
+        {paid && <button onClick={() => window.print()} className="border border-[#E5EAE5] px-4 py-3 rounded-xl text-sm">In biên nhận</button>}
       </div>
     </section>
   </main>;

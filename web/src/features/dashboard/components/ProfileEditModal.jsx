@@ -248,25 +248,25 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs font-be-vietnam motion-backdrop-enter">
+    <div className="sr-user-scope fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs motion-backdrop-enter">
       <div 
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-edit-dialog-title"
-        className="bg-white rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl border border-[#C5CCC7] overflow-hidden motion-modal-enter"
+        className="bg-white rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl border border-[#E5EAE5] overflow-hidden motion-modal-enter"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4.5 border-b border-[#C5CCC7] bg-[#F2F5F1]">
+        <div className="flex items-center justify-between px-6 py-4.5 border-b border-[#E5EAE5] bg-[#F7F8F5]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#DCEBE3] text-[#2F5D4A] flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-2xl bg-[#EBF3EF] text-[#356B55] flex items-center justify-center font-bold">
               <User className="w-5 h-5" />
             </div>
             <div>
-              <h2 id="profile-edit-dialog-title" className="text-[#191C1A] text-lg font-bold font-fraunces m-0">
+              <h2 id="profile-edit-dialog-title" className="text-[#26352E] text-lg font-bold font-fraunces m-0">
                 Chỉnh sửa hồ sơ cá nhân
               </h2>
-              <p className="text-xs text-[#4A514C] m-0">
+              <p className="text-xs text-[#516159] m-0">
                 Cập nhật thông tin nhận diện, an toàn dã ngoại và bảo mật
               </p>
             </div>
@@ -275,21 +275,21 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
             type="button"
             aria-label="Đóng hộp thoại chỉnh sửa hồ sơ"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-[#4A514C] hover:bg-[#DCEBE3] hover:text-[#191C1A] border-0 bg-transparent cursor-pointer transition-colors"
+            className="p-1.5 rounded-xl text-[#516159] hover:bg-[#EBF3EF] hover:text-[#26352E] border-0 bg-transparent cursor-pointer transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex border-b border-[#C5CCC7] bg-white px-6 gap-2 pt-2">
+        <div className="flex border-b border-[#E5EAE5] bg-white px-6 gap-2 pt-2">
           <button
             type="button"
             onClick={() => setActiveTab("basic")}
             className={`flex items-center gap-2 py-3 px-4 font-bold text-xs border-b-2 transition-all cursor-pointer bg-transparent border-t-0 border-x-0 ${
               activeTab === "basic" 
-                ? "border-[#2F5D4A] text-[#2F5D4A]"
-                : "border-transparent text-[#4A514C] hover:text-[#191C1A]"
+                ? "border-[#356B55] text-[#356B55]"
+                : "border-transparent text-[#516159] hover:text-[#26352E]"
             }`}
           >
             <User className="w-4 h-4" />
@@ -301,8 +301,8 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
             onClick={() => setActiveTab("safety")}
             className={`flex items-center gap-2 py-3 px-4 font-bold text-xs border-b-2 transition-all cursor-pointer bg-transparent border-t-0 border-x-0 ${
               activeTab === "safety" 
-                ? "border-[#2F5D4A] text-[#2F5D4A]"
-                : "border-transparent text-[#4A514C] hover:text-[#191C1A]"
+                ? "border-[#356B55] text-[#356B55]"
+                : "border-transparent text-[#516159] hover:text-[#26352E]"
             }`}
           >
             <ShieldAlert className="w-4 h-4" />
@@ -314,8 +314,8 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
             onClick={() => setActiveTab("security")}
             className={`flex items-center gap-2 py-3 px-4 font-bold text-xs border-b-2 transition-all cursor-pointer bg-transparent border-t-0 border-x-0 ${
               activeTab === "security" 
-                ? "border-[#2F5D4A] text-[#2F5D4A]"
-                : "border-transparent text-[#4A514C] hover:text-[#191C1A]"
+                ? "border-[#356B55] text-[#356B55]"
+                : "border-transparent text-[#516159] hover:text-[#26352E]"
             }`}
           >
             <Lock className="w-4 h-4" />
@@ -333,7 +333,7 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
           )}
 
           {successMsg && (
-            <div className="flex items-center gap-2.5 bg-[#DCEBE3] text-[#2F5D4A] p-3 rounded-2xl text-xs border border-[#2F5D4A]/30 animate-fade-in">
+            <div className="flex items-center gap-2.5 bg-[#EBF3EF] text-[#356B55] p-3 rounded-2xl text-xs border border-[#356B55]/30 animate-fade-in">
               <CheckCircle className="w-4 h-4 shrink-0" />
               <span>{successMsg}</span>
             </div>
@@ -346,17 +346,17 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
           {activeTab === "basic" && (
             <div className="flex flex-col gap-5">
               {/* Avatar Selector Section */}
-              <div className="flex flex-col gap-3 bg-[#F2F5F1] p-4 rounded-2xl border border-[#C5CCC7]">
+              <div className="flex flex-col gap-3 bg-[#F7F8F5] p-4 rounded-2xl border border-[#E5EAE5]">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#191C1A] flex items-center gap-1.5 font-fraunces">
-                    <Sparkles className="w-4 h-4 text-[#2F5D4A]" />
+                  <span className="text-xs font-bold text-[#26352E] flex items-center gap-1.5 font-fraunces">
+                    <Sparkles className="w-4 h-4 text-[#356B55]" />
                     Ảnh đại diện hoặc avatar linh vật Sơn Trà
                   </span>
                   {formData.avatar_url && (
                     <button
                       type="button"
                       onClick={() => setFormData((p) => ({ ...p, avatar_url: "" }))}
-                      className="text-[11px] text-[#BA1A1A] hover:underline bg-transparent border-0 cursor-pointer"
+                      className="text-xs text-[#B4433A] hover:underline bg-transparent border-0 cursor-pointer"
                     >
                       Dùng chữ cái mặc định
                     </button>
@@ -368,7 +368,7 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                   <div 
                     onClick={() => fileInputRef.current?.click()}
                     title="Bấm để chọn ảnh từ máy hoặc điện thoại"
-                    className="w-18 h-18 rounded-2xl overflow-hidden bg-white border-2 border-[#2F5D4A] flex items-center justify-center shrink-0 shadow-xs relative group cursor-pointer"
+                    className="w-18 h-18 rounded-2xl overflow-hidden bg-white border-2 border-[#356B55] flex items-center justify-center shrink-0 shadow-xs relative group cursor-pointer"
                   >
                     {formData.avatar_url ? (
                       <img 
@@ -381,7 +381,7 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                         }}
                       />
                     ) : (
-                      <span className="font-fraunces text-xl font-bold text-[#2F5D4A]">
+                      <span className="font-fraunces text-xl font-bold text-[#356B55]">
                         {(formData.name || "U").substring(0, 2).toUpperCase()}
                       </span>
                     )}
@@ -398,8 +398,8 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                           title={`${avatar.name} (${avatar.role})`}
                           className={`flex flex-col items-center gap-1 p-1 rounded-xl border transition-all cursor-pointer bg-white ${
                             isSelected 
-                              ? "border-[#2F5D4A] ring-2 ring-[#2F5D4A]/30"
-                              : "border-[#C5CCC7] hover:border-[#2F5D4A]"
+                              ? "border-[#356B55] ring-2 ring-[#356B55]/30"
+                              : "border-[#E5EAE5] hover:border-[#356B55]"
                           }`}
                         >
                           <img 
@@ -407,7 +407,7 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                             alt={avatar.name} 
                             className="w-10 h-10 rounded-lg object-cover" 
                           />
-                          <span className="text-[10px] font-medium text-[#191C1A] truncate max-w-full">
+                          <span className="text-xs font-medium text-[#26352E] truncate max-w-full">
                             {avatar.name.split(" ")[0]}
                           </span>
                         </button>
@@ -431,18 +431,18 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex-1 flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl border border-dashed border-[#2F5D4A] bg-white hover:bg-[#DCEBE3]/60 text-[#191C1A] text-xs font-bold transition-all cursor-pointer shadow-2xs group"
+                      className="flex-1 flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl border border-dashed border-[#356B55] bg-white hover:bg-[#EBF3EF]/60 text-[#26352E] text-xs font-bold transition-all cursor-pointer shadow-2xs group"
                     >
-                      <div className="w-6 h-6 rounded-lg bg-[#DCEBE3] text-[#2F5D4A] flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <div className="w-6 h-6 rounded-lg bg-[#EBF3EF] text-[#356B55] flex items-center justify-center group-hover:scale-110 transition-transform">
                         <Upload className="w-3.5 h-3.5" />
                       </div>
-                      <span className="font-be-vietnam">Chọn ảnh từ máy tính hoặc điện thoại</span>
+                      <span className="">Chọn ảnh từ máy tính hoặc điện thoại</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setShowUrlInput(!showUrlInput)}
-                      className="px-3 py-2.5 text-[11px] font-medium text-[#4A514C] hover:text-[#191C1A] bg-white hover:bg-[#F2F5F1] border border-[#C5CCC7] rounded-xl transition-all cursor-pointer shrink-0 font-be-vietnam flex items-center gap-1"
+                      className="px-3 py-2.5 text-xs font-medium text-[#516159] hover:text-[#26352E] bg-white hover:bg-[#F7F8F5] border border-[#E5EAE5] rounded-xl transition-all cursor-pointer shrink-0 flex items-center gap-1"
                       title="Chuyển sang dán link ảnh từ web"
                     >
                       <LinkIcon className="w-3.5 h-3.5" />
@@ -451,7 +451,7 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                   </div>
 
                   {isLocalFile && (
-                    <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 font-be-vietnam">
+                    <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
                       <span className="flex items-center gap-1.5 font-bold">
                         <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
                         Đã chọn ảnh từ thiết bị (bấm "Lưu thay đổi" để cập nhật)
@@ -468,14 +468,14 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
 
                   {showUrlInput && (
                     <div className="flex items-center gap-2 animate-fade-in">
-                      <Camera className="w-4 h-4 text-[#4A514C] shrink-0" />
+                      <Camera className="w-4 h-4 text-[#516159] shrink-0" />
                       <input
                         type="url"
                         name="avatar_url"
                         value={formData.avatar_url}
                         onChange={handleChange}
                         placeholder="Dán liên kết ảnh đại diện (https://...)"
-                        className="w-full text-xs p-2.5 rounded-xl border border-[#C5CCC7] bg-white text-[#191C1A] outline-none focus:border-[#2F5D4A] font-be-vietnam"
+                        className="w-full text-xs p-2.5 rounded-xl border border-[#E5EAE5] bg-white text-[#26352E] outline-none focus:border-[#356B55]"
                       />
                     </div>
                   )}
@@ -485,9 +485,9 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
               {/* Name & Phone */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-[#191C1A] flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-[#2F5D4A]" />
-                    Họ và tên <span className="text-[#BA1A1A]">*</span>
+                  <label className="text-xs font-bold text-[#26352E] flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-[#356B55]" />
+                    Họ và tên <span className="text-[#B4433A]">*</span>
                   </label>
                   <input
                     type="text"
@@ -496,13 +496,13 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                     value={formData.name}
                     onChange={handleChange}
                     placeholder="Ví dụ: Nguyễn Văn A"
-                    className="p-3 text-xs rounded-2xl border border-[#C5CCC7] bg-white text-[#191C1A] outline-none focus:border-[#2F5D4A]"
+                    className="p-3 text-xs rounded-2xl border border-[#E5EAE5] bg-white text-[#26352E] outline-none focus:border-[#356B55]"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-[#191C1A] flex items-center gap-1.5">
-                    <Phone className="w-3.5 h-3.5 text-[#2F5D4A]" />
+                  <label className="text-xs font-bold text-[#26352E] flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-[#356B55]" />
                     Số điện thoại
                   </label>
                   <input
@@ -511,7 +511,7 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                     value={formData.phone}
                     onChange={handleChange}
                     placeholder="Ví dụ: 0905123456"
-                    className="p-3 text-xs rounded-2xl border border-[#C5CCC7] bg-white text-[#191C1A] outline-none focus:border-[#2F5D4A]"
+                    className="p-3 text-xs rounded-2xl border border-[#E5EAE5] bg-white text-[#26352E] outline-none focus:border-[#356B55]"
                   />
                 </div>
               </div>
@@ -519,11 +519,11 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
               {/* Email (Readonly) */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-[#191C1A] flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-[#2F5D4A]" />
+                  <label className="text-xs font-bold text-[#26352E] flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-[#356B55]" />
                     Địa chỉ email (định danh tài khoản)
                   </label>
-                  <span className="text-[10px] text-[#2F5D4A] bg-[#DCEBE3] px-2 py-0.5 rounded-full font-bold">
+                  <span className="text-xs text-[#356B55] bg-[#EBF3EF] px-2 py-0.5 rounded-full font-bold">
                     Khóa bảo mật
                   </span>
                 </div>
@@ -531,9 +531,9 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                   type="email"
                   disabled
                   value={currentUser?.email || "Chưa thiết lập email"}
-                  className="p-3 text-xs rounded-2xl border border-[#C5CCC7] bg-[#F2F5F1] text-[#4A514C] cursor-not-allowed"
+                  className="p-3 text-xs rounded-2xl border border-[#E5EAE5] bg-[#F7F8F5] text-[#516159] cursor-not-allowed"
                 />
-                <p className="text-[11px] text-[#4A514C] m-0">
+                <p className="text-xs text-[#516159] m-0">
                   Email là mã định danh không thể thay đổi để đảm bảo tính toàn vẹn của lịch trình và ví RE-Points.
                 </p>
               </div>
@@ -543,24 +543,24 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
           {/* TAB 2: OUTDOOR SAFETY & MEDICAL */}
           {activeTab === "safety" && (
             <div className="flex flex-col gap-5">
-              <section className="flex flex-col gap-3 p-4 rounded-2xl border border-[#C5CCC7] bg-[#F8FAF8]">
+              <section className="flex flex-col gap-3 p-4 rounded-2xl border border-[#E5EAE5] bg-[#F7F8F5]">
                 <div>
-                  <h3 className="text-sm font-bold text-[#191C1A] m-0">Thông tin sức khỏe</h3>
-                  <p className="text-xs text-[#4A514C] mt-1 mb-0">Tự khai báo để hỗ trợ chuẩn bị hoạt động trekking phù hợp.</p>
+                  <h3 className="text-sm font-bold text-[#26352E] m-0">Thông tin sức khỏe</h3>
+                  <p className="text-xs text-[#516159] mt-1 mb-0">Tự khai báo để hỗ trợ chuẩn bị hoạt động trekking phù hợp.</p>
                 </div>
-                <label className="flex flex-col gap-1.5 text-xs font-bold text-[#191C1A]">Ngày sinh
-                  <input type="date" name="date_of_birth" max={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} value={formData.date_of_birth} onChange={handleChange} className="p-3 font-normal rounded-2xl border border-[#C5CCC7] bg-white outline-none focus:border-[#2F5D4A]" />
+                <label className="flex flex-col gap-1.5 text-xs font-bold text-[#26352E]">Ngày sinh
+                  <input type="date" name="date_of_birth" max={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} value={formData.date_of_birth} onChange={handleChange} className="p-3 font-normal rounded-2xl border border-[#E5EAE5] bg-white outline-none focus:border-[#356B55]" />
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <label className="flex flex-col gap-1.5 text-xs font-bold text-[#191C1A]">Chiều cao (cm)
-                    <input type="number" name="height_cm" min="1" max="300" step="0.1" value={formData.height_cm} onChange={handleChange} placeholder="Ví dụ: 170" className="p-3 font-normal rounded-2xl border border-[#C5CCC7] bg-white outline-none focus:border-[#2F5D4A]" />
+                  <label className="flex flex-col gap-1.5 text-xs font-bold text-[#26352E]">Chiều cao (cm)
+                    <input type="number" name="height_cm" min="1" max="300" step="0.1" value={formData.height_cm} onChange={handleChange} placeholder="Ví dụ: 170" className="p-3 font-normal rounded-2xl border border-[#E5EAE5] bg-white outline-none focus:border-[#356B55]" />
                   </label>
-                  <label className="flex flex-col gap-1.5 text-xs font-bold text-[#191C1A]">Cân nặng (kg)
-                    <input type="number" name="weight_kg" min="1" max="500" step="0.1" value={formData.weight_kg} onChange={handleChange} placeholder="Ví dụ: 65" className="p-3 font-normal rounded-2xl border border-[#C5CCC7] bg-white outline-none focus:border-[#2F5D4A]" />
+                  <label className="flex flex-col gap-1.5 text-xs font-bold text-[#26352E]">Cân nặng (kg)
+                    <input type="number" name="weight_kg" min="1" max="500" step="0.1" value={formData.weight_kg} onChange={handleChange} placeholder="Ví dụ: 65" className="p-3 font-normal rounded-2xl border border-[#E5EAE5] bg-white outline-none focus:border-[#356B55]" />
                   </label>
                 </div>
-                <label className="flex flex-col gap-1.5 text-xs font-bold text-[#191C1A]">Tình trạng thể lực
-                  <select name="fitness_level" value={formData.fitness_level} onChange={handleChange} className="p-3 font-normal rounded-2xl border border-[#C5CCC7] bg-white outline-none focus:border-[#2F5D4A]">
+                <label className="flex flex-col gap-1.5 text-xs font-bold text-[#26352E]">Tình trạng thể lực
+                  <select name="fitness_level" value={formData.fitness_level} onChange={handleChange} className="p-3 font-normal rounded-2xl border border-[#E5EAE5] bg-white outline-none focus:border-[#356B55]">
                     <option value="">Chưa cung cấp</option>
                     <option value="fit">Khỏe</option>
                     <option value="normal">Bình thường</option>
@@ -569,16 +569,16 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                 </label>
               </section>
 
-              <div className="bg-[#DCEBE3]/60 p-3.5 rounded-2xl border border-[#C5CCC7] flex items-start gap-2.5">
-                <HeartHandshake className="w-5 h-5 text-[#2F5D4A] shrink-0 mt-0.5" />
-                <p className="text-xs text-[#191C1A] m-0 leading-relaxed">
+              <div className="bg-[#EBF3EF]/60 p-3.5 rounded-2xl border border-[#E5EAE5] flex items-start gap-2.5">
+                <HeartHandshake className="w-5 h-5 text-[#356B55] shrink-0 mt-0.5" />
+                <p className="text-xs text-[#26352E] m-0 leading-relaxed">
                   <strong>Thông tin cứu hộ Sơn Trà:</strong> Nhóm kiểm lâm và đội ngũ cứu hộ sẽ sử dụng thông tin này trong trường hợp bạn trekking gặp tai nạn hoặc đi lạc trong rừng sâu bán đảo.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-[#191C1A]">
+                  <label className="text-xs font-bold text-[#26352E]">
                     Người thân liên hệ khẩn cấp
                   </label>
                   <input
@@ -587,12 +587,12 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                     value={formData.emergency_contact_name}
                     onChange={handleChange}
                     placeholder="Ví dụ: bố / mẹ / bạn đời (Nguyễn Văn B)"
-                    className="p-3 text-xs rounded-2xl border border-[#C5CCC7] bg-white text-[#191C1A] outline-none focus:border-[#2F5D4A]"
+                    className="p-3 text-xs rounded-2xl border border-[#E5EAE5] bg-white text-[#26352E] outline-none focus:border-[#356B55]"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-[#191C1A]">
+                  <label className="text-xs font-bold text-[#26352E]">
                     SĐT người thân khẩn cấp
                   </label>
                   <input
@@ -601,14 +601,14 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                     value={formData.emergency_contact_phone}
                     onChange={handleChange}
                     placeholder="Ví dụ: 0912345678"
-                    className="p-3 text-xs rounded-2xl border border-[#C5CCC7] bg-white text-[#191C1A] outline-none focus:border-[#2F5D4A]"
+                    className="p-3 text-xs rounded-2xl border border-[#E5EAE5] bg-white text-[#26352E] outline-none focus:border-[#356B55]"
                   />
                 </div>
               </div>
 
               {/* Medical notes */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[#191C1A]">
+                <label className="text-xs font-bold text-[#26352E]">
                   Lưu ý y tế / dị ứng / bệnh nền đặc biệt
                 </label>
                 <textarea
@@ -617,7 +617,7 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                   value={formData.medical_notes}
                   onChange={handleChange}
                   placeholder="Ví dụ: Dị ứng ong rừng, hen suyễn khi vận động mạnh, sợ độ cao hoặc có tiền sử huyết áp..."
-                  className="p-3 text-xs rounded-2xl border border-[#C5CCC7] bg-white text-[#191C1A] outline-none focus:border-[#2F5D4A] resize-none"
+                  className="p-3 text-xs rounded-2xl border border-[#E5EAE5] bg-white text-[#26352E] outline-none focus:border-[#356B55] resize-none"
                 />
               </div>
             </div>
@@ -626,15 +626,15 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
           {/* TAB 3: PASSWORD & SECURITY */}
           {activeTab === "security" && (
             <div className="flex flex-col gap-4">
-              <div className="bg-[#FFF8E8] p-3.5 rounded-2xl border border-[#D79B00]/30 flex items-start gap-2.5">
-                <Lock className="w-5 h-5 text-[#8B5000] shrink-0 mt-0.5" />
-                <p className="text-xs text-[#191C1A] m-0 leading-relaxed">
+              <div className="bg-[#FAF6EE] p-3.5 rounded-2xl border border-[#8B6B3E]/30 flex items-start gap-2.5">
+                <Lock className="w-5 h-5 text-[#9A6B26] shrink-0 mt-0.5" />
+                <p className="text-xs text-[#26352E] m-0 leading-relaxed">
                   Để bảo vệ tài khoản, bạn chỉ cần nhập mật khẩu hiện tại khi muốn đổi sang mật khẩu mới. Bỏ trống các ô này nếu bạn không muốn đổi mật khẩu.
                 </p>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[#191C1A]">
+                <label className="text-xs font-bold text-[#26352E]">
                   Mật khẩu hiện tại
                 </label>
                 <input
@@ -643,13 +643,13 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                   value={formData.old_password}
                   onChange={handleChange}
                   placeholder="Nhập mật khẩu đang dùng"
-                  className="p-3 text-xs rounded-2xl border border-[#C5CCC7] bg-white text-[#191C1A] outline-none focus:border-[#2F5D4A]"
+                  className="p-3 text-xs rounded-2xl border border-[#E5EAE5] bg-white text-[#26352E] outline-none focus:border-[#356B55]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-[#191C1A]">
+                  <label className="text-xs font-bold text-[#26352E]">
                     Mật khẩu mới
                   </label>
                   <input
@@ -658,12 +658,12 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                     value={formData.new_password}
                     onChange={handleChange}
                     placeholder="Ít nhất 6 ký tự"
-                    className="p-3 text-xs rounded-2xl border border-[#C5CCC7] bg-white text-[#191C1A] outline-none focus:border-[#2F5D4A]"
+                    className="p-3 text-xs rounded-2xl border border-[#E5EAE5] bg-white text-[#26352E] outline-none focus:border-[#356B55]"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-[#191C1A]">
+                  <label className="text-xs font-bold text-[#26352E]">
                     Xác nhận mật khẩu mới
                   </label>
                   <input
@@ -672,7 +672,7 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
                     value={formData.confirm_password}
                     onChange={handleChange}
                     placeholder="Nhập lại mật khẩu mới"
-                    className="p-3 text-xs rounded-2xl border border-[#C5CCC7] bg-white text-[#191C1A] outline-none focus:border-[#2F5D4A]"
+                    className="p-3 text-xs rounded-2xl border border-[#E5EAE5] bg-white text-[#26352E] outline-none focus:border-[#356B55]"
                   />
                 </div>
               </div>
@@ -680,19 +680,19 @@ export default function ProfileEditModal({ isOpen, onClose, currentUser, onProfi
           )}
 
           {/* Modal Footer Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#C5CCC7] mt-auto">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#E5EAE5] mt-auto">
             <button
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-5 py-2.5 rounded-2xl border border-[#C5CCC7] text-[#4A514C] hover:text-[#191C1A] hover:bg-[#F2F5F1] text-xs font-bold transition-colors cursor-pointer bg-white"
+              className="px-5 py-2.5 rounded-2xl border border-[#E5EAE5] text-[#516159] hover:text-[#26352E] hover:bg-[#F7F8F5] text-xs font-bold transition-colors cursor-pointer bg-white"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-6 py-2.5 rounded-2xl bg-[#2F5D4A] hover:bg-[#254B3C] text-white text-xs font-bold transition-all shadow-md cursor-pointer border-0 flex items-center gap-2 disabled:opacity-50"
+              className="px-6 py-2.5 rounded-2xl bg-[#356B55] hover:bg-[#2A5745] text-white text-xs font-bold transition-all shadow-md cursor-pointer border-0 flex items-center gap-2 disabled:opacity-50"
             >
               {loading ? (
                 <>

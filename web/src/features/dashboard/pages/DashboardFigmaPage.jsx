@@ -273,8 +273,12 @@ export default function DashboardFigmaPage() {
   const countdownText = flashSeconds > 0 ? formatCountdown(flashSeconds) : null;
 
   const nextMilestone = 1500;
-  const milestoneRemaining = Math.max(0, nextMilestone - Number(points || 0));
-  const milestonePct = Math.min(100, Math.max(6, Math.round((Number(points || 0) / nextMilestone) * 100)));
+  const numericPoints = Math.max(0, Number(points || 0));
+  const milestoneRemaining = Math.max(0, nextMilestone - numericPoints);
+  const milestonePct =
+    numericPoints <= 0
+      ? 0
+      : Math.min(100, Math.max(4, Math.round((numericPoints / nextMilestone) * 100)));
   const memberBadge = rank && rank !== "—" ? rank : "Thành viên Xanh";
 
   const handleImageError = (fallbackSrc) => (event) => {
@@ -629,7 +633,7 @@ export default function DashboardFigmaPage() {
                       {formatMoney(deal.promo_price)}
                     </div>
                     {deal.price > deal.promo_price && (
-                      <div className="text-[11px] line-through text-[var(--sr-text-muted)] sr-tabular">
+                      <div className="text-xs line-through text-[var(--sr-text-muted)] sr-tabular">
                         {formatMoney(deal.price)}
                       </div>
                     )}

@@ -364,7 +364,7 @@ export default function BookingsPage() {
                           </span>
                           {booking.refund_status && booking.refund_status !== "none" && (
                             <span
-                              className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                              className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${
                                 REFUND_STATUS_STYLES[booking.refund_status] ||
                                 "bg-stone-100 text-stone-700 border-stone-200"
                               }`}
@@ -417,7 +417,7 @@ export default function BookingsPage() {
                   <div className="sr-itinerary-row justify-between">
                     <span className="text-xs text-[var(--sr-text-muted)]">Trạng thái hoàn tiền</span>
                     <span
-                      className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                      className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${
                         REFUND_STATUS_STYLES[activeItem.refund_status] ||
                         "bg-stone-100 text-stone-700 border-stone-200"
                       }`}
@@ -456,7 +456,7 @@ export default function BookingsPage() {
                   </div>
                   <div className="flex justify-between gap-2 text-[var(--sr-text-secondary)]">
                     <span>Mã giao dịch</span>
-                    <span className="font-mono text-[11px] break-all text-right">
+                    <span className="font-mono text-xs break-all text-right">
                       {activeItem.payment_transaction.vnp_transaction_no ||
                         activeItem.payment_transaction.capture_id ||
                         activeItem.payment_transaction.transaction_code}
@@ -477,7 +477,7 @@ export default function BookingsPage() {
                   {activeItem.payment_transaction.refund_reference && (
                     <div className="flex justify-between gap-2 text-emerald-700">
                       <span>Mã hoàn tiền</span>
-                      <span className="font-mono text-[11px]">
+                      <span className="font-mono text-xs">
                         {activeItem.payment_transaction.refund_reference}
                       </span>
                     </div>
@@ -616,7 +616,7 @@ export default function BookingsPage() {
                           setReviewFeedback("");
                           setEditReviewOpen((v) => !v);
                         }}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--sr-accent-ink)] underline border-0 bg-transparent cursor-pointer p-0"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--sr-accent-ink)] underline border-0 bg-transparent cursor-pointer p-0"
                       >
                         <Pencil size={11} aria-hidden="true" />
                         <span>{editReviewOpen ? "Đóng" : "Sửa (48h)"}</span>
@@ -627,7 +627,7 @@ export default function BookingsPage() {
                     <p className="text-[var(--sr-text-secondary)] m-0">{activeItem.review_comment}</p>
                   )}
                   {activeItem.review_edited_at && (
-                    <p className="text-[10px] text-[var(--sr-text-muted)] m-0 italic">
+                    <p className="text-xs text-[var(--sr-text-muted)] m-0 italic">
                       Đã chỉnh sửa lúc {activeItem.review_edited_at}
                     </p>
                   )}
@@ -649,7 +649,7 @@ export default function BookingsPage() {
                     Gửi yêu cầu hủy & hoàn tiền
                   </strong>
                   <div className="flex flex-col gap-1.5" role="group" aria-label="Chọn lý do hoàn tiền">
-                    <span className="text-[11px] font-medium text-[var(--sr-text-secondary)]">
+                    <span className="text-xs font-medium text-[var(--sr-text-secondary)]">
                       Chọn lý do hoàn tiền *
                     </span>
                     {REFUND_REASON_OPTIONS.map((option) => {
@@ -682,7 +682,7 @@ export default function BookingsPage() {
                   )}
 
                   {activeItem.payment_method === "paypal" || activeItem.payment_method === "vnpay" ? (
-                    <p className="m-0 rounded-lg border border-[var(--sr-border)] bg-[var(--sr-bg-page)] px-3 py-2 text-[11px] text-[var(--sr-text-secondary)]">
+                    <p className="m-0 rounded-lg border border-[var(--sr-border)] bg-[var(--sr-bg-page)] px-3 py-2 text-xs text-[var(--sr-text-secondary)]">
                       {activeItem.payment_method === "paypal"
                         ? "Đơn thanh toán qua PayPal Sandbox sẽ được hoàn trực tiếp về tài khoản PayPal của bạn sau khi BQL duyệt."
                         : "Đơn thanh toán qua VNPAY Sandbox sẽ được hoàn về thẻ/tài khoản đã thanh toán sau khi BQL duyệt."}

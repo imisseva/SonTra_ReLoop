@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Building2, Loader, MessageSquare, RefreshCw, Send, Sparkles } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Building2, History, Loader, MessageSquare, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { useChat } from "../../../hooks/useChat";
 import { difficultyLabel } from "../../../lib/chatMessage";
 import AssistantParts from "../components/AssistantParts";
@@ -26,12 +26,16 @@ function formatSessionTime(value) {
 }
 
 export default function ReLoopAssistantPage() {
+  const location = useLocation();
   const navigate = useNavigate();
+  const isAdminRoute = location.pathname.startsWith("/admin");
   const [draft, setDraft] = useState("");
+  const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
   const { messages, isLoading, sessions, sessionsLoading, sendMessage, selectSession, resetChat, sessionId } = useChat();
   const historyEndRef = useRef(null);
 
   useEffect(() => {
+    if (messages.length === 0 && !isLoading) return;
     historyEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
@@ -42,11 +46,92 @@ export default function ReLoopAssistantPage() {
     setDraft("");
   };
 
-  return (
-    <AdminPageShell className="admin-assistant-shell">
+  const handleSelectSession = (targetId) => {
+    selectSession(targetId);
+    setHistoryDrawerOpen(false);
+  };
+
+  const renderSessionList = () => {
+    if (sessionsLoading && sessions.length === 0) {
+      return <p className="text-xs text-[var(--sr-text-muted)] px-1 py-1 m-0">Đang tải hội thoại…</p>;
+    }
+    if (sessions.length === 0) {
+      return <p className="text-xs text-[var(--sr-text-muted)] px-1 py-1 m-0">Chưa có hội thoại nào.</p>;
+    }
+    return (
+      <div className="flex flex-col gap-1 overflow-y-auto flex-1 min-h-0">
+        {sessions.map((session) => {
+          const active = session.session_id === sessionId;
+          return (
+            <button
+              key={session.session_id}
+              type="button"
+              onClick={() => handleSelectSession(session.session_id)}
+              aria-current={active ? "true" : undefined}
+              className={`px-2.5 py-2 rounded-lg text-left text-xs border-0 cursor-pointer transition-colors ${
+                active
+                  ? "bg-[var(--sr-bg-subtle)] font-semibold text-[var(--sr-text-primary)]"
+                  : "bg-transparent hover:bg-[var(--sr-bg-hover)] text-[var(--sr-text-muted)]"
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <MessageSquare size={12} aria-hidden="true" className="shrink-0" />
+                <span className="truncate">{session.title || "Cuộc hội thoại"}</span>
+              </span>
+              <span className="block text-xs text-[var(--sr-text-muted)] mt-0.5 pl-[18px]">
+                {formatSessionTime(session.last_message_at)}
+                {session.turn_count ? ` · ${session.turn_count} lượt` : ""}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const assistantContent = (
     <div className="sr-chat-shell">
+      {/* Mobile/Tablet History Drawer (<1024px) */}
+      {historyDrawerOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Đóng lịch sử hội thoại"
+            className="sr-ai-drawer-backdrop lg:hidden"
+            onClick={() => setHistoryDrawerOpen(false)}
+          />
+          <aside className="sr-ai-drawer lg:hidden" aria-label="Lịch sử hội thoại">
+            <div className="flex items-center justify-between pb-2 border-b border-[var(--sr-border)]">
+              <span className="text-sm font-semibold text-[var(--sr-text-primary)]">Hội thoại gần đây</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="sr-btn sr-btn-ghost sr-btn-sm"
+                  aria-label="Cuộc trò chuyện mới"
+                  onClick={() => {
+                    resetChat();
+                    setHistoryDrawerOpen(false);
+                  }}
+                >
+                  <RefreshCw size={13} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="sr-btn sr-btn-ghost sr-btn-sm"
+                  aria-label="Đóng ngăn lịch sử"
+                  onClick={() => setHistoryDrawerOpen(false)}
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            {renderSessionList()}
+          </aside>
+        </>
+      )}
+
       {/* Secondary Conversation History Sidebar */}
-      <aside className="sr-chat-rail hidden lg:flex flex-col gap-3" aria-label="Lịch sử hội thoại">
+      <aside className="sr-chat-rail hidden lg:flex flex-col gap-3 border-r border-[var(--sr-border)]" aria-label="Lịch sử hội thoại">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-[var(--sr-text-muted)]">Hội thoại gần đây</span>
           <button
@@ -58,56 +143,32 @@ export default function ReLoopAssistantPage() {
             <RefreshCw size={13} aria-hidden="true" />
           </button>
         </div>
-
-        {sessionsLoading && sessions.length === 0 ? (
-          <p className="text-xs text-[var(--sr-text-muted)] px-1 py-1">Đang tải hội thoại…</p>
-        ) : sessions.length === 0 ? (
-          <p className="text-xs text-[var(--sr-text-muted)] px-1 py-1">Chưa có hội thoại nào.</p>
-        ) : (
-          <div className="flex flex-col gap-1 overflow-y-auto" style={{ maxHeight: "60vh" }}>
-            {sessions.map((session) => {
-              const active = session.session_id === sessionId;
-              return (
-                <button
-                  key={session.session_id}
-                  type="button"
-                  onClick={() => selectSession(session.session_id)}
-                  aria-current={active ? "true" : undefined}
-                  className={`px-2.5 py-2 rounded-lg text-left text-xs border-0 cursor-pointer ${
-                    active
-                      ? "bg-[var(--sr-bg-subtle)] font-semibold text-[var(--sr-text-primary)]"
-                      : "bg-transparent hover:bg-[var(--sr-bg-hover)] text-[var(--sr-text-muted)]"
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5">
-                    <MessageSquare size={12} aria-hidden="true" className="shrink-0" />
-                    <span className="truncate">{session.title || "Cuộc hội thoại"}</span>
-                  </span>
-                  <span className="block text-[10px] text-[var(--sr-text-muted)] mt-0.5 pl-[18px]">
-                    {formatSessionTime(session.last_message_at)}
-                    {session.turn_count ? ` · ${session.turn_count} lượt` : ""}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {renderSessionList()}
       </aside>
 
       {/* Spacious Centered AI Conversation Canvas */}
-      <section className="sr-ai-canvas" aria-label="Trợ lý AI REloop">
-        <div className="flex-1 overflow-y-auto">
+      <section className="sr-ai-canvas min-h-0" aria-label="Trợ lý AI REloop">
+        <div className="flex-1 overflow-y-auto min-h-0">
           <div className="sr-ai-column">
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--sr-border)]">
-              <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] inline-flex items-center justify-center">
-                  <Sparkles size={13} aria-hidden="true" />
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--sr-border)]">
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  className="sr-btn sr-btn-secondary sr-btn-sm lg:hidden"
+                  aria-label="Mở lịch sử hội thoại"
+                  onClick={() => setHistoryDrawerOpen(true)}
+                >
+                  <History size={14} aria-hidden="true" />
+                  <span>Lịch sử</span>
+                </button>
+                <span className="w-7 h-7 rounded-lg bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] inline-flex items-center justify-center shrink-0">
+                  <Sparkles size={14} aria-hidden="true" />
                 </span>
-                <h1 className="text-sm font-semibold m-0">Trợ lý AI REloop</h1>
+                <h1 className="text-base font-semibold m-0 text-[var(--sr-text-primary)] truncate">Trợ lý AI REloop</h1>
               </div>
               <button
                 type="button"
-                className="sr-btn sr-btn-secondary sr-btn-sm"
+                className="sr-btn sr-btn-secondary sr-btn-sm shrink-0"
                 onClick={resetChat}
               >
                 <RefreshCw size={13} aria-hidden="true" />
@@ -115,7 +176,7 @@ export default function ReLoopAssistantPage() {
               </button>
             </div>
 
-            {/* Welcome Editorial Response (borderless, integrated photography) */}
+            {/* Welcome Editorial Response (inspiration suggestions — never navigates to hardcoded tour IDs) */}
             <article className="flex flex-col gap-4">
               <p className="text-sm text-[var(--sr-text-primary)] leading-relaxed m-0">
                 Mình có thể gợi ý tuyến trekking Sơn Trà theo thể lực, ngân sách, thời tiết và giúp bạn kiểm tra ưu đãi hiện có.
@@ -124,24 +185,25 @@ export default function ReLoopAssistantPage() {
               <div className="sr-ai-tour-grid">
                 {[
                   {
-                    id: 1,
-                    title: "Đỉnh Bàn Cờ: Rừng sương sớm",
-                    meta: "4.2 km · 2.5 giờ · Mức Khá",
-                    price: "382.500 đ / người",
+                    key: "dinh-ban-co",
+                    title: "Gợi ý tuyến Đỉnh Bàn Cờ",
+                    meta: "Phù hợp người thích săn mây & toàn cảnh Đà Nẵng",
+                    prompt: "Gợi ý tour tuyến Đỉnh Bàn Cờ phù hợp lịch khởi hành gần nhất",
                     img: "/images/trails/dinh-ban-co.jpg",
                   },
                   {
-                    id: 2,
-                    title: "Bãi Bấc: Cây Đa Di Sản",
-                    meta: "3.1 km · 2.0 giờ · Mức Dễ",
-                    price: "320.000 đ / người",
+                    key: "bai-bac",
+                    title: "Gợi ý tuyến Bãi Bấc · Cây Đa Di Sản",
+                    meta: "Nhẹ nhàng, phù hợp nhóm bạn và gia đình",
+                    prompt: "Gợi ý tour nhẹ nhàng đi Bãi Bấc và Cây Đa Di Sản",
                     img: "/images/trails/bai-bac.jpg",
                   },
                 ].map((sample) => (
-                  <div
-                    key={sample.id}
-                    onClick={() => navigate(`/dashboard/trekking/${sample.id}`)}
-                    className="flex flex-col gap-2 cursor-pointer"
+                  <button
+                    key={sample.key}
+                    type="button"
+                    onClick={() => sendMessage(sample.prompt)}
+                    className="flex flex-col gap-2 text-left bg-[var(--sr-bg-surface)] border border-[var(--sr-border)] rounded-2xl p-3 cursor-pointer hover:border-[var(--sr-accent)] transition-colors"
                   >
                     <img
                       src={sample.img}
@@ -152,15 +214,25 @@ export default function ReLoopAssistantPage() {
                       {sample.title}
                     </div>
                     <div className="text-xs text-[var(--sr-text-muted)]">{sample.meta}</div>
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="text-sm font-semibold sr-tabular">{sample.price}</span>
+                    <div className="flex items-center justify-between pt-1 w-full">
                       <span className="text-xs font-medium text-[var(--sr-accent)]">
-                        Đặt tuyến này
+                        Hỏi AI về tuyến này →
                       </span>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
+              {!isAdminRoute && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/dashboard/trekking")}
+                    className="sr-btn sr-btn-secondary sr-btn-sm"
+                  >
+                    Xem tất cả tuyến đang mở đặt chỗ
+                  </button>
+                </div>
+              )}
             </article>
 
             {/* Live Messages from useChat */}
@@ -310,6 +382,11 @@ export default function ReLoopAssistantPage() {
         </form>
       </section>
     </div>
-    </AdminPageShell>
+  );
+
+  return isAdminRoute ? (
+    <AdminPageShell className="admin-assistant-shell">{assistantContent}</AdminPageShell>
+  ) : (
+    assistantContent
   );
 }

@@ -124,14 +124,14 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
   if (!isOpen || !paymentData) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#2D3732]/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
-      <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[#E2E8E4] relative space-y-5">
+    <div className="sr-user-scope fixed inset-0 z-50 bg-[#26352E]/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
+      <div className="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[#E5EAE5] relative space-y-5">
 
         {/* Close Button */}
         <button
           type="button"
           onClick={handleCancelAndClose}
-          className="absolute top-5 right-5 p-2 rounded-full bg-[#F7F5F0] hover:bg-[#E2E8E4] text-[#6B7A72] border-0 cursor-pointer transition-all z-10"
+          className="absolute top-5 right-5 p-2 rounded-full bg-[#F7F8F5] hover:bg-[#E5EAE5] text-[#516159] border-0 cursor-pointer transition-all z-10"
         >
           <X className="w-5 h-5" />
         </button>
@@ -139,14 +139,14 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
         {isSuccess ? (
           /* ================= SUCCESS STATE ================= */
           <div className="text-center py-8 space-y-4 animate-scale-in">
-            <div className="w-16 h-16 bg-emerald-100 text-emerald-700 rounded-3xl mx-auto flex items-center justify-center shadow-xs border border-emerald-200">
+            <div className="w-16 h-16 bg-emerald-100 text-emerald-700 rounded-2xl mx-auto flex items-center justify-center shadow-xs border border-emerald-200">
               <CheckCircle2 className="w-9 h-9" />
             </div>
             <div>
-              <h3 className="text-xl font-bold font-fraunces text-[#2D3732]">
+              <h3 className="text-xl font-bold font-fraunces text-[#26352E]">
                 Thanh toán thành công!
               </h3>
-              <p className="text-xs text-[#6B7A72] font-be-vietnam mt-1">
+              <p className="text-xs text-[#516159] mt-1">
                 Số tiền <strong>{grandTotal.toLocaleString('vi-VN')} đ</strong> đã được chuyển qua VietQR và hệ thống đã kích hoạt vé E-Ticket cho bạn.
               </p>
             </div>
@@ -160,36 +160,36 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
           <>
             {/* Modal Header */}
             <div className="space-y-1 pr-8">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[11px] font-bold">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                 Cổng thanh toán VietQR tự động (PayOS)
               </div>
-              <h3 className="text-lg sm:text-xl font-bold font-fraunces text-[#2D3732] m-0">
+              <h3 className="text-lg sm:text-xl font-bold font-fraunces text-[#26352E] m-0">
                 Quét mã QR để thanh toán chuyến đi
               </h3>
-              <p className="text-xs text-[#6B7A72] font-be-vietnam">
+              <p className="text-xs text-[#516159]">
                 Mở ứng dụng ngân hàng hoặc MoMo để quét mã VietQR bên dưới
               </p>
             </div>
 
             {/* Timer and Auto status bar */}
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-[#F7F5F0] border border-[#E2E8E4] text-xs">
-              <div className="flex items-center gap-2 text-[#6B7A72] font-medium font-be-vietnam">
-                <Clock className="w-4 h-4 text-[#4A6B5D]" />
+            <div className="flex items-center justify-between p-3 rounded-2xl bg-[#F7F8F5] border border-[#E5EAE5] text-xs">
+              <div className="flex items-center gap-2 text-[#516159] font-medium">
+                <Clock className="w-4 h-4 text-[#356B55]" />
                 <span>Giao dịch hết hạn trong:</span>
-                <span className={`font-mono font-bold text-sm ${timeLeft < 180 ? 'text-rose-600' : 'text-[#2D3732]'}`}>
+                <span className={`font-mono font-bold text-sm ${timeLeft < 180 ? 'text-rose-600' : 'text-[#26352E]'}`}>
                   {formatTimer(timeLeft)}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-bold">
+              <div className="flex items-center gap-1.5 text-xs text-emerald-700 font-bold">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span>Tự động nhận diện</span>
               </div>
             </div>
 
             {/* QR Code Canvas */}
-            <div className="p-4 bg-[#F7F5F0] rounded-2xl border border-dashed border-[#4A6B5D] text-center space-y-2">
-              <div className="bg-white p-3 rounded-2xl shadow-xs inline-block mx-auto border border-[#E2E8E4]">
+            <div className="p-4 bg-[#F7F8F5] rounded-2xl border border-dashed border-[#356B55] text-center space-y-2">
+              <div className="bg-white p-3 rounded-2xl shadow-xs inline-block mx-auto border border-[#E5EAE5]">
                 {qrImageUrl ? (
                   <img
                     src={qrImageUrl}
@@ -197,50 +197,50 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
                     className="w-56 h-auto mx-auto object-contain rounded-xl"
                   />
                 ) : (
-                  <div className="w-56 h-56 flex flex-col items-center justify-center text-xs text-[#6B7A72]">
-                    <QrCode className="w-12 h-12 text-[#4A6B5D] mb-2 animate-pulse" />
+                  <div className="w-56 h-56 flex flex-col items-center justify-center text-xs text-[#516159]">
+                    <QrCode className="w-12 h-12 text-[#356B55] mb-2 animate-pulse" />
                     Đang tạo mã VietQR...
                   </div>
                 )}
               </div>
-              <p className="text-[11px] text-[#6B7A72] font-be-vietnam m-0">
+              <p className="text-xs text-[#516159] m-0">
                 Hỗ trợ hơn 40+ ứng dụng ngân hàng (Vietcombank, MB, Techcombank, BIDV, MoMo...)
               </p>
             </div>
 
             {/* Bank Transfer Details Table */}
-            <div className="p-4 bg-white rounded-2xl border border-[#E2E8E4] space-y-2.5 text-xs font-be-vietnam">
+            <div className="p-4 bg-white rounded-2xl border border-[#E5EAE5] space-y-2.5 text-xs">
 
               {/* Ngân hàng */}
-              <div className="flex items-center justify-between py-1 border-b border-[#F7F5F0]">
-                <span className="text-[#6B7A72] flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-[#4A6B5D]" />
+              <div className="flex items-center justify-between py-1 border-b border-[#F7F8F5]">
+                <span className="text-[#516159] flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-[#356B55]" />
                   Ngân hàng thụ hưởng:
                 </span>
-                <span className="font-bold text-[#2D3732] text-right">
+                <span className="font-bold text-[#26352E] text-right">
                   {getBankName(payos.bin)}
                 </span>
               </div>
 
               {/* Tên chủ tài khoản */}
-              <div className="flex items-center justify-between py-1 border-b border-[#F7F5F0]">
-                <span className="text-[#6B7A72]">Tên người thụ hưởng:</span>
-                <span className="font-bold text-[#2D3732] font-mono">
+              <div className="flex items-center justify-between py-1 border-b border-[#F7F8F5]">
+                <span className="text-[#516159]">Tên người thụ hưởng:</span>
+                <span className="font-bold text-[#26352E] font-mono">
                   {payos.accountName || 'NGUYEN TUAN PHONG'}
                 </span>
               </div>
 
               {/* Số tài khoản */}
-              <div className="flex items-center justify-between py-1 border-b border-[#F7F5F0]">
-                <span className="text-[#6B7A72]">Số tài khoản:</span>
+              <div className="flex items-center justify-between py-1 border-b border-[#F7F8F5]">
+                <span className="text-[#516159]">Số tài khoản:</span>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono font-bold text-[#4A6B5D] text-sm">
+                  <span className="font-mono font-bold text-[#356B55] text-sm">
                     {payos.accountNumber || '---'}
                   </span>
                   <button
                     type="button"
                     onClick={() => copyToClipboard(payos.accountNumber, 'accountNumber')}
-                    className="p-1 rounded-md hover:bg-[#F7F5F0] text-[#6B7A72] hover:text-[#2D3732] cursor-pointer border-0 bg-transparent"
+                    className="p-1 rounded-md hover:bg-[#F7F8F5] text-[#516159] hover:text-[#26352E] cursor-pointer border-0 bg-transparent"
                     title="Sao chép số tài khoản"
                   >
                     {copiedField === 'accountNumber' ? (
@@ -253,8 +253,8 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
               </div>
 
               {/* Số tiền */}
-              <div className="flex items-center justify-between py-1 border-b border-[#F7F5F0]">
-                <span className="text-[#6B7A72]">Số tiền chính xác:</span>
+              <div className="flex items-center justify-between py-1 border-b border-[#F7F8F5]">
+                <span className="text-[#516159]">Số tiền chính xác:</span>
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-rose-700 text-sm font-fraunces">
                     {grandTotal.toLocaleString('vi-VN')} đ
@@ -262,7 +262,7 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
                   <button
                     type="button"
                     onClick={() => copyToClipboard(grandTotal, 'amount')}
-                    className="p-1 rounded-md hover:bg-[#F7F5F0] text-[#6B7A72] hover:text-[#2D3732] cursor-pointer border-0 bg-transparent"
+                    className="p-1 rounded-md hover:bg-[#F7F8F5] text-[#516159] hover:text-[#26352E] cursor-pointer border-0 bg-transparent"
                     title="Sao chép số tiền"
                   >
                     {copiedField === 'amount' ? (
@@ -277,10 +277,10 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
               {/* Nội dung chuyển khoản */}
               <div className="flex items-center justify-between py-1 bg-amber-50/80 p-2.5 rounded-xl border border-amber-200">
                 <div className="space-y-0.5">
-                  <span className="text-[10px] text-amber-800 font-bold block uppercase">
+                  <span className="text-xs text-amber-800 font-bold block uppercase">
                     Nội dung chuyển khoản (bắt buộc):
                   </span>
-                  <span className="font-mono font-bold text-xs text-[#2D3732] tracking-wider">
+                  <span className="font-mono font-bold text-xs text-[#26352E] tracking-wider">
                     {payos.description || `Tour ${paymentData.tour_id || ''}`}
                   </span>
                 </div>
@@ -307,8 +307,8 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
 
             {/* Note & Actions */}
             <div className="space-y-3 pt-1">
-              <div className="flex items-start gap-2 text-[11px] text-[#6B7A72] font-be-vietnam">
-                <AlertCircle className="w-4 h-4 text-[#4A6B5D] shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 text-xs text-[#516159]">
+                <AlertCircle className="w-4 h-4 text-[#356B55] shrink-0 mt-0.5" />
                 <span>
                   Sau khi bạn hoàn tất chuyển khoản trên ứng dụng ngân hàng, hệ thống PayOS sẽ tự động nhận diện và kích hoạt vé trong vòng <strong>1 - 3 giây</strong>.
                 </span>
@@ -319,7 +319,7 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
                 type="button"
                 onClick={checkStatus}
                 disabled={checking}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#4A6B5D] hover:bg-[#3D594C] text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#356B55] hover:bg-[#2A5745] text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
                 <span>{checking ? 'Đang kiểm tra giao dịch PayOS...' : 'Tôi đã chuyển tiền xong - Kiểm tra ngay'}</span>
@@ -331,7 +331,7 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
                     href={payos.checkoutUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs font-bold text-[#4A6B5D] hover:underline flex items-center gap-1"
+                    className="text-xs font-bold text-[#356B55] hover:underline flex items-center gap-1"
                   >
                     <span>Mở cổng PayOS Checkout</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -341,7 +341,7 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
                 <button
                   type="button"
                   onClick={handleCancelAndClose}
-                  className="px-4 py-2 rounded-xl bg-white border border-[#E2E8E4] text-[#6B7A72] text-xs font-bold hover:bg-[#F7F5F0] transition-colors cursor-pointer ml-auto"
+                  className="px-4 py-2 rounded-xl bg-white border border-[#E5EAE5] text-[#516159] text-xs font-bold hover:bg-[#F7F8F5] transition-colors cursor-pointer ml-auto"
                 >
                   Hủy / Đóng
                 </button>

@@ -318,30 +318,26 @@ export default function MarketplaceFigmaPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h2 className="sr-h2">Ví Voucher của tôi</h2>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] sr-tabular">
+              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] sr-tabular">
                 {usableVouchers.length} khả dụng
               </span>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="sr-tabs" role="tablist" aria-label="Bộ lọc ví voucher">
               <button
                 type="button"
+                role="tab"
+                aria-selected={walletFilter === "usable"}
                 onClick={() => setWalletFilter("usable")}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium border cursor-pointer transition-colors ${
-                  walletFilter === "usable"
-                    ? "border-[var(--sr-accent)] bg-[var(--sr-accent-soft)] text-[var(--sr-accent)]"
-                    : "border-[var(--sr-border)] bg-transparent text-[var(--sr-text-muted)]"
-                }`}
+                className={`sr-tab ${walletFilter === "usable" ? "is-selected" : ""}`}
               >
                 Có thể dùng ({usableVouchers.length})
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={walletFilter === "history"}
                 onClick={() => setWalletFilter("history")}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium border cursor-pointer transition-colors ${
-                  walletFilter === "history"
-                    ? "border-[var(--sr-accent)] bg-[var(--sr-accent-soft)] text-[var(--sr-accent)]"
-                    : "border-[var(--sr-border)] bg-transparent text-[var(--sr-text-muted)]"
-                }`}
+                className={`sr-tab ${walletFilter === "history" ? "is-selected" : ""}`}
               >
                 Đã dùng / Hết hạn ({historyVouchers.length})
               </button>
@@ -374,11 +370,11 @@ export default function MarketplaceFigmaPage() {
                   >
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-mono font-semibold text-[var(--sr-accent)] sr-tabular">
+                        <span className="text-xs font-mono font-semibold text-[var(--sr-accent)] sr-tabular">
                           {code}
                         </span>
                         <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                          className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                             canUseNow
                               ? "bg-[var(--sr-accent-soft)] text-[var(--sr-accent)]"
                               : "bg-[var(--sr-bg-subtle)] text-[var(--sr-text-muted)]"
@@ -394,7 +390,7 @@ export default function MarketplaceFigmaPage() {
                       <h3 className="text-sm font-semibold text-[var(--sr-text-primary)] m-0 line-clamp-1">
                         {voucher.title || voucher.reward_title}
                       </h3>
-                      <p className="text-[11px] text-[var(--sr-text-muted)] m-0">
+                      <p className="text-xs text-[var(--sr-text-muted)] m-0">
                         {voucher.min_order_value && Number(voucher.min_order_value) > 0
                           ? `Đơn tối thiểu ${formatVnd(voucher.min_order_value)} · `
                           : ""}
@@ -547,7 +543,7 @@ export default function MarketplaceFigmaPage() {
                     <span className="text-sm font-bold leading-tight tracking-tight">
                       {item.discount_badge || (isGift ? "QUÀ TẶNG" : "ƯU ĐÃI")}
                     </span>
-                    <span className="text-[10px] uppercase tracking-wider opacity-90">
+                    <span className="text-xs uppercase tracking-wider opacity-90">
                       {isSystem
                         ? "Hệ thống"
                         : isGift
@@ -563,17 +559,17 @@ export default function MarketplaceFigmaPage() {
                     <div className="flex flex-col gap-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-mono text-[11px] font-semibold text-[var(--sr-accent)]">
+                          <span className="font-mono text-xs font-semibold text-[var(--sr-accent)]">
                             {item.code}
                           </span>
                           {item.tag && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--sr-bg-subtle)] text-[var(--sr-text-secondary)]">
+                            <span className="text-xs px-1.5 py-0.5 rounded bg-[var(--sr-bg-subtle)] text-[var(--sr-text-secondary)]">
                               {item.tag}
                             </span>
                           )}
                         </div>
                         <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${statusBadge.cls}`}
+                          className={`text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${statusBadge.cls}`}
                         >
                           {statusBadge.label}
                         </span>
@@ -584,11 +580,16 @@ export default function MarketplaceFigmaPage() {
                       </h3>
 
                       <p className="text-xs text-[var(--sr-text-muted)] m-0 line-clamp-2">
-                        {item.description || item.pickup_location || ev.conditionSummary}
+                        {(() => {
+                          const rawDesc = String(item.description || "").trim();
+                          const rawTitle = String(item.title || "").trim();
+                          const isDup = rawDesc && rawTitle && rawDesc.toLowerCase() === rawTitle.toLowerCase();
+                          return (!isDup && rawDesc) || item.pickup_location || ev.conditionSummary;
+                        })()}
                       </p>
 
                       {/* Conditions row */}
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--sr-text-secondary)] pt-0.5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--sr-text-secondary)] pt-0.5">
                         {item.min_order_value && Number(item.min_order_value) > 0 ? (
                           <span>Đơn tối thiểu {formatVnd(item.min_order_value)}</span>
                         ) : (
@@ -614,7 +615,7 @@ export default function MarketplaceFigmaPage() {
                               style={{ width: `${usedPct}%` }}
                             />
                           </div>
-                          <span className="text-[10px] text-[var(--sr-text-muted)] shrink-0 sr-tabular">
+                          <span className="text-xs text-[var(--sr-text-muted)] shrink-0 sr-tabular">
                             {remainingQty > 0
                               ? `Còn ${remainingQty}/${qtyTotal} lượt`
                               : "Đã hết lượt"}
@@ -626,7 +627,7 @@ export default function MarketplaceFigmaPage() {
                     {/* Footer: Eligibility reason + Action button */}
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--sr-border)]">
                       <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                        className={`inline-flex items-center gap-1 text-xs font-medium ${
                           ev.isEligible
                             ? "text-[var(--sr-accent)]"
                             : "text-[var(--sr-text-muted)]"

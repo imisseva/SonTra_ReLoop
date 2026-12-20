@@ -84,7 +84,12 @@ export function useFlashSaleRealtime(onUpdate, { pollIntervalMs = 5000, enabled 
           trigger({ source: "sse", payload });
         });
         eventSource.onerror = () => {
+          const failedBeforeConnect = !sseConnected;
           sseConnected = false;
+          if (failedBeforeConnect && eventSource) {
+            eventSource.close();
+            eventSource = null;
+          }
         };
       } catch {
         sseConnected = false;

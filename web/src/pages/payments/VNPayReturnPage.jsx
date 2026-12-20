@@ -111,28 +111,28 @@ export default function VNPayReturnPage() {
           : 'Xác nhận thanh toán VNPAY';
 
   return (
-    <main className="min-h-screen bg-[#F2F5F1] p-4 sm:p-8 flex items-center justify-center text-[#191C1A]">
+    <main className="sr-user-scope min-h-screen bg-[#F7F8F5] p-4 sm:p-8 flex items-center justify-center text-[#26352E]">
       <section
-        className="w-full max-w-xl rounded-3xl border border-[#C5CCC7] bg-white p-6 sm:p-8 shadow-sm space-y-5"
+        className="w-full max-w-xl rounded-2xl border border-[#E5EAE5] bg-white p-6 sm:p-8 shadow-sm space-y-5"
         aria-busy={busy}
       >
-        <p className="flex items-center gap-2 text-xs font-semibold text-[#2F5D4A]">
+        <p className="flex items-center gap-2 text-xs font-semibold text-[#356B55]">
           <ShieldCheck size={18} />
           Sơn Trà REloop · VNPAY Sandbox
         </p>
 
         <div className="flex gap-3 items-center">
           {busy ? (
-            <LoaderCircle className="animate-spin text-[#2F5D4A] shrink-0" />
+            <LoaderCircle className="animate-spin text-[#356B55] shrink-0" />
           ) : paid ? (
-            <CheckCircle2 className="text-[#2F5D4A] shrink-0" />
+            <CheckCircle2 className="text-[#356B55] shrink-0" />
           ) : (
             <CircleAlert className="text-amber-700 shrink-0" />
           )}
           <h1 className="text-xl font-bold">{heading}</h1>
         </div>
 
-        <p className="text-sm text-[#4A514C]">
+        <p className="text-sm text-[#516159]">
           Đây là giao dịch thử nghiệm VNPAY Sandbox, không sử dụng tiền thật.
         </p>
 
@@ -153,7 +153,7 @@ export default function VNPayReturnPage() {
         )}
 
         {data && (
-          <dl className="rounded-2xl bg-[#F2F5F1] p-4 space-y-3 text-sm">
+          <dl className="rounded-2xl bg-[#F7F8F5] p-4 space-y-3 text-sm">
             <div className="flex justify-between gap-3">
               <dt>Đơn đặt tour</dt>
               <dd className="font-bold">{data.order_code}</dd>
@@ -207,7 +207,7 @@ export default function VNPayReturnPage() {
               type="button"
               disabled={busy || (!validOrder && !txnRef)}
               onClick={verify}
-              className="rounded-xl border border-[#C5CCC7] px-4 py-3 text-sm font-semibold disabled:opacity-40 inline-flex gap-2 items-center cursor-pointer"
+              className="rounded-xl border border-[#E5EAE5] px-4 py-3 text-sm font-semibold disabled:opacity-40 inline-flex gap-2 items-center cursor-pointer"
             >
               <RefreshCw size={16} />
               Kiểm tra kết quả
@@ -219,7 +219,7 @@ export default function VNPayReturnPage() {
                 type="button"
                 disabled={busy || expired}
                 onClick={retryCheckout}
-                className="bg-[#2F5D4A] text-white px-4 py-3 rounded-xl text-sm font-semibold disabled:opacity-40 cursor-pointer"
+                className="bg-[#356B55] text-white px-4 py-3 rounded-xl text-sm font-semibold disabled:opacity-40 cursor-pointer"
               >
                 Thử thanh toán lại
               </button>
@@ -235,7 +235,7 @@ export default function VNPayReturnPage() {
           )}
           <Link
             to={paid ? '/dashboard/bookings' : '/dashboard/trekking'}
-            className="bg-[#2F5D4A] text-white px-4 py-3 rounded-xl text-sm font-semibold"
+            className="bg-[#356B55] text-white px-4 py-3 rounded-xl text-sm font-semibold"
           >
             {paid ? 'Xem đơn đặt của tôi' : 'Về danh sách tour'}
           </Link>
@@ -243,7 +243,7 @@ export default function VNPayReturnPage() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="border border-[#C5CCC7] px-4 py-3 rounded-xl text-sm cursor-pointer"
+              className="border border-[#E5EAE5] px-4 py-3 rounded-xl text-sm cursor-pointer"
             >
               In biên nhận
             </button>

@@ -4,6 +4,7 @@ import {
   CalendarCheck,
   ChevronRight,
   Compass,
+  Leaf,
   Map as MapIcon,
   Menu,
   MessageSquare,
@@ -19,6 +20,7 @@ import NotificationBell from "../components/notifications/NotificationBell";
 import { UserEcoProvider, useUserEco } from "../context/UserEcoContext";
 import { resolveMediaUrl } from "../utils/imageUpload";
 import BrandLogo from "../components/BrandLogo";
+import { UserToast } from "../components/ui/UserPrimitives";
 import flashSaleService from "../services/flashSaleService";
 import weatherService from "../services/weatherService";
 
@@ -35,6 +37,7 @@ function UserDashboardContent() {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isIncidentModalOpen, setIsIncidentModalOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
   const [weather, setWeather] = useState(null);
   const [hasLiveFlashSale, setHasLiveFlashSale] = useState(false);
@@ -49,6 +52,12 @@ function UserDashboardContent() {
     }
     return false;
   });
+
+  useEffect(() => {
+    if (!toastMsg) return undefined;
+    const timer = window.setTimeout(() => setToastMsg(""), 4500);
+    return () => window.clearTimeout(timer);
+  }, [toastMsg]);
 
   useEffect(() => {
     if (!loginBubble) return undefined;
@@ -97,6 +106,7 @@ function UserDashboardContent() {
     { id: "bookings", label: "Đơn đặt của tôi", icon: CalendarCheck, path: "/dashboard/bookings" },
     { id: "flash_sale", label: "Flash sale", icon: Zap, path: "/dashboard/flash-sale", dot: hasLiveFlashSale },
     { id: "vouchers", label: "Điểm và voucher", icon: Ticket, path: "/dashboard/marketplace" },
+    { id: "tasks", label: "Nhiệm vụ xanh", icon: Leaf, path: "/dashboard/tasks" },
     { id: "community", label: "Cộng đồng", icon: Users, path: "/dashboard/community" },
     { id: "inbox", label: "Phòng chat chuyến đi", icon: MessageSquare, path: "/dashboard/inbox" },
     { id: "assistant", label: "Trợ lý AI", icon: Sparkles, path: "/dashboard/assistant" },
@@ -104,6 +114,7 @@ function UserDashboardContent() {
 
   const isItemActive = (itemPath) => {
     if (itemPath === "/dashboard/home" && location.pathname === "/dashboard") return true;
+    if (itemPath === "/dashboard/tasks" && location.pathname.startsWith("/dashboard/missions")) return true;
     return location.pathname.startsWith(itemPath);
   };
 
@@ -143,15 +154,8 @@ function UserDashboardContent() {
       id: "tours",
       label: "Tour",
       icon: MapIcon,
-      active: isTrekkingPage || location.pathname.startsWith("/dashboard/bookings"),
+      active: isTrekkingPage || isFlashSalePage || location.pathname.startsWith("/dashboard/bookings"),
       onClick: () => navigate("/dashboard/trekking"),
-    },
-    {
-      id: "flash",
-      label: "Flash sale",
-      icon: Zap,
-      active: isFlashSalePage,
-      onClick: () => navigate("/dashboard/flash-sale"),
     },
     {
       id: "vouchers",
@@ -161,12 +165,17 @@ function UserDashboardContent() {
       onClick: () => navigate("/dashboard/marketplace"),
     },
     {
-      id: "chat",
-      label: "AI & Chat",
+      id: "inbox",
+      label: "Phòng chat",
+      icon: MessageSquare,
+      active: location.pathname.startsWith("/dashboard/inbox"),
+      onClick: () => navigate("/dashboard/inbox"),
+    },
+    {
+      id: "assistant",
+      label: "Trợ lý AI",
       icon: Sparkles,
-      active:
-        location.pathname.startsWith("/dashboard/inbox") ||
-        location.pathname.startsWith("/dashboard/assistant"),
+      active: location.pathname.startsWith("/dashboard/assistant"),
       onClick: () => navigate("/dashboard/assistant"),
     },
   ];
@@ -176,7 +185,7 @@ function UserDashboardContent() {
     : "Sơn Trà 26°C · Tuyến mở an toàn";
 
   return (
-    <div className={`sr-shell ${loginBubble ? "is-login-bubble" : ""}`}>
+    <div className={`sr-shell sr-user-scope ${loginBubble ? "is-login-bubble" : ""}`}>
       {sidebarOpen && (
         <button
           type="button"
@@ -353,11 +362,12 @@ function UserDashboardContent() {
         isOpen={isIncidentModalOpen}
         onClose={() => setIsIncidentModalOpen(false)}
         onSuccess={(inc) => {
-          alert(
+          setToastMsg(
             `Đã tiếp nhận báo cáo sự cố #${inc.id}. Cảm ơn bạn đã chung tay bảo vệ bán đảo Sơn Trà.`
           );
         }}
       />
+      <UserToast message={toastMsg} tone="success" onClose={() => setToastMsg("")} />
     </div>
   );
 }

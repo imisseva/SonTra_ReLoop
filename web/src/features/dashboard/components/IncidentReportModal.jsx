@@ -143,12 +143,12 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#191C1A]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto motion-backdrop-enter font-be-vietnam">
+    <div className="sr-user-scope fixed inset-0 z-50 bg-[#26352E]/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto motion-backdrop-enter">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="incident-report-dialog-title"
-        className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[#C5CCC7] relative motion-modal-enter"
+        className="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[#E5EAE5] relative motion-modal-enter"
       >
         
         {/* Close Button */}
@@ -156,7 +156,7 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
           type="button"
           aria-label="Đóng hộp thoại báo cáo sự cố"
           onClick={handleClose}
-          className="absolute top-5 right-5 p-2 rounded-full bg-[#F2F5F1] hover:bg-[#C5CCC7] text-[#4A514C] border-0 cursor-pointer transition-all"
+          className="absolute top-5 right-5 p-2 rounded-full bg-[#F7F8F5] hover:bg-[#E5EAE5] text-[#516159] border-0 cursor-pointer transition-all"
         >
           <X className="w-5 h-5" />
         </button>
@@ -169,27 +169,27 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
             </div>
 
             <div className="space-y-2">
-              <span className="text-[11px] font-bold tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+              <span className="text-xs font-bold tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
                 Tiếp nhận thành công
               </span>
-              <h3 id="incident-report-dialog-title" className="text-xl font-bold font-fraunces text-[#191C1A]">
+              <h3 id="incident-report-dialog-title" className="text-xl font-bold font-fraunces text-[#26352E]">
                 BQL đã nhận báo cáo #{reportResult.id}
               </h3>
-              <p className="text-xs text-[#4A514C] max-w-sm mx-auto leading-relaxed">
+              <p className="text-xs text-[#516159] max-w-sm mx-auto leading-relaxed">
                 Đội tuần tra và kiểm lâm bán đảo Sơn Trà sẽ tiến hành điều động nhân sự đến kiểm tra xử lý tại khu vực <strong>{reportResult.location_name}</strong>.
               </p>
             </div>
 
-            <div className="p-4 bg-[#F2F5F1] rounded-2xl border border-[#C5CCC7] text-xs text-left space-y-1.5">
+            <div className="p-4 bg-[#F7F8F5] rounded-2xl border border-[#E5EAE5] text-xs text-left space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-[#4A514C]">Loại sự cố:</span>
-                <span className="font-bold text-[#191C1A]">{reportResult.incident_type}</span>
+                <span className="text-[#516159]">Loại sự cố:</span>
+                <span className="font-bold text-[#26352E]">{reportResult.incident_type}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#4A514C]">Trạng thái:</span>
+                <span className="text-[#516159]">Trạng thái:</span>
                 <span className="font-bold text-amber-600">Đang chờ điều phối</span>
               </div>
-              <div className="flex justify-between pt-1 border-t border-[#C5CCC7] text-emerald-700 font-bold">
+              <div className="flex justify-between pt-1 border-t border-[#E5EAE5] text-emerald-700 font-bold">
                 <span>Điểm thưởng bảo tồn:</span>
                 <span>+50 RE-Points (khi hoàn tất xử lý)</span>
               </div>
@@ -198,7 +198,7 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
             <button
               type="button"
               onClick={handleClose}
-              className="w-full py-3 rounded-2xl bg-[#2F5D4A] hover:bg-[#254B3C] !text-white text-xs font-bold font-be-vietnam cursor-pointer transition-all border-0 shadow-xs"
+              className="w-full py-3 rounded-2xl bg-[#356B55] hover:bg-[#2A5745] !text-white text-xs font-bold cursor-pointer transition-all border-0 shadow-xs"
             >
               Hoàn tất & đóng
             </button>
@@ -207,27 +207,27 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
           /* Form Báo cáo sự cố */
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-1.5 pr-8">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-[11px] font-bold">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-bold">
                 <ShieldAlert className="w-3.5 h-3.5" />
                 Hệ thống phản ánh môi trường bán đảo Sơn Trà (KH-12)
               </div>
-              <h3 id="incident-report-dialog-title" className="text-xl font-bold font-fraunces text-[#191C1A]">
+              <h3 id="incident-report-dialog-title" className="text-xl font-bold font-fraunces text-[#26352E]">
                 Báo cáo sự cố môi trường
               </h3>
-              <p className="text-xs text-[#4A514C]">
+              <p className="text-xs text-[#516159]">
                 Thông tin của bạn sẽ được gửi trực tiếp đến đội tuần tra BQL để kịp thời ứng phó và bảo vệ đàn voọc chà vá.
               </p>
             </div>
 
             {/* 1. Loại sự cố */}
             <div>
-              <label className="block text-xs font-bold text-[#191C1A] mb-1.5">
+              <label className="block text-xs font-bold text-[#26352E] mb-1.5">
                 Loại sự cố / tác động tiêu cực *
               </label>
               <select
                 value={formData.incident_type}
                 onChange={(e) => setFormData({ ...formData, incident_type: e.target.value })}
-                className="w-full p-2.5 rounded-xl border border-[#C5CCC7] text-xs font-be-vietnam bg-white focus:border-[#2F5D4A] outline-none"
+                className="w-full p-2.5 rounded-xl border border-[#E5EAE5] text-xs bg-white focus:border-[#356B55] outline-none"
               >
                 {incidentTypes.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -239,14 +239,14 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
 
             {/* 2. Vị trí trên Sơn Trà */}
             <div>
-              <label className="block text-xs font-bold text-[#191C1A] mb-1.5 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#2F5D4A]" />
+              <label className="block text-xs font-bold text-[#26352E] mb-1.5 flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#356B55]" />
                 Vị trí ghi nhận tại bán đảo Sơn Trà *
               </label>
               <select
                 value={formData.location_name}
                 onChange={(e) => setFormData({ ...formData, location_name: e.target.value })}
-                className="w-full p-2.5 rounded-xl border border-[#C5CCC7] text-xs font-be-vietnam bg-white focus:border-[#2F5D4A] outline-none"
+                className="w-full p-2.5 rounded-xl border border-[#E5EAE5] text-xs bg-white focus:border-[#356B55] outline-none"
               >
                 {sonTraLocations.map((loc, idx) => (
                   <option key={idx} value={loc}>
@@ -258,7 +258,7 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
 
             {/* 3. Mô tả chi tiết */}
             <div>
-              <label className="block text-xs font-bold text-[#191C1A] mb-1.5">
+              <label className="block text-xs font-bold text-[#26352E] mb-1.5">
                 Mô tả chi tiết hiện trường *
               </label>
               <textarea
@@ -267,18 +267,18 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder="Ví dụ: Phát hiện khoảng 10kg rác nilon và chai nhựa ven bờ đá, hoặc phát hiện dây thép thòng lọng nghi bẫy thú..."
-                className="w-full p-3 rounded-xl border border-[#C5CCC7] text-xs font-be-vietnam focus:border-[#2F5D4A] outline-none resize-none"
+                className="w-full p-3 rounded-xl border border-[#E5EAE5] text-xs focus:border-[#356B55] outline-none resize-none"
               />
             </div>
 
             {/* 4. Ảnh hiện trường */}
             <div>
-              <label className="block text-xs font-bold text-[#191C1A] mb-1.5 flex items-center gap-1.5">
-                <Camera className="w-3.5 h-3.5 text-[#2F5D4A]" />
+              <label className="block text-xs font-bold text-[#26352E] mb-1.5 flex items-center gap-1.5">
+                <Camera className="w-3.5 h-3.5 text-[#356B55]" />
                 Ảnh chụp hiện trường (tối đa 8 MB) &amp; định vị GPS:
               </label>
               <div className="flex items-center gap-3">
-                <div className="w-24 h-20 rounded-xl overflow-hidden bg-[#F2F5F1] border border-[#C5CCC7] shrink-0 flex items-center justify-center">
+                <div className="w-24 h-20 rounded-xl overflow-hidden bg-[#F7F8F5] border border-[#E5EAE5] shrink-0 flex items-center justify-center">
                   {photoPreview || formData.photo_url ? (
                     <img
                       src={photoPreview || formData.photo_url}
@@ -286,14 +286,14 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <Camera className="w-6 h-6 text-[#737A75]" aria-hidden="true" />
+                    <Camera className="w-6 h-6 text-[#5E6B64]" aria-hidden="true" />
                   )}
                 </div>
                 <div className="flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <label
                       htmlFor="incident-photo-input"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F2F5F1] hover:bg-[#E7ECE8] border border-[#C5CCC7] text-xs font-semibold text-[#191C1A] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F7F8F5] hover:bg-[#E5EAE5] border border-[#E5EAE5] text-xs font-semibold text-[#26352E] cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{photoFile ? "Đổi ảnh khác" : "Chụp / chọn ảnh"}</span>
@@ -307,7 +307,7 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
                       onChange={handleSelectPhoto}
                     />
                   </div>
-                  <div className="text-xs text-[#4A514C]">
+                  <div className="text-xs text-[#516159]">
                     {gpsStatus === "loading" && <span>Đang lấy tọa độ GPS từ trình duyệt...</span>}
                     {gpsStatus === "success" && (
                       <span className="text-emerald-700 font-medium">
@@ -320,7 +320,7 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
                         <button
                           type="button"
                           onClick={fetchBrowserGps}
-                          className="underline font-medium text-[#2F5D4A] bg-transparent border-0 p-0 cursor-pointer"
+                          className="underline font-medium text-[#356B55] bg-transparent border-0 p-0 cursor-pointer"
                         >
                           Thử lại
                         </button>
@@ -337,11 +337,11 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
                 {errorMsg}
               </div>
             )}
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#C5CCC7]">
+            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E5EAE5]">
               <button
                 type="button"
                 onClick={handleClose}
-                className="px-5 py-2.5 rounded-2xl bg-white border border-[#C5CCC7] text-[#4A514C] text-xs font-bold cursor-pointer hover:bg-[#F2F5F1]"
+                className="px-5 py-2.5 rounded-2xl bg-white border border-[#E5EAE5] text-[#516159] text-xs font-bold cursor-pointer hover:bg-[#F7F8F5]"
               >
                 Hủy bỏ
               </button>
@@ -349,7 +349,7 @@ export default function IncidentReportModal({ isOpen, onClose, onSuccess }) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-6 py-2.5 rounded-2xl bg-[#BA1A1A] hover:bg-[#93000A] !text-white text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-2 border-0 disabled:opacity-60"
+                className="px-6 py-2.5 rounded-2xl bg-[#B4433A] hover:bg-[#8F2D25] !text-white text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-2 border-0 disabled:opacity-60"
               >
                 {submitting ? (
                   <>

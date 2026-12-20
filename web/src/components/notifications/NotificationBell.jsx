@@ -185,7 +185,7 @@ export function NotificationBell({ role = 'customer', className = '' }) {
       case 'reward':
         return <Award className="w-4 h-4 text-emerald-600 shrink-0" />;
       case 'event':
-        return <Trees className="w-4 h-4 text-[#2F5D4A] shrink-0" />;
+        return <Trees className="w-4 h-4 text-[#356B55] shrink-0" />;
       case 'booking':
         return <Compass className="w-4 h-4 text-sky-600 shrink-0" />;
       default:
@@ -202,7 +202,7 @@ export function NotificationBell({ role = 'customer', className = '' }) {
       case 'reward':
         return 'bg-emerald-50 text-emerald-800 border-emerald-200';
       case 'event':
-        return 'bg-[#DCEBE3] text-[#173A2C] border-[#2F5D4A]/20';
+        return 'bg-[#EBF3EF] text-[#214637] border-[#356B55]/20';
       case 'booking':
         return 'bg-sky-50 text-sky-800 border-sky-200';
       default:
@@ -222,8 +222,8 @@ export function NotificationBell({ role = 'customer', className = '' }) {
         }}
         className={`w-9 h-9 rounded-2xl border transition-all flex items-center justify-center cursor-pointer relative outline-none select-none motion-press ${
           isOpen
-            ? 'bg-[#2F5D4A] text-white border-[#2F5D4A] shadow-sm'
-            : 'bg-white text-[#4A514C] hover:text-[#191C1A] hover:bg-[#F2F5F1] border-[#C5CCC7] shadow-2xs'
+            ? 'bg-[#356B55] text-white border-[#356B55] shadow-sm'
+            : 'bg-white text-[#516159] hover:text-[#26352E] hover:bg-[#F7F8F5] border-[#E5EAE5] shadow-2xs'
         }`}
         aria-label="Thông báo"
         aria-expanded={isOpen}
@@ -232,7 +232,7 @@ export function NotificationBell({ role = 'customer', className = '' }) {
         
         {/* Unread Counter Badge */}
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold font-mono flex items-center justify-center ring-2 ring-white shadow-xs animate-pulse">
+          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-xs font-bold font-mono flex items-center justify-center ring-2 ring-white shadow-xs animate-pulse">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -245,7 +245,7 @@ export function NotificationBell({ role = 'customer', className = '' }) {
             navigate(liveToast.link);
             setLiveToast(null);
           }}
-          className="fixed top-20 right-6 z-50 max-w-sm w-full bg-white rounded-2xl border border-emerald-300 shadow-2xl p-4 flex items-start gap-3.5 cursor-pointer hover:border-[#2F5D4A] transition-all group motion-popover-enter motion-hover-lift"
+          className="fixed top-20 right-6 z-50 max-w-sm w-full bg-white rounded-2xl border border-emerald-300 shadow-2xl p-4 flex items-start gap-3.5 cursor-pointer hover:border-[#356B55] transition-all group motion-popover-enter motion-hover-lift"
         >
           <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
             <Sparkles className="w-5 h-5 text-emerald-700 animate-bounce" />
@@ -253,7 +253,7 @@ export function NotificationBell({ role = 'customer', className = '' }) {
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between mb-0.5">
-              <span className="text-[10px] font-bold tracking-wider text-emerald-800">
+              <span className="text-xs font-bold tracking-wider text-emerald-800">
                 Thông báo mới
               </span>
               <button 
@@ -268,15 +268,15 @@ export function NotificationBell({ role = 'customer', className = '' }) {
               </button>
             </div>
 
-            <h4 className="text-xs font-bold text-[#191C1A] m-0 mb-1 leading-snug">
+            <h4 className="text-xs font-bold text-[#26352E] m-0 mb-1 leading-snug">
               {liveToast.title}
             </h4>
 
-            <p className="text-[11px] text-[#4A514C] m-0 leading-relaxed line-clamp-2">
+            <p className="text-xs text-[#516159] m-0 leading-relaxed line-clamp-2">
               {liveToast.content}
             </p>
 
-            <span className="text-[10px] text-[#2F5D4A] font-bold mt-1.5 inline-block group-hover:underline">
+            <span className="text-xs text-[#356B55] font-bold mt-1.5 inline-block group-hover:underline">
               Bấm để xem chi tiết &rarr;
             </span>
           </div>
@@ -286,17 +286,17 @@ export function NotificationBell({ role = 'customer', className = '' }) {
       {/* ================= DROPDOWN POPOVER ================= */}
       {isOpen && (
         <div 
-          className="absolute right-0 mt-2.5 w-[360px] sm:w-[420px] max-w-[calc(100vw-24px)] bg-white rounded-2xl border border-[#C5CCC7] shadow-xl z-50 overflow-hidden flex flex-col font-be-vietnam motion-popover-enter"
+          className="absolute right-0 mt-2.5 w-[360px] sm:w-[420px] max-w-[calc(100vw-24px)] bg-white rounded-2xl border border-[#E5EAE5] shadow-xl z-50 overflow-hidden flex flex-col motion-popover-enter"
           style={{ maxHeight: 'calc(100vh - 100px)' }}
         >
           {/* Popover Header */}
-          <div className="px-4 py-3.5 bg-[#F2F5F1]/80 border-b border-[#C5CCC7] flex items-center justify-between">
+          <div className="px-4 py-3.5 bg-[#F7F8F5]/80 border-b border-[#E5EAE5] flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="font-fraunces font-bold text-sm text-[#191C1A]">
+              <span className="font-fraunces font-bold text-sm text-[#26352E]">
                 Thông báo
               </span>
               {unreadCount > 0 && (
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">
                   {unreadCount} mới
                 </span>
               )}
@@ -306,7 +306,7 @@ export function NotificationBell({ role = 'customer', className = '' }) {
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="text-[11px] font-bold text-[#2F5D4A] hover:text-[#254B3C] flex items-center gap-1 cursor-pointer bg-transparent border-0 p-1 rounded-md transition-colors"
+                className="text-xs font-bold text-[#356B55] hover:text-[#2A5745] flex items-center gap-1 cursor-pointer bg-transparent border-0 p-1 rounded-md transition-colors"
                 title="Đánh dấu tất cả là đã đọc"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
@@ -316,14 +316,14 @@ export function NotificationBell({ role = 'customer', className = '' }) {
           </div>
 
           {/* Filter Tabs */}
-          <div className="flex items-center px-4 pt-2 border-b border-[#C5CCC7] gap-4 bg-white text-xs">
+          <div className="flex items-center px-4 pt-2 border-b border-[#E5EAE5] gap-4 bg-white text-xs">
             <button
               type="button"
               onClick={() => setActiveTab('all')}
               className={`pb-2 font-bold cursor-pointer transition-all border-b-2 bg-transparent ${
                 activeTab === 'all'
-                  ? 'border-[#2F5D4A] text-[#2F5D4A]'
-                  : 'border-transparent text-[#4A514C] hover:text-[#191C1A]'
+                  ? 'border-[#356B55] text-[#356B55]'
+                  : 'border-transparent text-[#516159] hover:text-[#26352E]'
               }`}
             >
               Tất cả ({notifications.length})
@@ -333,13 +333,13 @@ export function NotificationBell({ role = 'customer', className = '' }) {
               onClick={() => setActiveTab('unread')}
               className={`pb-2 font-bold cursor-pointer transition-all border-b-2 bg-transparent flex items-center gap-1.5 ${
                 activeTab === 'unread'
-                  ? 'border-[#2F5D4A] text-[#2F5D4A]'
-                  : 'border-transparent text-[#4A514C] hover:text-[#191C1A]'
+                  ? 'border-[#356B55] text-[#356B55]'
+                  : 'border-transparent text-[#516159] hover:text-[#26352E]'
               }`}
             >
               Chưa đọc
               {unreadCount > 0 && (
-                <span className="w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="w-4 h-4 rounded-full bg-red-500 text-white text-xs font-bold flex items-center justify-center">
                   {unreadCount}
                 </span>
               )}
@@ -347,16 +347,16 @@ export function NotificationBell({ role = 'customer', className = '' }) {
           </div>
 
           {/* Notifications List Container */}
-          <div className="overflow-y-auto max-h-[380px] divide-y divide-[#E7ECE8] motion-stagger">
+          <div className="overflow-y-auto max-h-[380px] divide-y divide-[#E5EAE5] motion-stagger">
             {displayedNotifications.length === 0 ? (
               <div className="py-12 px-6 text-center flex flex-col items-center justify-center gap-2.5">
-                <div className="w-12 h-12 rounded-full bg-[#DCEBE3] flex items-center justify-center text-[#173A2C]">
-                  <Inbox className="w-6 h-6 text-[#2F5D4A]" />
+                <div className="w-12 h-12 rounded-full bg-[#EBF3EF] flex items-center justify-center text-[#214637]">
+                  <Inbox className="w-6 h-6 text-[#356B55]" />
                 </div>
-                <span className="text-xs font-bold text-[#191C1A]">
+                <span className="text-xs font-bold text-[#26352E]">
                   {activeTab === 'unread' ? 'Không có thông báo chưa đọc' : 'Chưa có thông báo nào'}
                 </span>
-                <p className="text-[11px] text-[#4A514C] max-w-xs leading-relaxed m-0">
+                <p className="text-xs text-[#516159] max-w-xs leading-relaxed m-0">
                   {activeTab === 'unread' 
                     ? 'Bạn đã xem hết các thông báo mới nhất từ Ban quản lý và đối tác.'
                     : 'Các thông báo khẩn cấp, cập nhật duyệt bài và điểm thưởng sẽ hiển thị tại đây.'}
@@ -368,32 +368,32 @@ export function NotificationBell({ role = 'customer', className = '' }) {
                   key={item.id}
                   onClick={() => handleNotificationClick(item)}
                   className={`p-3.5 flex items-start gap-3 transition-colors cursor-pointer group relative ${
-                    item.is_read ? 'bg-white hover:bg-[#F2F5F1]/60' : 'bg-[#DCEBE3]/65 hover:bg-[#DCEBE3]'
+                    item.is_read ? 'bg-white hover:bg-[#F7F8F5]/60' : 'bg-[#EBF3EF]/65 hover:bg-[#EBF3EF]'
                   }`}
                 >
                   {/* Category Icon */}
-                  <div className="w-8 h-8 rounded-xl bg-white border border-[#C5CCC7] flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+                  <div className="w-8 h-8 rounded-xl bg-white border border-[#E5EAE5] flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
                     {renderCategoryIcon(item.category)}
                   </div>
 
                   {/* Notification Content */}
                   <div className="flex-1 min-w-0 pr-4">
                     <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${getCategoryBadgeClass(item.category)}`}>
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-md border ${getCategoryBadgeClass(item.category)}`}>
                         {item.category_label || 'Thông báo'}
                       </span>
-                      <span className="text-[10px] text-[#4A514C]">
+                      <span className="text-xs text-[#516159]">
                         {item.timestamp}
                       </span>
                     </div>
 
                     <h4 className={`text-xs m-0 mb-1 leading-snug line-clamp-1 ${
-                      item.is_read ? 'font-semibold text-[#191C1A]' : 'font-bold text-[#191C1A]'
+                      item.is_read ? 'font-semibold text-[#26352E]' : 'font-bold text-[#26352E]'
                     }`}>
                       {item.title}
                     </h4>
 
-                    <p className="text-[11px] text-[#4A514C] m-0 leading-relaxed line-clamp-2">
+                    <p className="text-xs text-[#516159] m-0 leading-relaxed line-clamp-2">
                       {item.content}
                     </p>
                   </div>
@@ -407,7 +407,7 @@ export function NotificationBell({ role = 'customer', className = '' }) {
                       type="button"
                       title="Ẩn thông báo"
                       onClick={(e) => handleDismiss(e, item.id)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-[#737A75] hover:text-[#BA1A1A] rounded-md transition-opacity bg-transparent border-0 cursor-pointer"
+                      className="opacity-0 group-hover:opacity-100 p-1 text-[#5E6B64] hover:text-[#B4433A] rounded-md transition-opacity bg-transparent border-0 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -418,8 +418,8 @@ export function NotificationBell({ role = 'customer', className = '' }) {
           </div>
 
           {/* Popover Footer */}
-          <div className="px-4 py-2.5 bg-[#F2F5F1]/90 border-t border-[#C5CCC7] flex items-center justify-between text-[11px]">
-            <span className="text-[#4A514C]">
+          <div className="px-4 py-2.5 bg-[#F7F8F5]/90 border-t border-[#E5EAE5] flex items-center justify-between text-xs">
+            <span className="text-[#516159]">
               Ban quản lý bán đảo Sơn Trà &copy; 2026
             </span>
             <button
@@ -436,7 +436,7 @@ export function NotificationBell({ role = 'customer', className = '' }) {
                         : '/dashboard/community';
                 navigate(target);
               }}
-              className="text-[#2F5D4A] hover:text-[#254B3C] font-bold flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
+              className="text-[#356B55] hover:text-[#2A5745] font-bold flex items-center gap-1 cursor-pointer bg-transparent border-0 p-0"
             >
               <span>Xem bảng tin</span>
               <ExternalLink className="w-3 h-3" />
