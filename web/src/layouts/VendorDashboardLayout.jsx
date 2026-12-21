@@ -68,6 +68,9 @@ export default function VendorDashboardLayout() {
   }));
 
   const currentTab = searchParams.get("tab");
+  const pathname = location.pathname;
+  const isDashboardRoot =
+    pathname.endsWith("/dashboard") || pathname === "/vendor" || pathname === "/partner";
 
   useEffect(() => {
     if (searchParams.get("profile") === "1") {
@@ -76,6 +79,7 @@ export default function VendorDashboardLayout() {
   }, [searchParams, navigate]);
 
   useEffect(() => {
+    if (isDashboardRoot) return undefined;
     const controller = new AbortController();
     api
       .get("/vendors/dashboard/", {
@@ -91,7 +95,7 @@ export default function VendorDashboardLayout() {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [isDashboardRoot]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -142,10 +146,6 @@ export default function VendorDashboardLayout() {
     ].forEach((key) => localStorage.removeItem(key));
     navigate("/partner/login", { replace: true });
   };
-
-  const pathname = location.pathname;
-  const isDashboardRoot =
-    pathname.endsWith("/dashboard") || pathname === "/vendor" || pathname === "/partner";
 
   const activeKey = pathname.includes("/profile")
     ? "profile"
@@ -411,7 +411,7 @@ export default function VendorDashboardLayout() {
           </div>
         </header>
 
-        <main key={location.pathname + location.search} className={`sr-main ${isFlushPage ? "is-flush" : ""}`}>
+        <main className={`sr-main ${isFlushPage ? "is-flush" : ""}`}>
           <Outlet
             context={{
               vendorInfo,

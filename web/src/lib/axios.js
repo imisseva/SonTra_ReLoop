@@ -9,6 +9,28 @@ export const api = axios.create({
   },
 })
 
+const inflightGets = new Map()
+const originalApiGet = api.get.bind(api)
+
+api.get = (url, config = {}) => {
+  if (config?.signal || config?.skipDedup) {
+    return originalApiGet(url, config)
+  }
+  let key
+  try {
+    key = JSON.stringify([url, config?.params || null])
+  } catch {
+    return originalApiGet(url, config)
+  }
+  const pending = inflightGets.get(key)
+  if (pending) return pending
+  const request = originalApiGet(url, config).finally(() => {
+    inflightGets.delete(key)
+  })
+  inflightGets.set(key, request)
+  return request
+}
+
 function getStorage() {
   return typeof localStorage !== 'undefined' ? localStorage : null
 }

@@ -14,6 +14,7 @@ from .services.trip_chat_service import TripChatService
 from .services.vendor_service import VendorService
 from .views.vendor_views import (
     VendorApplicationDetailView,
+    VendorApplicationLicenseUrlView,
     VendorApplicationReviewView,
     VendorApplicationSendEmailView,
     VendorCompanyProfileView,
@@ -681,3 +682,73 @@ class VendorDashboardReviewOverviewTests(SimpleTestCase):
         self.assertEqual(res['guides'], [{'id': 3, 'name': 'HDV Minh'}])
         self.assertEqual(res['tours'], [{'id': 6, 'title': 'Đỉnh Bàn Cờ'}])
         self.assertEqual(res['summary']['total_reviews'], 0)
+
+
+class VendorLicenseStorageTests(SimpleTestCase):
+    def test_parse_private_storage_ref_validates_format_and_traversal(self):
+        from common.supabase_storage import parse_private_storage_ref
+
+        self.assertEqual(
+            parse_private_storage_ref('supabase://vendor-licenses/pending/gpkd.pdf'),
+            ('vendor-licenses', 'pending/gpkd.pdf'),
+        )
+        self.assertEqual(parse_private_storage_ref('supabase://vendor-licenses/../secret.pdf'), (None, None))
+        self.assertEqual(parse_private_storage_ref('/media/vendor_logos/a.png'), (None, None))
+
+    def test_create_signed_url_handles_missing_config_and_success(self):
+        from django.test import override_settings
+        from common.supabase_storage import create_signed_url
+
+        with override_settings(SUPABASE_URL='', SUPABASE_SECRET_KEY=''), patch.dict(
+            'os.environ', {'SUPABASE_URL': '', 'SUPABASE_SECRET_KEY': '', 'SUPABASE_SERVICE_ROLE_KEY': ''}
+        ):
+            url, err = create_signed_url('vendor-licenses', 'pending/gpkd.pdf')
+            self.assertIsNone(url)
+            self.assertIn('SUPABASE_URL', err)
+
+        mock_resp = Mock(status_code=200)
+        mock_resp.json.return_value = {'signedURL': '/object/sign/vendor-licenses/pending/gpkd.pdf?token=abc'}
+        with override_settings(
+            SUPABASE_URL='https://proj.supabase.co',
+            SUPABASE_SECRET_KEY='sb_secret_test',
+        ), patch('common.supabase_storage.requests.post', return_value=mock_resp) as post_mock:
+            url, err = create_signed_url('vendor-licenses', 'pending/gpkd.pdf', expires_in=300)
+
+        self.assertIsNone(err)
+        self.assertEqual(
+            url,
+            'https://proj.supabase.co/storage/v1/object/sign/vendor-licenses/pending/gpkd.pdf?token=abc',
+        )
+        self.assertEqual(post_mock.call_args.kwargs['json'], {'expiresIn': 300})
+
+    def test_license_url_endpoint_requires_bql_and_returns_signed_url(self):
+        factory = APIRequestFactory()
+        view = VendorApplicationLicenseUrlView.as_view()
+
+        req_anon = factory.get('/api/v1/vendors/applications/5/license-url/')
+        self.assertIn(view(req_anon, pk=5).status_code, (401, 403))
+
+        req_cust = factory.get('/api/v1/vendors/applications/5/license-url/')
+        force_authenticate(req_cust, user=SimpleNamespace(id=9, role='customer', is_authenticated=True))
+        self.assertEqual(view(req_cust, pk=5).status_code, 403)
+
+        bql_user = SimpleNamespace(id=1, role='system_admin', is_authenticated=True)
+        vendor_with_file = SimpleNamespace(id=5, license_file_url='supabase://vendor-licenses/pending/123.pdf')
+        req_bql = factory.get('/api/v1/vendors/applications/5/license-url/')
+        force_authenticate(req_bql, user=bql_user)
+        with patch('apps.vendors.views.vendor_views.VendorService.get_application_detail', return_value=vendor_with_file), \
+             patch('apps.vendors.views.vendor_views.create_signed_url', return_value=('https://signed.example/123.pdf', None)):
+            resp = view(req_bql, pk=5)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['data']['has_file'], True)
+        self.assertEqual(resp.data['data']['url'], 'https://signed.example/123.pdf')
+        self.assertEqual(resp.data['data']['is_pdf'], True)
+
+        vendor_empty = SimpleNamespace(id=6, license_file_url='')
+        req_empty = factory.get('/api/v1/vendors/applications/6/license-url/')
+        force_authenticate(req_empty, user=bql_user)
+        with patch('apps.vendors.views.vendor_views.VendorService.get_application_detail', return_value=vendor_empty):
+            resp_empty = view(req_empty, pk=6)
+        self.assertEqual(resp_empty.status_code, 200)
+        self.assertEqual(resp_empty.data['data']['has_file'], False)

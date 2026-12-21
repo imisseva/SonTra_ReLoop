@@ -810,12 +810,12 @@ export const VendorExperiencesPage = () => {
                 <span className="sr-eyebrow">Bản đồ tuyến GPS &amp; Checkpoint</span>
                 <h2 className="sr-h2 mt-1">{activeRouteTour.title}</h2>
                 <p className="text-xs text-[var(--sr-text-muted)] mt-0.5">
-                  Cự ly {activeRouteTour.total_distance_km || 4.2} km · Độ cao tích lũy{" "}
-                  {activeRouteTour.elevation_gain_m || 350} m
+                  Cự ly {activeRouteTour.route?.total_distance_km || activeRouteTour.total_distance_km || 4.2} km · Độ cao tích lũy{" "}
+                  {activeRouteTour.route?.elevation_gain_m || activeRouteTour.elevation_gain_m || 350} m
                 </p>
               </div>
               <RouteMapPreview
-                coordinates={activeRouteTour.coordinates}
+                coordinates={activeRouteTour.route?.coordinates || activeRouteTour.coordinates}
                 checkpoints={activeRouteTour.checkpoints}
                 height={320}
               />
@@ -979,13 +979,13 @@ export const VendorExperiencesPage = () => {
                 <span className="sr-eyebrow">Chi tiết tuyến đang chọn</span>
                 <h2 className="sr-h2 mt-1">{activeRouteTour.title}</h2>
                 <p className="text-xs text-[var(--sr-text-muted)] mt-0.5">
-                  {activeRouteTour.start_point || "Bán đảo Sơn Trà"} ·{" "}
-                  {activeRouteTour.total_distance_km || 4.2} km
+                  {activeRouteTour.route?.start_point || activeRouteTour.start_point || "Bán đảo Sơn Trà"} ·{" "}
+                  {activeRouteTour.route?.total_distance_km || activeRouteTour.total_distance_km || 4.2} km
                 </p>
               </div>
 
               <RouteMapPreview
-                coordinates={activeRouteTour.coordinates}
+                coordinates={activeRouteTour.route?.coordinates || activeRouteTour.coordinates}
                 checkpoints={activeRouteTour.checkpoints}
                 height={200}
               />

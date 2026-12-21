@@ -47,9 +47,9 @@ const VendorInboxPage = lazy(() => import('../features/vendor/pages/VendorInboxP
 const VendorAssistantPage = lazy(() => import('../features/vendor/pages/VendorAssistantPage'))
 const VendorCompanyProfile = lazy(() => import('../features/vendor/pages/VendorCompanyProfile'))
 
-import AdminLayout from '../layouts/AdminLayout'
-import UserDashboardLayout from '../layouts/UserDashboardLayout'
-import VendorDashboardLayout from '../layouts/VendorDashboardLayout'
+const AdminLayout = lazy(() => import('../layouts/AdminLayout'))
+const UserDashboardLayout = lazy(() => import('../layouts/UserDashboardLayout'))
+const VendorDashboardLayout = lazy(() => import('../layouts/VendorDashboardLayout'))
 import ProtectedRoute from './ProtectedRoute'
 
 function isIndexablePublicPath(pathname) {

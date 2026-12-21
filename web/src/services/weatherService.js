@@ -1,22 +1,42 @@
 const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast';
+const WEATHER_TTL_MS = 10 * 60 * 1000;
+
+let cachedWeather = null;
+let cachedAt = 0;
+let inflightWeather = null;
 
 export async function getSonTraWeather() {
+  if (cachedWeather && Date.now() - cachedAt < WEATHER_TTL_MS) {
+    return cachedWeather;
+  }
+  if (inflightWeather) return inflightWeather;
+
   const query = new URLSearchParams({
     latitude: '16.1048',
     longitude: '108.2772',
     current: 'temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code',
     timezone: 'Asia/Ho_Chi_Minh',
   });
-  const response = await fetch(`${WEATHER_URL}?${query}`);
-  if (!response.ok) throw new Error('Không thể tải thời tiết');
-  const data = await response.json();
-  const current = data.current || {};
-  return {
-    temperature: Math.round(current.temperature_2m),
-    humidity: Math.round(current.relative_humidity_2m),
-    wind: Math.round(current.wind_speed_10m),
-    description: describeWeather(Number(current.weather_code)),
-  };
+  inflightWeather = fetch(`${WEATHER_URL}?${query}`)
+    .then(async (response) => {
+      if (!response.ok) throw new Error('Không thể tải thời tiết');
+      const data = await response.json();
+      const current = data.current || {};
+      const parsed = {
+        temperature: Math.round(current.temperature_2m),
+        humidity: Math.round(current.relative_humidity_2m),
+        wind: Math.round(current.wind_speed_10m),
+        description: describeWeather(Number(current.weather_code)),
+      };
+      cachedWeather = parsed;
+      cachedAt = Date.now();
+      return parsed;
+    })
+    .finally(() => {
+      inflightWeather = null;
+    });
+
+  return inflightWeather;
 }
 
 function describeWeather(code) {

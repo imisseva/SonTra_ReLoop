@@ -102,6 +102,18 @@ const GOOGLE_MAP_LAYERS = {
   }
 };
 
+const osrmRouteCache = new Map();
+
+export function hasDetailedPolyline(coords = [], checkpoints = []) {
+  if (!Array.isArray(coords) || coords.length <= 2) return false;
+  const validCpsCount = (checkpoints || []).filter(
+    (cp) => (cp?.lat || cp?.latitude) && (cp?.lng || cp?.longitude)
+  ).length;
+  // When backend cache misses, route.coordinates only contains the checkpoint vertices
+  // (length === validCpsCount). Detailed OSRM polylines contain many intermediate points.
+  return coords.length > Math.max(2, validCpsCount);
+}
+
 export default function RouteMapPreview({
   coordinates = [],
   checkpoints = [],
@@ -122,45 +134,47 @@ export default function RouteMapPreview({
   useEffect(() => {
     let cancelled = false;
     const parsedCoords = coordinates || [];
-    if (parsedCoords.length > 2) {
+    const validCps = (checkpoints || []).filter(
+      (cp) => (cp.lat || cp.latitude) && (cp.lng || cp.longitude)
+    );
+    const cpFallbackCoords = validCps.map((cp) => [
+      parseFloat(cp.lat || cp.latitude),
+      parseFloat(cp.lng || cp.longitude),
+    ]);
+
+    if (hasDetailedPolyline(parsedCoords, validCps)) {
       setActivePolyline(parsedCoords);
       return undefined;
     }
 
-    const validCps = (checkpoints || []).filter(
-      (cp) => (cp.lat || cp.latitude) && (cp.lng || cp.longitude)
-    );
     if (validCps.length >= 2) {
       const coordsQuery = validCps
         .map((cp) => `${cp.lng || cp.longitude},${cp.lat || cp.latitude}`)
         .join(';');
+
+      if (osrmRouteCache.has(coordsQuery)) {
+        setActivePolyline(osrmRouteCache.get(coordsQuery));
+        return undefined;
+      }
+
+      // Show straight checkpoint line immediately while OSRM curved path loads.
+      setActivePolyline(parsedCoords.length >= 2 ? parsedCoords : cpFallbackCoords);
+
       fetch(`https://router.project-osrm.org/route/v1/foot/${coordsQuery}?overview=full&geometries=geojson`)
         .then((res) => res.json())
         .then((data) => {
           if (cancelled) return;
           if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
             const path = data.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+            osrmRouteCache.set(coordsQuery, path);
             setActivePolyline(path);
-          } else {
-            setActivePolyline(
-              validCps.map((cp) => [
-                parseFloat(cp.lat || cp.latitude),
-                parseFloat(cp.lng || cp.longitude),
-              ])
-            );
           }
         })
         .catch(() => {
-          if (cancelled) return;
-          setActivePolyline(
-            validCps.map((cp) => [
-              parseFloat(cp.lat || cp.latitude),
-              parseFloat(cp.lng || cp.longitude),
-            ])
-          );
+          // Keep straight checkpoint fallback already rendered above.
         });
     } else {
-      setActivePolyline([]);
+      setActivePolyline(parsedCoords.length >= 2 ? parsedCoords : []);
     }
     return () => {
       cancelled = true;

@@ -7,6 +7,7 @@ from rest_framework import status, permissions
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from common.permissions import IsBQL, IsVendorOrBQL
+from common.supabase_storage import create_signed_url, parse_private_storage_ref
 from ..models import Guides, Vendors
 from ..serializers.vendor_serializers import (
     VendorRegisterSerializer,
@@ -151,6 +152,66 @@ class VendorApplicationDetailView(APIView):
         return Response({
             "status": "success",
             "data": serializer.data
+        }, status=status.HTTP_200_OK)
+
+
+class VendorApplicationLicenseUrlView(APIView):
+    """
+    GET /api/v1/vendors/applications/<int:pk>/license-url/
+    Cấp Signed URL ngắn hạn để Admin BQL xem tệp giấy phép kinh doanh trong private bucket.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsBQL]
+
+    def get(self, request, pk):
+        vendor = VendorService.get_application_detail(pk)
+        if not vendor:
+            return Response({
+                "status": "error",
+                "message": "Không tìm thấy hồ sơ đối tác yêu cầu."
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        raw_ref = (getattr(vendor, 'license_file_url', None) or '').strip()
+        if not raw_ref:
+            return Response({
+                "status": "success",
+                "data": {
+                    "has_file": False,
+                    "url": None,
+                    "file_name": None,
+                    "is_pdf": False,
+                },
+            }, status=status.HTTP_200_OK)
+
+        bucket, object_path = parse_private_storage_ref(raw_ref)
+        if bucket and object_path:
+            signed_url, error = create_signed_url(bucket, object_path, expires_in=300)
+            if error:
+                return Response({
+                    "status": "error",
+                    "message": error,
+                }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            file_name = object_path.split('/')[-1]
+            return Response({
+                "status": "success",
+                "data": {
+                    "has_file": True,
+                    "url": signed_url,
+                    "expires_in": 300,
+                    "file_name": file_name,
+                    "is_pdf": file_name.lower().endswith('.pdf'),
+                },
+            }, status=status.HTTP_200_OK)
+
+        file_name = raw_ref.split('?')[0].split('/')[-1]
+        return Response({
+            "status": "success",
+            "data": {
+                "has_file": True,
+                "url": raw_ref,
+                "expires_in": None,
+                "file_name": file_name,
+                "is_pdf": file_name.lower().endswith('.pdf'),
+            },
         }, status=status.HTTP_200_OK)
 
 
@@ -437,15 +498,15 @@ class VendorDashboardView(APIView):
     def get(self, request):
         if request.user.role != 'vendor_admin':
             raise PermissionDenied('Tài khoản không có quyền truy cập cổng đối tác.')
-        vendor_id = Vendors.objects.filter(
+        vendor = Vendors.objects.filter(
             user_id=request.user.id, deleted_at__isnull=True,
-        ).values_list('id', flat=True).first()
-        if vendor_id is None:
+        ).first()
+        if vendor is None:
             raise PermissionDenied('Tài khoản chưa có hồ sơ đối tác.')
         period = request.query_params.get('period', DEFAULT_REVENUE_PERIOD)
         if period not in REVENUE_PERIODS:
             raise ValidationError({'period': 'Chọn 7d, 30d, 3m hoặc 12m.'})
-        data = VendorService.get_vendor_dashboard(vendor_id, period)
+        data = VendorService.get_vendor_dashboard(vendor.id, period, vendor=vendor)
         return Response({
             "status": "success",
             "data": data

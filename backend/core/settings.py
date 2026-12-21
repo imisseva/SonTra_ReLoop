@@ -104,10 +104,11 @@ DATABASES = {
         'PASSWORD': os.getenv('DB_PASSWORD', ''),
         'HOST': os.getenv('DB_HOST', '127.0.0.1'),
         'PORT': os.getenv('DB_PORT', '5432'),
-        # Supabase transaction poolers (PgBouncer) expect short-lived client
-        # connections. Keep this configurable for direct/session pool setups.
-        'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '0')),
+        # Reuse connections for 60s by default (with health checks + disabled
+        # server-side cursors so it works safely with Supabase PgBouncer).
+        'CONN_MAX_AGE': 0 if _IS_TESTING else int(os.getenv('DB_CONN_MAX_AGE', '60')),
         'CONN_HEALTH_CHECKS': True,
+        'DISABLE_SERVER_SIDE_CURSORS': True,
         'OPTIONS': {
             'connect_timeout': int(os.getenv('DB_CONNECT_TIMEOUT', '10')),
         },
@@ -182,5 +183,11 @@ FRONTEND_BASE_URL = os.getenv('FRONTEND_BASE_URL', 'http://localhost:5173').stri
 GOOGLE_APPS_SCRIPT_URL = os.getenv('GOOGLE_APPS_SCRIPT_URL', '').strip()
 GOOGLE_APPS_SCRIPT_SECRET = os.getenv('GOOGLE_APPS_SCRIPT_SECRET', '').strip()
 EMAIL_SENDER_NAME = os.getenv('EMAIL_SENDER_NAME', 'Sơn Trà REloop').strip()
+
+# Supabase Storage (Private bucket signed URL generation)
+SUPABASE_URL = os.getenv('SUPABASE_URL', '').strip().rstrip('/')
+SUPABASE_SECRET_KEY = (
+    os.getenv('SUPABASE_SECRET_KEY') or os.getenv('SUPABASE_SERVICE_ROLE_KEY') or ''
+).strip()
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

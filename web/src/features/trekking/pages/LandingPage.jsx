@@ -57,15 +57,7 @@ export function LandingPage() {
     }
     event.preventDefault()
     if (isLeaving) return
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-    if (reduced) {
-      navigate(path)
-      return
-    }
-    setIsLeaving(true)
-    window.setTimeout(() => {
-      navigate(path)
-    }, 260)
+    navigate(path)
   }
 
   const handleToLogin = handleNavigate('/login')
@@ -120,8 +112,8 @@ export function LandingPage() {
         {/* Navbar (absolute, transparent over hero) */}
         <nav className="absolute top-0 left-0 right-0 z-20 px-6 py-5 motion-fade-in">
           <div className="max-w-[88rem] mx-auto flex items-center justify-between">
-            <Link to="/" className="flex items-center gap-2.5 text-black hover:opacity-80 transition-opacity">
-              <BrandLogo className="w-7 h-7" alt="Logo Sơn Trà REloop" />
+            <Link to="/" className="flex items-center gap-3 text-black hover:opacity-80 transition-opacity">
+              <BrandLogo className="w-10 h-10 md:w-12 md:h-12" alt="Logo Sơn Trà REloop" />
               <span className="text-xl md:text-2xl font-semibold tracking-tight text-black">
                 Sơn Trà REloop
               </span>
