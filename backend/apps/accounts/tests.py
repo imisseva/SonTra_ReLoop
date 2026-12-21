@@ -514,3 +514,71 @@ class IDORAndCommunitySecurityTests(SimpleTestCase):
         self.assertEqual(get_channels.call_args.kwargs['customer_id'], 44)
         self.assertEqual(get_channels.call_args.kwargs['email'], 'me@example.com')
         self.assertIsNone(get_channels.call_args.kwargs['vendor_id'])
+
+
+class EmailAndFirstLoginPasswordTests(SimpleTestCase):
+    def test_google_apps_script_send_email_handles_config_and_response(self):
+        from common.email_service import build_vendor_approval_email, send_email
+
+        with self.settings(GOOGLE_APPS_SCRIPT_URL='', GOOGLE_APPS_SCRIPT_SECRET=''):
+            sent, err = send_email('vendor@gmail.com', 'Subject', 'Body')
+        self.assertFalse(sent)
+        self.assertIn('GOOGLE_APPS_SCRIPT_URL', err)
+
+        ok_resp = Mock(status_code=200)
+        ok_resp.json.return_value = {'ok': True}
+        with self.settings(GOOGLE_APPS_SCRIPT_URL='https://script.google.com/macros/s/test/exec', GOOGLE_APPS_SCRIPT_SECRET='sec'), \
+             patch('common.email_service.requests.post', return_value=ok_resp) as post_mock:
+            sent, err = send_email('vendor@gmail.com', 'Subject', 'Body', html_body='<p>Hi</p>')
+        self.assertTrue(sent)
+        self.assertIsNone(err)
+        self.assertEqual(post_mock.call_args.kwargs['json']['secret'], 'sec')
+        self.assertEqual(post_mock.call_args.kwargs['json']['to'], 'vendor@gmail.com')
+
+        vendor = SimpleNamespace(
+            id=7,
+            brand_name='<Son Tra>',
+            email='vendor@gmail.com',
+            user=SimpleNamespace(email='vendor@gmail.com'),
+        )
+        subject, text_body, html_body = build_vendor_approval_email(vendor, temp_password='Temp@1234', login_url='https://example.com/partner/login')
+        self.assertIn('VAPP-2026-007', subject)
+        self.assertIn('Temp@1234', text_body)
+        self.assertIn('&lt;Son Tra&gt;', html_body)
+
+    def test_token_and_profile_clear_must_change_password_on_password_update(self):
+        from apps.accounts.models import Users
+        from apps.accounts.views.auth_views import UserProfileView
+
+        user = Users(
+            id=88,
+            name='Vendor',
+            email='vendor@gmail.com',
+            role='vendor_admin',
+            status='active',
+            raw_user_meta_data={'must_change_password': True},
+        )
+        user.set_password('TempPass123!')
+        user.save = Mock()
+
+        tokens = TokenService.generate_tokens_for_user(user)
+        self.assertTrue(tokens['user']['must_change_password'])
+
+        req_same = APIRequestFactory().patch('/api/v1/accounts/me/', {
+            'old_password': 'TempPass123!',
+            'new_password': 'TempPass123!',
+        }, format='json')
+        force_authenticate(req_same, user=user)
+        resp_same = UserProfileView.as_view()(req_same)
+        self.assertEqual(resp_same.status_code, 400)
+
+        req_ok = APIRequestFactory().patch('/api/v1/accounts/me/', {
+            'old_password': 'TempPass123!',
+            'new_password': 'NewStrongPass456!',
+        }, format='json')
+        force_authenticate(req_ok, user=user)
+        resp_ok = UserProfileView.as_view()(req_ok)
+        self.assertEqual(resp_ok.status_code, 200)
+        self.assertFalse(user.raw_user_meta_data['must_change_password'])
+        self.assertFalse(resp_ok.data['user']['must_change_password'])
+        self.assertTrue(user.check_password('NewStrongPass456!'))

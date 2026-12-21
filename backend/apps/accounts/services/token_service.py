@@ -51,6 +51,9 @@ class TokenService:
 
         refresh_token = jwt.encode(refresh_payload, jwt_secret, algorithm='HS256')
 
+        raw_meta = getattr(user, 'raw_user_meta_data', None)
+        must_change_password = bool(raw_meta.get('must_change_password', False)) if isinstance(raw_meta, dict) else False
+
         return {
             'access': access_token,
             'refresh': refresh_token,
@@ -63,7 +66,8 @@ class TokenService:
                 'avatar_url': user.avatar_url,
                 'total_eco_points': user.total_eco_points,
                 'role': user.role,
-                'status': user.status
+                'status': user.status,
+                'must_change_password': must_change_password,
             }
         }
 

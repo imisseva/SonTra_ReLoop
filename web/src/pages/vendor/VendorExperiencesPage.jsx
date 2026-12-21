@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
@@ -175,10 +175,26 @@ export const VendorExperiencesPage = () => {
     guide_id: "",
   });
 
+  const toastTimerRef = useRef(null);
+
   const showToast = (msg) => {
     setToastMessage(msg);
-    window.setTimeout(() => setToastMessage(""), 4000);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastMessage("");
+    }, 4000);
   };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const fetchTours = async () => {
     try {

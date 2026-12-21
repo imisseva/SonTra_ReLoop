@@ -47,6 +47,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
     emergency_contact_name = serializers.SerializerMethodField()
     emergency_contact_phone = serializers.SerializerMethodField()
     medical_notes = serializers.SerializerMethodField()
+    must_change_password = serializers.SerializerMethodField()
 
     class Meta:
         model = Users
@@ -56,7 +57,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'status', 'created_at', 'raw_user_meta_data',
             'date_of_birth', 'height_cm', 'weight_kg', 'fitness_level',
             'emergency_contact_name', 'emergency_contact_phone',
-            'medical_notes'
+            'medical_notes', 'must_change_password'
         ]
 
     def get_emergency_contact_name(self, obj):
@@ -67,6 +68,10 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
     def get_medical_notes(self, obj):
         return (obj.raw_user_meta_data or {}).get('medical_notes', '')
+
+    def get_must_change_password(self, obj):
+        meta = getattr(obj, 'raw_user_meta_data', None)
+        return bool(meta.get('must_change_password', False)) if isinstance(meta, dict) else False
 
 
 class UserProfileUpdateSerializer(serializers.Serializer):
@@ -132,5 +137,7 @@ class UserProfileUpdateSerializer(serializers.Serializer):
                 raise serializers.ValidationError({"old_password": "Vui lòng nhập mật khẩu hiện tại để đổi mật khẩu mới."})
             if user and not user.check_password(old_password):
                 raise serializers.ValidationError({"old_password": "Mật khẩu hiện tại không chính xác."})
+            if new_password == old_password:
+                raise serializers.ValidationError({"new_password": "Mật khẩu mới phải khác mật khẩu hiện tại."})
         return attrs
 

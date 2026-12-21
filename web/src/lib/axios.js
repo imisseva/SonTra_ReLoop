@@ -9,10 +9,14 @@ export const api = axios.create({
   },
 })
 
+function getStorage() {
+  return typeof localStorage !== 'undefined' ? localStorage : null
+}
+
 // Request Interceptor: Attach JWT Token if present
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('access_token')
+    const token = getStorage()?.getItem('access_token')
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -33,12 +37,14 @@ const SKIP_REFRESH_PATHS = [
 ]
 
 function clearAuthSession() {
-  localStorage.removeItem('access_token')
-  localStorage.removeItem('refresh_token')
-  localStorage.removeItem('user_info')
-  localStorage.removeItem('user_role')
-  localStorage.removeItem('user_name')
-  localStorage.removeItem('user_eco_stats')
+  const storage = getStorage()
+  if (!storage) return
+  storage.removeItem('access_token')
+  storage.removeItem('refresh_token')
+  storage.removeItem('user_info')
+  storage.removeItem('user_role')
+  storage.removeItem('user_name')
+  storage.removeItem('user_eco_stats')
 }
 
 api.interceptors.response.use(
@@ -50,7 +56,7 @@ api.interceptors.response.use(
     const shouldSkipRefresh = SKIP_REFRESH_PATHS.some((path) => requestUrl.includes(path))
 
     if (statusCode === 401 && originalRequest && !originalRequest._retry && !shouldSkipRefresh) {
-      const refreshToken = localStorage.getItem('refresh_token')
+      const refreshToken = getStorage()?.getItem('refresh_token')
       if (!refreshToken) {
         clearAuthSession()
         return Promise.reject(error)
@@ -66,7 +72,7 @@ api.interceptors.response.use(
               if (!newAccessToken) {
                 throw new Error('Missing access token from refresh response')
               }
-              localStorage.setItem('access_token', newAccessToken)
+              getStorage()?.setItem('access_token', newAccessToken)
               return newAccessToken
             })
             .finally(() => {

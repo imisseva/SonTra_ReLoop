@@ -15,6 +15,7 @@ from .services.vendor_service import VendorService
 from .views.vendor_views import (
     VendorApplicationDetailView,
     VendorApplicationReviewView,
+    VendorApplicationSendEmailView,
     VendorCompanyProfileView,
     VendorDashboardView,
     VendorTripChatMessagesView,
@@ -113,8 +114,14 @@ class VendorServiceAndReviewTests(SimpleTestCase):
             self.assertNotIn('tax_number', create_kwargs)
             self.assertNotIn('profile_data', create_kwargs)
 
-    def test_review_application_preserves_password_and_omits_initial_password(self):
-        user = Users(id=11, email='partner@example.com', password_hash='existing-hash', status='unverified')
+    def test_review_application_preserves_user_password_and_omits_initial_password(self):
+        user = Users(
+            id=11,
+            email='partner@example.com',
+            password_hash='existing-hash',
+            status='unverified',
+            raw_user_meta_data={'password_set_by_user': True},
+        )
         user.save = Mock()
         user.set_password = Mock()
         vendor = Vendors(id=5, user=user, brand_name='Partner', status='pending_approval')
@@ -132,6 +139,85 @@ class VendorServiceAndReviewTests(SimpleTestCase):
         self.assertEqual(user.status, 'active')
         serialized = VendorApplicationDetailSerializer(updated).data
         self.assertNotIn('initial_password', serialized)
+
+    def test_review_application_issues_temp_password_and_sends_email_for_onboarding(self):
+        user = Users(
+            id=12,
+            email='vendor.gmail@gmail.com',
+            password_hash=None,
+            status='unverified',
+            raw_user_meta_data={'password_set_by_user': False, 'must_change_password': True},
+        )
+        user.save = Mock()
+        vendor = Vendors(
+            id=6,
+            user=user,
+            brand_name='Son Tra Trek',
+            email='vendor.gmail@gmail.com',
+            status='pending_approval',
+        )
+        vendor.save = Mock()
+
+        module = 'apps.vendors.services.vendor_service.'
+        with ExitStack() as stack:
+            vendors = stack.enter_context(patch(module + 'Vendors'))
+            stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
+            send_mock = stack.enter_context(patch(module + 'send_email', return_value=(True, None)))
+            vendors.objects.select_related.return_value.get.return_value = vendor
+
+            updated = VendorService.review_application(6, 'approved', send_email_on_approve=True)
+
+        self.assertEqual(user.status, 'active')
+        self.assertTrue(user.password_hash)
+        self.assertTrue(user.raw_user_meta_data['must_change_password'])
+        self.assertTrue(updated._email_delivery['sent'])
+        self.assertEqual(updated._email_delivery['recipient'], 'vendor.gmail@gmail.com')
+        send_mock.assert_called_once()
+        self.assertEqual(send_mock.call_args.args[0], 'vendor.gmail@gmail.com')
+        serialized = VendorApplicationDetailSerializer(updated).data
+        self.assertNotIn('initial_password', serialized)
+        self.assertTrue(serialized['must_change_password'])
+
+    def test_send_approval_email_endpoint_requires_bql_and_guards_changed_password(self):
+        factory = APIRequestFactory()
+        anon_req = factory.post('/api/v1/vendors/applications/5/send-approval-email/', {}, format='json')
+        self.assertIn(VendorApplicationSendEmailView.as_view()(anon_req, pk=5).status_code, (401, 403))
+
+        vendor_user = SimpleNamespace(id=10, role='vendor_admin', is_authenticated=True)
+        v_req = factory.post('/api/v1/vendors/applications/5/send-approval-email/', {}, format='json')
+        force_authenticate(v_req, user=vendor_user)
+        self.assertEqual(VendorApplicationSendEmailView.as_view()(v_req, pk=5).status_code, 403)
+
+        bql_user = SimpleNamespace(id=99, role='system_admin', is_authenticated=True)
+        active_user = Users(
+            id=15,
+            email='changed@gmail.com',
+            password_hash='user-hash',
+            status='active',
+            raw_user_meta_data={'must_change_password': False, 'password_set_by_user': True},
+        )
+        active_user.save = Mock()
+        approved_vendor = Vendors(id=5, user=active_user, brand_name='Active Partner', email='changed@gmail.com', status='approved')
+
+        module = 'apps.vendors.services.vendor_service.'
+        with patch(module + 'Vendors.objects.select_related') as sr_mock:
+            sr_mock.return_value.filter.return_value.first.return_value = approved_vendor
+            req = factory.post('/api/v1/vendors/applications/5/send-approval-email/', {}, format='json')
+            force_authenticate(req, user=bql_user)
+            resp = VendorApplicationSendEmailView.as_view()(req, pk=5)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data['code'], 'CONFIRM_PASSWORD_RESET')
+
+        with patch(module + 'Vendors.objects.select_related') as sr_mock, \
+             patch(module + 'transaction.atomic', side_effect=nullcontext), \
+             patch(module + 'send_email', return_value=(True, None)) as send_mock:
+            sr_mock.return_value.filter.return_value.first.return_value = approved_vendor
+            req = factory.post('/api/v1/vendors/applications/5/send-approval-email/', {'confirm_reset': True}, format='json')
+            force_authenticate(req, user=bql_user)
+            resp = VendorApplicationSendEmailView.as_view()(req, pk=5)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(active_user.raw_user_meta_data['must_change_password'])
+        send_mock.assert_called_once()
 
     def test_application_detail_and_review_require_bql_and_call_existing_method(self):
         factory = APIRequestFactory()

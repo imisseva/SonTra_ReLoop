@@ -29,7 +29,7 @@ import {
   Copy,
   Lock,
   Key,
-  EyeOff
+  Send
 } from 'lucide-react';
 import { vendorApplicationService, formatDisplayId } from '../../services/vendorApplicationService';
 import { AdminPageHeader, AdminPageShell } from '../../components/admin/AdminPageShell';
@@ -56,8 +56,8 @@ export const VendorApprovalsPage = () => {
   // States cho Modal bàn giao tài khoản đối tác sau khi phê duyệt
   const [credentialsModalOpen, setCredentialsModalOpen] = useState(false);
   const [approvedVendorData, setApprovedVendorData] = useState(null);
-  const [showPassword, setShowPassword] = useState(false);
-  const [copiedField, setCopiedField] = useState(null); // 'email' | 'password' | 'all'
+  const [emailSending, setEmailSending] = useState(false);
+  const [copiedField, setCopiedField] = useState(null); // 'email' | 'all'
   const [credentialTab, setCredentialTab] = useState('credentials'); // 'credentials' | 'letter'
 
   // Tải dữ liệu từ service
@@ -124,7 +124,6 @@ export const VendorApprovalsPage = () => {
         rejection_reason: actionReason || '',
         verified_by_admin: adminName,
         verified_at: new Date().toISOString(),
-        initial_password: status === 'approved' ? 'Vendor@2026' : null,
       };
 
       setSelectedApp(updated);
@@ -137,7 +136,14 @@ export const VendorApprovalsPage = () => {
       const emailLabel = updated?.email || selectedApp?.email || '';
 
       if (status === 'approved') {
-        showToast(`Đã phê duyệt đối tác "${brandLabel}" thành công!`);
+        const delivery = updated?.email_delivery;
+        if (delivery?.sent) {
+          showToast(`Đã phê duyệt đối tác "${brandLabel}" và gửi email tài khoản tới ${delivery.recipient || emailLabel}!`);
+        } else if (delivery?.error) {
+          showToast(`Đã phê duyệt "${brandLabel}", nhưng chưa gửi được email: ${delivery.error}`, 'warning');
+        } else {
+          showToast(`Đã phê duyệt đối tác "${brandLabel}" thành công!`);
+        }
         setDrawerOpen(false);
         setApprovedVendorData(updated);
         setCredentialsModalOpen(true);
@@ -153,6 +159,34 @@ export const VendorApprovalsPage = () => {
     }
   };
 
+  const handleSendApprovalEmail = async (vendorRecord, confirmReset = false) => {
+    if (!vendorRecord?.id) return;
+    setEmailSending(true);
+    try {
+      const res = await vendorApplicationService.sendApprovalEmail(vendorRecord.id, {
+        reissuePassword: true,
+        confirmReset,
+      });
+      const delivery = res?.data || { sent: true, recipient: vendorRecord.email };
+      setApprovedVendorData((prev) => (prev && prev.id === vendorRecord.id ? { ...prev, email_delivery: delivery } : prev));
+      setSelectedApp((prev) => (prev && prev.id === vendorRecord.id ? { ...prev, email_delivery: delivery } : prev));
+      showToast(res?.message || `Đã gửi email tài khoản tới ${delivery.recipient || vendorRecord.email}!`);
+      await loadData();
+    } catch (err) {
+      const errData = err?.response?.data;
+      if (errData?.code === 'CONFIRM_PASSWORD_RESET' && !confirmReset) {
+        setEmailSending(false);
+        if (window.confirm(errData.message || 'Đối tác đã đổi mật khẩu trước đó. Cấp lại mật khẩu tạm mới và gửi email?')) {
+          await handleSendApprovalEmail(vendorRecord, true);
+        }
+        return;
+      }
+      showToast(extractErrorMessage(err, 'Không thể gửi email bàn giao tài khoản.'), 'warning');
+    } finally {
+      setEmailSending(false);
+    }
+  };
+
   const handleCopy = (text, fieldName) => {
     if (!text) return;
     navigator.clipboard.writeText(text);
@@ -162,8 +196,7 @@ export const VendorApprovalsPage = () => {
 
   const handleCopyAllCredentials = () => {
     if (!approvedVendorData) return;
-    const pwd = approvedVendorData.initial_password || 'Vendor@2026';
-    const text = `=== THÔNG TIN BÀN GIAO TÀI KHOẢN ĐỐI TÁC SƠN TRÀ RELOOP ===\nĐơn vị: ${approvedVendorData.brand_name}\nMã hồ sơ: ${formatDisplayId(approvedVendorData.display_id || approvedVendorData.id)}\nEmail đăng nhập: ${approvedVendorData.email}\nMật khẩu khởi tạo: ${pwd}\nCổng đăng nhập B2B: ${window.location.origin}/partner/login\nTrạng thái: đã kích hoạt\n* Ghi chú: vui lòng đổi mật khẩu ở lần đầu đăng nhập.`;
+    const text = `=== THÔNG TIN BÀN GIAO TÀI KHOẢN ĐỐI TÁC SƠN TRÀ RELOOP ===\nĐơn vị: ${approvedVendorData.brand_name}\nMã hồ sơ: ${formatDisplayId(approvedVendorData.display_id || approvedVendorData.id)}\nEmail đăng nhập: ${approvedVendorData.email}\nMật khẩu khởi tạo: Đã sinh ngẫu nhiên và gửi trực tiếp tới Gmail đối tác\nCổng đăng nhập B2B: ${window.location.origin}/partner/login\nTrạng thái: đã kích hoạt\n* Ghi chú: vui lòng đổi mật khẩu ở lần đầu đăng nhập.`;
     navigator.clipboard.writeText(text);
     setCopiedField('all');
     setTimeout(() => setCopiedField(null), 2500);
@@ -845,6 +878,17 @@ export const VendorApprovalsPage = () => {
                 </button>
 
                 {/* Nút Phê duyệt (Primary Green, Text White) */}
+                {selectedApp.status === 'approved' && (
+                  <button
+                    type="button"
+                    onClick={() => handleSendApprovalEmail(selectedApp)}
+                    disabled={emailSending}
+                    className="px-4 py-2.5 rounded-xl border border-[var(--sr-border-strong)] bg-[var(--sr-accent-soft)] hover:bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>{emailSending ? 'Đang gửi...' : 'Gửi email tài khoản'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => handleExecuteAction('approved')}
@@ -983,49 +1027,36 @@ export const VendorApprovalsPage = () => {
                       </button>
                     </div>
 
-                    {/* Initial Password */}
-                    <div className="p-3.5 rounded-2xl border-2 border-[var(--sr-border-strong)] bg-[var(--sr-accent-soft)] flex items-center justify-between gap-3">
-                      <div className="min-w-0 flex-1">
+                    {/* Email Delivery Status & Temporary Password */}
+                    <div className={`p-4 rounded-2xl border-2 space-y-2.5 ${
+                      approvedVendorData.email_delivery?.sent
+                        ? 'border-[var(--sr-border-strong)] bg-[var(--sr-accent-soft)]'
+                        : 'border-[var(--sr-warn)] bg-[var(--sr-warn-soft)]/60'
+                    }`}>
+                      <div className="flex items-center justify-between gap-3 flex-wrap">
                         <div className="flex items-center gap-2">
-                          <label className="block text-xs font-bold tracking-wider text-[var(--sr-accent-ink)]">
-                            Mật khẩu khởi tạo ban đầu
-                          </label>
-                          <span className="px-1.5 py-0.2 rounded text-xs font-bold bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)]">
-                            Mặc định hệ thống
+                          <Mail className={`w-4 h-4 ${approvedVendorData.email_delivery?.sent ? 'text-[var(--sr-accent-ink)]' : 'text-[var(--sr-warn)]'}`} />
+                          <span className="text-xs font-bold text-[var(--sr-text-primary)]">
+                            {approvedVendorData.email_delivery?.sent
+                              ? `Đã gửi mật khẩu tạm tới ${approvedVendorData.email_delivery.recipient || approvedVendorData.email}`
+                              : 'Chưa gửi được email tự động tới đối tác'}
                           </span>
                         </div>
-                        <p className="text-base font-mono font-bold text-[var(--sr-text-primary)] mt-0.5 tracking-wider">
-                          {showPassword ? (approvedVendorData.initial_password || 'Vendor@2026') : '••••••••••••'}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="p-2 rounded-xl border border-[var(--sr-border-strong)] bg-white hover:bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)] transition-all cursor-pointer"
-                          title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                          onClick={() => handleSendApprovalEmail(approvedVendorData)}
+                          disabled={emailSending}
+                          className="px-3.5 py-2 rounded-xl bg-[var(--sr-accent)] hover:bg-[var(--sr-accent-hover)] disabled:opacity-50 !text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
                         >
-                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(approvedVendorData.initial_password || 'Vendor@2026', 'password')}
-                          className="px-3.5 py-2 rounded-xl bg-[var(--sr-accent)] hover:bg-[var(--sr-accent-hover)] !text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
-                        >
-                          {copiedField === 'password' ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-white" />
-                              <span className="text-white">Đã chép</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5 text-white" />
-                              <span className="text-white">Chép mật khẩu</span>
-                            </>
-                          )}
+                          <Send className="w-3.5 h-3.5 text-white" />
+                          <span>{emailSending ? 'Đang gửi email...' : 'Gửi lại email (Cấp mật khẩu mới)'}</span>
                         </button>
                       </div>
+                      <p className="text-xs text-[var(--sr-text-secondary)] leading-relaxed m-0">
+                        {approvedVendorData.email_delivery?.sent
+                          ? 'Mật khẩu tạm ngẫu nhiên đã được tạo trên máy chủ và gửi trực tiếp tới Gmail đối tác (không hiển thị công khai trên giao diện quản trị).'
+                          : (approvedVendorData.email_delivery?.error || 'Kiểm tra cấu hình GOOGLE_APPS_SCRIPT_URL trong backend/.env rồi bấm nút gửi lại bên trên.')}
+                      </p>
                     </div>
 
                     {/* Portal URL */}
@@ -1093,7 +1124,7 @@ export const VendorApprovalsPage = () => {
                     </p>
                     <ul className="list-disc pl-5 space-y-1 font-mono text-xs bg-white p-3 rounded-xl border border-[var(--sr-border)]">
                       <li>Email đăng nhập: <strong>{approvedVendorData.email}</strong></li>
-                      <li>Mật khẩu khởi tạo: <strong>{approvedVendorData.initial_password || 'Vendor@2026'}</strong></li>
+                      <li>Mật khẩu khởi tạo: <strong>Đã cấp ngẫu nhiên & gửi trực tiếp qua Gmail</strong></li>
                       <li>Phân hệ truy cập: <strong>Cổng quản trị đối tác lữ hành Sơn Trà ReLoop</strong></li>
                     </ul>
                     <p>

@@ -145,12 +145,30 @@ export const vendorApplicationService = {
           rejection_reason: res.data.data.rejection_reason ?? (reason || ''),
           verified_by_admin: res.data.data.verified_by_admin_name || adminName,
           verified_at: res.data.data.verified_at || new Date().toISOString(),
+          email_delivery: res.data.email_delivery || null,
           is_new: false,
         });
       }
       throw new Error(res.data?.message || 'Không thể cập nhật trạng thái hồ sơ.');
     } catch (err) {
       rethrowApiError(err, 'Không kết nối được máy chủ khi thẩm định hồ sơ. Vui lòng thử lại.');
+    }
+  },
+
+  // Gửi lại hoặc cấp lại mật khẩu tạm và gửi email bàn giao cho đối tác đã duyệt
+  async sendApprovalEmail(id, { reissuePassword = true, confirmReset = false } = {}) {
+    try {
+      const res = await api.post(
+        `/vendors/applications/${id}/send-approval-email/`,
+        {
+          reissue_password: reissuePassword,
+          confirm_reset: confirmReset,
+        },
+        { timeout: REQUEST_TIMEOUT_MS }
+      );
+      return res.data;
+    } catch (err) {
+      rethrowApiError(err, 'Không thể gửi email bàn giao tài khoản đối tác.');
     }
   },
 

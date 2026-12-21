@@ -22,6 +22,7 @@ import { api } from "../lib/axios";
 import NotificationBell from "../components/notifications/NotificationBell";
 import VendorAvatar from "../components/vendor/VendorAvatar";
 import BrandLogo from "../components/BrandLogo";
+import ForceChangePasswordModal from "../components/vendor/ForceChangePasswordModal";
 import { VENDOR_LABELS } from "../constants/labels";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";
@@ -43,6 +44,22 @@ export default function VendorDashboardLayout() {
     "sr_vendor_sidebar_collapsed"
   );
   const [globalSearch, setGlobalSearch] = useState("");
+  const [mustChangePassword, setMustChangePassword] = useState(() => {
+    try {
+      const info = JSON.parse(localStorage.getItem("user_info") || "null");
+      return Boolean(info?.must_change_password);
+    } catch {
+      return false;
+    }
+  });
+  const [vendorEmail, setVendorEmail] = useState(() => {
+    try {
+      const info = JSON.parse(localStorage.getItem("user_info") || "null");
+      return info?.email || "";
+    } catch {
+      return "";
+    }
+  });
   const [vendorInfo, setVendorInfo] = useState(() => ({
     brand_name: localStorage.getItem("user_name")?.trim() || VENDOR_LABELS.BRAND_DEFAULT,
     status_label: VENDOR_LABELS.ROLE_LABEL,
@@ -70,6 +87,30 @@ export default function VendorDashboardLayout() {
         const info = res.data?.data?.vendor_info;
         if (info && !controller.signal.aborted) {
           setVendorInfo((prev) => ({ ...prev, ...info }));
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api
+      .get("/accounts/me/", { signal: controller.signal, timeout: 10000 })
+      .then((res) => {
+        const me = res.data;
+        if (me && !controller.signal.aborted) {
+          setMustChangePassword(Boolean(me.must_change_password));
+          if (me.email) setVendorEmail(me.email);
+          try {
+            const prev = JSON.parse(localStorage.getItem("user_info") || "null") || {};
+            localStorage.setItem(
+              "user_info",
+              JSON.stringify({ ...prev, must_change_password: Boolean(me.must_change_password) })
+            );
+          } catch {
+            // ignore storage errors
+          }
         }
       })
       .catch(() => {});
@@ -403,6 +444,24 @@ export default function VendorDashboardLayout() {
       </nav>
 
       <SidebarRailTooltip tooltip={tooltip} />
+
+      {mustChangePassword && (
+        <ForceChangePasswordModal
+          email={vendorEmail}
+          onSuccess={() => setMustChangePassword(false)}
+          onLogout={() => {
+            [
+              "access_token",
+              "refresh_token",
+              "user_info",
+              "user_role",
+              "user_name",
+              "current_vendor_profile",
+            ].forEach((key) => localStorage.removeItem(key));
+            navigate("/partner/login", { replace: true });
+          }}
+        />
+      )}
     </div>
   );
 }

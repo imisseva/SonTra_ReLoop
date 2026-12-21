@@ -55,6 +55,7 @@ class VendorApplicationListSerializer(serializers.ModelSerializer):
     user_id = serializers.IntegerField(source='user.id', read_only=True)
     user_status = serializers.CharField(source='user.status', read_only=True)
     verified_by_admin_name = serializers.CharField(source='verified_by_admin.name', read_only=True, default=None)
+    must_change_password = serializers.SerializerMethodField()
 
     class Meta:
         model = Vendors
@@ -71,11 +72,17 @@ class VendorApplicationListSerializer(serializers.ModelSerializer):
             'status',
             'rejection_reason',
             'user_status',
+            'must_change_password',
             'verified_by_admin_name',
             'verified_at',
             'created_at',
             'updated_at'
         ]
+
+    def get_must_change_password(self, obj):
+        user = getattr(obj, 'user', None)
+        meta = getattr(user, 'raw_user_meta_data', None) if user else None
+        return bool(meta.get('must_change_password', False)) if isinstance(meta, dict) else False
 
 
 class VendorApplicationDetailSerializer(serializers.ModelSerializer):
@@ -87,6 +94,7 @@ class VendorApplicationDetailSerializer(serializers.ModelSerializer):
     user_email = serializers.CharField(source='user.email', read_only=True)
     user_status = serializers.CharField(source='user.status', read_only=True)
     verified_by_admin_name = serializers.CharField(source='verified_by_admin.name', read_only=True, default=None)
+    must_change_password = serializers.SerializerMethodField()
 
     class Meta:
         model = Vendors
@@ -96,6 +104,7 @@ class VendorApplicationDetailSerializer(serializers.ModelSerializer):
             'user_name',
             'user_email',
             'user_status',
+            'must_change_password',
             'brand_name',
             'vendor_type',
             'logo_url',
@@ -112,6 +121,16 @@ class VendorApplicationDetailSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at'
         ]
+
+    def get_must_change_password(self, obj):
+        user = getattr(obj, 'user', None)
+        meta = getattr(user, 'raw_user_meta_data', None) if user else None
+        return bool(meta.get('must_change_password', False)) if isinstance(meta, dict) else False
+
+
+class VendorSendApprovalEmailSerializer(serializers.Serializer):
+    reissue_password = serializers.BooleanField(required=False, default=True)
+    confirm_reset = serializers.BooleanField(required=False, default=False)
 
 
 class VendorCompanyProfileSerializer(serializers.ModelSerializer):

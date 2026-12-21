@@ -173,4 +173,10 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 COMMUNITY_MEDIA_ROOT = BASE_DIR / 'community_uploads'
 
+# Frontend URL & Google Apps Script Email Delivery
+FRONTEND_BASE_URL = os.getenv('FRONTEND_BASE_URL', 'http://localhost:5173').strip().rstrip('/')
+GOOGLE_APPS_SCRIPT_URL = os.getenv('GOOGLE_APPS_SCRIPT_URL', '').strip()
+GOOGLE_APPS_SCRIPT_SECRET = os.getenv('GOOGLE_APPS_SCRIPT_SECRET', '').strip()
+EMAIL_SENDER_NAME = os.getenv('EMAIL_SENDER_NAME', 'Sơn Trà REloop').strip()
+
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

@@ -15,6 +15,7 @@ from ..serializers.vendor_serializers import (
     VendorCompanyProfileSerializer,
     VendorCompanyProfileUpdateSerializer,
     VendorReviewActionSerializer,
+    VendorSendApprovalEmailSerializer,
     VendorGuideSerializer,
     GuideTeammateSerializer,
     VendorGuideCreateSerializer,
@@ -182,11 +183,27 @@ class VendorApplicationReviewView(APIView):
                 vendor_id=pk,
                 new_status=serializer.validated_data['status'],
                 reason=serializer.validated_data.get('rejection_reason', ''),
-                admin_user=admin_user
+                admin_user=admin_user,
+                send_email_on_approve=True,
             )
 
+            email_delivery = getattr(updated_vendor, '_email_delivery', None)
+            if updated_vendor.status == 'approved':
+                if email_delivery and email_delivery.get('sent'):
+                    approved_msg = (
+                        f"Đã phê duyệt đối tác và gửi thông tin tài khoản tới email {email_delivery.get('recipient')}."
+                    )
+                elif email_delivery and email_delivery.get('error'):
+                    approved_msg = (
+                        f"Đã phê duyệt đối tác thành công, nhưng chưa gửi được email: {email_delivery.get('error')}"
+                    )
+                else:
+                    approved_msg = 'Đã phê duyệt đối tác thành công. Tài khoản đối tác đã được kích hoạt.'
+            else:
+                approved_msg = None
+
             status_messages = {
-                'approved': 'Đã phê duyệt đối tác thành công. Tài khoản đối tác đã được kích hoạt.',
+                'approved': approved_msg,
                 'need_info': 'Đã cập nhật trạng thái yêu cầu bổ sung hồ sơ.',
                 'rejected': 'Đã từ chối hồ sơ đối tác.'
             }
@@ -194,7 +211,8 @@ class VendorApplicationReviewView(APIView):
             return Response({
                 "status": "success",
                 "message": status_messages.get(updated_vendor.status, 'Đã cập nhật trạng thái hồ sơ.'),
-                "data": VendorApplicationDetailSerializer(updated_vendor).data
+                "data": VendorApplicationDetailSerializer(updated_vendor).data,
+                "email_delivery": email_delivery,
             }, status=status.HTTP_200_OK)
         except Exception as e:
             msg = f"Lỗi khi cập nhật thẩm định hồ sơ: {str(e)}" if getattr(settings, 'DEBUG', False) else "Lỗi hệ thống khi cập nhật thẩm định hồ sơ."
@@ -202,6 +220,62 @@ class VendorApplicationReviewView(APIView):
                 "status": "error",
                 "message": msg
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class VendorApplicationSendEmailView(APIView):
+    """
+    POST /api/v1/vendors/applications/<int:pk>/send-approval-email/
+    Gửi lại (hoặc cấp lại mật khẩu tạm mới và gửi) email bàn giao tài khoản tới Gmail đối tác.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsBQL]
+
+    def post(self, request, pk):
+        serializer = VendorSendApprovalEmailSerializer(data=request.data or {})
+        if not serializer.is_valid():
+            return Response({
+                "status": "error",
+                "message": "Tham số gửi email không hợp lệ.",
+                "errors": serializer.errors,
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            delivery = VendorService.resend_approval_email(
+                vendor_id=pk,
+                reissue_password=serializer.validated_data['reissue_password'],
+                confirm_reset=serializer.validated_data['confirm_reset'],
+            )
+        except ValidationError as exc:
+            detail = exc.detail
+            if isinstance(detail, dict):
+                return Response({
+                    "status": "error",
+                    "code": detail.get('code', 'VALIDATION_ERROR'),
+                    "message": str(detail.get('message', 'Không thể gửi email bàn giao.')),
+                }, status=status.HTTP_400_BAD_REQUEST)
+            msg = detail[0] if isinstance(detail, (list, tuple)) and detail else str(detail)
+            return Response({"status": "error", "message": str(msg)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            msg = f"Lỗi khi gửi email đối tác: {str(e)}" if getattr(settings, 'DEBUG', False) else "Lỗi hệ thống khi gửi email đối tác."
+            return Response({"status": "error", "message": msg}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        if delivery is None:
+            return Response({
+                "status": "error",
+                "message": "Không tìm thấy hồ sơ đối tác yêu cầu.",
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        if not delivery.get('sent'):
+            return Response({
+                "status": "error",
+                "message": delivery.get('error') or "Không thể gửi email tới địa chỉ đối tác.",
+                "data": delivery,
+            }, status=status.HTTP_502_BAD_GATEWAY)
+
+        return Response({
+            "status": "success",
+            "message": f"Đã gửi email thông tin tài khoản tới {delivery.get('recipient')}.",
+            "data": delivery,
+        }, status=status.HTTP_200_OK)
 
 
 class VendorCompanyProfileView(APIView):
