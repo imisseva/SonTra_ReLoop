@@ -23,16 +23,20 @@ import BrandLogo from "../components/BrandLogo";
 import { UserToast } from "../components/ui/UserPrimitives";
 import flashSaleService from "../services/flashSaleService";
 import weatherService from "../services/weatherService";
+import { PageTitleProvider, usePageTitleValue } from "../context/PageTitleContext";
 
 export default function UserDashboardLayout() {
   return (
     <UserEcoProvider>
-      <UserDashboardContent />
+      <PageTitleProvider>
+        <UserDashboardContent />
+      </PageTitleProvider>
     </UserEcoProvider>
   );
 }
 
 function UserDashboardContent() {
+  const { pageTitle } = usePageTitleValue() || {};
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -282,7 +286,7 @@ function UserDashboardContent() {
               <Menu size={18} strokeWidth={1.75} />
             </button>
 
-            <span className="sr-topbar-title">{getPageTitle(location.pathname)}</span>
+            <h1 className="sr-topbar-title m-0">{pageTitle || getPageTitle(location.pathname)}</h1>
 
             {isHomePage && (
               <span className="sr-weather-inline" role="status">

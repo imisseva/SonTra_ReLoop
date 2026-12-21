@@ -28,6 +28,7 @@ import AdminProfileModal from "../features/admin/components/AdminProfileModal";
 import BrandLogo from "../components/BrandLogo";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";
+import { PageTitleProvider, usePageTitleValue } from "../context/PageTitleContext";
 
 const PAGE_TITLES = {
   "/admin/dashboard": "Tổng quan",
@@ -47,6 +48,14 @@ const PAGE_TITLES = {
 };
 
 export default function AdminLayout() {
+  return (
+    <PageTitleProvider>
+      <AdminLayoutContent />
+    </PageTitleProvider>
+  );
+}
+
+function AdminLayoutContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -77,7 +86,8 @@ export default function AdminLayout() {
     .join("")
     .toUpperCase() || "AD";
 
-  const pageTitle = PAGE_TITLES[location.pathname] || "Cổng quản trị BQL";
+  const { pageTitle: contextPageTitle } = usePageTitleValue() || {};
+  const pageTitle = contextPageTitle || PAGE_TITLES[location.pathname] || "Cổng quản trị BQL";
 
   const fetchLiveCounts = async () => {
     try {
@@ -387,7 +397,7 @@ export default function AdminLayout() {
               {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
             </button>
 
-            <span className="sr-topbar-title">{pageTitle}</span>
+            <h1 className="sr-topbar-title m-0">{pageTitle}</h1>
 
             <span className="sr-badge sr-badge-moss hidden sm:inline-flex">
               <span className="sr-badge-dot" aria-hidden="true" />

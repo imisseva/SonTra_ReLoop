@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { api } from "../../../lib/axios";
 import { useUserEco } from "../../../context/UserEcoContext";
+import { usePageTitle } from "../../../context/PageTitleContext";
 import {
   resolveMediaUrl,
   uploadImageToSupabase,
@@ -597,6 +598,7 @@ export const UserTripChatPage = () => {
 
   const [trips, setTrips] = useState([]);
   const [selectedTrip, setSelectedTrip] = useState(null);
+  usePageTitle(selectedTrip?.tour_title || "Phòng chat chuyến đi");
   const [messages, setMessages] = useState([]);
   const [tripDetail, setTripDetail] = useState(null);
 
@@ -1256,7 +1258,6 @@ export const UserTripChatPage = () => {
                   <Menu size={16} aria-hidden="true" />
                 </button>
                 <div className="tc-chat-header-copy">
-                  <h1 className="tc-chat-title">Phòng chat chuyến đi</h1>
                   <span className="tc-chat-meta">
                     Kênh trao đổi trực tiếp giữa Du khách, Hướng dẫn viên &amp; BQL Sơn Trà
                   </span>
@@ -1358,7 +1359,6 @@ export const UserTripChatPage = () => {
 
                 <div className="tc-chat-header-copy">
                   <div className="tc-chat-title-row">
-                    <h1 className="tc-chat-title">{selectedTrip.tour_title}</h1>
                     {selectedTripStatus && (
                       <span className={`tc-status-badge hidden sm:inline-flex ${selectedTripStatus.className}`}>
                         <span className="tc-status-dot" aria-hidden="true" />

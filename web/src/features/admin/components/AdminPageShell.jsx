@@ -1,4 +1,5 @@
 import React from "react";
+import { usePageTitle, usePageTitleValue } from "../../../context/PageTitleContext";
 
 export function AdminPageShell({ children, className = "", ...props }) {
   return (
@@ -15,6 +16,12 @@ export function AdminPageHeader({
   eyebrow = "Cổng quản trị BQL",
   breadcrumbs = [],
 }) {
+  usePageTitle(title);
+  const pageTitleContext = usePageTitleValue();
+  const inLayout = Boolean(pageTitleContext);
+
+  if (inLayout && !eyebrow && breadcrumbs.length === 0 && !subtitle && !actions) return null;
+
   return (
     <header className="admin-page-header">
       <div className="admin-page-header-copy">
@@ -29,7 +36,7 @@ export function AdminPageHeader({
             ))}
           </div>
         )}
-        <h1>{title}</h1>
+        {!inLayout && <h1>{title}</h1>}
         {subtitle && <p>{subtitle}</p>}
       </div>
       {actions && <div className="admin-page-header-actions">{actions}</div>}

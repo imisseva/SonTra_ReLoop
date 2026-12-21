@@ -26,6 +26,7 @@ import ForceChangePasswordModal from "../features/vendor/components/ForceChangeP
 import { VENDOR_LABELS } from "../constants/labels";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";
+import { PageTitleProvider, usePageTitleValue } from "../context/PageTitleContext";
 
 function readCachedProfile() {
   try {
@@ -36,6 +37,15 @@ function readCachedProfile() {
 }
 
 export default function VendorDashboardLayout() {
+  return (
+    <PageTitleProvider>
+      <VendorDashboardLayoutContent />
+    </PageTitleProvider>
+  );
+}
+
+function VendorDashboardLayoutContent() {
+  const { pageTitle } = usePageTitleValue() || {};
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -385,7 +395,7 @@ export default function VendorDashboardLayout() {
               {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
             </button>
 
-            <span className="sr-topbar-title">{getContextTitle()}</span>
+            <h1 className="sr-topbar-title m-0">{pageTitle || getContextTitle()}</h1>
 
             <span className="sr-badge sr-badge-moss hidden sm:inline-flex">
               <span className="sr-badge-dot" aria-hidden="true" />

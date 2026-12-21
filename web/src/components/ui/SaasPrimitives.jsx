@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
+import { usePageTitle, usePageTitleValue } from "../../context/PageTitleContext";
 
 /**
  * Custom ARIA Listbox dropdown (replaces native <select> with full keyboard support).
@@ -149,13 +150,21 @@ export function SaasSelect({ label, value, options, onChange, className = "" }) 
 }
 
 /**
- * Editorial page header with prominent display title and optional actions.
+ * Page toolbar: the topbar owns the page title, so this keeps only the
+ * subtitle and the page actions (tabs, filters, buttons).
  */
 export function PageHeader({ title, subtitle, actions }) {
+  const pageTitleContext = usePageTitleValue();
+  const inLayout = Boolean(pageTitleContext);
+  usePageTitle(title);
+
+  if (inLayout && !subtitle && !actions) return null;
+  if (!inLayout && !title && !subtitle && !actions) return null;
+
   return (
     <header className="sr-page-header">
       <div className="sr-page-titles">
-        <h1 className="sr-h1">{title}</h1>
+        {!inLayout && <h1 className="sr-h1">{title}</h1>}
         {subtitle && <p className="sr-subtitle">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

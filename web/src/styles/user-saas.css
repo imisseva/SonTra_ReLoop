@@ -546,7 +546,7 @@
 }
 
 .sr-topbar-title {
-  font-size: var(--text-md);
+  font-size: 20px;
   font-weight: 600;
   color: var(--sr-text-primary);
   white-space: nowrap;
