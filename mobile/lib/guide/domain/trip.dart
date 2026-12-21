@@ -48,6 +48,18 @@ class Trip {
   }
 
   bool get closed => ['completed', 'cancelled', 'canceled'].contains(status);
+  bool isInHistoryAt(DateTime now) {
+    if (closed) return true;
+
+    // The API sends the departure date and time in Vietnam local time.
+    final departure = DateTime.tryParse('${date}T00:00:00+07:00');
+    if (departure == null) return false;
+    if (!now.isBefore(departure.add(const Duration(days: 1)))) return true;
+    if (active) return false;
+    final end = DateTime.tryParse('${date}T${text(json['end_time'])}+07:00');
+    return end != null && !now.isBefore(end);
+  }
+
   String get label => tripLabels[status] ?? status;
   int get tourId => integer(json['tour_id']);
   int get bookedCount => integer(json['booked_count']);

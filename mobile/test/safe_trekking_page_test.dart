@@ -7,6 +7,45 @@ import 'package:son_tra_trail_quest/tours/domain/entities/tour.dart';
 import 'package:son_tra_trail_quest/tours/domain/repositories/tour_repository.dart';
 
 void main() {
+  testWidgets('narrow screen can clear filters and recover tour results',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _Repository(() async => [
+          Tour.fromJson({
+            'id': 1,
+            'title': 'Đường mòn khám phá bán đảo Sơn Trà',
+            'difficulty_level': 'easy',
+            'price_formatted': '500.000 đ/người',
+          }),
+        ]);
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(
+            size: Size(320, 700), textScaler: TextScaler.linear(1.5)),
+        child: SafeTrekkingPage(repository: repository),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final expert = find.widgetWithText(ChoiceChip, 'Chuyên gia');
+    await tester.tap(expert);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(expert).selected, isTrue);
+    final reset = find.text('Xem mọi cung đường');
+    await tester.scrollUntilVisible(reset, 140,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Chưa có cung đường phù hợp.'), findsOneWidget);
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    final tour = find.text('Đường mòn khám phá bán đảo Sơn Trà');
+    await tester.scrollUntilVisible(tour, 140,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(tour.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('shows login error then recovers after retry', (tester) async {
     var calls = 0;
     final repository = _Repository(() async {

@@ -11,11 +11,13 @@ import '../../tours/domain/usecases/get_safe_tours_use_case.dart';
 import '../../tours/pages/tour_detail_page.dart';
 
 class SafeTrekkingPage extends StatefulWidget {
-  const SafeTrekkingPage({super.key, TourRepository? repository, this.onBack})
+  const SafeTrekkingPage(
+      {super.key, TourRepository? repository, this.onBack, this.onTrips})
       : repository = repository ?? const TourRepositoryImpl();
 
   final TourRepository repository;
   final VoidCallback? onBack;
+  final VoidCallback? onTrips;
 
   @override
   State<SafeTrekkingPage> createState() => _SafeTrekkingPageState();
@@ -24,12 +26,25 @@ class SafeTrekkingPage extends StatefulWidget {
 class _SafeTrekkingPageState extends State<SafeTrekkingPage> {
   static const _ink = Color(0xFF26332D);
   static const _forest = Color(0xFF4E7567);
-  static const _muted = Color(0xFF7A8781);
+  static const _muted = Color(0xFF54665D);
   static const _line = Color(0xFFE1E9E5);
   final _searchController = TextEditingController();
   String _difficulty = 'all';
   String _tourType = 'all';
   late Future<List<Tour>> _tours;
+
+  bool get _hasFilters =>
+      _difficulty != 'all' ||
+      _tourType != 'all' ||
+      _searchController.text.trim().isNotEmpty;
+
+  void _clearFilters() {
+    setState(() {
+      _difficulty = 'all';
+      _tourType = 'all';
+      _searchController.clear();
+    });
+  }
 
   @override
   void initState() {
@@ -80,6 +95,8 @@ class _SafeTrekkingPageState extends State<SafeTrekkingPage> {
         elevation: 0,
         centerTitle: true,
         title: const Text('Trekking An Toàn',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 color: _ink, fontSize: 18, fontWeight: FontWeight.w800)),
         leading: widget.onBack != null || Navigator.canPop(context)
@@ -91,6 +108,12 @@ class _SafeTrekkingPageState extends State<SafeTrekkingPage> {
               )
             : null,
         actions: [
+          if (widget.onTrips != null)
+            IconButton(
+              tooltip: 'Đoàn của tôi',
+              onPressed: widget.onTrips,
+              icon: const Icon(Icons.groups_outlined),
+            ),
           IconButton(
             tooltip: 'Chia sẻ cộng đồng',
             icon: const Icon(Icons.forum_outlined),
@@ -104,72 +127,102 @@ class _SafeTrekkingPageState extends State<SafeTrekkingPage> {
         top: false,
         child: RefreshIndicator(
           onRefresh: _reload,
-          child: ListView(
+          child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-            children: [
-              TextField(
-                hintLocales: const [Locale('vi', 'VN'), Locale('en', 'US')],
-                controller: _searchController,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: 'Tìm tuyến Trekking ...',
-                  hintStyle: const TextStyle(color: _muted, fontSize: 11),
-                  prefixIcon:
-                      const Icon(Icons.search_rounded, color: _muted, size: 18),
-                  suffixIcon: IconButton(
-                    onPressed: () {
-                      _searchController.clear();
-                      setState(() {});
-                    },
-                    icon: Icon(
-                      _searchController.text.isEmpty
-                          ? Icons.search
-                          : Icons.close_rounded,
-                      color: _forest,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                sliver: SliverList.list(children: [
+                  TextField(
+                    hintLocales: const [Locale('vi', 'VN'), Locale('en', 'US')],
+                    controller: _searchController,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'Tìm cung đường',
+                      hintStyle: const TextStyle(color: _muted),
+                      prefixIcon: const Icon(Icons.search_rounded,
+                          color: _muted, size: 18),
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Xoá tìm kiếm',
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close_rounded,
+                                  color: _forest),
+                            ),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: const BorderSide(color: _line),
+                      ),
                     ),
                   ),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: const BorderSide(color: _line),
-                  ),
-                ),
+                  const SizedBox(height: 12),
+                  _filterPanel(),
+                ]),
               ),
-              const SizedBox(height: 12),
-              _filters(),
-              const SizedBox(height: 12),
-              _tourTypeFilters(),
-              const SizedBox(height: 12),
-              FutureBuilder<List<Tour>>(
-                future: _tours,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Padding(
-                        padding: EdgeInsets.only(top: 48),
-                        child: Center(child: CircularProgressIndicator()));
-                  }
-                  if (snapshot.hasError) {
-                    return _message(
-                        snapshot.error
-                            .toString()
-                            .replaceFirst('Exception: ', ''),
-                        true);
-                  }
-                  final tours = _filteredTours(
-                    snapshot.data ?? const <Tour>[],
-                  );
-                  if (tours.isEmpty) {
-                    return _message('Chưa có cung đường phù hợp.', false);
-                  }
-                  return Column(
-                      children: tours
-                          .map((tour) => Padding(
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+                sliver: FutureBuilder<List<Tour>>(
+                  future: _tours,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const SliverToBoxAdapter(
+                          child: Padding(
+                              padding: EdgeInsets.only(top: 48),
+                              child:
+                                  Center(child: CircularProgressIndicator())));
+                    }
+                    if (snapshot.hasError) {
+                      return SliverToBoxAdapter(
+                          child: _message(
+                              snapshot.error
+                                  .toString()
+                                  .replaceFirst('Exception: ', ''),
+                              true));
+                    }
+                    final available = snapshot.data ?? const <Tour>[];
+                    final tours = _filteredTours(available);
+                    if (tours.isEmpty) {
+                      return SliverToBoxAdapter(
+                          child: _message(
+                              available.isEmpty
+                                  ? 'Hiện chưa có cung đường mở.'
+                                  : 'Chưa có cung đường phù hợp.',
+                              false,
+                              showReset: _hasFilters));
+                    }
+                    return SliverList.builder(
+                      itemCount: tours.length + 1,
+                      itemBuilder: (context, index) => index == 0
+                          ? Padding(
+                              padding:
+                                  const EdgeInsets.only(top: 4, bottom: 12),
+                              child: Row(children: [
+                                Expanded(
+                                  child: Text('${tours.length} cung đường',
+                                      style: const TextStyle(
+                                          color: _ink,
+                                          fontWeight: FontWeight.w700)),
+                                ),
+                                if (_hasFilters)
+                                  Flexible(
+                                    child: TextButton(
+                                        onPressed: _clearFilters,
+                                        child: const Text('Xoá bộ lọc')),
+                                  ),
+                              ]),
+                            )
+                          : Padding(
                               padding: const EdgeInsets.only(bottom: 12),
-                              child: _TourCard(tour: tour)))
-                          .toList());
-                },
+                              child: _TourCard(tour: tours[index - 1])),
+                    );
+                  },
+                ),
               ),
             ],
           ),
@@ -178,59 +231,59 @@ class _SafeTrekkingPageState extends State<SafeTrekkingPage> {
     );
   }
 
-  Widget _tourTypeFilters() => Container(
+  Widget _filterPanel() => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: _line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Hình thức tham gia',
-              style: TextStyle(color: _ink, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 4, children: [
-            for (final type in const {
-              'all': 'Tất cả',
-              'individual': 'Cá nhân',
-              'family': 'Gia đình',
-              'corporate': 'Doanh nghiệp'
-            }.entries)
-              ChoiceChip(
-                label: Text(type.value),
-                selected: _tourType == type.key,
-                selectedColor: const Color(0xFFFCEBDD),
-                backgroundColor: const Color(0xFFF8FAF8),
-                side: BorderSide(
-                    color: _tourType == type.key
-                        ? const Color(0xFFFCEBDD)
-                        : _line),
-                labelStyle: const TextStyle(color: _ink, fontSize: 12),
-                onSelected: (_) => setState(() => _tourType = type.key),
-              ),
-          ]),
+          _filterGroup(
+              'Độ khó',
+              const {
+                'all': 'Tất cả độ khó',
+                'easy': 'Dễ',
+                'moderate': 'Trung bình',
+                'challenging': 'Thử thách',
+                'expert': 'Chuyên gia',
+              },
+              _difficulty,
+              (value) => setState(() => _difficulty = value)),
+          const Divider(height: 20, color: _line),
+          _filterGroup(
+              'Hình thức tham gia',
+              const {
+                'all': 'Tất cả hình thức',
+                'individual': 'Cá nhân',
+                'family': 'Gia đình',
+                'corporate': 'Doanh nghiệp',
+              },
+              _tourType,
+              (value) => setState(() => _tourType = value)),
         ]),
       );
 
-  Widget _filters() => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            ['all', 'Tất cả'],
-            ['easy', 'Dễ'],
-            ['moderate', 'Trung bình'],
-            ['challenging', 'Thử thách'],
-          ].map((item) {
-            return _DifficultyChip(
-              value: item[0],
-              label: item[1],
-              onSelected: () => setState(() => _difficulty = item[0]),
-            );
-          }).toList(),
-        ),
-      );
+  Widget _filterGroup(String label, Map<String, String> options,
+          String selected, ValueChanged<String> onChanged) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(color: _ink, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Wrap(spacing: 8, children: [
+          for (final option in options.entries)
+            ChoiceChip(
+              label: Text(option.value),
+              selected: selected == option.key,
+              selectedColor: const Color(0xFFDAEBE2),
+              backgroundColor: const Color(0xFFF8FAF8),
+              side: const BorderSide(color: _line),
+              labelStyle: const TextStyle(color: _ink, fontSize: 13),
+              onSelected: (_) => onChanged(option.key),
+            ),
+        ]),
+      ]);
 
-  Widget _message(String text, bool error) => Padding(
-      padding: const EdgeInsets.only(top: 48),
+  Widget _message(String text, bool error, {bool showReset = false}) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 28, 16, 20),
       child: Center(
           child: Column(children: [
         Icon(error ? Icons.cloud_off : Icons.terrain_outlined,
@@ -239,41 +292,11 @@ class _SafeTrekkingPageState extends State<SafeTrekkingPage> {
         Text(text,
             textAlign: TextAlign.center, style: const TextStyle(color: _muted)),
         if (error) TextButton(onPressed: _reload, child: const Text('Thử lại')),
+        if (showReset)
+          FilledButton.tonal(
+              onPressed: _clearFilters,
+              child: const Text('Xem mọi cung đường')),
       ])));
-}
-
-class _DifficultyChip extends StatelessWidget {
-  const _DifficultyChip({
-    required this.value,
-    required this.label,
-    required this.onSelected,
-  });
-
-  final String value;
-  final String label;
-  final VoidCallback onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final state = context.findAncestorStateOfType<_SafeTrekkingPageState>()!;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: state._difficulty == value,
-        onSelected: (_) => onSelected(),
-        selectedColor: const Color(0xFF4E7567),
-        backgroundColor: Colors.white,
-        side: const BorderSide(color: Color(0xFFE1E9E5)),
-        labelStyle: TextStyle(
-            color: state._difficulty == value
-                ? Colors.white
-                : const Color(0xFF26332D),
-            fontSize: 10,
-            fontWeight: FontWeight.w600),
-      ),
-    );
-  }
 }
 
 class _TourCard extends StatelessWidget {
@@ -282,74 +305,61 @@ class _TourCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(17),
-      onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => TourDetailPage(tour: tour))),
-      child: Container(
-        padding: const EdgeInsets.all(9),
-        decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: const Color(0xFFE1E9E5)),
-            borderRadius: BorderRadius.circular(17)),
-        child: Row(children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: TourCover(tour: tour, width: 76, height: 76),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+    void openTour() => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => TourDetailPage(tour: tour)),
+        );
+
+    return Card(
+      margin: EdgeInsets.zero,
+      color: Colors.white,
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: _SafeTrekkingPageState._line),
+      ),
+      child: InkWell(
+        onTap: openTour,
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          TourCover(tour: tour, width: double.infinity, height: 116),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(tour.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        color: Color(0xFF26332D),
-                        fontSize: 12,
+                        color: _SafeTrekkingPageState._ink,
+                        fontSize: 17,
                         fontWeight: FontWeight.w800)),
                 TourVendorLink(tour: tour),
-                const SizedBox(height: 5),
-                Text(
-                    '${tour.distanceLabel} · '
-                    '${tour.durationHours.toStringAsFixed(1)} giờ · '
-                    '${tour.difficultyLabel}',
-                    style: const TextStyle(
-                        color: Color(0xFF7A8781), fontSize: 10)),
-                const SizedBox(height: 7),
-                Text('Hình thức: ${tour.tourTypeLabel}',
-                    style: const TextStyle(
-                        color: Color(0xFF4E7567),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600)),
-                const SizedBox(height: 5),
-                Row(children: [
-                  Text(
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  children: [
+                    Text(tour.difficultyLabel),
+                    Text(tour.distanceLabel),
+                    if (tour.durationHours > 0)
+                      Text('${tour.durationHours.toStringAsFixed(1)} giờ'),
+                    Text(tour.tourTypeLabel),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Divider(height: 1),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
                       tour.priceFormatted.isEmpty
                           ? '${tour.price} đ/người'
                           : tour.priceFormatted,
-                      style: const TextStyle(
-                          color: Color(0xFF26332D),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800)),
-                  const Spacer(),
-                  SizedBox(
-                      height: 25,
-                      child: FilledButton(
-                          onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                  builder: (_) => TourDetailPage(tour: tour))),
-                          style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF4E7567),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 10),
-                              textStyle: const TextStyle(
-                                  fontSize: 9, fontWeight: FontWeight.w700),
-                              shape: const StadiumBorder()),
-                          child: const Text('Chi tiết →'))),
-                ]),
-              ])),
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  trailing: const Icon(Icons.arrow_forward_rounded),
+                ),
+              ],
+            ),
+          ),
         ]),
       ),
     );

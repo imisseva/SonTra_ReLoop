@@ -1,4 +1,5 @@
 import '../widgets/tour_cover.dart';
+import '../widgets/tour_reviews_section.dart';
 import 'package:flutter/material.dart';
 import '../domain/entities/tour.dart';
 import 'tour_map_page.dart';
@@ -92,15 +93,18 @@ class _TourDetailPageState extends State<TourDetailPage> {
                 child: TourCover(tour: tour, height: 150),
               ),
               const SizedBox(height: 14),
-              Row(children: [
-                const Icon(Icons.verified_rounded, color: _forest, size: 15),
-                const SizedBox(width: 5),
-                Text('Tuyến chuẩn an toàn',
-                    style: TextStyle(
-                        color: _forest,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700)),
-              ]),
+              Wrap(
+                  spacing: 5,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Icon(Icons.verified_rounded,
+                        color: _forest, size: 15),
+                    Text('Tuyến chuẩn an toàn',
+                        style: TextStyle(
+                            color: _forest,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700)),
+                  ]),
               const SizedBox(height: 8),
               Text(tour.title,
                   style: const TextStyle(
@@ -173,37 +177,51 @@ class _TourDetailPageState extends State<TourDetailPage> {
                 ]),
                 const SizedBox(height: 12),
               ],
-              Row(children: [
-                Expanded(
-                  child: FilledButton(
-                    onPressed: selectedId == null
-                        ? null
-                        : () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                                builder: (_) => BookingPage(
-                                    tour: tour,
-                                    initialScheduleId: selectedId))),
-                    style: FilledButton.styleFrom(backgroundColor: _forest),
-                    child: const Text('Đặt tour ngay'),
+              LayoutBuilder(builder: (context, constraints) {
+                final stacked = constraints.maxWidth <
+                    MediaQuery.textScalerOf(context).scale(300);
+                final width = stacked
+                    ? constraints.maxWidth
+                    : (constraints.maxWidth - 8) / 2;
+                return Wrap(spacing: 8, runSpacing: 4, children: [
+                  SizedBox(
+                    width: width,
+                    child: FilledButton(
+                      onPressed: selectedId == null
+                          ? null
+                          : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                  builder: (_) => BookingPage(
+                                      tour: tour,
+                                      initialScheduleId: selectedId))),
+                      style: FilledButton.styleFrom(backgroundColor: _forest),
+                      child: const Text('Đặt tour ngay'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                            builder: (_) => TourMapPage(
-                                tour: tour,
-                                repository: widget.walkingRepository))),
-                    icon: const Icon(Icons.map_outlined, size: 17),
-                    label: const Text('Xem bản đồ'),
+                  SizedBox(
+                    width: width,
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                              builder: (_) => TourMapPage(
+                                  tour: tour,
+                                  repository: widget.walkingRepository))),
+                      icon: const Icon(Icons.map_outlined, size: 17),
+                      label: const Text('Xem bản đồ'),
+                    ),
                   ),
-                ),
-              ]),
+                ]);
+              }),
               const SizedBox(height: 12),
               const Text(
                 'Bạn có thể xem trước bản đồ và các địa điểm. Sau khi đặt và thanh toán tour, vào “Đoàn của tôi” để tham gia chuyến đi.',
                 style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
+              ),
+              const SizedBox(height: 24),
+              TourReviewsSection(
+                key: ValueKey(tour.id),
+                tourId: tour.id,
+                repository: widget.repository,
               ),
             ],
           ),

@@ -1060,12 +1060,16 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                     );
                   }
                   final all = snapshot.data ?? [];
+                  final now = DateTime.now();
                   final trips = all
-                      .where((t) => switch (_filter) {
-                            0 => !t.active && !t.closed,
-                            1 => t.active,
-                            _ => t.closed,
-                          })
+                      .where((trip) {
+                        final inHistory = trip.isInHistoryAt(now);
+                        return switch (_filter) {
+                          0 => !trip.active && !inHistory,
+                          1 => trip.active && !inHistory,
+                          _ => inHistory,
+                        };
+                      })
                       .toList();
                   return RefreshIndicator(
                     onRefresh: _refresh,
@@ -1095,7 +1099,9 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                               contentPadding: const EdgeInsets.all(16),
                               leading: CircleAvatar(
                                 child: Icon(
-                                  trip.active ? Icons.hiking : Icons.terrain,
+                                  trip.active && _filter != 2
+                                      ? Icons.hiking
+                                      : Icons.terrain,
                                 ),
                               ),
                               title: Text(
@@ -1105,7 +1111,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                                 ),
                               ),
                               subtitle: Text(
-                                '${trip.date}\n${trip.time}\n${trip.label} · ${trip.json['booked_count']} người đăng ký',
+                                '${trip.date}\n${trip.time}\n${_filter == 2 && !trip.closed ? 'Đã qua lịch' : trip.label} · ${trip.json['booked_count']} người đăng ký',
                               ),
                               trailing: const Icon(Icons.chevron_right),
                               onTap: () => _openTripDetail(trip),
