@@ -615,16 +615,23 @@ class MyChatRoomsCard extends StatelessWidget {
     required this.snapshot,
     required this.onOpenGroup,
     required this.onOpenAllGroups,
-    required this.onExplore,
+    this.onExplore,
     required this.onRetry,
+    this.emptyTitle = 'Bạn chưa tham gia nhóm chat nào',
+    this.emptySubtitle =
+        'Sau khi đặt chuyến thành công, phòng chat của đoàn và hướng dẫn viên sẽ hiển thị tại đây.',
+    this.emptyButtonLabel = 'Tìm chuyến phù hợp',
   });
 
   final bool loading;
   final UserChatGroupsSnapshot snapshot;
   final ValueChanged<UserChatGroupSummary> onOpenGroup;
   final VoidCallback onOpenAllGroups;
-  final VoidCallback onExplore;
+  final VoidCallback? onExplore;
   final VoidCallback onRetry;
+  final String emptyTitle;
+  final String emptySubtitle;
+  final String emptyButtonLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -735,36 +742,38 @@ class MyChatRoomsCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Bạn chưa tham gia nhóm chat nào',
-                    style: TextStyle(
+                  Text(
+                    emptyTitle,
+                    style: const TextStyle(
                       color: EcoColors.text,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Sau khi đặt chuyến thành công, phòng chat của đoàn và hướng dẫn viên sẽ hiển thị tại đây.',
-                    style: TextStyle(
+                  Text(
+                    emptySubtitle,
+                    style: const TextStyle(
                       color: EcoColors.secondaryText,
                       fontSize: 12.5,
                       height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: onExplore,
-                    icon: const Icon(Icons.explore_outlined, size: 17),
-                    label: const Text('Tìm chuyến phù hợp'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: EcoColors.primary,
-                      side: const BorderSide(color: EcoColors.primary),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(EcoRadii.button),
+                  if (onExplore != null) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: onExplore,
+                      icon: const Icon(Icons.explore_outlined, size: 17),
+                      label: Text(emptyButtonLabel),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: EcoColors.primary,
+                        side: const BorderSide(color: EcoColors.primary),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(EcoRadii.button),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

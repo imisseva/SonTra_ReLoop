@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:son_tra_trail_quest/auth/data/services/auth_session.dart';
 import 'package:son_tra_trail_quest/core/constants/app_config.dart';
+import 'package:son_tra_trail_quest/dashboard/data/user_home_data.dart';
 import 'package:son_tra_trail_quest/guide/data/guide_notification_repository.dart';
 import 'package:son_tra_trail_quest/guide/data/trip_repository.dart';
 import 'package:son_tra_trail_quest/guide/domain/trip.dart';
@@ -550,4 +551,81 @@ void main() {
     tripRepo.close();
     notifRepo.close();
   });
+
+  for (final size in const [Size(390, 844), Size(375, 812)]) {
+    testWidgets(
+        'Guide redesign renders chat rooms, Leading, Schedule, Profile cleanly at ${size.width.toInt()}x${size.height.toInt()}',
+        (tester) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final tripRepo = _tripRepoWith(_sampleTrips());
+      final notifRepo = _notifRepoWith([]);
+      final chatClient = MockClient((_) async => http.Response.bytes(
+            utf8.encode(jsonEncode({
+              'data': [
+                {
+                  'schedule_id': 101,
+                  'title': 'Đoàn Bàn Cờ Sáng Sớm',
+                  'departure_date': '2026-12-28',
+                  'start_time': '06:00:00',
+                  'end_time': '10:30:00',
+                  'status': 'open',
+                  'last_message': 'HDV: Điểm danh tại Bãi Đá Đen nhé.',
+                  'last_message_at': '2026-12-21T09:00:00Z',
+                },
+              ],
+            })),
+            200,
+          ));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GuideDashboardPage(
+            onLogout: () {},
+            tripRepository: tripRepo,
+            notificationRepository: notifRepo,
+            tourRepository: _FakeTourRepository(tours: {1: _sampleTour(1)}),
+            chatGroupsRepository: UserChatGroupsRepository(client: chatClient),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hoàn thành: 0'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Phòng chat của tôi'),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Đoàn Bàn Cờ Sáng Sớm'), findsOneWidget);
+      expect(find.text('Vào chat'), findsOneWidget);
+
+      await tester.tap(find.text('Dẫn đoàn').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Dẫn đoàn thực địa'), findsOneWidget);
+      expect(find.text('Điều phối & điểm danh'), findsWidgets);
+      expect(find.text('Chi tiết'), findsWidgets);
+
+      await tester.tap(find.text('Lịch trình'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lịch trình được phân công'), findsOneWidget);
+      expect(find.text('Đang đi'), findsOneWidget);
+      expect(find.text('Lịch sử'), findsOneWidget);
+      await tester.tap(find.text('Đang đi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đang diễn ra'), findsWidgets);
+
+      await tester.tap(find.text('Tài khoản'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hướng dẫn viên Dẫn đoàn'), findsOneWidget);
+      expect(find.text('Cập nhật'), findsOneWidget);
+      expect(find.text('Cài đặt ứng dụng'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      tripRepo.close();
+      notifRepo.close();
+      chatClient.close();
+    });
+  }
 }

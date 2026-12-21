@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../auth/data/services/auth_session.dart';
+import '../../dashboard/data/user_home_data.dart';
+import '../../dashboard/theme/user_eco_theme.dart';
+import '../../dashboard/widgets/user_home_widgets.dart';
 import '../../profile/pages/settings_page.dart';
 import '../../tours/data/tour_repository.dart';
 import '../../tours/domain/repositories/tour_repository.dart';
@@ -12,6 +15,7 @@ import '../widgets/guide_overview_widgets.dart';
 import '../widgets/guide_secondary_sheets.dart';
 import 'chat_groups_page.dart';
 import 'guide_profile_page.dart';
+import 'schedule_chat_page.dart';
 import 'trip_detail_page.dart';
 
 class GuideDashboardPage extends StatefulWidget {
@@ -22,6 +26,7 @@ class GuideDashboardPage extends StatefulWidget {
     this.tripRepository,
     this.notificationRepository,
     this.tourRepository,
+    this.chatGroupsRepository,
   });
 
   final VoidCallback? onLogout;
@@ -29,6 +34,7 @@ class GuideDashboardPage extends StatefulWidget {
   final TripRepository? tripRepository;
   final GuideNotificationRepository? notificationRepository;
   final TourRepository? tourRepository;
+  final UserChatGroupsRepository? chatGroupsRepository;
 
   @override
   State<GuideDashboardPage> createState() => _GuideDashboardPageState();
@@ -48,6 +54,8 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
       widget.notificationRepository ?? GuideNotificationRepository();
   late final TourRepository _tourRepository =
       widget.tourRepository ?? const TourRepositoryImpl();
+  late final UserChatGroupsRepository _chatGroupsRepository =
+      widget.chatGroupsRepository ?? const UserChatGroupsRepository();
 
   late Future<List<Trip>> _future;
   List<Trip>? _loadedTrips;
@@ -55,12 +63,14 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
   bool _initialLoading = true;
   bool _refreshing = false;
   bool _confirmingLogout = false;
+  bool _chatLoading = false;
 
   int _filter = 0; // 0: Sắp đi, 1: Đang đi, 2: Lịch sử
   int _selectedTab = 0; // 0: Tổng quan, 1: Dẫn đoàn, 2: Lịch trình, 3: Tài khoản
   int _pendingCount = 0;
 
   GuideNotificationFeed _notifications = GuideNotificationFeed.empty;
+  UserChatGroupsSnapshot _chatSnapshot = const UserChatGroupsSnapshot();
   final Map<int, _TourPreviewMeta> _tourMetaCache = {};
   final Set<int> _tourMetaLoading = {};
 
@@ -85,6 +95,9 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
       if (widget.guide) {
         final nearest = _pickNearestTrip(trips);
         if (nearest != null) _ensureTourMeta(nearest);
+        for (final trip in trips.take(8)) {
+          _ensureTourMeta(trip);
+        }
       }
     }).catchError((Object error) {
       if (!mounted) return;
@@ -96,15 +109,35 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
   }
 
   Future<void> _loadGuideMeta() async {
+    if (mounted) setState(() => _chatLoading = true);
     final results = await Future.wait<dynamic>([
       _notificationRepository.fetch(),
       _repository.pending().catchError((_) => const <Json>[]),
+      _chatGroupsRepository.fetch(),
     ]);
     if (!mounted) return;
     setState(() {
       _notifications = results[0] as GuideNotificationFeed;
       _pendingCount = (results[1] as List).length;
+      _chatSnapshot = results[2] as UserChatGroupsSnapshot;
+      _chatLoading = false;
     });
+  }
+
+  Future<void> _openChatGroup(UserChatGroupSummary group) async {
+    await UserChatGroupsRepository.markGroupSeen(
+        group.scheduleId, group.lastMessageAt);
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ScheduleChatPage(scheduleId: group.scheduleId),
+      ),
+    );
+    if (mounted) {
+      final refreshed = await _chatGroupsRepository.fetch();
+      if (mounted) setState(() => _chatSnapshot = refreshed);
+    }
   }
 
   Future<void> _ensureTourMeta(Trip trip) async {
@@ -477,6 +510,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
     final trips = _loadedTrips ?? const <Trip>[];
     final upcomingCount = trips.where((t) => !t.active && !t.closed).length;
     final activeCount = trips.where((t) => t.active).length;
+    final completedCount = trips.where((t) => t.closed).length;
     final totalAssignedCount = trips.length;
     final nearestTrip = _pickNearestTrip(trips);
     final meta =
@@ -531,6 +565,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
             upcomingCount: upcomingCount,
             totalAssignedCount: totalAssignedCount,
             activeCount: activeCount,
+            completedCount: completedCount,
             onUpcomingTap: () => setState(() {
               _filter = 0;
               _selectedTab = 2;
@@ -551,6 +586,19 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                     })
                 : null,
             onRefresh: () => _refresh(),
+          ),
+          const SizedBox(height: 18),
+          MyChatRoomsCard(
+            loading: _chatLoading,
+            snapshot: _chatSnapshot,
+            onOpenGroup: _openChatGroup,
+            onOpenAllGroups: _openChat,
+            onExplore: () => setState(() => _selectedTab = 1),
+            onRetry: _loadGuideMeta,
+            emptyTitle: 'Chưa có phòng chat đoàn nào',
+            emptySubtitle:
+                'Khi được phân công chuyến đi, nhóm chat cùng du khách và điều hành sẽ hiển thị tại đây.',
+            emptyButtonLabel: 'Xem chuyến được phân công',
           ),
           const SizedBox(height: 18),
           GuideQuickActionsGrid(
@@ -692,6 +740,14 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                         ],
                       ),
                     ),
+                    if (_chatSnapshot.unreadGroupCount > 0) ...[
+                      EcoStatusBadge(
+                        label: '${_chatSnapshot.unreadGroupCount} mới',
+                        backgroundColor: EcoColors.dangerSoft,
+                        textColor: EcoColors.danger,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     const Icon(
                       Icons.chevron_right_rounded,
                       color: GuideColors.secondaryText,
@@ -710,32 +766,13 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
               ),
             )
           else if (trips.isEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
-              decoration: BoxDecoration(
-                color: GuideColors.surface,
-                borderRadius: BorderRadius.circular(GuideRadii.card),
-                border: Border.all(color: GuideColors.border),
-              ),
-              child: const Column(
-                children: [
-                  Icon(
-                    Icons.hiking_rounded,
-                    size: 40,
-                    color: GuideColors.secondaryText,
-                  ),
-                  SizedBox(height: 10),
-                  Text(
-                    'Chưa có chuyến đang hoạt động hoặc chờ dẫn.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: GuideColors.text,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
+            EcoEmptyState(
+              icon: Icons.hiking_rounded,
+              title: 'Chưa có chuyến đang hoạt động hoặc chờ dẫn.',
+              subtitle:
+                  'Khi có phân công chuyến mới, bạn có thể điểm danh và điều phối đoàn ngay tại đây.',
+              actionLabel: 'Tải lại',
+              onAction: () => _refresh(),
             )
           else
             for (final trip in trips)
@@ -744,6 +781,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                 child: _buildGuideTripListCard(
                   trip,
                   actionLabel: 'Điều phối & điểm danh',
+                  showSecondaryDetail: true,
                 ),
               ),
         ],
@@ -776,38 +814,68 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
               fontWeight: FontWeight.w700,
             ),
           ),
+          const SizedBox(height: 4),
+          const Text(
+            'Theo dõi các chuyến sắp khởi hành, đang dẫn đoàn và lịch sử.',
+            style: TextStyle(
+              color: GuideColors.secondaryText,
+              fontSize: 13,
+            ),
+          ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (index, label) in [
-                'Sắp đi',
-                'Đang đi',
-                'Lịch sử',
-              ].indexed)
-                ChoiceChip(
-                  label: Text(label),
-                  selected: _filter == index,
-                  selectedColor: GuideColors.mint,
-                  backgroundColor: GuideColors.surface,
-                  checkmarkColor: GuideColors.primary,
-                  side: BorderSide(
-                    color: _filter == index
-                        ? GuideColors.primary.withValues(alpha: 0.4)
-                        : GuideColors.border,
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: GuideColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: GuideColors.border),
+              boxShadow: GuideShadows.subtle,
+            ),
+            child: Row(
+              children: [
+                for (final (index, label) in [
+                  'Sắp đi',
+                  'Đang đi',
+                  'Lịch sử',
+                ].indexed)
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: _filter == index,
+                      child: InkWell(
+                        onTap: () => setState(() => _filter = index),
+                        borderRadius: BorderRadius.circular(10),
+                        child: AnimatedContainer(
+                          duration: guideMotionDuration(context, 180),
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 9, horizontal: 6),
+                          decoration: BoxDecoration(
+                            color: _filter == index
+                                ? GuideColors.mint
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _filter == index
+                                  ? GuideColors.primary
+                                  : GuideColors.secondaryText,
+                              fontWeight: _filter == index
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                  labelStyle: TextStyle(
-                    color: _filter == index
-                        ? GuideColors.primary
-                        : GuideColors.secondaryText,
-                    fontWeight:
-                        _filter == index ? FontWeight.w700 : FontWeight.w500,
-                    fontSize: 13,
-                  ),
-                  onSelected: (_) => setState(() => _filter = index),
-                ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           if (_initialLoading)
@@ -818,42 +886,66 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
               ),
             )
           else if (trips.isEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
-              decoration: BoxDecoration(
-                color: GuideColors.surface,
-                borderRadius: BorderRadius.circular(GuideRadii.card),
-                border: Border.all(color: GuideColors.border),
-              ),
-              child: Text(
-                _filter == 0
-                    ? 'Bạn chưa có chuyến đi sắp tới'
-                    : 'Chưa có chuyến trong mục này.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: GuideColors.secondaryText,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
+            EcoEmptyState(
+              icon: _filter == 2
+                  ? Icons.history_rounded
+                  : Icons.event_busy_outlined,
+              title: _filter == 0
+                  ? 'Bạn chưa có chuyến đi sắp tới'
+                  : 'Chưa có chuyến trong mục này.',
+              subtitle: _filter == 2
+                  ? 'Các chuyến đi đã hoàn thành sẽ được lưu tại đây.'
+                  : 'Kéo xuống để làm mới hoặc chuyển bộ lọc khác để kiểm tra.',
+              actionLabel: 'Tải lại',
+              onAction: () => _refresh(),
             )
           else
             for (final trip in trips)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: _buildGuideTripListCard(trip),
+                child: _buildGuideTripListCard(
+                  trip,
+                  actionLabel: trip.closed ? null : 'Mở lịch trình',
+                ),
               ),
         ],
       ),
     );
   }
 
-  Widget _buildGuideTripListCard(Trip trip, {String? actionLabel}) {
+  Widget _buildGuideTripListCard(
+    Trip trip, {
+    String? actionLabel,
+    bool showSecondaryDetail = false,
+  }) {
+    final meta = _tourMetaCache[trip.tourId];
+    final rawUrls = <String>{
+      ...trip.imageCandidates,
+      if (meta != null) ...meta.imageUrls,
+    };
+    final resolvedUrls = <String>[
+      for (final raw in rawUrls)
+        if (resolveGuideImageUrl(raw) case final url?) url,
+    ];
+    final statusBadge = trip.closed
+        ? ('Đã hoàn thành', EcoColors.background, EcoColors.secondaryText)
+        : trip.active
+            ? ('Đang diễn ra', GuideColors.warningSoft, GuideColors.warning)
+            : ('Sắp diễn ra', GuideColors.mint, GuideColors.primary);
+    final totalMembers =
+        trip.participantCount > 0 ? trip.participantCount : trip.bookedCount;
+    final progressRatio =
+        totalMembers > 0 ? (trip.presentCount / totalMembers).clamp(0.0, 1.0) : 0.0;
+
     return Container(
       decoration: BoxDecoration(
         color: GuideColors.surface,
         borderRadius: BorderRadius.circular(GuideRadii.card),
-        border: Border.all(color: GuideColors.border),
+        border: Border.all(
+          color: trip.active
+              ? GuideColors.warning.withValues(alpha: 0.35)
+              : GuideColors.border,
+        ),
         boxShadow: GuideShadows.subtle,
       ),
       child: Material(
@@ -863,91 +955,176 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
         child: InkWell(
           onTap: () => _openTripDetail(trip),
           child: Padding(
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: trip.active
-                            ? GuideColors.warningSoft
-                            : GuideColors.mint,
-                        borderRadius: BorderRadius.circular(GuideRadii.pill),
-                      ),
-                      child: Text(
-                        trip.label,
-                        style: TextStyle(
-                          color: trip.active
-                              ? GuideColors.warning
-                              : GuideColors.primary,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(13),
+                      child: SizedBox(
+                        width: 72,
+                        height: 72,
+                        child: GuideTripImage(urls: resolvedUrls, compact: true),
                       ),
                     ),
-                    const Spacer(),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: GuideColors.secondaryText,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: EcoStatusBadge(
+                                  label: statusBadge.$1,
+                                  backgroundColor: statusBadge.$2,
+                                  textColor: statusBadge.$3,
+                                ),
+                              ),
+                              const Spacer(),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                color: GuideColors.secondaryText,
+                                size: 20,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            trip.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: GuideColors.text,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            trip.shortTimeRange.isEmpty
+                                ? trip.formattedDate
+                                : '${trip.formattedDate} · ${trip.shortTimeRange}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: GuideColors.secondaryText,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  trip.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: GuideColors.text,
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Icon(Icons.people_outline_rounded,
+                        size: 15, color: GuideColors.secondaryText),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        '${trip.bookedCount} người đăng ký · ${trip.presentCount}/${trip.participantCount} thành viên có mặt',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: GuideColors.secondaryText,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  '${trip.formattedDate} · ${trip.shortTimeRange}',
-                  style: const TextStyle(
-                    color: GuideColors.secondaryText,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${trip.bookedCount} người đăng ký · ${trip.presentCount}/${trip.participantCount} thành viên có mặt',
-                  style: const TextStyle(
-                    color: GuideColors.secondaryText,
-                    fontSize: 13,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: progressRatio,
+                    minHeight: 5,
+                    backgroundColor: GuideColors.border,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      trip.active ? GuideColors.warning : GuideColors.primary,
+                    ),
                   ),
                 ),
                 if (actionLabel != null) ...[
                   const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () => _openTripDetail(trip),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: GuideColors.primary,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size.fromHeight(42),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(GuideRadii.button),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                        ),
+                  if (showSecondaryDetail)
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton(
+                            onPressed: () => _openTripDetail(trip),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: GuideColors.primary,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 40),
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(GuideRadii.button),
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            child: Text(actionLabel),
+                          ),
+                          OutlinedButton(
+                            onPressed: () => _openTripDetail(trip),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: GuideColors.primary,
+                              side: const BorderSide(color: GuideColors.border),
+                              minimumSize: const Size(0, 40),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(GuideRadii.button),
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            child: const Text('Chi tiết'),
+                          ),
+                        ],
                       ),
-                      child: Text(actionLabel),
+                    )
+                  else
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () => _openTripDetail(trip),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: GuideColors.primary,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(42),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(GuideRadii.button),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        child: Text(actionLabel),
+                      ),
                     ),
-                  ),
                 ],
               ],
             ),

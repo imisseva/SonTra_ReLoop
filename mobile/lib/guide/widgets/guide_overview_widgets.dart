@@ -95,13 +95,14 @@ class GuideHeader extends StatelessWidget {
                     ),
                     SizedBox(height: 1),
                     Text(
-                      'Sơn Trà REloop',
+                      'SONTRARELOOP',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: GuideColors.secondaryText,
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.2,
                         height: 1.2,
                       ),
                     ),
@@ -299,6 +300,7 @@ class GuideStatCardsRow extends StatelessWidget {
     required this.upcomingCount,
     required this.totalAssignedCount,
     required this.activeCount,
+    this.completedCount = 0,
     required this.onUpcomingTap,
     required this.onTotalTap,
   });
@@ -306,38 +308,106 @@ class GuideStatCardsRow extends StatelessWidget {
   final int upcomingCount;
   final int totalAssignedCount;
   final int activeCount;
+  final int completedCount;
   final VoidCallback onUpcomingTap;
   final VoidCallback onTotalTap;
 
   @override
   Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: _OverviewStatCard(
-              icon: Icons.event_available_rounded,
-              value: '$upcomingCount',
-              title: 'Số chuyến sắp tới',
-              subtitle: upcomingCount > 0 ? 'Chờ khởi hành' : 'Chưa có lịch mới',
-              onTap: onUpcomingTap,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _OverviewStatCard(
+                  icon: Icons.event_available_rounded,
+                  value: '$upcomingCount',
+                  title: 'Số chuyến sắp tới',
+                  subtitle:
+                      upcomingCount > 0 ? 'Chờ khởi hành' : 'Chưa có lịch mới',
+                  onTap: onUpcomingTap,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _OverviewStatCard(
+                  icon: Icons.hiking_rounded,
+                  value: '$totalAssignedCount',
+                  title: 'Tổng lượt dẫn đoàn',
+                  subtitle: activeCount > 0
+                      ? '$activeCount đang dẫn đoàn'
+                      : 'Chuyến được phân công',
+                  onTap: onTotalTap,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: _OverviewStatCard(
-              icon: Icons.hiking_rounded,
-              value: '$totalAssignedCount',
-              title: 'Tổng lượt dẫn đoàn',
-              subtitle: activeCount > 0
-                  ? '$activeCount đang dẫn đoàn'
-                  : 'Chuyến được phân công',
-              onTap: onTotalTap,
+        ),
+        if (totalAssignedCount > 0) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: GuideColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: GuideColors.border),
+              boxShadow: GuideShadows.subtle,
+            ),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                _BreakdownDot(
+                  color: GuideColors.primary,
+                  label: 'Sắp tới: $upcomingCount',
+                ),
+                _BreakdownDot(
+                  color: GuideColors.warning,
+                  label: 'Đang diễn ra: $activeCount',
+                ),
+                _BreakdownDot(
+                  color: GuideColors.secondaryText,
+                  label: 'Hoàn thành: $completedCount',
+                ),
+              ],
             ),
           ),
         ],
-      ),
+      ],
+    );
+  }
+}
+
+class _BreakdownDot extends StatelessWidget {
+  const _BreakdownDot({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(
+            color: GuideColors.text,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -528,7 +598,7 @@ class _UpcomingTripCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                _BackendTripImage(urls: resolvedUrls),
+                GuideTripImage(urls: resolvedUrls),
                 Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -604,6 +674,14 @@ class _UpcomingTripCard extends StatelessWidget {
                   icon: Icons.people_outline_rounded,
                   text: guestLabel,
                 ),
+                if (trip.participantCount > 0) ...[
+                  const SizedBox(height: 6),
+                  _TripMetaRow(
+                    icon: Icons.how_to_reg_outlined,
+                    text:
+                        'Điểm danh: ${trip.presentCount}/${trip.participantCount} thành viên có mặt',
+                  ),
+                ],
                 const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
@@ -642,20 +720,25 @@ class _UpcomingTripCard extends StatelessWidget {
   }
 }
 
-class _BackendTripImage extends StatefulWidget {
-  const _BackendTripImage({required this.urls});
+class GuideTripImage extends StatefulWidget {
+  const GuideTripImage({
+    super.key,
+    required this.urls,
+    this.compact = false,
+  });
 
   final List<String> urls;
+  final bool compact;
 
   @override
-  State<_BackendTripImage> createState() => _BackendTripImageState();
+  State<GuideTripImage> createState() => _GuideTripImageState();
 }
 
-class _BackendTripImageState extends State<_BackendTripImage> {
+class _GuideTripImageState extends State<GuideTripImage> {
   int _index = 0;
 
   @override
-  void didUpdateWidget(covariant _BackendTripImage oldWidget) {
+  void didUpdateWidget(covariant GuideTripImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.urls.join('|') != widget.urls.join('|')) {
       _index = 0;
@@ -666,25 +749,31 @@ class _BackendTripImageState extends State<_BackendTripImage> {
     return Container(
       color: GuideColors.mintSoft,
       alignment: Alignment.center,
-      child: const Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.landscape_outlined,
-            size: 34,
-            color: GuideColors.primary,
-          ),
-          SizedBox(height: 6),
-          Text(
-            'Chưa có ảnh chuyến đi',
-            style: TextStyle(
-              color: GuideColors.secondaryText,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
+      child: widget.compact
+          ? const Icon(
+              Icons.landscape_outlined,
+              size: 26,
+              color: GuideColors.primary,
+            )
+          : const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.landscape_outlined,
+                  size: 34,
+                  color: GuideColors.primary,
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'Chưa có ảnh chuyến đi',
+                  style: TextStyle(
+                    color: GuideColors.secondaryText,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
