@@ -5,7 +5,7 @@ import { useChat } from "../../../hooks/useChat";
 import { difficultyLabel } from "../../../lib/chatMessage";
 import AssistantParts from "../components/AssistantParts";
 import TourDraftCard from "../components/TourDraftCard";
-import { AdminPageShell } from "../../../components/admin/AdminPageShell";
+import { AdminPageShell } from "../../../features/admin/components/AdminPageShell";
 
 const TOUR_CARD_FALLBACK_IMAGE = "/images/trails/dinh-ban-co.jpg";
 const PROMPT_STARTERS = [

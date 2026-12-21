@@ -1,6 +1,6 @@
 import React from "react";
 import { BadgeCheck, Mail, Phone, Star, X } from "lucide-react";
-import VendorAvatar from "../../../components/vendor/VendorAvatar";
+import VendorAvatar from "../../../features/vendor/components/VendorAvatar";
 
 export default function VendorProfileModal({ vendor, onClose }) {
   if (!vendor) return null;

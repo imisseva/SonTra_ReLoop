@@ -24,7 +24,7 @@ import {
 import { api } from "../lib/axios";
 import { vendorApplicationService } from "../services/vendorApplicationService";
 import NotificationBell from "../components/notifications/NotificationBell";
-import AdminProfileModal from "../components/admin/AdminProfileModal";
+import AdminProfileModal from "../features/admin/components/AdminProfileModal";
 import BrandLogo from "../components/BrandLogo";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";

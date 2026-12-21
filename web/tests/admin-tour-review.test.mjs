@@ -34,7 +34,7 @@ before(async () => {
       },
     }],
   })
-  ;({ default: Page } = await server.ssrLoadModule('/src/pages/admin/TourReviewPage.jsx'))
+  ;({ default: Page } = await server.ssrLoadModule('/src/features/admin/pages/TourReviewPage.jsx'))
   ;({ api } = await server.ssrLoadModule('/src/lib/axios.js'))
   originalAdapter = api.defaults.adapter
 })

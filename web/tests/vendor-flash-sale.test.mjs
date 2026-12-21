@@ -34,7 +34,7 @@ before(async () => {
       },
     }],
   })
-  ;({ default: Page } = await server.ssrLoadModule('/src/pages/vendor/VendorExperiencesPage.jsx'))
+  ;({ default: Page } = await server.ssrLoadModule('/src/features/vendor/pages/VendorExperiencesPage.jsx'))
   ;({ api } = await server.ssrLoadModule('/src/lib/axios.js'))
   originalAdapter = api.defaults.adapter
 })

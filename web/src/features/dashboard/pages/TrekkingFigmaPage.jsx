@@ -24,7 +24,7 @@ import { UserEmptyState } from "../../../components/ui/UserPrimitives";
 import { resolveTrailImage } from "../../../utils/trailImages";
 import { trackBookingComplete } from "../../../utils/analytics";
 import VendorProfileModal from "../components/VendorProfileModal";
-import VendorAvatar from "../../../components/vendor/VendorAvatar";
+import VendorAvatar from "../../../features/vendor/components/VendorAvatar";
 
 const DEFAULT_TRAIL_IMAGE = "/images/trails/dinh-ban-co.jpg";
 

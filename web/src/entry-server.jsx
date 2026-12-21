@@ -6,7 +6,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google'
 import { LandingPage } from './features/trekking/pages/LandingPage'
 import PublicToursPage from './features/trekking/pages/PublicToursPage'
 import PublicTourDetailPage from './features/trekking/pages/PublicTourDetailPage'
-import PartnerLandingPage from './pages/partner/PartnerLandingPage'
+import PartnerLandingPage from './features/partner/pages/PartnerLandingPage'
 import NotFoundPage from './features/trekking/pages/NotFoundPage'
 import { PUBLIC_TOURS_CATALOG, findCatalogTourBySlug } from './data/publicToursCatalog'
 import {

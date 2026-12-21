@@ -74,7 +74,7 @@ before(async () => {
     appType: 'custom',
     optimizeDeps: { noDiscovery: true },
   })
-  ;({ default: Page } = await server.ssrLoadModule('/src/pages/admin/AdminReviewsPage.jsx'))
+  ;({ default: Page } = await server.ssrLoadModule('/src/features/admin/pages/AdminReviewsPage.jsx'))
   ;({ api } = await server.ssrLoadModule('/src/lib/axios.js'))
   originalAdapter = api.defaults.adapter
 })

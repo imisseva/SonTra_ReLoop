@@ -20,9 +20,9 @@ import {
 } from "lucide-react";
 import { api } from "../lib/axios";
 import NotificationBell from "../components/notifications/NotificationBell";
-import VendorAvatar from "../components/vendor/VendorAvatar";
+import VendorAvatar from "../features/vendor/components/VendorAvatar";
 import BrandLogo from "../components/BrandLogo";
-import ForceChangePasswordModal from "../components/vendor/ForceChangePasswordModal";
+import ForceChangePasswordModal from "../features/vendor/components/ForceChangePasswordModal";
 import { VENDOR_LABELS } from "../constants/labels";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";
