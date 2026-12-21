@@ -49,7 +49,79 @@ class Trip {
 
   bool get closed => ['completed', 'cancelled', 'canceled'].contains(status);
   String get label => tripLabels[status] ?? status;
+  int get tourId => integer(json['tour_id']);
+  int get bookedCount => integer(json['booked_count']);
+  int get maxCapacity => integer(json['max_capacity']);
+  int get participantCount => integer(json['participant_count']);
+  int get presentCount => integer(json['present_count']);
+  String get coverImageUrl => text(json['cover_image_url']).trim();
+  List<String> get images {
+    final raw = json['images'];
+    if (raw is! List) return const [];
+    final result = <String>[];
+    for (final item in raw) {
+      final value = switch (item) {
+        String s => s.trim(),
+        Map m => text(m['url'] ?? m['image_url']).trim(),
+        _ => '',
+      };
+      if (value.isNotEmpty && !result.contains(value)) {
+        result.add(value);
+      }
+    }
+    return result;
+  }
+
+  List<String> get imageCandidates {
+    final result = <String>[];
+    for (final url in [...images, coverImageUrl]) {
+      final trimmed = url.trim();
+      if (trimmed.isNotEmpty && !result.contains(trimmed)) {
+        result.add(trimmed);
+      }
+    }
+    return result;
+  }
+
+  String get locationName => text(json['location_name']);
   String get date => text(json['departure_date']);
+  String get formattedDate {
+    final parts = date.split('-');
+    if (parts.length == 3 &&
+        parts[0].length == 4 &&
+        parts[1].length == 2 &&
+        parts[2].length == 2) {
+      return '${parts[2]}/${parts[1]}/${parts[0]}';
+    }
+    return date;
+  }
+
+  String _shortTime(dynamic value) {
+    final raw = text(value).trim();
+    if (raw.isEmpty) return '';
+    final parts = raw.split(':');
+    return parts.length >= 2 ? '${parts[0]}:${parts[1]}' : raw;
+  }
+
+  String get shortTimeRange {
+    final start = _shortTime(json['start_time']);
+    final end = _shortTime(json['end_time']);
+    if (start.isEmpty && end.isEmpty) return '';
+    if (end.isEmpty) return start;
+    if (start.isEmpty) return end;
+    return '$start – $end';
+  }
+
+  DateTime? get startDateTime {
+    final rawDate = date.trim();
+    if (rawDate.isEmpty) return null;
+    final rawTime = text(json['start_time']).trim();
+    return DateTime.tryParse(
+          rawTime.isEmpty ? rawDate : '${rawDate}T$rawTime',
+        ) ??
+        DateTime.tryParse(rawDate);
+  }
+
   String get time => '${text(json['start_time'])} – ${text(json['end_time'])}';
 }
 
