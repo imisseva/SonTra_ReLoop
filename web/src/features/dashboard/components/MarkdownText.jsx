@@ -140,7 +140,7 @@ export default function MarkdownText({ text, className = '' }) {
           return (
             <Heading
               key={key}
-              className="m-0 text-sm font-semibold text-[var(--sr-text-primary)]"
+              className="m-0 text-base font-semibold text-[var(--sr-text-primary)]"
             >
               {renderInline(block.text, key)}
             </Heading>

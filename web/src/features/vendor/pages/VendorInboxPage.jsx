@@ -11,11 +11,19 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { usePageTitle } from "../../../context/PageTitleContext";
 
 export const VendorInboxPage = () => {
   const [rosterOpen, setRosterOpen] = useState(false);
   const [trips, setTrips] = useState([]);
   const [selectedTrip, setSelectedTrip] = useState(null);
+  const tripDateLabel = selectedTrip
+    ? selectedTrip.scheduled_date_formatted ||
+      selectedTrip.date_formatted ||
+      selectedTrip.scheduled_date ||
+      ""
+    : "";
+  usePageTitle(selectedTrip ? `${selectedTrip.tour_title} · ${tripDateLabel}` : "Hộp thư đối tác");
   const [messages, setMessages] = useState([]);
   const [tripDetail, setTripDetail] = useState(null);
   const [loadingTrips, setLoadingTrips] = useState(true);
@@ -256,12 +264,6 @@ export const VendorInboxPage = () => {
           <>
             <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sr-border)] px-5 py-3.5">
               <div className="min-w-0">
-                <h1 className="text-sm font-semibold text-[var(--sr-text-primary)] truncate">
-                  {selectedTrip.tour_title} ·{" "}
-                  {selectedTrip.scheduled_date_formatted ||
-                    selectedTrip.date_formatted ||
-                    selectedTrip.scheduled_date}
-                </h1>
                 <p className="text-xs text-[var(--sr-text-muted)]">
                   {selectedTrip.total_guests ?? rosterPassengers.length} khách xác nhận
                   {(tripDetail?.guide?.name || selectedTrip.guide_name)

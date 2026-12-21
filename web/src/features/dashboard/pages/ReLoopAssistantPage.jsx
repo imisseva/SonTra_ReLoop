@@ -1,18 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Building2, History, Loader, MessageSquare, RefreshCw, Send, Sparkles, X } from "lucide-react";
+import { Building2, Loader, MessageSquare, Plus, Send, Sparkles } from "lucide-react";
 import { useChat } from "../../../hooks/useChat";
 import { difficultyLabel } from "../../../lib/chatMessage";
 import AssistantParts from "../components/AssistantParts";
 import TourDraftCard from "../components/TourDraftCard";
 import { AdminPageShell } from "../../../features/admin/components/AdminPageShell";
+import { usePageTitle } from "../../../context/PageTitleContext";
 
 const TOUR_CARD_FALLBACK_IMAGE = "/images/trails/dinh-ban-co.jpg";
-const PROMPT_STARTERS = [
-  "Gợi ý tour nửa ngày cho nhóm 4 người dưới 450.000 đ",
-  "Tuyến nào phù hợp cho người mới bắt đầu?",
-  "Cách áp dụng voucher cùng điểm RE-Points",
-];
 
 function formatSessionTime(value) {
   if (!value) return "";
@@ -29,8 +25,8 @@ export default function ReLoopAssistantPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const isAdminRoute = location.pathname.startsWith("/admin");
+  usePageTitle("Trợ lý AI REloop");
   const [draft, setDraft] = useState("");
-  const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
   const { messages, isLoading, sessions, sessionsLoading, sendMessage, selectSession, resetChat, sessionId } = useChat();
   const historyEndRef = useRef(null);
 
@@ -48,7 +44,6 @@ export default function ReLoopAssistantPage() {
 
   const handleSelectSession = (targetId) => {
     selectSession(targetId);
-    setHistoryDrawerOpen(false);
   };
 
   const renderSessionList = () => {
@@ -91,45 +86,6 @@ export default function ReLoopAssistantPage() {
 
   const assistantContent = (
     <div className="sr-chat-shell">
-      {/* Mobile/Tablet History Drawer (<1024px) */}
-      {historyDrawerOpen && (
-        <>
-          <button
-            type="button"
-            aria-label="Đóng lịch sử hội thoại"
-            className="sr-ai-drawer-backdrop lg:hidden"
-            onClick={() => setHistoryDrawerOpen(false)}
-          />
-          <aside className="sr-ai-drawer lg:hidden" aria-label="Lịch sử hội thoại">
-            <div className="flex items-center justify-between pb-2 border-b border-[var(--sr-border)]">
-              <span className="text-sm font-semibold text-[var(--sr-text-primary)]">Hội thoại gần đây</span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  className="sr-btn sr-btn-ghost sr-btn-sm"
-                  aria-label="Cuộc trò chuyện mới"
-                  onClick={() => {
-                    resetChat();
-                    setHistoryDrawerOpen(false);
-                  }}
-                >
-                  <RefreshCw size={13} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className="sr-btn sr-btn-ghost sr-btn-sm"
-                  aria-label="Đóng ngăn lịch sử"
-                  onClick={() => setHistoryDrawerOpen(false)}
-                >
-                  <X size={15} aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-            {renderSessionList()}
-          </aside>
-        </>
-      )}
-
       {/* Secondary Conversation History Sidebar */}
       <aside className="sr-chat-rail hidden lg:flex flex-col gap-3 border-r border-[var(--sr-border)]" aria-label="Lịch sử hội thoại">
         <div className="flex items-center justify-between">
@@ -140,7 +96,7 @@ export default function ReLoopAssistantPage() {
             aria-label="Cuộc trò chuyện mới"
             onClick={resetChat}
           >
-            <RefreshCw size={13} aria-hidden="true" />
+            <Plus size={14} aria-hidden="true" />
           </button>
         </div>
         {renderSessionList()}
@@ -152,33 +108,23 @@ export default function ReLoopAssistantPage() {
           <div className="sr-ai-column">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--sr-border)]">
               <div className="flex items-center gap-2 min-w-0">
-                <button
-                  type="button"
-                  className="sr-btn sr-btn-secondary sr-btn-sm lg:hidden"
-                  aria-label="Mở lịch sử hội thoại"
-                  onClick={() => setHistoryDrawerOpen(true)}
-                >
-                  <History size={14} aria-hidden="true" />
-                  <span>Lịch sử</span>
-                </button>
                 <span className="w-7 h-7 rounded-lg bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] inline-flex items-center justify-center shrink-0">
                   <Sparkles size={14} aria-hidden="true" />
                 </span>
-                <h1 className="text-base font-semibold m-0 text-[var(--sr-text-primary)] truncate">Trợ lý AI REloop</h1>
               </div>
               <button
                 type="button"
                 className="sr-btn sr-btn-secondary sr-btn-sm shrink-0"
                 onClick={resetChat}
               >
-                <RefreshCw size={13} aria-hidden="true" />
+                <Plus size={14} aria-hidden="true" />
                 <span>Cuộc trò chuyện mới</span>
               </button>
             </div>
 
             {/* Welcome Editorial Response (inspiration suggestions — never navigates to hardcoded tour IDs) */}
             <article className="flex flex-col gap-4">
-              <p className="text-sm text-[var(--sr-text-primary)] leading-relaxed m-0">
+              <p className="text-base text-[var(--sr-text-primary)] leading-relaxed m-0">
                 Mình có thể gợi ý tuyến trekking Sơn Trà theo thể lực, ngân sách, thời tiết và giúp bạn kiểm tra ưu đãi hiện có.
               </p>
 
@@ -239,7 +185,7 @@ export default function ReLoopAssistantPage() {
             {messages.map((msg, messageIndex) =>
               msg.role === "user" ? (
                 <div key={msg.id} className="flex justify-end">
-                  <div className="max-w-lg px-4 py-3 rounded-xl bg-[var(--sr-bg-page)] text-sm text-[var(--sr-text-primary)] leading-relaxed">
+                  <div className="max-w-lg px-4 py-3 rounded-xl bg-[var(--sr-bg-page)] text-base text-[var(--sr-text-primary)] leading-relaxed">
                     {msg.content}
                   </div>
                 </div>
@@ -249,10 +195,10 @@ export default function ReLoopAssistantPage() {
                     <span className="w-6 h-6 rounded-md bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] inline-flex items-center justify-center">
                       <Sparkles size={13} aria-hidden="true" />
                     </span>
-                    <span className="text-xs font-semibold">Trợ lý REloop</span>
+                    <span className="text-sm font-semibold">Trợ lý REloop</span>
                   </div>
 
-                  <div className="text-sm text-[var(--sr-text-primary)] leading-relaxed">
+                  <div className="text-base text-[var(--sr-text-primary)] leading-relaxed">
                     <AssistantParts parts={msg.parts} fallback={msg.content} />
                   </div>
 
@@ -338,20 +284,6 @@ export default function ReLoopAssistantPage() {
               </div>
             )}
 
-            {/* Quick Prompt Chips */}
-            <div className="flex flex-wrap gap-2 pt-3 border-t border-[var(--sr-border)]">
-              {PROMPT_STARTERS.map((q) => (
-                <button
-                  key={`chip-${q}`}
-                  type="button"
-                  onClick={() => sendMessage(q)}
-                  className="px-3 py-1.5 rounded-lg bg-[var(--sr-bg-page)] hover:bg-[var(--sr-bg-hover)] text-xs text-[var(--sr-text-secondary)] border-0 cursor-pointer"
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
-
             <div ref={historyEndRef} />
           </div>
         </div>
@@ -368,7 +300,7 @@ export default function ReLoopAssistantPage() {
               placeholder="Hỏi Trợ lý REloop về lịch khởi hành, độ khó hoặc voucher"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              className="flex-1 bg-transparent border-0 text-sm text-[var(--sr-text-primary)] outline-none"
+              className="flex-1 bg-transparent border-0 text-base text-[var(--sr-text-primary)] outline-none"
             />
             <button
               type="submit"
