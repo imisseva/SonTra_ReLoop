@@ -9,6 +9,7 @@ from apps.tours.services.tour_service import TourService
 
 from ..admin_security import PERMISSIONS
 from ..core import AgentPipelineError, ToolContext, ToolSpec
+from .analytics_common import redact_text
 from .common import require_object
 
 MAX_TOUR_RESULTS = 5
@@ -70,6 +71,17 @@ def _parse_filters(query: str, args: dict[str, Any]) -> tuple[str, dict[str, Any
     return re.sub(r"\s+", " ", normalized).strip(" ,.-"), filters
 
 
+def _scrub_tour_text(tour: dict[str, Any]) -> dict[str, Any]:
+    """Mask direct identifiers that vendors may have typed into public text."""
+    if not isinstance(tour, dict):
+        return tour
+    safe = dict(tour)
+    for key in ("title", "description", "vendor_name"):
+        if isinstance(safe.get(key), str):
+            safe[key] = redact_text(safe[key])
+    return safe
+
+
 def search_published_tours(query: str, filters: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     filters = filters or {}
     search_query = query or None
@@ -86,7 +98,7 @@ def search_published_tours(query: str, filters: dict[str, Any] | None = None) ->
         and (filters.get("min_rating") is None or float(tour.get("avg_rating") or 0) >= filters["min_rating"])
     ]
     return [
-        {
+        _scrub_tour_text({
             "id": tour["id"],
             "title": tour["title"],
             "description": (tour["description"][:400] if tour.get("description") else None),
@@ -97,7 +109,7 @@ def search_published_tours(query: str, filters: dict[str, Any] | None = None) ->
             "avg_rating": _string_or_none(tour.get("avg_rating")),
             "vendor_name": tour.get("vendor_name"),
             "vendor_logo_url": tour.get("vendor_logo_url"),
-        }
+        })
         for tour in tours[:MAX_TOUR_RESULTS]
     ]
 
@@ -204,7 +216,7 @@ def search_tours_by_health(args: dict[str, Any], context: ToolContext) -> list[d
     if difficulties:
         results = _order_by_difficulty_priority(results, difficulties)
     _log_health_recommendation("search_tours_by_health", context, results, bool(difficulties))
-    return results
+    return [_scrub_tour_text(tour) for tour in results]
 
 
 def search_tours_by_ai_filter(args: dict[str, Any], context: ToolContext) -> list[dict[str, Any]]:
@@ -286,17 +298,21 @@ def search_tours_by_ai_filter(args: dict[str, Any], context: ToolContext) -> lis
         results,
         bool(difficulties or max_distance is not None),
     )
-    return results
+    return [_scrub_tour_text(tour) for tour in results]
 
 
 def search_admin_tours(args, context):
     require_object(args, ["query"], {"query"})
     tours = TourService.get_published_tours(search=args["query"])
-    return [{"id": tour["id"], "title": tour["title"], "status": tour.get("status")} for tour in tours[:5]]
+    return [
+        _scrub_tour_text({"id": tour["id"], "title": tour["title"], "status": tour.get("status")})
+        for tour in tours[:5]
+    ]
 
 
 def published_summary(args, context):
-    return [{"tours": TourService.get_published_tours(search=args.get("search"))}]
+    tours = TourService.get_published_tours(search=args.get("search"))
+    return [{"tours": [_scrub_tour_text(tour) for tour in tours]}]
 
 
 PUBLIC_TOOL_SPECS = [
