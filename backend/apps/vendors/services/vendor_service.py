@@ -109,6 +109,7 @@ class VendorService:
                 brand_name=brand_name,
                 logo_url=logo_url,
                 business_license_code=data.get('business_license_code') or data.get('tax_number') or '',
+                license_file_url=data.get('license_file_url') or '',
                 phone=data.get('phone') or '',
                 email=email,
                 status='pending_approval',
@@ -235,21 +236,25 @@ class VendorService:
 
     @classmethod
     def get_stats(cls):
-        all_vendors = Vendors.objects.all()
+        agg = Vendors.objects.aggregate(
+            total=Count('id'),
+            pending=Count('id', filter=Q(status='pending_approval')),
+            approved=Count('id', filter=Q(status='approved')),
+            need_info=Count('id', filter=Q(status='need_info')),
+            rejected=Count('id', filter=Q(status='rejected')),
+        )
         return {
-            'total': all_vendors.count(),
-            'pending': all_vendors.filter(status='pending_approval').count(),
-            'approved': all_vendors.filter(status='approved').count(),
-            'need_info': all_vendors.filter(status='need_info').count(),
-            'rejected': all_vendors.filter(status='rejected').count(),
+            key: int(agg.get(key) or 0)
+            for key in ('total', 'pending', 'approved', 'need_info', 'rejected')
         }
 
     @classmethod
-    def get_vendor_dashboard(cls, vendor_id, period=DEFAULT_REVENUE_PERIOD):
+    def get_vendor_dashboard(cls, vendor_id, period=DEFAULT_REVENUE_PERIOD, vendor=None):
         """
         Lấy thông tin tổng quan Vendor Dashboard từ CSDL PostgreSQL
         """
-        vendor = Vendors.objects.get(id=vendor_id, deleted_at__isnull=True)
+        if vendor is None:
+            vendor = Vendors.objects.get(id=vendor_id, deleted_at__isnull=True)
         totals, revenue_chart, reconciliation = vendor_finance(vendor.id, period)
         total_revenue = totals['total_gross_amount']
         monthly_revenue = totals['monthly_revenue']
@@ -258,14 +263,18 @@ class VendorService:
             float(round((monthly_revenue - previous_month_revenue) / previous_month_revenue * 100, 1))
             if previous_month_revenue else None
         )
-        ov_qs = OrderVendors.objects.filter(vendor=vendor)
-        booking_counts = {
-            row['status']: row['count']
-            for row in ov_qs.values('status').annotate(count=Count('id'))
-        }
-        monthly_bookings = ov_qs.filter(created_at__gte=timezone.localtime().replace(
+        month_start = timezone.localtime().replace(
             day=1, hour=0, minute=0, second=0, microsecond=0,
-        )).count()
+        )
+        ov_qs = OrderVendors.objects.filter(vendor=vendor)
+        ov_agg = ov_qs.aggregate(
+            total_bookings=Count('id'),
+            confirmed=Count('id', filter=Q(status='confirmed')),
+            completed=Count('id', filter=Q(status='completed')),
+            cancelled=Count('id', filter=Q(status='cancelled')),
+            monthly_bookings=Count('id', filter=Q(created_at__gte=month_start)),
+        )
+        monthly_bookings = int(ov_agg['monthly_bookings'] or 0)
 
         paid_tours = OrderItems.objects.filter(
             tour__vendor=vendor, order_vendor__vendor=vendor, order_vendor__order__payment_status='paid',
@@ -373,7 +382,7 @@ class VendorService:
                 'monthly_revenue': int(monthly_revenue),
                 'monthly_revenue_formatted': f"{int(monthly_revenue):,} đ".replace(',', '.'),
                 'monthly_revenue_growth': monthly_growth,
-                'total_bookings': sum(booking_counts.values()),
+                'total_bookings': int(ov_agg['total_bookings'] or 0),
                 'monthly_bookings_diff': monthly_bookings,
                 'avg_rating': float(vendor.avg_rating) if int(vendor.total_reviews or 0) > 0 else 0.0,
                 'total_reviews': int(vendor.total_reviews or 0),
@@ -382,7 +391,7 @@ class VendorService:
             'revenue_chart': revenue_chart,
             'reconciliation': reconciliation,
             'booking_overview': {
-                name: booking_counts.get(name, 0)
+                name: int(ov_agg.get(name) or 0)
                 for name in ('confirmed', 'completed', 'cancelled')
             },
             'experience_performance': experience_performance,

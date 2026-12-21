@@ -93,7 +93,8 @@ class AdminIncidentListView(APIView):
 
         staff_users = Users.objects.filter(
             role__in=['staff', 'system_admin'],
-            is_active=True,
+            status='active',
+            deleted_at__isnull=True,
         ).order_by('id')
         staff_options = [
             {

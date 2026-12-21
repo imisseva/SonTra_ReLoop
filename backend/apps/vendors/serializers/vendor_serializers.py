@@ -18,6 +18,7 @@ class VendorRegisterSerializer(serializers.Serializer):
     email = serializers.EmailField()
     website = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
     business_license_code = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    license_file_url = serializers.CharField(required=False, allow_blank=True, default='')
     logo_url = serializers.CharField(required=False, allow_blank=True, default='')
     logo = serializers.FileField(required=False, allow_null=True, write_only=True)
     password = serializers.CharField(max_length=128, required=False, allow_blank=True)
@@ -47,6 +48,16 @@ class VendorRegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError("Tên thương hiệu doanh nghiệp này đã tồn tại.")
         return name_clean
 
+    def validate_license_file_url(self, value):
+        cleaned = (value or '').strip()
+        if not cleaned:
+            return ''
+        if '..' in cleaned.split('/'):
+            raise serializers.ValidationError("Đường dẫn tệp giấy phép không hợp lệ.")
+        if cleaned.startswith(('supabase://', 'https://', 'http://', '/media/')):
+            return cleaned
+        raise serializers.ValidationError("Định dạng đường dẫn tệp giấy phép không được hỗ trợ.")
+
 
 class VendorApplicationListSerializer(serializers.ModelSerializer):
     """
@@ -66,6 +77,7 @@ class VendorApplicationListSerializer(serializers.ModelSerializer):
             'vendor_type',
             'logo_url',
             'business_license_code',
+            'license_file_url',
             'phone',
             'email',
             'commission_rate',
@@ -109,6 +121,7 @@ class VendorApplicationDetailSerializer(serializers.ModelSerializer):
             'vendor_type',
             'logo_url',
             'business_license_code',
+            'license_file_url',
             'phone',
             'email',
             'commission_rate',

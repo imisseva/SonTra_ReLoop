@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from common.permissions import IsBQL
-from django.db.models import Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from apps.accounts.models.user_models import Users
@@ -123,12 +123,16 @@ class UserEcoStatsView(APIView):
         trash_agg = EcoTrashSubmissions.objects.filter(customer=user, status='approved').aggregate(total=Sum('total_weight_kg'))
         total_trash_kg = float(trash_agg['total']) if trash_agg['total'] is not None else 0.0
 
-        # Total distance
-        km_agg = ChallengeAttempts.objects.filter(
+        # Total distance & completed missions in one query
+        attempts_agg = ChallengeAttempts.objects.filter(
             customer=user,
             status='completed',
-        ).aggregate(total_km=Sum('challenge__tour__routes__total_distance_km'))
-        total_km = float(km_agg['total_km']) if km_agg['total_km'] is not None else 0.0
+        ).aggregate(
+            total_km=Sum('challenge__tour__routes__total_distance_km'),
+            completed_missions=Count('id', distinct=True),
+        )
+        total_km = float(attempts_agg['total_km']) if attempts_agg['total_km'] is not None else 0.0
+        completed_missions = int(attempts_agg['completed_missions'] or 0)
 
         # Ranking calculation
         higher_count = Users.objects.filter(
@@ -147,7 +151,6 @@ class UserEcoStatsView(APIView):
             rank_label = f"#{rank_number} Hộ Vệ Sơn Trà"
 
         total_missions = Challenges.objects.filter(is_active=True, deleted_at__isnull=True).count()
-        completed_missions = ChallengeAttempts.objects.filter(customer=user, status='completed').count()
 
         return Response({
             'points': points,
@@ -184,9 +187,13 @@ class ESGMetricsAdminView(APIView):
         trash_agg = trash_qs.aggregate(total=Sum('total_weight_kg'))
         total_trash_kg = float(trash_agg['total'] or 0)
 
-        # 2. Total green points in circulation
-        points_agg = Users.objects.filter(deleted_at__isnull=True).aggregate(total=Sum('total_eco_points'))
-        total_points_in_system = int(points_agg['total'] or 0)
+        # 2. Total green points in circulation + active staffs in one query
+        user_agg = Users.objects.filter(deleted_at__isnull=True).aggregate(
+            total_points=Sum('total_eco_points'),
+            total_active_staffs=Count('id', filter=Q(role='staff', status='active')),
+        )
+        total_points_in_system = int(user_agg['total_points'] or 0)
+        total_active_staffs = int(user_agg['total_active_staffs'] or 0)
 
         # 3. Check-in logs & completed route distance
         checkins_qs = CheckinLogs.objects.all()
@@ -213,9 +220,6 @@ class ESGMetricsAdminView(APIView):
         total_conservation_fund_int = int(total_fund_accumulated or 0)
         total_conservation_fund_formatted = f"{total_conservation_fund_int:,} VNĐ".replace(',', '.')
 
-        total_active_staffs = Users.objects.filter(
-            role='staff', status='active', deleted_at__isnull=True
-        ).count()
         certified_vendors_count = Vendors.objects.filter(
             status='approved', deleted_at__isnull=True
         ).count()

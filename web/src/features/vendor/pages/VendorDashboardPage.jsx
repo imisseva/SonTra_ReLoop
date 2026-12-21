@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowRight, CalendarPlus, Plus, Star } from "lucide-react";
 import { api } from "../../../lib/axios";
 import { VendorReconciliation, VendorRevenueChart, vendorMoney } from "../components/VendorFinance";
@@ -41,6 +41,8 @@ const emptyDashboard = {
 
 export const VendorDashboardPage = () => {
   const navigate = useNavigate();
+  const outletContext = useOutletContext() || {};
+  const setLayoutVendorInfo = outletContext.setVendorInfo;
   const [searchParams, setSearchParams] = useSearchParams();
   const isRevenue = searchParams.get("tab") === "revenue";
   const isGuides = searchParams.get("tab") === "guides";
@@ -64,6 +66,7 @@ export const VendorDashboardPage = () => {
 
   useEffect(() => {
     let controller;
+    let lastFetchedAt = 0;
     const fetchDashboard = async () => {
       controller?.abort();
       const request = new AbortController();
@@ -75,7 +78,14 @@ export const VendorDashboardPage = () => {
           signal: request.signal,
           timeout: 15000,
         });
-        if (!request.signal.aborted) setDashboardData(response.data.data);
+        if (!request.signal.aborted) {
+          lastFetchedAt = Date.now();
+          const payload = response.data.data;
+          setDashboardData(payload);
+          if (payload?.vendor_info && typeof setLayoutVendorInfo === "function") {
+            setLayoutVendorInfo((prev) => ({ ...prev, ...payload.vendor_info }));
+          }
+        }
       } catch (err) {
         if (request.signal.aborted) return;
         setDashboardData(null);
@@ -84,16 +94,19 @@ export const VendorDashboardPage = () => {
     };
 
     fetchDashboard();
-    const onFocus = () => fetchDashboard();
+    const onFocus = () => {
+      if (Date.now() - lastFetchedAt > 30000) fetchDashboard();
+    };
+    const onBookingsUpdated = () => fetchDashboard();
     window.addEventListener("focus", onFocus);
-    window.addEventListener("vendor-bookings-updated", onFocus);
+    window.addEventListener("vendor-bookings-updated", onBookingsUpdated);
 
     return () => {
       controller?.abort();
       window.removeEventListener("focus", onFocus);
-      window.removeEventListener("vendor-bookings-updated", onFocus);
+      window.removeEventListener("vendor-bookings-updated", onBookingsUpdated);
     };
-  }, [activePeriod, revision]);
+  }, [activePeriod, revision, setLayoutVendorInfo]);
 
   if (isGuides) {
     return <VendorGuidesPanel />;

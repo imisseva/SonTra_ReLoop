@@ -46,6 +46,14 @@ export const VendorApprovalsPage = () => {
   
   // Tab bên trong Modal Thẩm định: 'profile' | 'documents' | 'esg'
   const [dossierTab, setDossierTab] = useState('profile');
+  const [licenseViewer, setLicenseViewer] = useState({
+    loading: false,
+    has_file: false,
+    url: null,
+    file_name: null,
+    is_pdf: false,
+    error: '',
+  });
   
   // States cho hành động thẩm định
   const [actionType, setActionType] = useState(null); // 'approve' | 'need_info' | 'reject'
@@ -81,6 +89,52 @@ export const VendorApprovalsPage = () => {
   useEffect(() => {
     loadData();
   }, [activeTab, searchQuery]);
+
+  useEffect(() => {
+    if (!drawerOpen || dossierTab !== 'documents' || !selectedApp?.id) return;
+    if (!selectedApp.license_file_url) {
+      setLicenseViewer({
+        loading: false,
+        has_file: false,
+        url: null,
+        file_name: selectedApp.license_file_name || null,
+        is_pdf: false,
+        error: '',
+      });
+      return;
+    }
+
+    let cancelled = false;
+    setLicenseViewer((prev) => ({ ...prev, loading: true, error: '' }));
+    vendorApplicationService
+      .getLicenseSignedUrl(selectedApp.id)
+      .then((data) => {
+        if (cancelled) return;
+        setLicenseViewer({
+          loading: false,
+          has_file: Boolean(data?.has_file && data?.url),
+          url: data?.url || null,
+          file_name: data?.file_name || selectedApp.license_file_name || null,
+          is_pdf: Boolean(data?.is_pdf),
+          error: '',
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLicenseViewer({
+          loading: false,
+          has_file: false,
+          url: null,
+          file_name: selectedApp.license_file_name || null,
+          is_pdf: false,
+          error: extractErrorMessage(err, 'Không thể tạo liên kết xem tệp giấy phép từ kho lưu trữ.'),
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [drawerOpen, dossierTab, selectedApp?.id, selectedApp?.license_file_url]);
 
   const showToast = (text, type = 'success') => {
     setToastMessage({ text, type });
@@ -625,17 +679,65 @@ export const VendorApprovalsPage = () => {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => alert('Đang tải file đính kèm chất lượng cao về máy cán bộ BQL...')}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[var(--sr-border)] hover:bg-[var(--sr-bg-page)] !text-[var(--sr-text-primary)] text-xs font-semibold rounded-xl cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Tải file PDF</span>
-                      </button>
+                      {licenseViewer.has_file && licenseViewer.url ? (
+                        <a
+                          href={licenseViewer.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[var(--sr-border)] hover:bg-[var(--sr-bg-page)] !text-[var(--sr-text-primary)] text-xs font-semibold rounded-xl cursor-pointer no-underline"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Mở / Tải tệp gốc</span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => showToast('Hồ sơ này chưa có tệp đính kèm thực tế trên kho lưu trữ.', 'info')}
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[var(--sr-border)] hover:bg-[var(--sr-bg-page)] !text-[var(--sr-text-primary)] text-xs font-semibold rounded-xl cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Tải file PDF</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  {/* SIMULATED OFFICIAL A4 BUSINESS LICENSE PREVIEW */}
+                  {licenseViewer.loading && (
+                    <div className="bg-[var(--sr-bg-page)] border border-[var(--sr-border)] rounded-2xl p-8 text-center text-xs text-[var(--sr-text-secondary)]">
+                      Đang tạo liên kết bảo mật để tải tệp giấy phép kinh doanh…
+                    </div>
+                  )}
+
+                  {!licenseViewer.loading && licenseViewer.error && (
+                    <div className="bg-[var(--sr-warn-soft)] border border-[var(--sr-warn)] rounded-2xl p-4 text-xs text-[var(--sr-warn)]">
+                      {licenseViewer.error}
+                    </div>
+                  )}
+
+                  {!licenseViewer.loading && licenseViewer.has_file && licenseViewer.url ? (
+                    <div className="bg-[var(--sr-bg-page)] border border-[var(--sr-border)] rounded-3xl p-4 space-y-3">
+                      <div className="flex items-center justify-between text-xs text-[var(--sr-text-secondary)] px-1">
+                        <span>Tệp lưu trữ bảo mật: <b className="text-[var(--sr-text-primary)]">{licenseViewer.file_name}</b></span>
+                        <span className="text-[var(--sr-accent-ink)] font-semibold">Liên kết tạm thời (5 phút)</span>
+                      </div>
+                      {licenseViewer.is_pdf ? (
+                        <iframe
+                          src={licenseViewer.url}
+                          title={`Giấy phép kinh doanh ${selectedApp.brand_name}`}
+                          className="w-full h-[640px] rounded-2xl border border-[var(--sr-border)] bg-white"
+                        />
+                      ) : (
+                        <div className="flex justify-center bg-white rounded-2xl border border-[var(--sr-border)] p-3">
+                          <img
+                            src={licenseViewer.url}
+                            alt={`Giấy phép kinh doanh ${selectedApp.brand_name}`}
+                            className="max-h-[640px] w-auto object-contain rounded-xl"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ) : !licenseViewer.loading ? (
+                    <>{/* SIMULATED OFFICIAL A4 BUSINESS LICENSE PREVIEW */}
                   <div className="bg-[var(--sr-bg-page)] border-2 border-[var(--sr-border)] rounded-3xl p-6 sm:p-10 shadow-md max-w-2xl mx-auto space-y-6 text-[var(--sr-text-primary)] relative overflow-hidden">
                     {/* Watermark */}
                     <div className="absolute right-6 bottom-6 opacity-10 pointer-events-none select-none font-fraunces text-8xl font-black text-[var(--sr-urgent-ink)] rotate-[-15deg]">
@@ -710,6 +812,8 @@ export const VendorApprovalsPage = () => {
                       </div>
                     </div>
                   </div>
+                  </>
+                  ) : null}
 
                   {/* Logo Brand Asset Inspection Card */}
                   <div className="bg-[var(--sr-bg-page)] border border-[var(--sr-border)] rounded-2xl p-4 flex items-center justify-between gap-4">
