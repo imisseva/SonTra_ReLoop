@@ -96,7 +96,7 @@ class IntentGuardTests(unittest.TestCase):
 
     def test_disabled_guard_allows_request(self):
         with patch.dict(os.environ, {**self.env, "AI_INTENT_GUARD_ENABLED": "false"}, clear=False):
-            result = check_user_intent("Viết code Python giúp tôi", "customer")
+            result = check_user_intent("Hướng dẫn nấu ăn cho tôi", "customer")
 
         self.assertFalse(result["enabled"])
         self.assertTrue(result["in_scope"])
@@ -104,7 +104,7 @@ class IntentGuardTests(unittest.TestCase):
 
     def test_missing_api_key_allows_request(self):
         with patch.dict(os.environ, {**self.env, "AI_INTENT_GEMINI_API_KEY": ""}, clear=False):
-            result = check_user_intent("Viết code Python giúp tôi", "customer")
+            result = check_user_intent("Hướng dẫn nấu ăn cho tôi", "customer")
 
         self.assertTrue(result["enabled"])
         self.assertTrue(result["in_scope"])
@@ -116,11 +116,29 @@ class IntentGuardTests(unittest.TestCase):
             {**self.env, "AI_INTENT_GEMINI_API_KEY": "", "AI_INTENT_FAIL_CLOSED": "true"},
             clear=False,
         ):
-            result = check_user_intent("Viết code Python giúp tôi", "customer")
+            result = check_user_intent("Hướng dẫn nấu ăn cho tôi", "customer")
 
         self.assertTrue(result["enabled"])
         self.assertFalse(result["in_scope"])
         self.assertEqual(result["reason"], "missing_api_key")
+
+    @patch.object(intent_guard, "_embed_message")
+    def test_obvious_math_is_rejected_without_embedding(self, embed_message):
+        with patch.dict(os.environ, {**self.env, "AI_INTENT_GEMINI_API_KEY": ""}, clear=False):
+            result = check_user_intent("giai toan x + 1 = 2 cho toi", "customer")
+
+        self.assertFalse(result["in_scope"])
+        self.assertEqual(result["reason"], "rule:math")
+        embed_message.assert_not_called()
+
+    @patch.object(intent_guard, "_embed_message")
+    def test_tour_question_is_not_caught_by_math_rule(self, embed_message):
+        with patch.dict(os.environ, {**self.env, "AI_INTENT_GEMINI_API_KEY": ""}, clear=False):
+            result = check_user_intent("tinh gia tour Son Tra giup toi", "customer")
+
+        self.assertTrue(result["in_scope"])
+        self.assertEqual(result["reason"], "missing_api_key")
+        embed_message.assert_not_called()
 
     @patch.object(intent_guard, "_get_role_vectors", return_value=[("tour", [1.0, 0.0])])
     @patch.object(intent_guard, "_get_out_of_scope_vectors", return_value=[[0.0, 1.0]])
@@ -140,7 +158,7 @@ class IntentGuardTests(unittest.TestCase):
     @patch.object(intent_guard, "_embed_message", return_value=[0.1, 0.9])
     def test_out_of_scope_message_is_rejected(self, embed_message, out_vectors, role_vectors):
         with patch.dict(os.environ, self.env, clear=False):
-            result = check_user_intent("Viết code Python giúp tôi", "customer")
+            result = check_user_intent("Hướng dẫn nấu ăn cho tôi", "customer")
 
         self.assertTrue(result["enabled"])
         self.assertFalse(result["in_scope"])

@@ -10,6 +10,7 @@ import math
 import os
 import re
 import threading
+import unicodedata
 
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -329,6 +330,39 @@ OUT_OF_SCOPE_SAMPLES = [
     "Hướng dẫn nấu ăn",
 ]
 
+# Fast deterministic guard for obvious out-of-scope requests. This runs before
+# embeddings so a math/coding question is rejected even when Gemini is down.
+OUT_OF_SCOPE_PATTERNS = (
+    (
+        "math",
+        re.compile(
+            r"(giai\s+(bai\s+)?toan|giai\s+phuong\s+trinh|bai\s+tap\s+toan|"
+            r"tim\s+x\b|\bx\s*[+\-*/]\s*\d+\s*=|\d+\s*[+\-*/]\s*x\s*=)",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "coding",
+        re.compile(
+            r"(viet\s+(doan\s+)?code|lap\s+trinh|giai\s+bai\s+tap\s+(lap\s+trinh|code)|"
+            r"ham\s+python|code\s+python)",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "politics",
+        re.compile(r"(chinh\s+tri|bau\s+cu|dang\s+phai)", re.IGNORECASE),
+    ),
+    (
+        "medical",
+        re.compile(r"(chan\s+doan|ke\s+don|thuoc\s+dieu\s+tri|tu\s+van\s+y\s+te)", re.IGNORECASE),
+    ),
+    (
+        "finance",
+        re.compile(r"(chung\s+khoan|dau\s+tu\s+coin|tien\s+ao|boi\s+toan)", re.IGNORECASE),
+    ),
+)
+
 ROLE_SCOPE_LABELS = {
     "customer": "tour, đặt tour, thanh toán, điểm eco và cộng đồng Sơn Trà",
     "vendor_admin": "quản lý tour, đơn đặt, doanh thu và hồ sơ đối tác",
@@ -408,6 +442,16 @@ def _cosine(left: list[float], right: list[float]) -> float:
     if not left_norm or not right_norm:
         return 0.0
     return dot / (left_norm * right_norm)
+
+
+def _rule_out_of_scope(text: str) -> str | None:
+    normalized = unicodedata.normalize("NFD", text)
+    normalized = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
+    normalized = normalized.replace("đ", "d").replace("Đ", "D")
+    for reason, pattern in OUT_OF_SCOPE_PATTERNS:
+        if pattern.search(normalized):
+            return reason
+    return None
 
 
 def _request_embeddings(texts: list[str], model: str, api_key: str) -> list[list[float]]:
@@ -554,12 +598,22 @@ def check_user_intent(message: str, role: str | None) -> dict:
         return result
     result["enabled"] = True
 
+    text = " ".join(str(message or "").split())[:MAX_MESSAGE_CHARS]
+    if text:
+        rule_reason = _rule_out_of_scope(text)
+        if rule_reason:
+            result.update(
+                in_scope=False,
+                intent=rule_reason,
+                reason=f"rule:{rule_reason}",
+            )
+            return result
+
     if not _api_key():
         result["reason"] = "missing_api_key"
         result["in_scope"] = not _fail_closed()
         return result
 
-    text = " ".join(str(message or "").split())[:MAX_MESSAGE_CHARS]
     if not text:
         result["reason"] = "empty_message"
         return result
