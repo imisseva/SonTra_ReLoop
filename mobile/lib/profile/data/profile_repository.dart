@@ -49,6 +49,15 @@ class ProfileRepository {
     return _profile(response);
   }
 
+  Future<Map<String, dynamic>> updatePhone(String phone) async {
+    final response = await (_client?.patch ?? http.patch)(
+      Uri.parse(Appconfig.profileUrl),
+      headers: AuthSession.headers,
+      body: jsonEncode({'phone': phone.trim()}),
+    ).timeout(const Duration(seconds: 15));
+    return _profile(response);
+  }
+
   Future<Map<String, dynamic>> uploadAvatar(
       List<int> bytes, String filename) async {
     final request = http.MultipartRequest(
@@ -75,8 +84,11 @@ class ProfileRepository {
       throw Exception('Phản hồi hồ sơ không hợp lệ. Vui lòng thử lại.');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      final errors = body is Map ? body['errors'] ?? body : null;
+      final fieldError =
+          errors is Map ? errors['phone'] ?? errors['avatar'] : null;
       throw Exception(body is Map
-          ? '${body['avatar'] ?? body['error'] ?? body['detail'] ?? 'Không thể cập nhật hồ sơ.'}'
+          ? '${fieldError is List && fieldError.isNotEmpty ? fieldError.first : fieldError ?? body['error'] ?? body['detail'] ?? 'Không thể cập nhật hồ sơ.'}'
           : 'Không thể tải hồ sơ.');
     }
     final data = body is Map ? body['user'] ?? body : null;

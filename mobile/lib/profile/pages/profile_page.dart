@@ -5,13 +5,22 @@ import '../../auth/pages/login.dart';
 import '../../dashboard/widgets/bottom_navigation.dart';
 import '../../rewards/data/reward_repository.dart';
 import 'profile_history_page.dart';
+import 'profile_phone_dialog.dart';
+import '../data/profile_repository.dart';
 import 'profile_vouchers_page.dart';
 import 'settings_page.dart';
 import '../../health/pages/health_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage(
-      {super.key, this.userName = 'Bạn', this.onTabChanged, this.onLogout});
+      {super.key,
+      this.userName = 'Bạn',
+      this.onTabChanged,
+      this.onLogout,
+      this.onBack,
+      this.repository = const ProfileRepository()});
+  final VoidCallback? onBack;
+  final ProfileRepository repository;
 
   final String userName;
   final ValueChanged<int>? onTabChanged;
@@ -51,6 +60,8 @@ class _ProfilePageState extends State<ProfilePage> {
     return Scaffold(
       backgroundColor: _background,
       appBar: AppBar(
+        leading:
+            widget.onBack != null ? BackButton(onPressed: widget.onBack) : null,
         title: const Text('Hồ sơ & Theo dõi tác động'),
         backgroundColor: _background,
         foregroundColor: _ink,
@@ -86,6 +97,17 @@ class _ProfilePageState extends State<ProfilePage> {
                     style: const TextStyle(color: _forest, fontSize: 11)),
               ),
               const SizedBox(height: 18),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.phone_outlined, color: _forest),
+                  title: const Text('Xem và xác minh số điện thoại'),
+                  subtitle:
+                      Text(AuthSession.userPhone ?? 'Chưa thêm số điện thoại'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _reviewPhone,
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   _Stat(
@@ -163,6 +185,19 @@ class _ProfilePageState extends State<ProfilePage> {
           ? null
           : DashboardBottomNavigation(
               selectedIndex: 4, onChanged: _handleTabChanged),
+    );
+  }
+
+  Future<void> _reviewPhone() async {
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ProfilePhoneDialog(repository: widget.repository),
+    );
+    if (!mounted || saved != true) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Đã xác nhận và lưu số điện thoại.')),
     );
   }
 

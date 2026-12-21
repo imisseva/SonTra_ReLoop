@@ -131,9 +131,7 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
                   final gateway = '${item['payment_method'] ?? 'payos'}';
                   final refund = item['refund_status'] ?? 'none';
                   final canRefund = bookingId > 0 &&
-                      item['payment_status'] == 'paid' &&
-                      item['status'] == 'confirmed' &&
-                      ['none', 'rejected'].contains(refund);
+                      item['can_request_refund'] == true;
                   final transaction = item['payment_transaction'];
                   final simulated = transaction is Map &&
                       '${transaction['refund_provider_mode']}'

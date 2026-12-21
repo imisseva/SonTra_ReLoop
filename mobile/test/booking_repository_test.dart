@@ -20,6 +20,8 @@ void main() {
       expect(body['payment_method'], 'payos');
       expect(body['schedule_id'], '12');
       expect(body['adults_count'], 1);
+      expect(body['voucher_code'], 'SR-NEW-10K');
+      expect(body['health_declared'], true);
       return http.Response(
           jsonEncode({
             'data': {'order_id': 3, 'order_code': 'TEST', 'grand_total': 2000},
@@ -28,6 +30,8 @@ void main() {
     }));
     final result = await repository.createBooking(const BookingRequest(
       tourId: 1,
+      voucherCode: ' SR-NEW-10K ',
+      healthDeclared: true,
       scheduleId: '12',
       adults: 1,
       children: 0,

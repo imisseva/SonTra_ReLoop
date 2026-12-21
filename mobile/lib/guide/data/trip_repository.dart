@@ -231,13 +231,17 @@ class TripRepository {
     await _request('PATCH', 'field/$id/support/$event/', {'status': status});
   }
 
-  Future<void> position(int id, Json data) async {
-    await _request('POST', 'field/$id/', {
+  Future<String?> position(int id, Json data) async {
+    final response = await _request('POST', 'field/$id/', {
       ...data,
       'kind': 'position',
       'consent': true,
       'request_id': requestId()
     });
+    final event = response['data'];
+    final payload = event is Map ? event['payload'] : null;
+    final arrival = payload is Map ? payload['checkpoint_arrival'] : null;
+    return arrival is Map ? arrival['checkpoint_name'] as String? : null;
   }
 
   Future<void> stopSharing(int id) async {

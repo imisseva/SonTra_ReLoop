@@ -157,14 +157,18 @@ class CommunityInteractionsDbTests(TestCase):
 
         like_res = CommunityService.toggle_like(post.id, user_id=user.id)
         self.assertTrue(like_res['is_liked'])
-        comment_res = CommunityService.add_comment(post.id, 'Community User', 'Tuyệt vời quá!')
+        comment_res = CommunityService.add_comment(post.id, user, 'Tuyệt vời quá!')
         self.assertEqual(comment_res['content'], 'Tuyệt vời quá!')
+        self.assertEqual(comment_res['author']['id'], user.id)
 
         feed = CommunityService.get_feed(current_user=user)
         matched = next(item for item in feed if item['id'] == post.id)
         self.assertTrue(matched['is_liked'])
         self.assertEqual(matched['comments_count'], 1)
         self.assertEqual(matched['comments'][0]['content'], 'Tuyệt vời quá!')
+        self.assertEqual(matched['comments'][0]['author'], {
+            'id': user.id, 'name': user.name, 'avatar_url': user.avatar_url, 'role': 'customer',
+        })
 
         unlike_res = CommunityService.toggle_like(post.id, user_id=user.id)
         self.assertFalse(unlike_res['is_liked'])

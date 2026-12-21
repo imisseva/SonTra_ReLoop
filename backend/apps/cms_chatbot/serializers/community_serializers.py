@@ -8,6 +8,7 @@ class PostCommentSerializer(serializers.Serializer):
     post_id = serializers.IntegerField(required=False)
     author_name = serializers.CharField(read_only=True)
     author_initials = serializers.CharField(read_only=True)
+    author = serializers.DictField(read_only=True, allow_null=True)
     content = serializers.CharField()
     created_at = serializers.CharField(read_only=True)
 

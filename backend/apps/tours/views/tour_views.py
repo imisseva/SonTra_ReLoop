@@ -1,9 +1,5 @@
 import logging
 import os
-import uuid
-from pathlib import Path
-from django.conf import settings
-from django.core.files.storage import FileSystemStorage
 from django.db import DatabaseError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.views import APIView
@@ -206,24 +202,12 @@ class VendorTourImageUploadView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        media_root = Path(settings.MEDIA_ROOT) / 'tours'
-        media_root.mkdir(parents=True, exist_ok=True)
-        filename = f"tour_{uuid.uuid4().hex[:16]}{ext}"
-        storage = FileSystemStorage(
-            location=str(media_root),
-            base_url=f"{settings.MEDIA_URL.rstrip('/')}/tours/",
-        )
-        saved_name = storage.save(filename, uploaded)
-        relative_url = storage.url(saved_name)
-        absolute_url = request.build_absolute_uri(relative_url)
+        from ..services.image_storage import save_tour_image
+        image_data = save_tour_image(uploaded, ext)
 
         return Response({
             'status': 'success',
-            'data': {
-                'url': absolute_url,
-                'path': relative_url,
-                'filename': saved_name,
-            },
+            'data': image_data,
         }, status=status.HTTP_201_CREATED)
 
 

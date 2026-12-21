@@ -11,12 +11,32 @@ class BookingRepository {
 
   final http.Client? _client;
 
+  Future<Map<String, dynamic>> quoteBooking({
+    required int tourId,
+    required String scheduleId,
+    required int adults,
+    required int children,
+    required String voucherCode,
+    int? campaignItemId,
+  }) =>
+      _postData('${Appconfig.bookingUrl}quote/', {
+        'tour_id': tourId,
+        'schedule_id': scheduleId,
+        'adults_count': adults,
+        'children_count': children,
+        'voucher_code': voucherCode.trim(),
+        if (campaignItemId != null) 'campaign_item_id': campaignItemId,
+      });
+
   Future<BookingResult> createBooking(BookingRequest request) async {
     final post = _client?.post ?? http.post;
     final response = await post(Uri.parse(Appconfig.bookingUrl),
         headers: AuthSession.headers,
         body: jsonEncode({
           'tour_id': request.tourId,
+          'health_declared': request.healthDeclared,
+          if (request.voucherCode?.trim().isNotEmpty ?? false)
+            'voucher_code': request.voucherCode!.trim(),
           if (request.campaignItemId != null)
             'campaign_item_id': request.campaignItemId,
           'schedule_id': request.scheduleId,

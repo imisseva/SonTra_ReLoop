@@ -51,6 +51,18 @@ class RewardRepository {
 
   void _check(http.Response response) {
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      try {
+        final body = jsonDecode(utf8.decode(response.bodyBytes));
+        if (body is Map) {
+          final message = body['message'] ??
+              body['detail'] ??
+              body['error'] ??
+              body['voucher_id'];
+          if (message != null) throw Exception('$message');
+        }
+      } on FormatException {
+        // Fall back to the status message when the server did not return JSON.
+      }
       throw Exception('Không thể tải dữ liệu (${response.statusCode}).');
     }
   }

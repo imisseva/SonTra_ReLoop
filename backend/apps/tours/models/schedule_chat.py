@@ -6,6 +6,7 @@ class ScheduleChatMessage(models.Model):
     schedule_id = models.BigIntegerField()
     sender_id = models.BigIntegerField()
     content = models.CharField(max_length=2000)
+    is_departure_notice = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -1,10 +1,14 @@
+from datetime import datetime
+
 from rest_framework import permissions, serializers, status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import Users
+from django.db import transaction
 from django.db.models import OuterRef, Subquery, F
+from django.utils import timezone
 from ..models import TourSchedules
 from ..services.guide_trip_service import GuideTripService
 
@@ -18,6 +22,47 @@ class MessageInput(serializers.Serializer):
 
 class HistoryInput(serializers.Serializer):
     before = serializers.IntegerField(min_value=1, required=False)
+
+
+def departure_notice(schedule):
+    guide = schedule.guide
+    if not guide or guide.user.deleted_at or schedule.status in {'cancelled', 'canceled', 'completed', 'running'}:
+        return None
+    departure = datetime.combine(schedule.departure_date, schedule.start_time)
+    if departure <= timezone.localtime().replace(tzinfo=None):
+        return None
+    content = (
+        f'Chào cả đoàn! Chuyến “{schedule.tour.title}” khởi hành lúc '
+        f'{schedule.start_time:%H:%M} ngày {schedule.departure_date:%d/%m/%Y} (giờ Việt Nam). '
+        f'Dự kiến kết thúc lúc {schedule.end_time:%H:%M}.'
+    )
+    return guide.user_id, content
+
+
+def ensure_departure_notice(schedule):
+    candidate = departure_notice(schedule)
+    if candidate is None:
+        return
+    notices = ScheduleChatMessage.objects.filter(schedule_id=schedule.id, is_departure_notice=True)
+
+    def last_notice():
+        return notices.order_by('-id').values_list('sender_id', 'content').first()
+
+    if last_notice() == candidate:
+        return
+    with transaction.atomic():
+        # Serialize first visits from different group members and read the current assignment.
+        locked = TourSchedules.objects.select_for_update().filter(pk=schedule.id).first()
+        if locked is None:
+            return
+        candidate = departure_notice(locked)
+        if candidate is None or last_notice() == candidate:
+            return
+        sender_id, content = candidate
+        ScheduleChatMessage.objects.create(
+            schedule_id=schedule.id, sender_id=sender_id, content=content,
+            is_departure_notice=True,
+        )
 
 
 class ScheduleChatListView(APIView):
@@ -64,6 +109,8 @@ class ScheduleChatView(APIView):
         messages = ScheduleChatMessage.objects.filter(schedule_id=schedule.id)
         if 'before' in cursor.validated_data:
             messages = messages.filter(id__lt=cursor.validated_data['before'])
+        else:
+            ensure_departure_notice(schedule)
         page = list(messages.order_by('-id')[:self.page_size + 1])
         has_older = len(page) > self.page_size
         page = page[:self.page_size]
@@ -88,6 +135,7 @@ class ScheduleChatView(APIView):
                 'sender': sender_profile(msg.sender_id),
                 'is_mine': msg.sender_id == request.user.id,
                 'content': msg.content,
+                'is_departure_notice': msg.is_departure_notice,
                 'created_at': msg.created_at,
             } for msg in page],
         }})

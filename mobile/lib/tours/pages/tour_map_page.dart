@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../guide/pages/trip_map.dart';
+import '../data/walking_route_repository.dart';
 import '../domain/entities/tour.dart';
 
 class TourMapPage extends StatelessWidget {
-  const TourMapPage({super.key, required this.tour});
+  const TourMapPage(
+      {super.key,
+      required this.tour,
+      this.repository = const WalkingRouteRepository()});
 
   final Tour tour;
+  final WalkingRouteRepository repository;
 
   @override
   Widget build(BuildContext context) {
@@ -19,13 +24,16 @@ class TourMapPage extends StatelessWidget {
         children: [
           Text(tour.title, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
-          TripMap.preview(checkpoints: [
-            for (final checkpoint in checkpoints)
-              {
-                'latitude': checkpoint.latitude,
-                'longitude': checkpoint.longitude
-              },
-          ]),
+          TripMap.preview(
+              repository: repository,
+              previewCoordinates: tour.routeCoordinates,
+              checkpoints: [
+                for (final checkpoint in checkpoints)
+                  {
+                    'latitude': checkpoint.latitude,
+                    'longitude': checkpoint.longitude
+                  },
+              ]),
           const SizedBox(height: 16),
           const Text(
             'Xem trước các địa điểm trên cung đường. Để tham gia trekking, hãy đặt và thanh toán tour rồi vào “Đoàn của tôi”.',

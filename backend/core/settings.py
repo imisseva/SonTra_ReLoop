@@ -170,7 +170,11 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Media uploads
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(os.getenv('MEDIA_ROOT', str(BASE_DIR / 'media')))
+# Set these on the backend only; the service key must never reach the browser.
+SUPABASE_STORAGE_URL = os.getenv('SUPABASE_STORAGE_URL', '').rstrip('/')
+SUPABASE_SERVICE_ROLE_KEY = os.getenv('SUPABASE_SERVICE_ROLE_KEY', '')
+SUPABASE_TOUR_BUCKET = os.getenv('SUPABASE_TOUR_BUCKET', 'tour-images')
 COMMUNITY_MEDIA_ROOT = BASE_DIR / 'community_uploads'
 
 # Frontend URL & Google Apps Script Email Delivery

@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from unittest.mock import Mock, patch
 import urllib.parse
@@ -208,6 +208,21 @@ class VNPayTests(TestCase):
         VNPayReturnVerifyView.as_view()(ret_req)
 
         ov = OrderVendors.objects.get(order_id=booked['order_id'])
+        departure = timezone.make_aware(datetime.combine(
+            self.schedule.departure_date, self.schedule.start_time,
+        ))
+        self.assertTrue(TourService.get_customer_bookings(user=self.customer)[0]['can_request_refund'])
+        for now in (departure, departure + timedelta(days=1)):
+            with patch('django.utils.timezone.now', return_value=now):
+                history = TourService.get_customer_bookings(user=self.customer)
+                self.assertFalse(history[0]['can_request_refund'])
+                late_request = APIRequestFactory().post('/', {'reason': 'Đổi lịch trình'}, format='json')
+                force_authenticate(late_request, user=self.customer)
+                response = CustomerTourBookingRefundRequestView.as_view()(late_request, booking_id=ov.id)
+                self.assertEqual(response.status_code, 400)
+        ov.refresh_from_db()
+        self.assertEqual(ov.refund_status, 'none')
+
         # VNPAY refund request does not require manual bank info
         refund_req = APIRequestFactory().post('/', {'reason': 'Đổi lịch trình'}, format='json')
         force_authenticate(refund_req, user=self.customer)

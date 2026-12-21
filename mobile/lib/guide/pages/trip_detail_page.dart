@@ -67,6 +67,18 @@ class _TripDetailPageState extends State<TripDetailPage>
       final detail = await _repo.detail(id);
       final count = (await _repo.pending()).length;
       if (!mounted) return;
+      final previous = _detail;
+      if (widget.guide && previous != null && !detail.cached) {
+        final known = previous.events.map((event) => event['id']).toSet();
+        final arrivals = detail.events.where((event) =>
+            event['kind'] == 'checkpoint_arrival' &&
+            !known.contains(event['id']));
+        if (arrivals.isNotEmpty) {
+          _message(arrivals.length == 1
+              ? text(arrivals.first['payload']['content'])
+              : 'Có ${arrivals.length} lượt điểm danh checkpoint mới.');
+        }
+      }
       setState(() {
         _detail = detail;
         _error = null;
@@ -343,7 +355,7 @@ class _TripDetailPageState extends State<TripDetailPage>
       return;
     }
     if (!await _confirm('Đồng ý chia sẻ vị trí?',
-        'Hướng dẫn viên của chuyến này được xem vị trí thiết bị của bạn. Cập nhật mỗi 30 giây khi mở màn hình chuyến đi; dừng khi rời màn hình. Vị trí được xóa khi kết thúc chuyến và chỉ hiển thị tối đa 24 giờ.')) {
+        'Hướng dẫn viên được xem vị trí và nhận thông báo khi bạn được điểm danh tại checkpoint. App cập nhật GPS mỗi 15 giây khi mở màn hình chuyến đi. Vị trí được xóa khi kết thúc chuyến và chỉ hiển thị tối đa 24 giờ.')) {
       return;
     }
     var permission = await Geolocator.checkPermission();
@@ -360,7 +372,7 @@ class _TripDetailPageState extends State<TripDetailPage>
     await _sendPosition();
     if (!mounted || !_sharing) return;
     _locationTimer =
-        Timer.periodic(const Duration(seconds: 30), (_) => _sendPosition());
+        Timer.periodic(const Duration(seconds: 15), (_) => _sendPosition());
   }
 
   bool _sendingPosition = false;
@@ -381,13 +393,17 @@ class _TripDetailPageState extends State<TripDetailPage>
               desiredAccuracy: LocationAccuracy.high)
           .timeout(const Duration(seconds: 10));
       if (!_sharing || !mounted) return;
-      await _repo.position(id, {
+      final checkpoint = await _repo.position(id, {
         'latitude': p.latitude,
         'longitude': p.longitude,
         'accuracy': p.accuracy,
         'captured_at': p.timestamp.toUtc().toIso8601String()
       });
       if (mounted) setState(() => _locationError = null);
+      if (checkpoint != null) {
+        _message('Đã điểm danh tại $checkpoint.');
+        await _refresh(quiet: true);
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _locationError =
@@ -612,9 +628,9 @@ class _TripDetailPageState extends State<TripDetailPage>
                 Text('Gọi hướng dẫn viên ${text(trip.json['guide_phone'])}')),
         if (trip.active)
           SwitchListTile(
-              title: const Text('Chia sẻ vị trí thiết bị'),
-              subtitle: const Text(
-                  'Chỉ trong màn hình chuyến đi; cập nhật mỗi 30 giây'),
+              title: const Text('Chia sẻ GPS và tự điểm danh'),
+              subtitle:
+                  const Text('Cập nhật mỗi 15 giây khi mở màn hình chuyến đi'),
               value: _sharing,
               onChanged: _busy ? null : (_) => _share()),
         if (_locationError != null)
@@ -998,11 +1014,13 @@ class _TripDetailPageState extends State<TripDetailPage>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                          event['kind'] == 'notice'
-                              ? 'Thông báo hướng dẫn viên'
-                              : event['payload']['sos'] == true
-                                  ? 'SOS · ${event['payload']['sender_name'] ?? '#${event['user_id']}'}'
-                                  : 'Yêu cầu hỗ trợ · ${event['payload']['sender_name'] ?? '#${event['user_id']}'}',
+                          event['kind'] == 'checkpoint_arrival'
+                              ? 'Điểm danh checkpoint qua GPS'
+                              : event['kind'] == 'notice'
+                                  ? 'Thông báo hướng dẫn viên'
+                                  : event['payload']['sos'] == true
+                                      ? 'SOS · ${event['payload']['sender_name'] ?? '#${event['user_id']}'}'
+                                      : 'Yêu cầu hỗ trợ · ${event['payload']['sender_name'] ?? '#${event['user_id']}'}',
                           style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: event['payload']['sos'] == true

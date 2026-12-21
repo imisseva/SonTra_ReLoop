@@ -4,7 +4,8 @@ import '../data/reward_repository.dart';
 import '../../dashboard/widgets/bottom_navigation.dart';
 
 class RewardsPage extends StatefulWidget {
-  const RewardsPage({super.key, this.onTabChanged});
+  const RewardsPage({super.key, this.onTabChanged, this.onBack});
+  final VoidCallback? onBack;
 
   final ValueChanged<int>? onTabChanged;
 
@@ -14,6 +15,7 @@ class RewardsPage extends StatefulWidget {
 
 class _RewardsPageState extends State<RewardsPage> {
   static const _ink = Color(0xFF26332D);
+  final Set<int> _saving = {};
   late Future<List<Map<String, dynamic>>> _rewards =
       const RewardRepository().getRewards();
   late Future<Map<String, dynamic>> _stats =
@@ -42,7 +44,18 @@ class _RewardsPageState extends State<RewardsPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAF8),
       appBar: AppBar(
-        title: const Text('Đổi thưởng & Sản phẩm Xanh'),
+        leading: BackButton(onPressed: () {
+          if (widget.onBack != null) {
+            widget.onBack!();
+            return;
+          }
+          if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          } else {
+            widget.onTabChanged?.call(0);
+          }
+        }),
+        title: const Text('Đổi thưởng'),
         backgroundColor: const Color(0xFFF8FAF8),
         foregroundColor: _ink,
         elevation: 0,
@@ -82,20 +95,27 @@ class _RewardsPageState extends State<RewardsPage> {
               else
                 ...rewards.map((reward) => _RewardCard(
                       title: '${reward['title'] ?? 'Phần thưởng'}',
-                      points: '${reward['points_required'] ?? 0} Points',
+                      points:
+                          '${reward['points_required'] ?? 0} RE-Points\n${reward['eligibility_reason'] ?? ''}',
+                      action:
+                          (num.tryParse('${reward['points_required']}') ?? 0) ==
+                                  0
+                              ? TextButton(
+                                  onPressed: reward['can_claim'] == true &&
+                                          reward['id'] is int &&
+                                          !_saving.contains(reward['id'])
+                                      ? () => _saveReward(reward['id'] as int)
+                                      : null,
+                                  child: Text(_saving.contains(reward['id'])
+                                      ? 'Đang lưu…'
+                                      : reward['can_use'] == true
+                                          ? 'Đã lưu'
+                                          : 'Lưu'),
+                                )
+                              : null,
                       icon: Icons.card_giftcard_outlined,
                       onTap: () => _showRewardDetails(reward),
                     )),
-              const SizedBox(height: 12),
-              const Text('Sản phẩm Tái chế',
-                  style: TextStyle(color: _ink, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 10),
-              Row(children: const [
-                Expanded(
-                    child: _ProductCard(name: 'Móc khóa Vọc\nchả vá tái chế')),
-                SizedBox(width: 10),
-                Expanded(child: _ProductCard(name: 'Trà thảo mộc\nSơn Trà')),
-              ]),
             ],
           );
         },
@@ -111,6 +131,28 @@ class _RewardsPageState extends State<RewardsPage> {
     if (index == 3) return;
     Navigator.of(context).pop();
     widget.onTabChanged?.call(index);
+  }
+
+  Future<void> _saveReward(int id) async {
+    if (_saving.contains(id)) return;
+    setState(() => _saving.add(id));
+    try {
+      await const RewardRepository().redeemReward(id);
+      if (!mounted) return;
+      final refreshedRewards = const RewardRepository().getRewards();
+      setState(() {
+        _rewards = refreshedRewards;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã lưu voucher vào ví!')));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$error')));
+      }
+    } finally {
+      if (mounted) setState(() => _saving.remove(id));
+    }
   }
 
   void _showRewardDetails(Map<String, dynamic> reward) {
@@ -160,11 +202,13 @@ class _RewardCard extends StatelessWidget {
       {required this.title,
       required this.points,
       required this.icon,
+      this.action,
       required this.onTap});
 
   final String title;
   final String points;
   final IconData icon;
+  final Widget? action;
   final VoidCallback onTap;
 
   @override
@@ -185,43 +229,7 @@ class _RewardCard extends StatelessWidget {
                   color: Color(0xFF4E7567),
                   fontSize: 9,
                   fontWeight: FontWeight.w700)),
-          trailing: const Icon(Icons.chevron_right, size: 18),
-        ),
-      );
-}
-
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => Card(
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(children: [
-            Container(
-              height: 82,
-              decoration: BoxDecoration(
-                  color: const Color(0xFFF3F4EF),
-                  borderRadius: BorderRadius.circular(10)),
-              child: const Center(
-                  child: Icon(Icons.recycling,
-                      color: Color(0xFF4E7567), size: 28)),
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(name,
-                  style: const TextStyle(
-                      color: Color(0xFF26332D),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700)),
-            ),
-          ]),
+          trailing: action ?? const Icon(Icons.chevron_right, size: 18),
         ),
       );
 }

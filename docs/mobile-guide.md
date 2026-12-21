@@ -96,7 +96,7 @@ Mỗi lịch khởi hành có nhóm chat riêng. Sau khi backend xác nhận tha
 nhóm từ màn hình thanh toán thành công hoặc **Đoàn của tôi → Chi tiết chuyến → Chat đoàn**.
 Hướng dẫn viên được phân công có thể tham gia khi có khách đã thanh toán.
 
-Chạy `python manage.py migrate tours 0002_schedule_chat` trên backend trước khi dùng chat đoàn.
+Chạy `python manage.py migrate tours` trên backend trước khi dùng chat đoàn.
 
 Để đăng nhập Google trên Android, thêm Web OAuth Client ID trong `Appconfig.googleServerClientId`
 vào `GOOGLE_CLIENT_ID` của `backend/.env` rồi khởi động lại Django. Trong cùng dự án Google Cloud,

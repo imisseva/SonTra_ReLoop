@@ -68,13 +68,19 @@ def _validate_single_voucher(uv, *, customer, tour_obj, subtotal, is_flash_sale,
 
     # Quy tắc đặc biệt cho SR-NEW-10K và SR-REF-10K (Mục 8)
     if v.code in ('SR-NEW-10K', 'SR-REF-10K'):
-        if not getattr(customer, 'phone_verified_at', None):
+        if v.code == 'SR-NEW-10K' and not getattr(customer, 'phone_verified_at', None):
             raise PricingValidationError(
                 'PHONE_NOT_VERIFIED',
                 f'Voucher {v.code} yêu cầu xác minh số điện thoại trước khi sử dụng.',
                 field='voucher',
             )
         phone = getattr(customer, 'phone', None)
+        if v.code == 'SR-REF-10K' and not (phone or '').strip():
+            raise PricingValidationError(
+                'ACCOUNT_PHONE_REQUIRED',
+                'Vui lòng thêm số điện thoại trong Hồ sơ để dùng voucher SR-REF-10K.',
+                field='voucher',
+            )
         if phone and VoucherClaims.objects.filter(voucher_code=v.code, phone=phone).exists():
             raise PricingValidationError(
                 'VOUCHER_PHONE_ALREADY_CLAIMED',
@@ -126,10 +132,12 @@ def resolve_and_validate_booking_vouchers(
     is_flash_sale=False,
     device_id=None,
     now=None,
+    consume=True,
 ):
     """
     Validate up to 1 platform/eco voucher + 1 vendor voucher per sub-order (Section 8).
     Marks validated UserVouchers as used and records VoucherClaims for anti-abuse.
+    consume=False validates a price preview without consuming vouchers or claims.
     """
     current_dt = now or timezone.now()
     p_uv = _lock_unused_user_voucher(customer, platform_voucher_code)
@@ -168,6 +176,8 @@ def resolve_and_validate_booking_vouchers(
             device_id=device_id,
             now=current_dt,
         )
+        if not consume:
+            continue
         uv.status = 'used'
         uv.used_at = current_dt
         uv.save(update_fields=['status', 'used_at'])
