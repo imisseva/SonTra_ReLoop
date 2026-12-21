@@ -25,7 +25,7 @@ import flashSaleService from "../../../services/flashSaleService";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { api } from "../../../lib/axios";
 import { extractErrorMessage } from "../../../utils/apiError";
-import { uploadImageToSupabase, validateImageFile } from "../../../utils/imageUpload";
+import { resolveMediaUrl, validateImageFile } from "../../../utils/imageUpload";
 import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
 import { VENDOR_LABELS } from "../../../constants/labels";
 
@@ -120,6 +120,8 @@ export const VendorExperiencesPage = () => {
     duration_hours: 4.5,
   });
   const [savingEdit, setSavingEdit] = useState(false);
+  const [uploadingEditCover, setUploadingEditCover] = useState(false);
+  const [editCoverError, setEditCoverError] = useState("");
 
   // Flash Sale Modal
   const [flashModalOpen, setFlashModalOpen] = useState(false);
@@ -325,15 +327,12 @@ export const VendorExperiencesPage = () => {
     setUploadingCover(true);
     setCoverUploadError("");
     try {
-      let uploadedUrl = await uploadImageToSupabase(file, "tours");
-      if (!uploadedUrl) {
-        const formData = new FormData();
-        formData.append("image", file);
-        const res = await api.post("/vendors/tours/upload-image/", formData, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-        uploadedUrl = res.data?.data?.url || res.data?.url || "";
-      }
+      const formData = new FormData();
+      formData.append("image", file);
+      const res = await api.post("/vendors/tours/upload-image/", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const uploadedUrl = res.data?.data?.url || res.data?.url || "";
       if (!uploadedUrl) {
         throw new Error("Không nhận được đường dẫn ảnh sau khi tải lên.");
       }
@@ -430,6 +429,7 @@ export const VendorExperiencesPage = () => {
   };
 
   const handleOpenEditTour = (tour) => {
+    setEditCoverError("");
     setEditingTourId(tour.id);
     setEditTourForm({
       title: tour.title || "",
@@ -439,13 +439,41 @@ export const VendorExperiencesPage = () => {
       tour_type: tour.tour_type || "shared",
       difficulty_level: tour.difficulty_level || "moderate",
       duration_hours: Number(tour.duration_hours || 4.5),
+      cover_image_url: tour.cover_image_url || tour.images?.[0] || "",
     });
     setEditModalOpen(true);
   };
 
+  const handleEditCoverImageChange = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      setEditCoverError(validationError);
+      return;
+    }
+    setUploadingEditCover(true);
+    setEditCoverError("");
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+      const response = await api.post("/vendors/tours/upload-image/", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const url = response.data?.data?.url;
+      if (!url) throw new Error("Không nhận được đường dẫn ảnh sau khi tải lên.");
+      setEditTourForm((previous) => ({ ...previous, cover_image_url: url }));
+    } catch (error) {
+      setEditCoverError(extractErrorMessage(error, "Không thể tải ảnh lên. Vui lòng thử lại."));
+    } finally {
+      setUploadingEditCover(false);
+    }
+  };
+
   const handleUpdateTourSubmit = async (e) => {
     e.preventDefault();
-    if (!editingTourId || savingEdit) return;
+    if (!editingTourId || savingEdit || uploadingEditCover || editCoverError) return;
     setSavingEdit(true);
     try {
       const res = await api.patch(`/vendors/tours/${editingTourId}/`, {
@@ -456,6 +484,7 @@ export const VendorExperiencesPage = () => {
         tour_type: editTourForm.tour_type || "shared",
         difficulty_level: editTourForm.difficulty_level,
         duration_hours: Number(editTourForm.duration_hours),
+        cover_image_url: editTourForm.cover_image_url,
       });
       showToast(res.data?.message || "Đã cập nhật trải nghiệm thành công.");
       setEditModalOpen(false);
@@ -1148,7 +1177,7 @@ export const VendorExperiencesPage = () => {
                       <div className="w-full sm:w-40 h-24 rounded-lg overflow-hidden border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] shrink-0 flex items-center justify-center">
                         {newTourForm.cover_image_url ? (
                           <img
-                            src={newTourForm.cover_image_url}
+                            src={resolveMediaUrl(newTourForm.cover_image_url)}
                             alt="Xem trước ảnh bìa"
                             className="w-full h-full object-cover"
                           />
@@ -1771,6 +1800,7 @@ export const VendorExperiencesPage = () => {
               </div>
               <button
                 type="button"
+                disabled={uploadingEditCover || savingEdit}
                 onClick={() => setEditModalOpen(false)}
                 aria-label="Đóng hộp thoại sửa trải nghiệm"
                 className="sr-btn sr-btn-sm sr-btn-secondary"
@@ -1780,6 +1810,19 @@ export const VendorExperiencesPage = () => {
             </header>
 
             <div className="p-5 flex flex-col gap-4">
+              <div className="sr-field">
+                <label className="sr-field-label" htmlFor="edit-exp-cover">Ảnh bìa trải nghiệm</label>
+                {editTourForm.cover_image_url && (
+                  <img src={resolveMediaUrl(editTourForm.cover_image_url)} alt="Ảnh bìa hiện tại"
+                    className="mb-2 h-40 w-full rounded-lg object-cover" />
+                )}
+                <input id="edit-exp-cover" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                  disabled={uploadingEditCover || savingEdit} onChange={handleEditCoverImageChange} />
+                <p className="text-xs text-[var(--sr-text-muted)]">
+                  {uploadingEditCover ? "Đang tải ảnh…" : "Chọn ảnh rồi bấm Lưu thay đổi để cập nhật ảnh tour trên web và mobile."}
+                </p>
+                {editCoverError && <p role="alert" className="text-sm text-red-600">{editCoverError}</p>}
+              </div>
               <div className="sr-field">
                 <label className="sr-field-label" htmlFor="edit-exp-title-input">Tên trải nghiệm</label>
                 <input
@@ -1867,7 +1910,7 @@ export const VendorExperiencesPage = () => {
               >
                 Hủy
               </button>
-              <button type="submit" disabled={savingEdit} className="sr-btn sr-btn-primary">
+              <button type="submit" disabled={savingEdit || uploadingEditCover || !!editCoverError} className="sr-btn sr-btn-primary">
                 {savingEdit ? "Đang lưu..." : "Lưu thay đổi"}
               </button>
             </footer>

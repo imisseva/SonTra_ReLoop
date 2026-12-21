@@ -158,7 +158,7 @@ class TourService:
                 'coordinates': coordinates
             }
             from .walking_route_service import cached_walking_route
-            walking = cached_walking_route(coordinates)
+            walking = cached_walking_route(coordinates, preview=True)
             route_data['distance_is_estimate'] = walking is None
             if walking:
                 route_data['total_distance_km'] = walking['distance_km']
@@ -2057,6 +2057,8 @@ class TourService:
         Trả về chi tiết: mã đơn, vé E-Ticket, lịch khởi hành, hướng dẫn viên,
         điểm đón, số khách, tổng tiền, nhãn Flash Sale và mã QR check-in.
         """
+        from apps.payments.services.refund_service import customer_refund_block_reason
+
         # Đồng bộ tự động các đơn PayOS đang chờ xử lý của chính người dùng
         try:
             from apps.payments.views.payos_views import sync_pending_payos_transactions
@@ -2068,7 +2070,7 @@ class TourService:
         qs = OrderVendors.objects.select_related(
             'order', 'order__customer', 'vendor', 'guide', 'guide__user'
         ).prefetch_related(
-            'orderitems_set__tour',
+            'orderitems_set__tour', 'orderitems_set__tour_schedule',
             'orderitems_set__campaign_item'
         ).filter(orderitems__item_type='tour').distinct().order_by('-created_at')
 
@@ -2113,7 +2115,11 @@ class TourService:
             order = ov.order
             shipping = order.shipping_address or {}
             items = list(ov.orderitems_set.all())
-            tour_item = items[0] if items else None
+            tour_item = min(
+                (item for item in items if item.item_type == 'tour'),
+                key=lambda item: item.pk,
+                default=None,
+            )
             tour = tour_item.tour if tour_item else None
             is_flash = bool(tour_item and tour_item.campaign_item_id)
             existing_rev = review_map.get((ov.id, tour.id if tour else None))
@@ -2191,6 +2197,7 @@ class TourService:
                 'status': ov.status,
                 'status_label': status_map.get(ov.status, 'Đã xác nhận'),
                 'refund_status': ov.refund_status or 'none',
+                'can_request_refund': customer_refund_block_reason(ov, tour_item) is None,
                 'refund_status_label': refund_status_labels.get(ov.refund_status or 'none', 'Không có'),
                 'refunded_amount': int(ov.refunded_amount or 0),
                 'refund_reason': ov.refund_reason or '',

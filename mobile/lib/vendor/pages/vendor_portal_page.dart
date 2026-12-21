@@ -181,9 +181,10 @@ class _VendorPortalPageState extends State<VendorPortalPage>
           .where((guide) => guide['status'] == 'active')
           .toList();
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Không tải được hướng dẫn viên: $error')));
+      }
       return;
     }
     if (!mounted) return;

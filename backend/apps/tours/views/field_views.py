@@ -13,6 +13,7 @@ from ..models.tour_models import TourParticipants, TourSchedules
 from ..serializers.guide_trip_serializers import TourParticipantSerializer
 from ..serializers.tour_serializers import RouteSerializer
 from ..services.guide_trip_service import GuideTripService
+from ..services.checkpoint_arrival import record_checkpoint_arrival
 from apps.vendors.models import Guides
 from apps.orders.models.order_models import OrderItems
 from common.permissions import IsVendor
@@ -153,6 +154,13 @@ class FieldTripView(APIView):
                 people = GuideTripService.get_participants(schedule) if guide else paid_participants(request.user).filter(tour_schedule=schedule)
                 if not people.filter(id=participant_id).exists():
                     raise PermissionDenied('Thành viên không thuộc quyền quản lý của bạn.')
+            if kind == 'position':
+                arrival = record_checkpoint_arrival(
+                    schedule, request.user,
+                    paid_participants(request.user).filter(tour_schedule=schedule), data,
+                )
+                if arrival:
+                    data['checkpoint_arrival'] = arrival.payload
             if 'captured_at' in data:
                 data['captured_at'] = data['captured_at'].isoformat()
             data['sender_name'] = request.user.name

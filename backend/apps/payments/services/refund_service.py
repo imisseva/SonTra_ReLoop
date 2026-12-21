@@ -35,6 +35,30 @@ def _detect_gateway(order, paid_tx=None):
     return shipping.get('payment_method') or 'payos'
 
 
+def customer_refund_block_reason(booking, tour_item):
+    if booking.order.payment_status != 'paid':
+        return 'Chỉ có thể yêu cầu hoàn tiền cho đơn đã thanh toán.'
+    if booking.status != 'confirmed':
+        return 'Chỉ đơn đang ở trạng thái Đã xác nhận mới có thể yêu cầu hoàn tiền.'
+    if (booking.refund_status or 'none') not in ('none', 'rejected'):
+        return 'Đơn này đã có yêu cầu hoàn tiền đang được xử lý hoặc đã hoàn.'
+    if tour_item is None:
+        return 'Không tìm thấy lịch khởi hành của đơn đặt chỗ.'
+
+    schedule = tour_item.tour_schedule
+    departure_date = schedule.departure_date if schedule else booking.scheduled_date
+    if departure_date is None:
+        return 'Không tìm thấy lịch khởi hành của đơn đặt chỗ.'
+    now = timezone.localtime()
+    if departure_date < now.date() or (
+        departure_date == now.date()
+        and schedule
+        and schedule.start_time <= now.time()
+    ):
+        return 'Đã quá giờ khởi hành nên không thể yêu cầu hoàn tiền.'
+    return None
+
+
 def request_customer_refund(customer, order_vendor_id, reason, bank_info=None):
     """Customer submits a cancellation & refund request for a paid booking."""
     if not customer or not getattr(customer, 'is_authenticated', False):
@@ -55,12 +79,10 @@ def request_customer_refund(customer, order_vendor_id, reason, bank_info=None):
         )
         if not ov:
             raise ValueError('Không tìm thấy đơn đặt chỗ của bạn.')
-        if ov.order.payment_status != 'paid':
-            raise ValueError('Chỉ có thể yêu cầu hoàn tiền cho đơn đã thanh toán.')
-        if ov.status != 'confirmed':
-            raise ValueError('Chỉ đơn đang ở trạng thái Đã xác nhận mới có thể yêu cầu hoàn tiền.')
-        if ov.refund_status not in ('none', 'rejected'):
-            raise ValueError('Đơn này đã có yêu cầu hoàn tiền đang được xử lý hoặc đã hoàn.')
+        tour_item = ov.orderitems_set.filter(item_type='tour').select_related('tour_schedule').first()
+        block_reason = customer_refund_block_reason(ov, tour_item)
+        if block_reason:
+            raise ValueError(block_reason)
 
         paid_tx = _detect_payment_transaction(ov.order)
         gateway = _detect_gateway(ov.order, paid_tx)

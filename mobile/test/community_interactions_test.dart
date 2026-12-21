@@ -36,6 +36,7 @@ void main() {
         final comment = <String, dynamic>{
           'id': 'c2',
           'author_name': 'Nguyễn Ánh',
+          'author': {'id': 12, 'name': 'Nguyễn Ánh', 'role': 'guide'},
           'content': body['content']
         };
         comments.add(comment);
@@ -66,6 +67,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chi tiết bài viết'), findsOneWidget);
     expect(find.text('Cảnh đẹp quá!'), findsOneWidget);
+    await tester.tap(find.text('Lan'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text('Hồ sơ chưa có liên kết với bình luận này.'), findsOneWidget);
+    await tester.tap(find.text('Đóng'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Thả tim (0)'));
     await tester.pumpAndSettle();
@@ -85,6 +92,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sơn Trà thật đẹp!'), findsOneWidget);
     expect(find.text('Bình luận (2)'), findsNWidgets(2));
+    await tester.ensureVisible(find.text('Nguyễn Ánh'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nguyễn Ánh'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hướng dẫn viên'), findsOneWidget);
+    await tester.tap(find.text('Đóng'));
+    await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.textContaining('💬 2'), findsOneWidget);

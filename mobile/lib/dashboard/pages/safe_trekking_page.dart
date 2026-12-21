@@ -1,3 +1,4 @@
+import '../../tours/widgets/tour_cover.dart';
 import 'package:flutter/material.dart';
 import '../../tours/pages/tour_vendor_link.dart';
 
@@ -294,23 +295,7 @@ class _TourCard extends StatelessWidget {
         child: Row(children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: tour.imageUrl.isEmpty
-                ? _imageFallback()
-                : Image.network(tour.imageUrl,
-                    width: 76,
-                    height: 76,
-                    fit: BoxFit.cover,
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return _imageFallback(
-                        child: const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      );
-                    },
-                    errorBuilder: (_, __, ___) => _imageFallback()),
+            child: TourCover(tour: tour, width: 76, height: 76),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -369,13 +354,4 @@ class _TourCard extends StatelessWidget {
       ),
     );
   }
-
-  Widget _imageFallback({Widget? child}) => Container(
-        width: 76,
-        height: 76,
-        color: const Color(0xFFDCE8E1),
-        child: child ??
-            const Icon(Icons.landscape_rounded,
-                color: Color(0xFF4E7567), size: 30),
-      );
 }

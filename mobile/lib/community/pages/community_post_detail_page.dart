@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../profile/widgets/public_identity.dart';
 import '../data/community_repository.dart';
 import '../domain/entities/community_post.dart';
 
@@ -152,9 +153,33 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(comment.authorName,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w700)),
+                          InkWell(
+                            onTap: () {
+                              _commentFocus.unfocus();
+                              showIdentityDetails(
+                                context,
+                                comment.author ?? {'name': comment.authorName},
+                                subtitle: comment.author == null
+                                    ? 'Hồ sơ chưa có liên kết với bình luận này.'
+                                    : null,
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(children: [
+                                IdentityAvatar(
+                                  url: comment.author?['avatar_url'] as String?,
+                                  radius: 13,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                    child: Text(comment.authorName,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700))),
+                                const Icon(Icons.chevron_right, size: 18),
+                              ]),
+                            ),
+                          ),
                           const SizedBox(height: 6),
                           Text(comment.content,
                               style: const TextStyle(height: 1.4)),

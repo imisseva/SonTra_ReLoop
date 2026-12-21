@@ -261,3 +261,20 @@ class PricingAndValidationTests(SimpleTestCase):
                 now=timezone.now(),
             )
         self.assertEqual(ctx2.exception.code, 'VOUCHER_FIRST_ORDER_ONLY')
+
+    @patch('apps.orders.services.voucher_service.VoucherClaims.objects')
+    def test_referral_voucher_needs_account_phone_without_sms(self, claims):
+        from apps.orders.services.voucher_service import _validate_single_voucher
+
+        claims.filter.return_value.exists.return_value = False
+        claims.filter.return_value.count.return_value = 0
+        voucher = SimpleNamespace(code='SR-REF-10K')
+        customer = SimpleNamespace(phone='0901234567', phone_verified_at=None)
+        params = dict(customer=customer, tour_obj=SimpleNamespace(id=1),
+                      subtotal=500000, is_flash_sale=False, device_id=None,
+                      now=timezone.now())
+        _validate_single_voucher(SimpleNamespace(voucher=voucher), **params)
+        customer.phone = None
+        with self.assertRaises(PricingValidationError) as error:
+            _validate_single_voucher(SimpleNamespace(voucher=voucher), **params)
+        self.assertEqual(error.exception.code, 'ACCOUNT_PHONE_REQUIRED')

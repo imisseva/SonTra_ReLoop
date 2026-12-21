@@ -17,15 +17,18 @@ class TripMap extends StatefulWidget {
       {super.key,
       required this.detail,
       this.repository = const WalkingRouteRepository()})
-      : previewCheckpoints = null;
+      : previewCheckpoints = null,
+        previewCoordinates = const [];
   const TripMap.preview(
       {super.key,
       required List<Json> checkpoints,
+      this.previewCoordinates = const [],
       this.repository = const WalkingRouteRepository()})
       : detail = null,
         previewCheckpoints = checkpoints;
   final TripDetail? detail;
   final List<Json>? previewCheckpoints;
+  final List<List<double>> previewCoordinates;
   final WalkingRouteRepository repository;
   @override
   State<TripMap> createState() => _TripMapState();
@@ -75,8 +78,10 @@ class _TripMapState extends State<TripMap> {
   @override
   void didUpdateWidget(covariant TripMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (jsonEncode(oldWidget.previewCheckpoints ?? oldWidget.detail?.route) !=
-        jsonEncode(widget.previewCheckpoints ?? widget.detail?.route)) {
+    if (jsonEncode(oldWidget.previewCoordinates) !=
+            jsonEncode(widget.previewCoordinates) ||
+        jsonEncode(oldWidget.previewCheckpoints ?? oldWidget.detail?.route) !=
+            jsonEncode(widget.previewCheckpoints ?? widget.detail?.route)) {
       _loadRoute();
     }
   }
@@ -86,20 +91,27 @@ class _TripMapState extends State<TripMap> {
     final points = _waypoints();
     _geometry = [];
     _routeError = null;
+    // Preview coordinates are supplied only for server-routed walking geometry.
+    if (widget.previewCoordinates.length >= 2) {
+      _geometry =
+          widget.previewCoordinates.map((p) => mercator(p[0], p[1])).toList();
+      _routing = false;
+      return;
+    }
     _routing = points.length >= 2;
     if (!_routing) return;
     try {
-      final geometry = await widget.repository.getRoute(points);
+      final geometry = await widget.repository
+          .getRoute(points, preview: previewCheckpoints != null);
       if (mounted && revision == _revision) {
         setState(() {
           _geometry = geometry.map((p) => mercator(p[0], p[1])).toList();
         });
       }
-    } catch (_) {
+    } catch (error) {
       if (mounted && revision == _revision) {
         setState(() {
-          _routeError =
-              'Chưa tìm được lối đi bộ. Kiểm tra checkpoint hoặc thử lại.';
+          _routeError = '$error'.replaceFirst('Exception: ', '');
         });
       }
     } finally {
@@ -125,101 +137,112 @@ class _TripMapState extends State<TripMap> {
           height: 180,
           child: Center(child: Text('Chưa có tọa độ cung đường.')));
     }
-    return SizedBox(
-        height: 330,
-        child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: LayoutBuilder(builder: (context, constraints) {
-              final minX = all.map((p) => p.dx).reduce(math.min),
-                  maxX = all.map((p) => p.dx).reduce(math.max);
-              final minY = all.map((p) => p.dy).reduce(math.min),
-                  maxY = all.map((p) => p.dy).reduce(math.max);
-              final center = Offset((minX + maxX) / 2, (minY + maxY) / 2);
-              var zoom = 16;
-              while (zoom > 2 &&
-                  ((maxX - minX) * 256 * math.pow(2, zoom) >
-                          constraints.maxWidth - 64 ||
-                      (maxY - minY) * 256 * math.pow(2, zoom) >
-                          constraints.maxHeight - 64)) {
-                zoom--;
-              }
-              final scale = 256.0 * math.pow(2, zoom);
-              final origin = center * scale -
-                  Offset(constraints.maxWidth / 2, constraints.maxHeight / 2);
-              Offset local(Offset p) => p * scale - origin;
-              return Stack(clipBehavior: Clip.hardEdge, children: [
-                const Positioned.fill(
-                    child: ColoredBox(color: Color(0xFFE4EDE5))),
-                for (var x = (origin.dx / 256).floor();
-                    x <= ((origin.dx + constraints.maxWidth) / 256).floor();
-                    x++)
-                  for (var y = (origin.dy / 256).floor();
-                      y <= ((origin.dy + constraints.maxHeight) / 256).floor();
-                      y++)
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(children: [
+          Expanded(
+              child: Text(
+            _routing
+                ? 'Đang tải lộ trình…'
+                : _routeError ??
+                    (previewCheckpoints != null
+                        ? 'Lộ trình tham khảo của tour'
+                        : 'Lộ trình đi bộ theo OpenStreetMap'),
+            style: const TextStyle(fontSize: 12),
+          )),
+          if (_routeError != null)
+            TextButton.icon(
+              onPressed: () => setState(() {
+                _loadRoute();
+              }),
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('Thử lại'),
+            ),
+        ]),
+      ),
+      SizedBox(
+          height: 330,
+          child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: LayoutBuilder(builder: (context, constraints) {
+                final minX = all.map((p) => p.dx).reduce(math.min),
+                    maxX = all.map((p) => p.dx).reduce(math.max);
+                final minY = all.map((p) => p.dy).reduce(math.min),
+                    maxY = all.map((p) => p.dy).reduce(math.max);
+                final center = Offset((minX + maxX) / 2, (minY + maxY) / 2);
+                var zoom = 16;
+                while (zoom > 2 &&
+                    ((maxX - minX) * 256 * math.pow(2, zoom) >
+                            constraints.maxWidth - 64 ||
+                        (maxY - minY) * 256 * math.pow(2, zoom) >
+                            constraints.maxHeight - 64)) {
+                  zoom--;
+                }
+                final scale = 256.0 * math.pow(2, zoom);
+                final origin = center * scale -
+                    Offset(constraints.maxWidth / 2, constraints.maxHeight / 2);
+                Offset local(Offset p) => p * scale - origin;
+                return Stack(clipBehavior: Clip.hardEdge, children: [
+                  const Positioned.fill(
+                      child: ColoredBox(color: Color(0xFFE4EDE5))),
+                  for (var x = (origin.dx / 256).floor();
+                      x <= ((origin.dx + constraints.maxWidth) / 256).floor();
+                      x++)
+                    for (var y = (origin.dy / 256).floor();
+                        y <=
+                            ((origin.dy + constraints.maxHeight) / 256).floor();
+                        y++)
+                      Positioned(
+                          left: x * 256 - origin.dx,
+                          top: y * 256 - origin.dy,
+                          width: 256,
+                          height: 256,
+                          child: MapTile(zoom: zoom, x: x, y: y)),
+                  Positioned.fill(
+                      child: CustomPaint(
+                          painter:
+                              _RoutePainter(_geometry.map(local).toList()))),
+                  for (final (i, point) in points.indexed)
                     Positioned(
-                        left: x * 256 - origin.dx,
-                        top: y * 256 - origin.dy,
-                        width: 256,
-                        height: 256,
-                        child: MapTile(zoom: zoom, x: x, y: y)),
-                Positioned.fill(
-                    child: CustomPaint(
-                        painter: _RoutePainter(_geometry.map(local).toList()))),
-                for (final (i, point) in points.indexed)
+                        left: local(point).dx - 13,
+                        top: local(point).dy - 13,
+                        child: Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: const BoxDecoration(
+                                color: Colors.white, shape: BoxShape.circle),
+                            child: CircleAvatar(
+                                radius: 11,
+                                backgroundColor: i == 0
+                                    ? const Color(0xFF146C43)
+                                    : i == points.length - 1
+                                        ? const Color(0xFF8B5000)
+                                        : const Color(0xFF2F5D4A),
+                                child: Text('${i + 1}',
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white))))),
+                  for (final (i, point) in locations.indexed)
+                    Positioned(
+                        left: local(point).dx - 13,
+                        top: local(point).dy - 30,
+                        child: Tooltip(
+                            message:
+                                'Thành viên ${positions[i]['participant_id'] ?? positions[i]['user_id']}',
+                            child: const Icon(Icons.person_pin_circle,
+                                color: Colors.deepOrange, size: 30))),
                   Positioned(
-                      left: local(point).dx - 12,
-                      top: local(point).dy - 12,
-                      child: CircleAvatar(
-                          radius: 12,
-                          backgroundColor: const Color(0xFF315D4D),
-                          child: Text('${i + 1}',
-                              style: const TextStyle(
-                                  fontSize: 11, color: Colors.white)))),
-                for (final (i, point) in locations.indexed)
-                  Positioned(
-                      left: local(point).dx - 13,
-                      top: local(point).dy - 30,
-                      child: Tooltip(
-                          message:
-                              'Thành viên ${positions[i]['participant_id'] ?? positions[i]['user_id']}',
-                          child: const Icon(Icons.person_pin_circle,
-                              color: Colors.deepOrange, size: 30))),
-                Positioned(
-                    left: 6,
-                    bottom: 4,
-                    child: ColoredBox(
-                        color: Colors.white,
-                        child: Text(
-                            '© OpenStreetMap contributors / OSM Deutschland',
-                            style: TextStyle(fontSize: 10)))),
-                Positioned(
-                    left: 8,
-                    top: 8,
-                    right: 8,
-                    child: ColoredBox(
-                        color: Colors.white,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                                _routing
-                                    ? 'Đang tìm đường đi bộ…'
-                                    : _routeError ??
-                                        'Lộ trình đi bộ theo OpenStreetMap',
-                                style: const TextStyle(fontSize: 11)),
-                            if (_routeError != null)
-                              TextButton(
-                                  onPressed: () {
-                                    setState(() {
-                                      _loadRoute();
-                                    });
-                                  },
-                                  child: const Text('Thử lại')),
-                          ],
-                        ))),
-              ]);
-            })));
+                      left: 6,
+                      bottom: 4,
+                      child: ColoredBox(
+                          color: Colors.white,
+                          child: Text(
+                              '© OpenStreetMap contributors / OSM Deutschland',
+                              style: TextStyle(fontSize: 10)))),
+                ]);
+              }))),
+    ]);
   }
 }
 
@@ -236,8 +259,10 @@ class _RoutePainter extends CustomPainter {
     canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(0xFF315D4D)
-          ..strokeWidth = 3
+          ..color = const Color(0xD92F5D4A)
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
           ..style = PaintingStyle.stroke);
   }
 

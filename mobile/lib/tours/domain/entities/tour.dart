@@ -1,3 +1,6 @@
+import '../../../core/utils/media_url.dart';
+import 'route_coordinates.dart';
+
 class Tour {
   const Tour({
     required this.id,
@@ -15,6 +18,8 @@ class Tour {
     this.tourType = 'individual',
     this.vendor = const {},
     this.distanceIsEstimate = true,
+    this.galleryUrls = const [],
+    this.routeCoordinates = const [],
   });
 
   factory Tour.fromJson(Map<String, dynamic> json) {
@@ -29,7 +34,8 @@ class Tour {
       vendor: {
         'id': json['vendor_id'],
         'name': json['vendor_name'],
-        'avatar_url': json['vendor_logo_url'] ?? json['vendor_logo'],
+        'avatar_url':
+            resolveMediaUrl(json['vendor_logo_url'] ?? json['vendor_logo']),
         'phone': json['vendor_phone'],
         'email': json['vendor_email'],
         'verified': json['vendor_verified'] == true,
@@ -39,8 +45,10 @@ class Tour {
       tourType: _string(json['tour_type'], 'individual'),
       title: _string(json['title'], 'Cung đường Sơn Trà'),
       description: _string(json['description']),
-      imageUrl:
-          _string(json['cover_image_url'], images.isEmpty ? '' : images.first),
+      imageUrl: resolveMediaUrl(
+          _string(json['cover_image_url'], images.isEmpty ? '' : images.first)),
+      galleryUrls:
+          images.map(resolveMediaUrl).where((url) => url.isNotEmpty).toList(),
       difficulty: _string(json['difficulty_level'], 'moderate'),
       difficultyLabel: _string(
         json['difficulty_label'],
@@ -50,6 +58,12 @@ class Tour {
         route['total_distance_km'] ?? json['total_distance_km'],
       ),
       distanceIsEstimate: route['distance_is_estimate'] != false,
+      routeCoordinates: parseWalkingGeometry(
+        route['coordinates'] ?? json['coordinates'],
+        isRouted:
+            (route['distance_is_estimate'] ?? json['distance_is_estimate']) ==
+                false,
+      ),
       durationHours: _double(json['duration_hours']),
       price: _int(json['price']),
       priceFormatted: _string(json['price_formatted']),
@@ -77,6 +91,8 @@ class Tour {
   final String title;
   final String description;
   final String imageUrl;
+  final List<List<double>> routeCoordinates;
+  final List<String> galleryUrls;
   final String difficulty;
   final String difficultyLabel;
   final double distanceKm;

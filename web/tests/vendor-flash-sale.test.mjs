@@ -11,6 +11,7 @@ import { createServer } from 'vite'
 let server, Page, api, originalAdapter, renderer, requests, registrationError
 const originalStorage = globalThis.localStorage
 const originalWindow = globalThis.window
+const originalDocument = globalThis.document
 const session = { id: 16, campaign_title: 'Campaign QA', session_name: 'Session QA' }
 const tour = { id: 6, title: 'Published QA', price: 10000, status: 'published', schedules: [], route: {} }
 
@@ -48,12 +49,15 @@ beforeEach(() => {
     setItem: (key, value) => storage.set(key, value),
     removeItem: key => storage.delete(key),
   }
-  globalThis.window = { setInterval: () => 1, clearInterval() {}, addEventListener() {}, removeEventListener() {} }
+  globalThis.window = { setTimeout: () => 1, setInterval: () => 1, clearInterval() {}, addEventListener() {}, removeEventListener() {} }
+  globalThis.document = { addEventListener() {}, removeEventListener() {} }
   api.defaults.adapter = async config => {
     requests.push(config)
     let data
     if (config.url === '/vendors/tours/') data = [tour, { ...tour, id: 21, title: 'Pending QA', status: 'pending_approval' }]
     else if (config.url === '/vendors/guides/') data = []
+    else if (config.url === '/vendors/tours/upload-image/') data = { url: '/media/tours/new-cover.jpg' }
+    else if (config.url === '/vendors/tours/6/' && config.method === 'patch') data = { ...tour, ...JSON.parse(config.data) }
     else if (config.url === '/flash-sales/vendor/registrations/') data = { sessions: [session], registrations: [] }
     else if (config.url === '/flash-sales/vendor/register-item/') {
       if (registrationError) {
@@ -72,6 +76,7 @@ afterEach(() => {
   api.defaults.adapter = originalAdapter
   globalThis.localStorage = originalStorage
   globalThis.window = originalWindow
+  globalThis.document = originalDocument
 })
 after(async () => { await server?.close() })
 
@@ -104,6 +109,31 @@ test('pending tours show approval state and cannot register for Flash Sale', asy
   assert.ok(registerButtons().find(button => button.props.disabled).props.title.includes('BQL'))
   assert.ok(JSON.stringify(renderer.toJSON()).includes('Chờ BQL phê duyệt'))
   assert.equal(submissions().length, 0)
+})
+
+test('editing a tour uploads and persists the new cover URL', async () => {
+  await mount()
+  await act(async () => buttons().find(button => button.props.title === 'Chỉnh sửa thông tin tour').props.onClick())
+  const file = new Blob(['image bytes'], { type: 'image/jpeg' })
+  Object.defineProperty(file, 'name', { value: 'cover.jpg' })
+  await act(async () => renderer.root.findByProps({ id: 'edit-exp-cover' }).props.onChange({ target: { files: [file], value: '' } }))
+  const preview = renderer.root.findByProps({ alt: 'Ảnh bìa hiện tại' })
+  assert.ok(preview.props.src.endsWith('/media/tours/new-cover.jpg'))
+  const dialog = renderer.root.findByProps({ 'aria-labelledby': 'edit-exp-title' })
+  await act(async () => dialog.findByType('form').props.onSubmit({ preventDefault() {} }))
+  const update = requests.find(request => request.url === '/vendors/tours/6/' && request.method === 'patch')
+  assert.equal(JSON.parse(update.data).cover_image_url, '/media/tours/new-cover.jpg')
+  assert.equal(renderer.root.findAllByProps({ 'aria-labelledby': 'edit-exp-title' }).length, 0)
+})
+
+test('invalid replacement image blocks saving and displays the error', async () => {
+  await mount()
+  await act(async () => buttons().find(button => button.props.title === 'Chỉnh sửa thông tin tour').props.onClick())
+  await act(async () => renderer.root.findByProps({ id: 'edit-exp-cover' }).props.onChange({ target: { files: [{ type: 'text/plain', size: 4 }], value: '' } }))
+  const dialog = renderer.root.findByProps({ 'aria-labelledby': 'edit-exp-title' })
+  assert.ok(text(dialog.findByProps({ role: 'alert' })).includes('ảnh hợp lệ'))
+  await act(async () => dialog.findByType('form').props.onSubmit({ preventDefault() {} }))
+  assert.equal(requests.filter(request => request.method === 'patch').length, 0)
 })
 
 test('first modal load selects a live registration session and sends the vendor Bearer token', async () => {

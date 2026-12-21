@@ -17,4 +17,5 @@ class WalkingRouteView(APIView):
             points = json.loads(raw)
         except (ValueError, TypeError) as exc:
             raise ValidationError('Danh sách tọa độ không hợp lệ.') from exc
-        return Response({'data': walking_route(points)})
+        preview = request.query_params.get('mode') == 'preview'
+        return Response({'data': walking_route(points, preview=preview)})

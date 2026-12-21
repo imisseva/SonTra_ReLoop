@@ -81,18 +81,23 @@ class CommunityComment {
       {required this.id,
       required this.authorName,
       required this.content,
-      required this.createdAt});
+      required this.createdAt,
+      this.author});
 
   factory CommunityComment.fromJson(Map<String, dynamic> json) =>
       CommunityComment(
         id: '${json['id'] ?? ''}',
         authorName: CommunityPost._string(json['author_name'], 'Du khách'),
+        author: json['author'] is Map<String, dynamic>
+            ? json['author'] as Map<String, dynamic>
+            : null,
         content: CommunityPost._string(json['content']),
         createdAt: CommunityPost._string(json['created_at']),
       );
 
   final String id;
   final String authorName;
+  final Map<String, dynamic>? author;
   final String content;
   final String createdAt;
 }

@@ -51,6 +51,7 @@ void main() {
                 'status': 'confirmed',
                 'payment_method': 'vnpay',
                 'payment_status': 'paid',
+                'can_request_refund': !requested,
                 'refund_status': requested ? 'requested' : 'none',
                 'refund_status_label':
                     requested ? 'Chờ duyệt hoàn tiền' : 'Không có'
@@ -59,6 +60,14 @@ void main() {
                 'id': 13,
                 'status': 'waiting_payment',
                 'payment_status': 'pending'
+              },
+              {
+                'id': 14,
+                'tour_title': 'Chuyến đã qua',
+                'status': 'confirmed',
+                'payment_status': 'paid',
+                'refund_status': 'rejected',
+                'can_request_refund': false,
               },
             ]
           })),
@@ -69,6 +78,7 @@ void main() {
         MaterialApp(home: ProfileHistoryPage(repository: repository)));
     await tester.pumpAndSettle();
     final refund = find.widgetWithText(OutlinedButton, 'Yêu cầu hoàn tiền');
+    expect(find.text('Chuyến đã qua'), findsOneWidget);
     expect(refund, findsOneWidget);
     await tester.tap(refund);
     await tester.pumpAndSettle();

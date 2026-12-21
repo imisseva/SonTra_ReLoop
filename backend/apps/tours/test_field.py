@@ -3,13 +3,81 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
+from rest_framework.test import APIRequestFactory, force_authenticate
+
+from apps.accounts.models import Users
+from apps.orders.models import Orders, OrderItems, OrderVendors
+from apps.vendors.models import Guides, Vendors
+from .models.tour_models import Checkpoints, Routes, TourAttendanceLogs, TourParticipants, Tours, TourSchedules
 
 from .serializers.guide_trip_serializers import AttendanceCreateSerializer, TourParticipantSerializer
 from .services.guide_trip_service import GuideTripService
-from .views.field_views import FieldEventInput
+from .views.field_views import FieldEventInput, FieldTripView
 from .views.field_views import paid_trip_items
+
+
+class CheckpointArrivalTests(TestCase):
+    def test_good_gps_marks_once_and_notifies_assigned_guide(self):
+        guide_user = Users.objects.create(name='Hướng dẫn viên', role='guide')
+        customer = Users.objects.create(name='Khách', role='customer')
+        owner = Users.objects.create(name='Vendor', role='vendor_admin')
+        vendor = Vendors.objects.create(user=owner, brand_name='Vendor')
+        guide = Guides.objects.create(user=guide_user, vendor=vendor)
+        tour = Tours.objects.create(vendor=vendor, title='Tour GPS', slug='gps-arrival',
+                                    price=50000, duration_hours=3)
+        route = Routes.objects.create(tour=tour, start_latitude=16.1, start_longitude=108.25,
+                                      end_latitude=16.11, end_longitude=108.26, total_distance_km=2)
+        checkpoint = Checkpoints.objects.create(route=route, name='Trạm 1', latitude=16.1,
+                                               longitude=108.25, order_index=1, radius_tolerance_m=30)
+        schedule = TourSchedules.objects.create(
+            tour=tour, guide=guide, departure_date=timezone.localdate(), status='in_progress',
+            actual_started_at=timezone.now() - timedelta(minutes=5),
+        )
+        order = Orders.objects.create(customer=customer, order_code='GPS', grand_total=50000,
+                                      payment_status='paid')
+        booking = OrderVendors.objects.create(order=order, vendor=vendor, subtotal=50000,
+                                             status='confirmed')
+        item = OrderItems.objects.create(order_vendor=booking, item_type='tour', tour=tour,
+                                         tour_schedule=schedule, unit_price=50000, price_at_sale_time=50000)
+        traveler = TourParticipants.objects.create(tour_schedule=schedule, order_item=item,
+                                                   participant_no=1, full_name='Khách')
+        TourAttendanceLogs.objects.create(
+            participant=traveler, attendance_stage='departure', participant_status='present',
+            confirmed_by_guide=guide, confirmed_at=timezone.now(),
+        )
+        factory = APIRequestFactory()
+        view = FieldTripView.as_view()
+
+        def send_position(accuracy=5, age_seconds=0, lat=16.1):
+            request = factory.post('/', {
+                'request_id': str(uuid.uuid4()), 'kind': 'position', 'consent': True,
+                'latitude': lat, 'longitude': 108.25, 'accuracy': accuracy,
+                'captured_at': (timezone.now() - timedelta(seconds=age_seconds)).isoformat(),
+            }, format='json')
+            force_authenticate(request, user=customer)
+            response = view(request, schedule_id=schedule.id)
+            self.assertEqual(response.status_code, 201, response.data)
+            return response.data['data']['payload']
+
+        for payload in (send_position(accuracy=60), send_position(age_seconds=60),
+                        send_position(lat=16.11)):
+            self.assertNotIn('checkpoint_arrival', payload)
+        self.assertEqual(send_position()['checkpoint_arrival']['checkpoint_id'], checkpoint.id)
+        self.assertNotIn('checkpoint_arrival', send_position())
+        log = traveler.attendance_logs.get(checkpoint=checkpoint)
+        self.assertEqual(log.participant_status, 'present')
+        self.assertIn('tự động', log.note)
+
+        request = factory.get('/')
+        force_authenticate(request, user=guide_user)
+        response = view(request, schedule_id=schedule.id)
+        self.assertEqual(response.status_code, 200, response.data)
+        event, = response.data['events']
+        self.assertEqual(event['kind'], 'checkpoint_arrival')
+        self.assertEqual(event['participant_id'], traveler.id)
+        self.assertIn('Khách đã đến Trạm 1', event['payload']['content'])
 
 
 class FieldValidationTests(SimpleTestCase):
