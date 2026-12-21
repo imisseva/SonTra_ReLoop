@@ -95,7 +95,7 @@ void main() {
     }));
     addTearDown(repository.close);
     await tester.pumpWidget(MaterialApp(
-      home: GuideDashboardPage(guide: false, repository: repository),
+      home: GuideDashboardPage(guide: false, tripRepository: repository),
     ));
     await tester.pumpAndSettle();
     expect(find.text('Future trip'), findsOneWidget);

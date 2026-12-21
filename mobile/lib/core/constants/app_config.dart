@@ -26,6 +26,10 @@ class Appconfig {
   static String get chatbotBaseUrl => '$apiBaseUrl/cms-chatbot/agent';
   static String get communityPostsUrl =>
       '$apiBaseUrl/cms-chatbot/community/posts/';
+  static String get notificationsUrl =>
+      '$apiBaseUrl/cms-chatbot/community/notifications/';
+  static String get notificationsMarkReadUrl =>
+      '$apiBaseUrl/cms-chatbot/community/notifications/mark-read/';
   static String get chatbotChatUrl => '$chatbotBaseUrl/chat/';
   static String get chatbotHistoryUrl => '$chatbotBaseUrl/history/';
   // payOS credentials are managed in backend/.env. The app calls our backend.

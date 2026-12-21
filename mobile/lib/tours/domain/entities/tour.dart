@@ -14,6 +14,7 @@ class Tour {
     required this.price,
     required this.priceFormatted,
     required this.checkpoints,
+    this.images = const [],
     this.schedules = const [],
     this.tourType = 'individual',
     this.vendor = const {},
@@ -24,11 +25,10 @@ class Tour {
 
   factory Tour.fromJson(Map<String, dynamic> json) {
     final route = _map(json['route']);
-    final images = (json['images'] as List<dynamic>? ?? const [])
-        .whereType<String>()
-        .map((image) => image.trim())
-        .where((image) => image.isNotEmpty)
-        .toList();
+    final images = _imageList(json['images']);
+    final resolvedImages =
+        images.map(resolveMediaUrl).where((url) => url.isNotEmpty).toList();
+    final cover = resolveMediaUrl(_string(json['cover_image_url']));
     return Tour(
       id: _int(json['id']),
       vendor: {
@@ -45,10 +45,9 @@ class Tour {
       tourType: _string(json['tour_type'], 'individual'),
       title: _string(json['title'], 'Cung đường Sơn Trà'),
       description: _string(json['description']),
-      imageUrl: resolveMediaUrl(
-          _string(json['cover_image_url'], images.isEmpty ? '' : images.first)),
-      galleryUrls:
-          images.map(resolveMediaUrl).where((url) => url.isNotEmpty).toList(),
+      images: resolvedImages,
+      imageUrl: resolvedImages.isNotEmpty ? resolvedImages.first : cover,
+      galleryUrls: resolvedImages,
       difficulty: _string(json['difficulty_level'], 'moderate'),
       difficultyLabel: _string(
         json['difficulty_label'],
@@ -91,6 +90,7 @@ class Tour {
   final String title;
   final String description;
   final String imageUrl;
+  final List<String> images;
   final List<List<double>> routeCoordinates;
   final List<String> galleryUrls;
   final String difficulty;
@@ -111,6 +111,22 @@ class Tour {
 
   static String _string(dynamic value, [String fallback = '']) =>
       value is String && value.trim().isNotEmpty ? value.trim() : fallback;
+
+  static List<String> _imageList(dynamic raw) {
+    if (raw is! List) return const [];
+    final result = <String>[];
+    for (final item in raw) {
+      final value = switch (item) {
+        String s => s.trim(),
+        Map m => _string(m['url'] ?? m['image_url']),
+        _ => '',
+      };
+      if (value.isNotEmpty && !result.contains(value)) {
+        result.add(value);
+      }
+    }
+    return result;
+  }
 
   static int _int(dynamic value) =>
       value is num ? value.toInt() : int.tryParse('$value') ?? 0;

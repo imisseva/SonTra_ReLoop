@@ -8,10 +8,15 @@ import 'trip_map.dart';
 import 'schedule_chat_page.dart';
 
 class TripDetailPage extends StatefulWidget {
-  const TripDetailPage(
-      {super.key, required this.scheduleId, required this.guide});
+  const TripDetailPage({
+    super.key,
+    required this.scheduleId,
+    required this.guide,
+    this.initialTab = 0,
+  });
   final int scheduleId;
   final bool guide;
+  final int initialTab;
   @override
   State<TripDetailPage> createState() => _TripDetailPageState();
 }
@@ -35,6 +40,7 @@ class _TripDetailPageState extends State<TripDetailPage>
   @override
   void initState() {
     super.initState();
+    _tab = widget.initialTab.clamp(0, 3);
     WidgetsBinding.instance.addObserver(this);
     _refresh();
     _refreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
