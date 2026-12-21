@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from .agent import run_agent_loop
 from ..core import AgentPipelineError, ToolContext
+from .intent_guard import build_out_of_scope_answer, check_user_intent
 from .providers import get_provider
 from .serializers import AgentChatRequestSerializer
 from .throttles import AgentChatThrottle
@@ -52,11 +53,66 @@ def chat(request):
     provider = None
     try:
         provider = get_provider()
+        context = ToolContext.from_request(request, request_id)
+        intent = check_user_intent(values["message"], getattr(request.user, "role", None))
+        if intent.get("enabled") and not intent.get("in_scope"):
+            answer = build_out_of_scope_answer(getattr(request.user, "role", None))
+            parts = [{"type": "text", "text": answer}]
+            save_chat_turn(
+                request.user,
+                values["session_id"],
+                values["message"],
+                answer,
+                [],
+                parts,
+            )
+            logger.info(
+                "ai_agent_intent_rejected",
+                extra={
+                    "provider": provider_name,
+                    "request_id": request_id,
+                    "role": getattr(request.user, "role", None),
+                    "intent": intent.get("intent"),
+                    "similarity": intent.get("similarity"),
+                    "out_of_scope_similarity": intent.get("out_of_scope_similarity"),
+                    "threshold": intent.get("threshold"),
+                },
+            )
+            return Response(
+                {
+                    "ok": True,
+                    "session_id": values["session_id"],
+                    "conversation_id": values.get("conversation_id") or values["session_id"],
+                    "answer": answer,
+                    "message": {
+                        "id": f"msg_{uuid.uuid4().hex}",
+                        "role": "assistant",
+                        "parts": parts,
+                        "created_at": datetime.now(timezone.utc).isoformat(),
+                    },
+                    "usage": None,
+                    "blocks": [],
+                    "trace": [
+                        {
+                            "stage": "intent_guard",
+                            "role": intent.get("role"),
+                            "intent": intent.get("intent"),
+                            "similarity": intent.get("similarity"),
+                            "out_of_scope_similarity": intent.get("out_of_scope_similarity"),
+                            "threshold": intent.get("threshold"),
+                            "in_scope": False,
+                        }
+                    ],
+                    "status": "OK",
+                    "error": None,
+                },
+                status=status.HTTP_200_OK,
+            )
         result = run_agent_loop(
             _message_with_dataset(values),
             provider,
             values["max_loops"],
-            context=ToolContext.from_request(request, request_id),
+            context=context,
         )
     except AgentPipelineError as error:
         logger.warning(
