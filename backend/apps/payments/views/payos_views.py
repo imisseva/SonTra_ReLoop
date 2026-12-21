@@ -134,6 +134,9 @@ def confirm_order_payment(payos_order_code, transaction_data=None):
             locked_pt.raw_response = transaction_data
         locked_pt.save(update_fields=['status', 'raw_response', 'updated_at'])
 
+        from apps.tours.services.chat_welcome_service import trigger_welcome_for_order
+        transaction.on_commit(lambda oid=order.id: trigger_welcome_for_order(Orders.objects.filter(pk=oid).first()))
+
     return order
 
 

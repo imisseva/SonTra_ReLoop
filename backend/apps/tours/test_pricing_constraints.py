@@ -185,6 +185,45 @@ class PricingAndValidationTests(SimpleTestCase):
         self.assertEqual(ctx409.exception.code, 'PRICE_CHANGED')
         self.assertEqual(ctx409.exception.status_code, 409)
 
+        # 06:00 start_time passes opening window, 05:30 rejects with OUT_OF_TIME_WINDOW
+        early_ok = SimpleNamespace(
+            status='open',
+            departure_date=datetime.date(2026, 12, 23),
+            start_time=datetime.time(6, 0),
+            end_time=datetime.time(10, 30),
+            booked_count=0,
+            max_capacity=6,
+        )
+        validate_booking_steps(
+            schedule=early_ok,
+            tour=tour,
+            adults_count=2,
+            children_count=0,
+            participants=[{'age': 25, 'health_confirmed': True}, {'age': 26, 'health_confirmed': True}],
+            health_declared=True,
+            expected_price=590000,
+            current_price=590000,
+            now=now,
+        )
+        too_early = SimpleNamespace(
+            status='open',
+            departure_date=datetime.date(2026, 12, 23),
+            start_time=datetime.time(5, 30),
+            end_time=datetime.time(10, 0),
+            booked_count=0,
+            max_capacity=6,
+        )
+        with self.assertRaises(TourValidationError) as ctx_time:
+            validate_booking_steps(
+                schedule=too_early,
+                tour=tour,
+                adults_count=2,
+                children_count=0,
+                health_declared=True,
+                now=now,
+            )
+        self.assertEqual(ctx_time.exception.code, 'OUT_OF_TIME_WINDOW')
+
     def test_code_conventions(self):
         t_code = generate_tour_code('shared', 'TS', 'S', 1)
         self.assertEqual(t_code, 'ST-SH-TS-S-001')

@@ -94,6 +94,10 @@ def confirm_transaction_payment(payment, provider_data=None, protect_lifecycle=F
                     'payout_status': 'recorded',
                 },
             )
+        from apps.tours.services.chat_welcome_service import trigger_welcome_for_order
+        transaction.on_commit(
+            lambda oid=order.id: trigger_welcome_for_order(Orders.objects.filter(pk=oid).first())
+        )
         return order
 
 

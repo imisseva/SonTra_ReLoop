@@ -205,8 +205,8 @@ def validate_vendor_tour_creation(vendor, data, checkpoints=None):
 def _is_within_season_window(allowed_route, departure_date, start_time, end_time):
     month = departure_date.month
     windows = (allowed_route.season_windows if allowed_route else None) or [
-        {'months': [3, 4, 5, 6, 7, 8, 9], 'open': '07:30', 'close': '18:30'},
-        {'months': [10, 11, 12, 1, 2], 'open': '07:30', 'close': '17:30'},
+        {'months': [3, 4, 5, 6, 7, 8, 9], 'open': '06:00', 'close': '18:30'},
+        {'months': [10, 11, 12, 1, 2], 'open': '06:00', 'close': '17:30'},
     ]
     matched = None
     for w in windows:
