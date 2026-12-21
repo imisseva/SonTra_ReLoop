@@ -25,3 +25,9 @@ mobile/.idea/
 .DS_Store
 .vscode/
 .idea/
+
+# --- Graphify (generated, regenerate with `graphify update .`) ---
+graphify-out/
+.opencode/
+AGENTS.md
+opencode.json
