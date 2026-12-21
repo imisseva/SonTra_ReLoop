@@ -6,9 +6,6 @@ import '../../guide/pages/guide_dashboard_page.dart';
 import '../../community/pages/community_page.dart';
 import '../../health/pages/health_page.dart';
 
-import '../data/repositories/dashboard_repository_impl.dart';
-import '../domain/entities/dashboard_summary.dart';
-import '../domain/usecases/get_dashboard_use_case.dart';
 import 'safe_trekking_page.dart';
 import '../../missions/pages/mission_list_page.dart';
 import '../../profile/pages/profile_page.dart';
@@ -39,6 +36,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   int _selectedTab = 0;
   final List<int> _tabHistory = [];
+  final Set<int> _visitedTabs = {0};
   late Future<Map<String, dynamic>> _stats =
       const RewardRepository().getStats();
 
@@ -62,60 +60,41 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final summary = GetDashboardUseCase(
-      DashboardRepositoryImpl(userName: widget.userName),
-    )();
-
     return FutureBuilder<Map<String, dynamic>>(
       future: _stats,
       builder: (context, snapshot) {
         final points = snapshot.data?['points'];
-        final syncedSummary = points is num
-            ? DashboardSummary(
-                userName: summary.userName,
-                completedTrails: summary.completedTrails,
-                greenPoints: points.toInt(),
-                currentStreak: summary.currentStreak,
-                nextTrail: summary.nextTrail,
-                recentActivities: summary.recentActivities,
-              )
-            : DashboardSummary(
-                userName: summary.userName,
-                completedTrails: summary.completedTrails,
-                greenPoints: 0,
-                currentStreak: summary.currentStreak,
-                nextTrail: summary.nextTrail,
-                recentActivities: summary.recentActivities,
-              );
         return PopScope(
           canPop: _selectedTab == 0,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop && _selectedTab != 0) _goBackTab();
           },
           child: Scaffold(
-            floatingActionButton: _selectedTab == 1
-                ? FloatingActionButton.extended(
-                    onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                            builder: (_) =>
-                                const GuideDashboardPage(guide: false))),
-                    icon: const Icon(Icons.groups),
-                    label: const Text('Đoàn của tôi'))
-                : null,
             backgroundColor: _background,
             body: IndexedStack(
               index: _selectedTab,
               children: [
-                _buildHomeTab(summary, syncedSummary),
-                SafeTrekkingPage(onBack: _goBackTab),
-                MissionListPage(onBack: _goBackTab),
-                RewardsPage(onBack: _goBackTab),
-                ProfilePage(
-                  onBack: _goBackTab,
-                  userName: AuthSession.userName ?? widget.userName ?? 'Bạn',
-                  onLogout: widget.onLogout,
-                ),
+                _buildHomeTab(points is num ? points.toInt() : null),
+                if (_visitedTabs.contains(1))
+                  SafeTrekkingPage(onBack: _goBackTab, onTrips: _openTrips)
+                else
+                  const SizedBox.shrink(),
+                if (_visitedTabs.contains(2))
+                  MissionListPage(onBack: _goBackTab)
+                else
+                  const SizedBox.shrink(),
+                if (_visitedTabs.contains(3))
+                  RewardsPage(onBack: _goBackTab)
+                else
+                  const SizedBox.shrink(),
+                if (_visitedTabs.contains(4))
+                  ProfilePage(
+                    onBack: _goBackTab,
+                    userName: AuthSession.userName ?? widget.userName ?? 'Bạn',
+                    onLogout: widget.onLogout,
+                  )
+                else
+                  const SizedBox.shrink(),
               ],
             ),
             bottomNavigationBar: DashboardBottomNavigation(
@@ -128,28 +107,35 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _buildHomeTab(
-      DashboardSummary summary, DashboardSummary syncedSummary) {
+  void _openTrips() => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+            builder: (_) => const GuideDashboardPage(guide: false)),
+      );
+
+  Widget _buildHomeTab(int? points) {
     return SafeArea(
       child: Stack(
         children: [
           CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    _TopBar(summary: syncedSummary, onLogout: widget.onLogout),
-                    const SizedBox(height: 18),
-                    _Greeting(userName: summary.userName),
-                    const SizedBox(height: 14),
-                    const WeatherCard(),
+                    _TopBar(
+                        points: points, onPoints: () => _handleTabChanged(3)),
                     const SizedBox(height: 16),
+                    _TrekkingHero(
+                      userName:
+                          AuthSession.userName ?? widget.userName ?? 'bạn',
+                      onExplore: () => _handleTabChanged(1),
+                    ),
+                    const SizedBox(height: 20),
                     _QuickActions(
                       onHealthTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                               builder: (_) => const HealthPage())),
-                      onTrekkingTap: () => _handleTabChanged(1),
+                      onTripsTap: _openTrips,
                       onMissionTap: () => _handleTabChanged(2),
                       onRewardsTap: () => _handleTabChanged(3),
                       onCommunityTap: () => Navigator.of(context).push(
@@ -158,7 +144,9 @@ class _DashboardPageState extends State<DashboardPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    _FlashSale(points: syncedSummary.greenPoints),
+                    const WeatherCard(),
+                    const SizedBox(height: 16),
+                    const _FlashSale(),
                   ]),
                 ),
               ),
@@ -166,7 +154,7 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
           Positioned(
             right: 18,
-            bottom: 72,
+            bottom: 16,
             child: _ChatButton(onPressed: () => _showChat(context)),
           ),
         ],
@@ -179,6 +167,7 @@ class _DashboardPageState extends State<DashboardPage> {
     setState(() {
       _tabHistory.add(_selectedTab);
       _selectedTab = index;
+      _visitedTabs.add(index);
     });
   }
 
@@ -203,40 +192,33 @@ class _DashboardPageState extends State<DashboardPage> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.summary, this.onLogout});
+  const _TopBar({required this.points, required this.onPoints});
 
-  final DashboardSummary summary;
-  final VoidCallback? onLogout;
+  final int? points;
+  final VoidCallback onPoints;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Text(
-          'Sơn Trà ReLoop',
-          style: TextStyle(
-            color: _DashboardPageState._ink,
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-          ),
+        const Expanded(
+          child: Text('Sơn Trà ReLoop',
+              style: TextStyle(
+                  color: _DashboardPageState._ink,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800)),
         ),
-        const Spacer(),
-        const Icon(Icons.more_horiz_rounded, color: _DashboardPageState._muted),
         const SizedBox(width: 8),
-        TextButton.icon(
-          onPressed: onLogout,
-          icon: const Icon(Icons.eco_rounded, size: 14),
-          label: Text('${summary.greenPoints} Re-Points'),
-          style: TextButton.styleFrom(
-            foregroundColor: _DashboardPageState._forest,
-            backgroundColor: _DashboardPageState._softForest,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            textStyle:
-                const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+        Flexible(
+          child: TextButton.icon(
+            onPressed: onPoints,
+            icon: const Icon(Icons.eco_rounded, size: 18),
+            label: Text(points == null ? 'Điểm xanh' : '$points điểm xanh'),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF2F5D4A),
+              backgroundColor: _DashboardPageState._softForest,
+              textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
         ),
       ],
@@ -244,51 +226,78 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-class _Greeting extends StatelessWidget {
-  const _Greeting({required this.userName});
+class _TrekkingHero extends StatelessWidget {
+  const _TrekkingHero({required this.userName, required this.onExplore});
 
   final String userName;
+  final VoidCallback onExplore;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 19,
-          backgroundColor: _DashboardPageState._softForest,
-          child: const Icon(Icons.person_rounded,
-              color: _DashboardPageState._forest, size: 21),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Stack(children: [
+        Positioned.fill(
+          child: Image.asset('assets/images/son-tra-trail.webp',
+              fit: BoxFit.cover, excludeFromSemantics: true),
         ),
-        const SizedBox(width: 10),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Xin chào,',
-                style:
-                    TextStyle(color: _DashboardPageState._muted, fontSize: 10)),
-            Text(
-              userName,
-              style: const TextStyle(
-                  color: _DashboardPageState._ink,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800),
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomLeft,
+                end: Alignment.topRight,
+                colors: [
+                  Color(0xFF16392D),
+                  Color(0xC926493C),
+                  Color(0x6626493C)
+                ],
+              ),
             ),
-          ],
+          ),
         ),
-      ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Chào $userName',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 14)),
+              const SizedBox(height: 6),
+              const Text('Khám phá Sơn Trà',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      height: 1.12,
+                      fontWeight: FontWeight.w800)),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: onExplore,
+                icon: const Icon(Icons.explore_outlined),
+                label: const Text('Xem cung đường'),
+                style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF214737)),
+              ),
+            ],
+          ),
+        ),
+      ]),
     );
   }
 }
 
 class _QuickActions extends StatelessWidget {
   const _QuickActions(
-      {required this.onTrekkingTap,
+      {required this.onTripsTap,
       required this.onMissionTap,
       required this.onRewardsTap,
       required this.onHealthTap,
       required this.onCommunityTap});
 
-  final VoidCallback onTrekkingTap;
+  final VoidCallback onTripsTap;
   final VoidCallback onMissionTap;
   final VoidCallback onRewardsTap;
   final VoidCallback onCommunityTap;
@@ -297,28 +306,31 @@ class _QuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actions = [
-      (Icons.show_chart_rounded, 'Trekking An\ntoàn', onTrekkingTap),
-      (Icons.star_border_rounded, 'Nhiệm vụ Xanh', onMissionTap),
-      (Icons.card_giftcard_rounded, 'Đổi Phần\nthưởng', onRewardsTap),
-      (Icons.forum_outlined, 'Chia sẻ cộng đồng', onCommunityTap),
+      (Icons.groups_outlined, 'Đoàn của tôi', onTripsTap),
+      (Icons.star_border_rounded, 'Nhiệm vụ xanh', onMissionTap),
+      (Icons.card_giftcard_rounded, 'Đổi thưởng', onRewardsTap),
+      (Icons.forum_outlined, 'Cộng đồng', onCommunityTap),
       (Icons.favorite_outline, 'Sức khỏe của tôi', onHealthTap),
     ];
 
-    return GridView.builder(
-      itemCount: actions.length,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 20,
-        mainAxisExtent: 106,
-      ),
-      itemBuilder: (context, index) => _ActionTile(
-        icon: actions[index].$1,
-        label: actions[index].$2,
-        onTap: actions[index].$3,
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final minWidth = MediaQuery.textScalerOf(context).scale(140);
+        final columns =
+            ((constraints.maxWidth + 10) / (minWidth + 10)).floor().clamp(1, 5);
+        final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final (icon, label, onTap) in actions)
+              SizedBox(
+                width: width,
+                child: _ActionTile(icon: icon, label: label, onTap: onTap),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -342,7 +354,6 @@ class _ActionTile extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
                 width: 34,
@@ -352,11 +363,12 @@ class _ActionTile extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8)),
                 child: Icon(icon, color: _DashboardPageState._forest, size: 21),
               ),
+              const SizedBox(height: 8),
               Text(
                 label,
                 style: const TextStyle(
                     color: _DashboardPageState._ink,
-                    fontSize: 12,
+                    fontSize: 14,
                     height: 1.15,
                     fontWeight: FontWeight.w800),
               ),
@@ -369,9 +381,7 @@ class _ActionTile extends StatelessWidget {
 }
 
 class _FlashSale extends StatefulWidget {
-  const _FlashSale({required this.points});
-
-  final int points;
+  const _FlashSale();
 
   @override
   State<_FlashSale> createState() => _FlashSaleState();
@@ -411,67 +421,47 @@ class _FlashSaleState extends State<_FlashSale> {
                   const Icon(Icons.bolt_rounded,
                       color: _DashboardPageState._orange, size: 20),
                   const SizedBox(width: 5),
-                  const Text('Flash Sale hôm nay',
-                      style: TextStyle(
-                          color: _DashboardPageState._ink,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800)),
-                  const Spacer(),
-                  TextButton(
+                  const Expanded(
+                      child: Text('Flash Sale hôm nay',
+                          style: TextStyle(
+                              color: _DashboardPageState._ink,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800))),
+                  IconButton(
+                    tooltip: 'Xem tất cả ưu đãi',
                     onPressed: _open,
-                    style: TextButton.styleFrom(
-                        foregroundColor: _DashboardPageState._orange,
-                        padding: EdgeInsets.zero,
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                    child:
-                        const Text('Xem tất cả', style: TextStyle(fontSize: 9)),
+                    icon: const Icon(Icons.arrow_forward_rounded),
                   ),
                 ],
               ),
               const SizedBox(height: 7),
-              Row(
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                        color: _DashboardPageState._ink,
-                        borderRadius: BorderRadius.circular(9)),
-                    child: Text(
-                        snapshot.connectionState != ConnectionState.done
-                            ? 'Đang tải Flash Sale...'
-                            : snapshot.hasError
-                                ? 'Không tải được phiên'
-                                : session == null
-                                    ? 'Chưa có phiên'
-                                    : session.isLive
-                                        ? 'Đang diễn ra'
-                                        : 'Sắp mở',
-                        style: TextStyle(color: Colors.white, fontSize: 9)),
-                  ),
-                  const Spacer(),
-                  Text('${widget.points} điểm xanh đang có',
-                      style: const TextStyle(
-                          color: _DashboardPageState._muted, fontSize: 9)),
-                ],
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                    color: _DashboardPageState._ink,
+                    borderRadius: BorderRadius.circular(9)),
+                child: Text(
+                    snapshot.connectionState != ConnectionState.done
+                        ? 'Đang tải Flash Sale...'
+                        : snapshot.hasError
+                            ? 'Không tải được phiên'
+                            : session == null
+                                ? 'Chưa có phiên'
+                                : session.isLive
+                                    ? 'Đang diễn ra'
+                                    : 'Sắp mở',
+                    style: const TextStyle(color: Colors.white, fontSize: 12)),
               ),
               const SizedBox(height: 12),
               if (session?.items.isNotEmpty == true)
-                Row(
-                  children: [
-                    for (final item in session!.items.take(2))
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 10),
-                          child: _SaleItem(
-                              title: '-${item.discount}%',
-                              subtitle: item.title,
-                              onTap: _open),
-                        ),
-                      ),
-                  ],
-                )
+                for (final item in session!.items.take(2))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _SaleItem(
+                        title: '-${item.discount}%',
+                        subtitle: item.title,
+                        onTap: _open),
+                  )
               else if (snapshot.connectionState == ConnectionState.done &&
                   !snapshot.hasError)
                 const Text('Chưa có tour ưu đãi.',
@@ -493,32 +483,17 @@ class _SaleItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        height: 78,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: const Color(0xFFF2D8C0)),
-            borderRadius: BorderRadius.circular(12)),
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(title,
-                  style: const TextStyle(
-                      color: _DashboardPageState._orange,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800)),
-              const SizedBox(height: 3),
-              Text(subtitle,
-                  style: const TextStyle(
-                      color: _DashboardPageState._muted, fontSize: 10)),
-            ],
-          ),
-        ),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: ListTile(
+        onTap: onTap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        title: Text(subtitle),
+        subtitle: Text(title,
+            style: const TextStyle(
+                color: Color(0xFF93460B), fontWeight: FontWeight.w800)),
+        trailing: const Icon(Icons.chevron_right),
       ),
     );
   }
@@ -531,31 +506,13 @@ class _ChatButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        FloatingActionButton(
-          heroTag: 'dashboard-chat',
-          tooltip: 'Trợ lý AI Sơn Trà',
-          onPressed: onPressed,
-          mini: true,
-          backgroundColor: _DashboardPageState._forest,
-          foregroundColor: Colors.white,
-          child: const Icon(Icons.smart_toy_outlined, size: 23),
-        ),
-        Positioned(
-          right: -1,
-          top: -1,
-          child: Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-                color: Colors.redAccent,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 1.5)),
-          ),
-        ),
-      ],
+    return FloatingActionButton(
+      heroTag: 'dashboard-chat',
+      tooltip: 'Trợ lý AI Sơn Trà',
+      onPressed: onPressed,
+      backgroundColor: _DashboardPageState._forest,
+      foregroundColor: Colors.white,
+      child: const Icon(Icons.smart_toy_outlined, size: 23),
     );
   }
 }

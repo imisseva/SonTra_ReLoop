@@ -7,15 +7,17 @@ import 'trip_detail_page.dart';
 import 'chat_groups_page.dart';
 
 class GuideDashboardPage extends StatefulWidget {
-  const GuideDashboardPage({super.key, this.onLogout, this.guide = true});
+  const GuideDashboardPage(
+      {super.key, this.onLogout, this.guide = true, this.repository});
   final VoidCallback? onLogout;
   final bool guide;
+  final TripRepository? repository;
   @override
   State<GuideDashboardPage> createState() => _GuideDashboardPageState();
 }
 
 class _GuideDashboardPageState extends State<GuideDashboardPage> {
-  final _repository = TripRepository();
+  late final _repository = widget.repository ?? TripRepository();
   late Future<List<Trip>> _future;
   int _filter = 0;
   bool _refreshing = false;
@@ -32,7 +34,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
 
   @override
   void dispose() {
-    _repository.close();
+    if (widget.repository == null) _repository.close();
     super.dispose();
   }
 
@@ -175,11 +177,14 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                                   ])));
                     }
                     final all = snapshot.data ?? [];
+                    final now = DateTime.now();
+                    bool inHistory(Trip trip) =>
+                        widget.guide ? trip.closed : trip.isInHistoryAt(now);
                     final trips = all
                         .where((t) => switch (_filter) {
-                              0 => !t.active && !t.closed,
-                              1 => t.active,
-                              _ => t.closed
+                              0 => !t.active && !inHistory(t),
+                              1 => t.active && !inHistory(t),
+                              _ => inHistory(t)
                             })
                         .toList();
                     return RefreshIndicator(
@@ -204,14 +209,15 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                                     child: ListTile(
                                       contentPadding: const EdgeInsets.all(16),
                                       leading: CircleAvatar(
-                                          child: Icon(trip.active
-                                              ? Icons.hiking
-                                              : Icons.terrain)),
+                                          child: Icon(
+                                              trip.active && _filter != 2
+                                                  ? Icons.hiking
+                                                  : Icons.terrain)),
                                       title: Text(trip.title,
                                           style: const TextStyle(
                                               fontWeight: FontWeight.bold)),
                                       subtitle: Text(
-                                          '${trip.date}\n${trip.time}\n${trip.label} · ${trip.json['booked_count']} người đăng ký${widget.guide ? '\n${trip.json['present_count'] ?? 0}/${trip.json['participant_count'] ?? 0} thành viên có mặt' : ''}'),
+                                          '${trip.date}\n${trip.time}\n${_filter == 2 && !trip.closed ? 'Đã qua lịch' : trip.label} · ${trip.json['booked_count']} người đăng ký${widget.guide ? '\n${trip.json['present_count'] ?? 0}/${trip.json['participant_count'] ?? 0} thành viên có mặt' : ''}'),
                                       trailing: const Icon(Icons.chevron_right),
                                       onTap: () async {
                                         await Navigator.push(

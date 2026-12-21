@@ -18,6 +18,7 @@ class _ChatGroupsPageState extends State<ChatGroupsPage> {
   late final _client = widget.client ?? http.Client();
   late Future<List<Json>> _groups = _load();
   String _query = '';
+  bool _history = false;
 
   Future<List<Json>> _load() async {
     final response = await _client
@@ -62,6 +63,18 @@ class _ChatGroupsPageState extends State<ChatGroupsPage> {
                       border: OutlineInputBorder()),
                   onChanged: (value) =>
                       setState(() => _query = value.trim().toLowerCase()))),
+          Wrap(spacing: 8, children: [
+            ChoiceChip(
+              label: const Text('Nhóm hiện tại'),
+              selected: !_history,
+              onSelected: (_) => setState(() => _history = false),
+            ),
+            ChoiceChip(
+              label: const Text('Lịch sử'),
+              selected: _history,
+              onSelected: (_) => setState(() => _history = true),
+            ),
+          ]),
           Expanded(
               child: FutureBuilder<List<Json>>(
                   future: _groups,
@@ -76,7 +89,10 @@ class _ChatGroupsPageState extends State<ChatGroupsPage> {
                               child: const Text(
                                   'Không tải được nhóm chat. Thử lại')));
                     }
+                    final now = DateTime.now();
                     final groups = (snapshot.data ?? [])
+                        .where((group) =>
+                            Trip(group).isInHistoryAt(now) == _history)
                         .where((group) =>
                             '${group['title']} ${group['departure_date']}'
                                 .toLowerCase()
@@ -88,10 +104,11 @@ class _ChatGroupsPageState extends State<ChatGroupsPage> {
                             physics: const AlwaysScrollableScrollPhysics(),
                             children: [
                               if (groups.isEmpty)
-                                const Padding(
-                                    padding: EdgeInsets.all(32),
-                                    child: Text(
-                                        'Chưa có nhóm chat phù hợp. Nhóm mở khi chuyến có khách đã thanh toán.')),
+                                Padding(
+                                    padding: const EdgeInsets.all(32),
+                                    child: Text(_history
+                                        ? 'Chưa có nhóm chat phù hợp trong lịch sử.'
+                                        : 'Chưa có nhóm chat hiện tại phù hợp.')),
                               for (final group in groups)
                                 ListTile(
                                   leading: IdentityAvatar(

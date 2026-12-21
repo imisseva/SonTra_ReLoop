@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../../core/constants/app_config.dart';
 import '../../auth/data/services/auth_session.dart';
 import '../domain/entities/tour.dart';
+import '../domain/entities/tour_reviews.dart';
 import '../domain/repositories/tour_repository.dart';
 
 class TourRepositoryImpl implements TourRepository {
@@ -38,6 +39,17 @@ class TourRepositoryImpl implements TourRepository {
       throw Exception('Dữ liệu cung đường không hợp lệ.');
     }
     return Tour.fromJson(data);
+  }
+
+  Future<TourReviews> getTourReviews(int id) async {
+    final response =
+        await _get(Uri.parse('${Appconfig.toursBaseUrl}/$id/reviews/'));
+    final body = _decode(response);
+    final data = body is Map<String, dynamic> ? body['data'] : null;
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Dữ liệu đánh giá không hợp lệ.');
+    }
+    return TourReviews.fromJson(data);
   }
 
   Future<http.Response> _get(Uri uri) async {
