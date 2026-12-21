@@ -164,6 +164,8 @@ def run_agent_loop(
                 raise AgentPipelineError(
                     "EMPTY_MODEL_RESPONSE", "Provider returned an empty answer."
                 )
+            if "DSML" in turn.content or "<｜" in turn.content:
+                break
             parts, answer = parse_and_validate_response(turn.content)
             trace.append(_timing(started))
             return {
@@ -236,19 +238,34 @@ def run_agent_loop(
                     "cached": cached,
                 }
             )
-        _append_tool_results(messages, turn, results)
+        _append_tool_results(
+            messages,
+            turn,
+            results,
+            final_next=(max_loops > 1 and iteration == max_loops - 2),
+        )
 
     trace.append(_timing(started))
-    raise AgentPipelineError(
-        "MAX_LOOPS_REACHED",
-        f"Agent reached the maximum of {max_loops} model iterations.",
+    blocks = _build_blocks(tour_items, draft_previews)
+    fallback_answer = (
+        "Mình đã tìm thấy một số tour gợi ý bên dưới, bạn chạm vào từng thẻ để xem chi tiết nhé."
+        if tour_items
+        else "Hiện chưa có tour nào khớp chính xác với tiêu chí bạn tìm. Bạn thử hỏi chung hơn (ví dụ: \"Gợi ý tour dễ đi\") hoặc xem toàn bộ cung đường ở mục Khám phá nhé."
     )
+    parts, answer = parse_and_validate_response(fallback_answer)
+    return {
+        "answer": answer,
+        "parts": parts,
+        "blocks": blocks,
+        "trace": trace,
+    }
 
 
 def _append_tool_results(
     messages: list[dict[str, Any]],
     turn: ModelTurn,
     results: list[tuple[Any, list[dict[str, Any]]]],
+    final_next: bool = False,
 ) -> None:
     messages.append(
         {
@@ -267,15 +284,22 @@ def _append_tool_results(
             ],
         }
     )
-    for call, result in results:
+    for idx, (call, result) in enumerate(results):
+        payload: dict[str, Any] = {
+            "ok": True,
+            "tool_name": call.name,
+            "data": result,
+        }
+        if final_next and idx == len(results) - 1:
+            payload["note"] = (
+                "Đây là lượt trả lời cuối cùng. Không gọi thêm tool, "
+                "hãy trả lời trực tiếp bằng tiếng Việt tự nhiên dựa trên dữ liệu đã có."
+            )
         messages.append(
             {
                 "role": "tool",
                 "tool_call_id": call.id,
-                "content": json.dumps(
-                    {"ok": True, "tool_name": call.name, "data": result},
-                    ensure_ascii=False,
-                ),
+                "content": json.dumps(payload, ensure_ascii=False),
             }
         )
 

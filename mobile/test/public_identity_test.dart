@@ -30,9 +30,15 @@ void main() {
     await tester.pumpWidget(
         MaterialApp(home: ScheduleChatPage(scheduleId: 1, client: client)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Lan'));
+    await tester.tap(find.text('Lan').first);
     await tester.pumpAndSettle();
-    expect(find.text('Hướng dẫn viên'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Hướng dẫn viên'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Hello group'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     client.close();

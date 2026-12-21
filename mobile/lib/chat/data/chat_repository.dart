@@ -100,10 +100,12 @@ class ChatRepository {
 
   Future<List<ChatMessage>> history(String sessionId) async {
     final get = _client?.get ?? http.get;
-    final data = await _request(() => get(
-        Uri.parse(Appconfig.chatbotHistoryUrl)
-            .replace(queryParameters: {'session_id': sessionId}),
-        headers: AuthSession.headers));
+    final data = await _request(
+        () => get(
+            Uri.parse(Appconfig.chatbotHistoryUrl)
+                .replace(queryParameters: {'session_id': sessionId}),
+            headers: AuthSession.headers),
+        timeout: const Duration(seconds: 15));
     return (data['messages'] as List? ?? [])
         .whereType<Map>()
         .map((m) => ChatMessage(
@@ -117,13 +119,14 @@ class ChatRepository {
   }
 
   Future<Map<String, dynamic>> _request(
-      Future<http.Response> Function() call) async {
+      Future<http.Response> Function() call,
+      {Duration timeout = const Duration(seconds: 150)}) async {
     if (AuthSession.accessToken?.isNotEmpty != true) {
       throw const ChatException('Vui lòng đăng nhập để trò chuyện với trợ lý.');
     }
     http.Response response;
     try {
-      response = await call().timeout(const Duration(seconds: 150));
+      response = await call().timeout(timeout);
     } on TimeoutException {
       throw const ChatException('Trợ lý phản hồi chậm. Vui lòng thử lại sau.');
     } on http.ClientException {

@@ -1,518 +1,689 @@
-import '../../chat/pages/chat_sheet.dart';
-import '../widgets/weather_card.dart';
 import 'package:flutter/material.dart';
-import '../../auth/data/services/auth_session.dart';
-import '../../guide/pages/guide_dashboard_page.dart';
-import '../../community/pages/community_page.dart';
-import '../../health/pages/health_page.dart';
 
-import 'safe_trekking_page.dart';
-import '../../missions/pages/mission_list_page.dart';
-import '../../profile/pages/profile_page.dart';
-import '../../rewards/pages/rewards_page.dart';
-import '../widgets/bottom_navigation.dart';
-import '../../rewards/data/reward_repository.dart';
+import '../../auth/data/services/auth_session.dart';
+import '../../chat/pages/chat_sheet.dart';
+import '../../community/pages/community_page.dart';
 import '../../flash_sales/data/flash_sale_repository.dart';
 import '../../flash_sales/domain/entities/flash_sale.dart';
 import '../../flash_sales/pages/flash_sale_page.dart';
+import '../../guide/data/guide_notification_repository.dart';
+import '../../guide/data/trip_repository.dart';
+import '../../guide/domain/trip.dart';
+import '../../guide/pages/chat_groups_page.dart';
+import '../../guide/pages/guide_dashboard_page.dart';
+import '../../guide/pages/schedule_chat_page.dart';
+import '../../guide/pages/trip_detail_page.dart';
+import '../../guide/widgets/guide_secondary_sheets.dart';
+import '../../health/pages/health_page.dart';
+import '../../missions/pages/mission_list_page.dart';
+import '../../profile/pages/profile_page.dart';
+import '../../rewards/data/reward_repository.dart';
+import '../../rewards/pages/rewards_page.dart';
+import '../../tours/data/tour_repository.dart';
+import '../../tours/domain/repositories/tour_repository.dart';
+import '../data/user_home_data.dart';
+import '../data/weather_service.dart';
+import '../theme/user_eco_theme.dart';
+import '../widgets/bottom_navigation.dart';
+import '../widgets/user_home_widgets.dart';
+import 'safe_trekking_page.dart';
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key, this.userName, this.onLogout});
+  const DashboardPage({
+    super.key,
+    this.userName,
+    this.onLogout,
+    this.tripRepository,
+    this.notificationRepository,
+    this.chatGroupsRepository,
+    this.rewardRepository,
+    this.flashSaleRepository,
+    this.tourRepository,
+    this.weatherLoader,
+  });
 
   final String? userName;
   final VoidCallback? onLogout;
+  final TripRepository? tripRepository;
+  final GuideNotificationRepository? notificationRepository;
+  final UserChatGroupsRepository? chatGroupsRepository;
+  final RewardRepository? rewardRepository;
+  final FlashSaleRepository? flashSaleRepository;
+  final TourRepository? tourRepository;
+  final Future<SonTraWeather> Function()? weatherLoader;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  static const _ink = Color(0xFF26332D);
-  static const _forest = Color(0xFF4E7567);
-  static const _softForest = Color(0xFFE6EFEB);
-  static const _muted = Color(0xFF718078);
-  static const _background = Color(0xFFF8FAF8);
-  static const _orange = Color(0xFFE47A25);
+  int _index = 0;
 
-  int _selectedTab = 0;
-  final List<int> _tabHistory = [];
-  final Set<int> _visitedTabs = {0};
-  late Future<Map<String, dynamic>> _stats =
-      const RewardRepository().getStats();
+  @override
+  Widget build(BuildContext context) {
+    final userName = AuthSession.userName ?? widget.userName ?? 'Bạn';
+    return PopScope(
+      canPop: _index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _index != 0) {
+          _setTab(0);
+        }
+      },
+      child: Scaffold(
+        backgroundColor: EcoColors.background,
+        body: IndexedStack(
+          index: _index,
+          children: [
+            _HomeTab(
+              userName: userName,
+              onTabChanged: _setTab,
+              tripRepository: widget.tripRepository,
+              notificationRepository: widget.notificationRepository,
+              chatGroupsRepository: widget.chatGroupsRepository,
+              rewardRepository: widget.rewardRepository,
+              flashSaleRepository: widget.flashSaleRepository,
+              tourRepository: widget.tourRepository,
+              weatherLoader: widget.weatherLoader,
+            ),
+            SafeTrekkingPage(
+              repository: widget.tourRepository,
+              onBack: () => _setTab(0),
+              onTrips: () => _push(
+                const GuideDashboardPage(guide: false),
+              ),
+            ),
+            MissionListPage(
+              onTabChanged: _setTab,
+              onBack: () => _setTab(0),
+            ),
+            RewardsPage(
+              onTabChanged: _setTab,
+              onBack: () => _setTab(0),
+            ),
+            ProfilePage(
+              userName: userName,
+              onTabChanged: _setTab,
+              onLogout: widget.onLogout,
+              onBack: () => _setTab(0),
+            ),
+          ],
+        ),
+        floatingActionButton: _index == 0 ? const _AiChatFab() : null,
+        bottomNavigationBar: DashboardBottomNavigation(
+          selectedIndex: _index,
+          onChanged: _setTab,
+        ),
+      ),
+    );
+  }
+
+  void _setTab(int index) {
+    if (index >= 0 && index <= 4 && index != _index) {
+      setState(() => _index = index);
+    }
+  }
+
+  Future<void> _push(Widget page) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => page),
+    );
+  }
+}
+
+class _AiChatFab extends StatelessWidget {
+  const _AiChatFab();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 44,
+      child: FloatingActionButton.extended(
+        heroTag: 'user_ai_chat_fab',
+        backgroundColor: EcoColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 3,
+        extendedPadding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        onPressed: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          backgroundColor: EcoColors.surface,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          ),
+          builder: (_) => const ChatSheet(),
+        ),
+        icon: const Icon(Icons.auto_awesome_rounded, size: 17),
+        label: const Text(
+          'Trợ lý AI',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeTab extends StatefulWidget {
+  const _HomeTab({
+    required this.userName,
+    required this.onTabChanged,
+    this.tripRepository,
+    this.notificationRepository,
+    this.chatGroupsRepository,
+    this.rewardRepository,
+    this.flashSaleRepository,
+    this.tourRepository,
+    this.weatherLoader,
+  });
+
+  final String userName;
+  final ValueChanged<int> onTabChanged;
+  final TripRepository? tripRepository;
+  final GuideNotificationRepository? notificationRepository;
+  final UserChatGroupsRepository? chatGroupsRepository;
+  final RewardRepository? rewardRepository;
+  final FlashSaleRepository? flashSaleRepository;
+  final TourRepository? tourRepository;
+  final Future<SonTraWeather> Function()? weatherLoader;
+
+  @override
+  State<_HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<_HomeTab> {
+  late final TripRepository _tripRepository =
+      widget.tripRepository ?? TripRepository();
+  late final GuideNotificationRepository _notificationRepository =
+      widget.notificationRepository ?? GuideNotificationRepository();
+  late final UserChatGroupsRepository _chatRepository =
+      widget.chatGroupsRepository ?? const UserChatGroupsRepository();
+  late final RewardRepository _rewardRepository =
+      widget.rewardRepository ?? const RewardRepository();
+  late final FlashSaleRepository _flashSaleRepository =
+      widget.flashSaleRepository ?? FlashSaleRepository();
+  late final TourRepository _tourRepository =
+      widget.tourRepository ?? const TourRepositoryImpl();
+
+  bool _loading = true;
+  bool _weatherLoading = true;
+  bool _weatherError = false;
+  SonTraWeather? _weather;
+  List<Trip> _trips = const [];
+  final Map<int, String> _tourCovers = {};
+  UserChatGroupsSnapshot _chatSnapshot = const UserChatGroupsSnapshot();
+  GuideNotificationFeed _notifications =
+      const GuideNotificationFeed(items: [], unreadCount: 0);
+  int _points = 0;
+  double _totalKm = 0;
+  FlashSaleSession? _flashSale;
 
   @override
   void initState() {
     super.initState();
-    AuthSession.pointsRevision.addListener(_refreshPoints);
-  }
-
-  void _refreshPoints() {
-    setState(() {
-      _stats = const RewardRepository().getStats();
-    });
+    AuthSession.pointsRevision.addListener(_onPointsUpdated);
+    _loadAll();
   }
 
   @override
   void dispose() {
-    AuthSession.pointsRevision.removeListener(_refreshPoints);
+    AuthSession.pointsRevision.removeListener(_onPointsUpdated);
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Map<String, dynamic>>(
-      future: _stats,
-      builder: (context, snapshot) {
-        final points = snapshot.data?['points'];
-        return PopScope(
-          canPop: _selectedTab == 0,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && _selectedTab != 0) _goBackTab();
-          },
-          child: Scaffold(
-            backgroundColor: _background,
-            body: IndexedStack(
-              index: _selectedTab,
-              children: [
-                _buildHomeTab(points is num ? points.toInt() : null),
-                if (_visitedTabs.contains(1))
-                  SafeTrekkingPage(onBack: _goBackTab, onTrips: _openTrips)
-                else
-                  const SizedBox.shrink(),
-                if (_visitedTabs.contains(2))
-                  MissionListPage(onBack: _goBackTab)
-                else
-                  const SizedBox.shrink(),
-                if (_visitedTabs.contains(3))
-                  RewardsPage(onBack: _goBackTab)
-                else
-                  const SizedBox.shrink(),
-                if (_visitedTabs.contains(4))
-                  ProfilePage(
-                    onBack: _goBackTab,
-                    userName: AuthSession.userName ?? widget.userName ?? 'Bạn',
-                    onLogout: widget.onLogout,
-                  )
-                else
-                  const SizedBox.shrink(),
-              ],
-            ),
-            bottomNavigationBar: DashboardBottomNavigation(
-              selectedIndex: _selectedTab,
-              onChanged: _handleTabChanged,
-            ),
-          ),
-        );
-      },
-    );
+  void _onPointsUpdated() {
+    if (mounted) _loadStats();
   }
 
-  void _openTrips() => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-            builder: (_) => const GuideDashboardPage(guide: false)),
-      );
-
-  Widget _buildHomeTab(int? points) {
-    return SafeArea(
-      child: Stack(
-        children: [
-          CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    _TopBar(
-                        points: points, onPoints: () => _handleTabChanged(3)),
-                    const SizedBox(height: 16),
-                    _TrekkingHero(
-                      userName:
-                          AuthSession.userName ?? widget.userName ?? 'bạn',
-                      onExplore: () => _handleTabChanged(1),
-                    ),
-                    const SizedBox(height: 20),
-                    _QuickActions(
-                      onHealthTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                              builder: (_) => const HealthPage())),
-                      onTripsTap: _openTrips,
-                      onMissionTap: () => _handleTabChanged(2),
-                      onRewardsTap: () => _handleTabChanged(3),
-                      onCommunityTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                            builder: (_) => const CommunityPage()),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const WeatherCard(),
-                    const SizedBox(height: 16),
-                    const _FlashSale(),
-                  ]),
-                ),
-              ),
-            ],
-          ),
-          Positioned(
-            right: 18,
-            bottom: 16,
-            child: _ChatButton(onPressed: () => _showChat(context)),
-          ),
-        ],
-      ),
-    );
+  Future<void> _loadAll() async {
+    await Future.wait([
+      _loadWeather(),
+      _loadHomeData(),
+    ]);
   }
 
-  void _handleTabChanged(int index) {
-    if (index < 0 || index > 4 || index == _selectedTab) return;
+  Future<void> _loadWeather() async {
+    if (!mounted) return;
     setState(() {
-      _tabHistory.add(_selectedTab);
-      _selectedTab = index;
-      _visitedTabs.add(index);
+      _weatherLoading = true;
+      _weatherError = false;
     });
-  }
-
-  void _goBackTab() {
-    setState(() =>
-        _selectedTab = _tabHistory.isEmpty ? 0 : _tabHistory.removeLast());
-  }
-
-  void _showChat(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      builder: (_) => const ChatSheet(),
-    );
-  }
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.points, required this.onPoints});
-
-  final int? points;
-  final VoidCallback onPoints;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        const Expanded(
-          child: Text('Sơn Trà ReLoop',
-              style: TextStyle(
-                  color: _DashboardPageState._ink,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800)),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: TextButton.icon(
-            onPressed: onPoints,
-            icon: const Icon(Icons.eco_rounded, size: 18),
-            label: Text(points == null ? 'Điểm xanh' : '$points điểm xanh'),
-            style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFF2F5D4A),
-              backgroundColor: _DashboardPageState._softForest,
-              textStyle: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _TrekkingHero extends StatelessWidget {
-  const _TrekkingHero({required this.userName, required this.onExplore});
-
-  final String userName;
-  final VoidCallback onExplore;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: Stack(children: [
-        Positioned.fill(
-          child: Image.asset('assets/images/son-tra-trail.webp',
-              fit: BoxFit.cover, excludeFromSemantics: true),
-        ),
-        const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.bottomLeft,
-                end: Alignment.topRight,
-                colors: [
-                  Color(0xFF16392D),
-                  Color(0xC926493C),
-                  Color(0x6626493C)
-                ],
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Chào $userName',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 14)),
-              const SizedBox(height: 6),
-              const Text('Khám phá Sơn Trà',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      height: 1.12,
-                      fontWeight: FontWeight.w800)),
-              const SizedBox(height: 18),
-              FilledButton.icon(
-                onPressed: onExplore,
-                icon: const Icon(Icons.explore_outlined),
-                label: const Text('Xem cung đường'),
-                style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF214737)),
-              ),
-            ],
-          ),
-        ),
-      ]),
-    );
-  }
-}
-
-class _QuickActions extends StatelessWidget {
-  const _QuickActions(
-      {required this.onTripsTap,
-      required this.onMissionTap,
-      required this.onRewardsTap,
-      required this.onHealthTap,
-      required this.onCommunityTap});
-
-  final VoidCallback onTripsTap;
-  final VoidCallback onMissionTap;
-  final VoidCallback onRewardsTap;
-  final VoidCallback onCommunityTap;
-  final VoidCallback onHealthTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final actions = [
-      (Icons.groups_outlined, 'Đoàn của tôi', onTripsTap),
-      (Icons.star_border_rounded, 'Nhiệm vụ xanh', onMissionTap),
-      (Icons.card_giftcard_rounded, 'Đổi thưởng', onRewardsTap),
-      (Icons.forum_outlined, 'Cộng đồng', onCommunityTap),
-      (Icons.favorite_outline, 'Sức khỏe của tôi', onHealthTap),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final minWidth = MediaQuery.textScalerOf(context).scale(140);
-        final columns =
-            ((constraints.maxWidth + 10) / (minWidth + 10)).floor().clamp(1, 5);
-        final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final (icon, label, onTap) in actions)
-              SizedBox(
-                width: width,
-                child: _ActionTile(icon: icon, label: label, onTap: onTap),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _ActionTile extends StatelessWidget {
-  const _ActionTile({required this.icon, required this.label, this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: _DashboardPageState._softForest,
-      borderRadius: BorderRadius.circular(13),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(13),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 13, 14, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8)),
-                child: Icon(icon, color: _DashboardPageState._forest, size: 21),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                style: const TextStyle(
-                    color: _DashboardPageState._ink,
-                    fontSize: 14,
-                    height: 1.15,
-                    fontWeight: FontWeight.w800),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FlashSale extends StatefulWidget {
-  const _FlashSale();
-
-  @override
-  State<_FlashSale> createState() => _FlashSaleState();
-}
-
-class _FlashSaleState extends State<_FlashSale> {
-  late Future<FlashSaleSession?> _session =
-      const FlashSaleRepository().getActiveSession();
-
-  Future<void> _open() async {
-    await Navigator.push(context,
-        MaterialPageRoute<void>(builder: (_) => const FlashSalePage()));
-    if (mounted) {
-      final session = const FlashSaleRepository().getActiveSession();
+    try {
+      final result =
+          await (widget.weatherLoader?.call() ?? WeatherService.fetch());
+      if (!mounted) return;
       setState(() {
-        _session = session;
+        _weather = result;
+        _weatherLoading = false;
+        _weatherError = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _weatherLoading = false;
+        _weatherError = _weather == null;
       });
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<FlashSaleSession?>(
-      future: _session,
-      builder: (context, snapshot) {
-        final session = snapshot.data;
-        return Container(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-          decoration: BoxDecoration(
-              color: const Color(0xFFFFF1E4),
-              borderRadius: BorderRadius.circular(17)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.bolt_rounded,
-                      color: _DashboardPageState._orange, size: 20),
-                  const SizedBox(width: 5),
-                  const Expanded(
-                      child: Text('Flash Sale hôm nay',
-                          style: TextStyle(
-                              color: _DashboardPageState._ink,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800))),
-                  IconButton(
-                    tooltip: 'Xem tất cả ưu đãi',
-                    onPressed: _open,
-                    icon: const Icon(Icons.arrow_forward_rounded),
+  Future<void> _loadHomeData() async {
+    if (!mounted) return;
+    setState(() => _loading = true);
+
+    final hasToken =
+        AuthSession.accessToken != null && AuthSession.accessToken!.isNotEmpty;
+    final canRunAuthed = hasToken ||
+        widget.tripRepository != null ||
+        widget.chatGroupsRepository != null ||
+        widget.notificationRepository != null ||
+        widget.rewardRepository != null;
+
+    if (!canRunAuthed) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      return;
+    }
+
+    await Future.wait([
+      _loadTrips(),
+      _loadChatGroups(),
+      _loadNotifications(),
+      _loadStats(),
+      _loadFlashSale(),
+    ]);
+
+    if (mounted) {
+      setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadTrips() async {
+    if (widget.tripRepository == null &&
+        (AuthSession.accessToken == null ||
+            AuthSession.accessToken!.isEmpty)) {
+      return;
+    }
+    try {
+      final list = await _tripRepository.trips(guide: false);
+      if (!mounted) return;
+      setState(() => _trips = list);
+      final featured = _selectUpcomingTrip(list);
+      if (featured != null &&
+          featured.tourId > 0 &&
+          featured.coverImageUrl.isEmpty &&
+          !_tourCovers.containsKey(featured.tourId)) {
+        try {
+          final tour = await _tourRepository.getTour(featured.tourId);
+          if (mounted && tour.imageUrl.isNotEmpty) {
+            setState(() => _tourCovers[featured.tourId] = tour.imageUrl);
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadChatGroups() async {
+    try {
+      final snapshot = await _chatRepository.fetch();
+      if (mounted) setState(() => _chatSnapshot = snapshot);
+    } catch (_) {}
+  }
+
+  Future<void> _loadNotifications() async {
+    if (widget.notificationRepository == null &&
+        (AuthSession.accessToken == null ||
+            AuthSession.accessToken!.isEmpty)) {
+      return;
+    }
+    try {
+      final feed = await _notificationRepository.fetch();
+      if (mounted) setState(() => _notifications = feed);
+    } catch (_) {}
+  }
+
+  Future<void> _loadStats() async {
+    if (widget.rewardRepository == null &&
+        (AuthSession.accessToken == null ||
+            AuthSession.accessToken!.isEmpty)) {
+      return;
+    }
+    try {
+      final stats = await _rewardRepository.getStats();
+      if (!mounted) return;
+      setState(() {
+        _points = (stats['points'] as num?)?.toInt() ?? 0;
+        _totalKm = (stats['total_km'] as num?)?.toDouble() ?? 0;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _loadFlashSale() async {
+    if (widget.flashSaleRepository == null &&
+        (AuthSession.accessToken == null ||
+            AuthSession.accessToken!.isEmpty)) {
+      return;
+    }
+    try {
+      final session = await _flashSaleRepository.getActiveSession();
+      if (mounted) setState(() => _flashSale = session);
+    } catch (_) {}
+  }
+
+  Trip? _selectUpcomingTrip(List<Trip> items) {
+    final open = items.where((t) => !t.closed).toList();
+    if (open.isEmpty) return null;
+    open.sort((a, b) {
+      if (a.active != b.active) return a.active ? -1 : 1;
+      return a.date.compareTo(b.date);
+    });
+    return open.first;
+  }
+
+  Future<void> _openGroupChat(UserChatGroupSummary group) async {
+    await UserChatGroupsRepository.markGroupSeen(
+        group.scheduleId, group.lastMessageAt);
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ScheduleChatPage(
+          scheduleId: group.scheduleId,
+        ),
+      ),
+    );
+    _loadChatGroups();
+  }
+
+  Future<void> _openAllChatGroups() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const ChatGroupsPage()),
+    );
+    _loadChatGroups();
+  }
+
+  Future<void> _openNotificationsSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: EcoColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => GuideNotificationsSheet(
+        feed: _notifications,
+        onMarkAllRead: () => _notificationRepository.markRead(markAll: true),
+      ),
+    );
+    _loadNotifications();
+  }
+
+  void _openWeatherSheet() {
+    final w = _weather;
+    if (w == null) {
+      _loadWeather();
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: EcoColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: EcoColors.border,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 7),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                    color: _DashboardPageState._ink,
-                    borderRadius: BorderRadius.circular(9)),
-                child: Text(
-                    snapshot.connectionState != ConnectionState.done
-                        ? 'Đang tải Flash Sale...'
-                        : snapshot.hasError
-                            ? 'Không tải được phiên'
-                            : session == null
-                                ? 'Chưa có phiên'
-                                : session.isLive
-                                    ? 'Đang diễn ra'
-                                    : 'Sắp mở',
-                    style: const TextStyle(color: Colors.white, fontSize: 12)),
-              ),
-              const SizedBox(height: 12),
-              if (session?.items.isNotEmpty == true)
-                for (final item in session!.items.take(2))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _SaleItem(
-                        title: '-${item.discount}%',
-                        subtitle: item.title,
-                        onTap: _open),
-                  )
-              else if (snapshot.connectionState == ConnectionState.done &&
-                  !snapshot.hasError)
-                const Text('Chưa có tour ưu đãi.',
-                    style: TextStyle(color: _DashboardPageState._muted)),
-            ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: EcoColors.mint,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(Icons.wb_sunny_rounded,
+                          color: EcoColors.primary, size: 26),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Thời tiết Sơn Trà • ${w.temperature.round()}°C',
+                            style: const TextStyle(
+                              color: EcoColors.text,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${w.description} • Gió ${w.wind.round()} km/h',
+                            style: const TextStyle(
+                              color: EcoColors.secondaryText,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: w.storm || w.rain
+                        ? EcoColors.warningSoft
+                        : EcoColors.mintSoft,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    w.note,
+                    style: TextStyle(
+                      color: w.storm || w.rain
+                          ? EcoColors.warning
+                          : EcoColors.text,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _loadWeather();
+                    },
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('Cập nhật thời tiết'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: EcoColors.primary,
+                      side: const BorderSide(color: EcoColors.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(EcoRadii.button),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
-}
-
-class _SaleItem extends StatelessWidget {
-  const _SaleItem({required this.title, required this.subtitle, this.onTap});
-
-  final String title;
-  final String subtitle;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(12),
-      child: ListTile(
-        onTap: onTap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: Text(subtitle),
-        subtitle: Text(title,
-            style: const TextStyle(
-                color: Color(0xFF93460B), fontWeight: FontWeight.w800)),
-        trailing: const Icon(Icons.chevron_right),
+    final upcomingCount = _trips.where((t) => !t.closed).length;
+    final upcomingTrip = _selectUpcomingTrip(_trips);
+    final tourCover = upcomingTrip != null
+        ? (_tourCovers[upcomingTrip.tourId] ?? upcomingTrip.coverImageUrl)
+        : null;
+
+    final quickActions = [
+      UserQuickActionItem(
+        title: 'Đoàn của tôi',
+        subtitle: 'Lịch trình & điểm danh',
+        icon: Icons.groups_rounded,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+              builder: (_) => const GuideDashboardPage(guide: false)),
+        ),
       ),
-    );
-  }
-}
+      UserQuickActionItem(
+        title: 'Nhiệm vụ xanh',
+        subtitle: 'Tích lũy RE-Points',
+        icon: Icons.task_alt_rounded,
+        onTap: () => widget.onTabChanged(2),
+      ),
+      UserQuickActionItem(
+        title: 'Cộng đồng',
+        subtitle: 'Chia sẻ hành trình',
+        icon: Icons.public_rounded,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const CommunityPage()),
+        ),
+      ),
+      UserQuickActionItem(
+        title: 'Sức khỏe',
+        subtitle: 'Nhịp tim & cảnh báo',
+        icon: Icons.favorite_outline_rounded,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const HealthPage()),
+        ),
+      ),
+    ];
 
-class _ChatButton extends StatelessWidget {
-  const _ChatButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return FloatingActionButton(
-      heroTag: 'dashboard-chat',
-      tooltip: 'Trợ lý AI Sơn Trà',
-      onPressed: onPressed,
-      backgroundColor: _DashboardPageState._forest,
-      foregroundColor: Colors.white,
-      child: const Icon(Icons.smart_toy_outlined, size: 23),
+    return Column(
+      children: [
+        UserHomeHeader(
+          userName: widget.userName,
+          weather: _weather,
+          weatherLoading: _weatherLoading,
+          weatherError: _weatherError,
+          unreadNotifications: _notifications.unreadCount,
+          onRetryWeather: _loadWeather,
+          onOpenWeatherDetails: _openWeatherSheet,
+          onOpenNotifications: _openNotificationsSheet,
+          onRefreshAll: _loadAll,
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            color: EcoColors.primary,
+            onRefresh: _loadAll,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  UserHeroBanner(
+                    weather: _weather,
+                    onExplore: () => widget.onTabChanged(1),
+                    onTapWeather: _openWeatherSheet,
+                  ),
+                  if (_flashSale != null) ...[
+                    const SizedBox(height: 14),
+                    UserFlashSaleHighlightCard(
+                      session: _flashSale!,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) => const FlashSalePage()),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  UserStatsRow(
+                    loading: _loading,
+                    upcomingTripsCount: upcomingCount,
+                    points: _points,
+                    totalKm: _totalKm,
+                    onTapTrips: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              const GuideDashboardPage(guide: false)),
+                    ),
+                    onTapRewards: () => widget.onTabChanged(3),
+                  ),
+                  const SizedBox(height: 18),
+                  MyChatRoomsCard(
+                    loading: _loading,
+                    snapshot: _chatSnapshot,
+                    onOpenGroup: _openGroupChat,
+                    onOpenAllGroups: _openAllChatGroups,
+                    onExplore: () => widget.onTabChanged(1),
+                    onRetry: _loadChatGroups,
+                  ),
+                  const SizedBox(height: 20),
+                  EcoSectionHeader(
+                    title: 'Chuyến đi sắp tới',
+                    actionLabel: _trips.isNotEmpty ? 'Tất cả' : null,
+                    onAction: _trips.isNotEmpty
+                        ? () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    const GuideDashboardPage(guide: false),
+                              ),
+                            )
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                  UserUpcomingTripCard(
+                    loading: _loading,
+                    trip: upcomingTrip,
+                    coverImageUrl: tourCover,
+                    onOpenDetail: upcomingTrip == null
+                        ? () => widget.onTabChanged(1)
+                        : () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => TripDetailPage(
+                                  scheduleId: upcomingTrip.id,
+                                  guide: false,
+                                ),
+                              ),
+                            ),
+                    onExplore: () => widget.onTabChanged(1),
+                  ),
+                  const SizedBox(height: 20),
+                  const EcoSectionHeader(title: 'Thông báo'),
+                  const SizedBox(height: 10),
+                  UserNotificationSummaryCard(
+                    loading: _loading,
+                    feed: _notifications,
+                    onTap: _openNotificationsSheet,
+                  ),
+                  const SizedBox(height: 20),
+                  const EcoSectionHeader(title: 'Thao tác nhanh'),
+                  const SizedBox(height: 10),
+                  UserQuickActionsGrid(actions: quickActions),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

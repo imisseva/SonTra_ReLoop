@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../auth/data/services/auth_session.dart';
+import '../../dashboard/theme/user_eco_theme.dart';
 import '../data/chat_repository.dart';
 import '../widgets/chat_tour_card.dart';
 
@@ -101,30 +102,45 @@ class _ChatSheetState extends State<ChatSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding:
-            EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * .78,
-          child: SafeArea(
+  Widget build(BuildContext context) => Material(
+        color: EcoColors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding:
+              EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * .78,
+            child: SafeArea(
               top: false,
               child: Column(children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: EcoColors.border,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
                 Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
                     child: Row(children: [
-                      const Icon(Icons.chat_bubble_rounded,
-                          color: Color(0xFF4E7567)),
+                      const Icon(Icons.auto_awesome_rounded,
+                          color: EcoColors.primary),
                       const SizedBox(width: 10),
                       const Expanded(
                           child: Text('Trợ lý Sơn Trà',
                               style: TextStyle(
-                                  fontSize: 18, fontWeight: FontWeight.w800))),
+                                  color: EcoColors.text,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800))),
                       IconButton(
                           tooltip: 'Đóng chat',
                           onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.close)),
+                          icon: const Icon(Icons.close, color: EcoColors.text)),
                     ])),
-                const Divider(height: 1),
+                const Divider(height: 1, color: EcoColors.border),
                 Expanded(
                     child: ListView(
                         controller: _scroll,
@@ -134,7 +150,8 @@ class _ChatSheetState extends State<ChatSheet> {
                           padding: EdgeInsets.only(bottom: 16),
                           child: Text(
                               'Xin chào! Mình có thể giúp bạn tìm tour, cung đường và thông tin an toàn.',
-                              style: TextStyle(color: Color(0xFF718078)))),
+                              style:
+                                  TextStyle(color: EcoColors.secondaryText))),
                       for (final message in _messages) ...[
                         if (message.text.isNotEmpty)
                           Align(
@@ -150,28 +167,30 @@ class _ChatSheetState extends State<ChatSheet> {
                                               .82),
                                   decoration: BoxDecoration(
                                       color: message.isUser
-                                          ? const Color(0xFF4E7567)
-                                          : const Color(0xFFE6EFEB),
+                                          ? EcoColors.primary
+                                          : EcoColors.mintSoft,
                                       borderRadius: BorderRadius.circular(16)),
                                   child: SelectableText(message.text,
                                       style: TextStyle(
                                           height: 1.45,
                                           color: message.isUser
                                               ? Colors.white
-                                              : const Color(0xFF26332D))))),
+                                              : EcoColors.text)))),
                         for (final tour in message.tours)
                           ChatTourCard(item: tour),
                       ],
                       if (_busy)
                         const Padding(
                             padding: EdgeInsets.all(8),
-                            child: Text('Trợ lý đang xử lý...')),
+                            child: Text('Trợ lý đang xử lý...',
+                                style:
+                                    TextStyle(color: EcoColors.secondaryText))),
                     ])),
                 if (_error != null)
                   Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Text(_error!,
-                          style: const TextStyle(color: Colors.red))),
+                          style: const TextStyle(color: EcoColors.danger))),
                 Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                     child: Row(
@@ -192,17 +211,31 @@ class _ChatSheetState extends State<ChatSheet> {
                                       TextCapitalization.sentences,
                                   textInputAction: TextInputAction.send,
                                   onSubmitted: (_) => _send(),
-                                  decoration: const InputDecoration(
+                                  decoration: InputDecoration(
                                       hintText: 'Nhập câu hỏi...',
                                       counterText: '',
-                                      border: OutlineInputBorder()))),
+                                      filled: true,
+                                      fillColor: EcoColors.background,
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                        borderSide: const BorderSide(
+                                            color: EcoColors.border),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                        borderSide: const BorderSide(
+                                            color: EcoColors.border),
+                                      )))),
+                          const SizedBox(width: 6),
                           IconButton(
                               tooltip: 'Gửi tin nhắn',
                               onPressed: _busy ? null : _send,
-                              color: const Color(0xFF4E7567),
+                              color: EcoColors.primary,
                               icon: const Icon(Icons.send_rounded)),
                         ])),
-              ])),
+              ]),
+            ),
+          ),
         ),
       );
 }
