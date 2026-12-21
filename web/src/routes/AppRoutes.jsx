@@ -4,13 +4,13 @@ import { LandingPage } from '../features/trekking/pages/LandingPage'
 import PublicToursPage from '../features/trekking/pages/PublicToursPage'
 import PublicTourDetailPage from '../features/trekking/pages/PublicTourDetailPage'
 import NotFoundPage from '../features/trekking/pages/NotFoundPage'
-import PartnerLandingPage from '../pages/partner/PartnerLandingPage'
+import PartnerLandingPage from '../features/partner/pages/PartnerLandingPage'
 import { trackPageView } from '../utils/analytics'
 
 const AuthPortalPage = lazy(() => import('../features/auth/pages/AuthPortalPage'))
 const ForgotPasswordPage = lazy(() => import('../features/auth/pages/ForgotPasswordPage'))
-const PayPalReturnPage = lazy(() => import('../pages/payments/PayPalReturnPage'))
-const VNPayReturnPage = lazy(() => import('../pages/payments/VNPayReturnPage'))
+const PayPalReturnPage = lazy(() => import('../features/payments/pages/PayPalReturnPage'))
+const VNPayReturnPage = lazy(() => import('../features/payments/pages/VNPayReturnPage'))
 const DashboardPage = lazy(() => import('../features/dashboard/pages/DashboardFigmaPage'))
 const TrekkingPage = lazy(() => import('../features/dashboard/pages/TrekkingFigmaPage'))
 const FlashSalePage = lazy(() => import('../features/dashboard/pages/FlashSaleFigmaPage'))
@@ -22,34 +22,34 @@ const BookingsPage = lazy(() => import('../features/dashboard/pages/BookingsPage
 const UserTripChatPage = lazy(() => import('../features/dashboard/pages/UserTripChatPage'))
 const ReLoopAssistantPage = lazy(() => import('../features/dashboard/pages/ReLoopAssistantPage'))
 
-const AdminLoginPage = lazy(() => import('../pages/admin/AdminLoginPage'))
-const AdminDashboardPage = lazy(() => import('../pages/admin/AdminDashboardPage'))
-const FundAllocationPage = lazy(() => import('../pages/admin/FundAllocationPage'))
-const VendorApprovalsPage = lazy(() => import('../pages/admin/VendorApprovalsPage'))
-const TourReviewPage = lazy(() => import('../pages/admin/TourReviewPage'))
-const AdminReviewsPage = lazy(() => import('../pages/admin/AdminReviewsPage'))
-const AdminPayoutsPage = lazy(() => import('../pages/admin/BusinessPayoutsPage'))
-const AdminReportsPage = lazy(() => import('../pages/admin/BusinessReportsPage'))
-const AdminContentPage = lazy(() => import('../pages/admin/AdminContentPage'))
-const CampaignListPage = lazy(() => import('../pages/admin/CampaignListPage'))
-const UserManagementPage = lazy(() => import('../pages/admin/UserManagementPage'))
-const MissionReviewPage = lazy(() => import('../pages/admin/MissionReviewPage'))
-const AdminVouchersPage = lazy(() => import('../pages/admin/AdminVouchersPage'))
-const CertificateVerifyPage = lazy(() => import('../pages/public/CertificateVerifyPage'))
-const StaffDashboardPage = lazy(() => import('../pages/staff/StaffDashboardPage'))
+const AdminLoginPage = lazy(() => import('../features/admin/pages/AdminLoginPage'))
+const AdminDashboardPage = lazy(() => import('../features/admin/pages/AdminDashboardPage'))
+const FundAllocationPage = lazy(() => import('../features/admin/pages/FundAllocationPage'))
+const VendorApprovalsPage = lazy(() => import('../features/admin/pages/VendorApprovalsPage'))
+const TourReviewPage = lazy(() => import('../features/admin/pages/TourReviewPage'))
+const AdminReviewsPage = lazy(() => import('../features/admin/pages/AdminReviewsPage'))
+const AdminPayoutsPage = lazy(() => import('../features/admin/pages/BusinessPayoutsPage'))
+const AdminReportsPage = lazy(() => import('../features/admin/pages/BusinessReportsPage'))
+const AdminContentPage = lazy(() => import('../features/admin/pages/AdminContentPage'))
+const CampaignListPage = lazy(() => import('../features/admin/pages/CampaignListPage'))
+const UserManagementPage = lazy(() => import('../features/admin/pages/UserManagementPage'))
+const MissionReviewPage = lazy(() => import('../features/admin/pages/MissionReviewPage'))
+const AdminVouchersPage = lazy(() => import('../features/admin/pages/AdminVouchersPage'))
+const CertificateVerifyPage = lazy(() => import('../features/public/pages/CertificateVerifyPage'))
+const StaffDashboardPage = lazy(() => import('../features/staff/pages/StaffDashboardPage'))
 
-const VendorOnboardingPage = lazy(() => import('../pages/partner/VendorOnboardingPage'))
-const PartnerLoginPage = lazy(() => import('../pages/partner/PartnerLoginPage'))
-const VendorDashboardPage = lazy(() => import('../pages/vendor/VendorDashboardPage'))
-const VendorBookingsPage = lazy(() => import('../pages/vendor/VendorBookingsPage'))
-const VendorExperiencesPage = lazy(() => import('../pages/vendor/VendorExperiencesPage'))
-const VendorInboxPage = lazy(() => import('../pages/vendor/VendorInboxPage'))
-const VendorAssistantPage = lazy(() => import('../pages/vendor/VendorAssistantPage'))
-const VendorCompanyProfile = lazy(() => import('../pages/vendor/VendorCompanyProfile'))
+const VendorOnboardingPage = lazy(() => import('../features/partner/pages/VendorOnboardingPage'))
+const PartnerLoginPage = lazy(() => import('../features/partner/pages/PartnerLoginPage'))
+const VendorDashboardPage = lazy(() => import('../features/vendor/pages/VendorDashboardPage'))
+const VendorBookingsPage = lazy(() => import('../features/vendor/pages/VendorBookingsPage'))
+const VendorExperiencesPage = lazy(() => import('../features/vendor/pages/VendorExperiencesPage'))
+const VendorInboxPage = lazy(() => import('../features/vendor/pages/VendorInboxPage'))
+const VendorAssistantPage = lazy(() => import('../features/vendor/pages/VendorAssistantPage'))
+const VendorCompanyProfile = lazy(() => import('../features/vendor/pages/VendorCompanyProfile'))
 
-import AdminLayout from '../layouts/AdminLayout'
-import UserDashboardLayout from '../layouts/UserDashboardLayout'
-import VendorDashboardLayout from '../layouts/VendorDashboardLayout'
+const AdminLayout = lazy(() => import('../layouts/AdminLayout'))
+const UserDashboardLayout = lazy(() => import('../layouts/UserDashboardLayout'))
+const VendorDashboardLayout = lazy(() => import('../layouts/VendorDashboardLayout'))
 import ProtectedRoute from './ProtectedRoute'
 
 function isIndexablePublicPath(pathname) {

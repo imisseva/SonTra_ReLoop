@@ -144,11 +144,14 @@ class UserProfileView(APIView):
         for meta_field in ['emergency_contact_name', 'emergency_contact_phone', 'medical_notes']:
             if meta_field in data:
                 meta[meta_field] = data[meta_field]
-        user.raw_user_meta_data = meta
 
-        # Update password if provided
+        # Update password if provided and clear first-login forced change flag
         if data.get('new_password'):
             user.set_password(data['new_password'])
+            meta['must_change_password'] = False
+            meta['password_set_by_user'] = True
+
+        user.raw_user_meta_data = meta
 
         avatar_name = None
         if 'avatar' in data:

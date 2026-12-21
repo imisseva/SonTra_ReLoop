@@ -28,25 +28,27 @@ void main() {
         {'order_index': 2, 'latitude': 16.11, 'longitude': 108.27},
       ]
     });
-    final walking = WalkingRouteRepository(
-        client: MockClient((_) async => http.Response(
-            jsonEncode({
-              'data': {
-                'coordinates': [
-                  [16.1, 108.25],
-                  [16.11, 108.27]
-                ],
-                'distance_km': 8.24
-              }
-            }),
-            200)));
+    final walking = WalkingRouteRepository(client: MockClient((request) async {
+      expect(request.url.queryParameters['mode'], 'preview');
+      return http.Response(
+          jsonEncode({
+            'data': {
+              'coordinates': [
+                [16.1, 108.25],
+                [16.11, 108.27]
+              ],
+              'distance_km': 8.24
+            }
+          }),
+          200);
+    }));
     await tester.pumpWidget(MaterialApp(
         home: TourDetailPage(
             tour: tour, repository: _Tours(tour), walkingRepository: walking)));
     await tester.pumpAndSettle();
     expect(find.text('8.24 km'), findsOneWidget);
     expect(find.text('3.8 km'), findsNothing);
-    expect(find.text('Độ dài đi bộ'), findsOneWidget);
+    expect(find.text('Độ dài tuyến'), findsOneWidget);
   });
   testWidgets('selected departure time survives navigation to booking',
       (tester) async {

@@ -151,7 +151,6 @@ class CommunityPostCommentView(APIView):
 
     def post(self, request, post_id):
         content = request.data.get('content', '').strip()
-        author_name = (getattr(request.user, 'name', '') or request.user.email.split('@')[0]).strip()
 
         if not content:
             return Response({
@@ -159,7 +158,7 @@ class CommunityPostCommentView(APIView):
                 'message': 'Nội dung bình luận không được để trống!'
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        new_comment = CommunityService.add_comment(post_id, author_name, content)
+        new_comment = CommunityService.add_comment(post_id, request.user, content)
         if not new_comment:
             return Response({
                 'status': 'error',

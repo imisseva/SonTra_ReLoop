@@ -1,12 +1,56 @@
 from apps.cms_chatbot.services.community_service import CommunityService
 from ..admin_security import PERMISSIONS
 from ..core import ToolSpec
+from .analytics_common import redact
 from .common import mutation_or_preview, require_object
+
+POST_FIELDS = (
+    "id",
+    "author_name",
+    "author_initials",
+    "author_role",
+    "role_badge",
+    "post_type",
+    "title",
+    "content",
+    "thumbnail_url",
+    "collected_kg",
+    "location_tag",
+    "status",
+    "status_label",
+    "is_pinned",
+    "created_at",
+    "time_ago",
+)
+INCIDENT_FIELDS = (
+    "id",
+    "incident_type",
+    "location_name",
+    "description",
+    "status",
+    "status_label",
+    "points_awarded",
+    "created_at",
+    "bql_note",
+)
+
+
+def _initials(name):
+    parts = [part for part in str(name or "").split() if part]
+    return "".join(part[0] for part in parts[:2]).upper() or "KH"
 
 
 def posts(args, context):
     require_object(args, [], {"status", "search"})
-    return [CommunityService.get_admin_posts(status=args.get("status"), search=args.get("search"))]
+    data = CommunityService.get_admin_posts(status=args.get("status"), search=args.get("search"))
+    if not isinstance(data, dict):
+        return [redact(data)]
+    safe_posts = []
+    for post in data.get("posts") or []:
+        if not isinstance(post, dict):
+            continue
+        safe_posts.append(redact({key: post.get(key) for key in POST_FIELDS if key in post}))
+    return [redact({"metrics": data.get("metrics") or {}, "posts": safe_posts})]
 
 
 def review_post(args, context):
@@ -18,7 +62,17 @@ def review_post(args, context):
 
 
 def incidents(args, context):
-    return CommunityService.get_incidents(user=context.user)
+    rows = CommunityService.get_incidents(user=context.user)
+    if not isinstance(rows, list):
+        return []
+    safe_rows = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        safe_row = {key: row.get(key) for key in INCIDENT_FIELDS if key in row}
+        safe_row["reporter_initials"] = _initials(row.get("reporter_name"))
+        safe_rows.append(redact(safe_row))
+    return safe_rows
 
 
 ADMIN_TOOL_SPECS = [

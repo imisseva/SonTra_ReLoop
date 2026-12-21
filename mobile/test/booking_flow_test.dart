@@ -44,6 +44,29 @@ class FakePayments extends BookingRepository {
   }
 }
 
+class FakeVoucherBooking extends BookingRepository {
+  BookingRequest? submitted;
+  @override
+  Future<Map<String, dynamic>> quoteBooking(
+          {required int tourId,
+          required String scheduleId,
+          required int adults,
+          required int children,
+          required String voucherCode,
+          int? campaignItemId}) async =>
+      {
+        'subtotal': adults * 450000,
+        'discount_amount': 10000,
+        'grand_total': adults * 450000 - 10000,
+      };
+
+  @override
+  Future<BookingResult> createBooking(BookingRequest request) async {
+    submitted = request;
+    throw Exception('Stop before payment');
+  }
+}
+
 const booking = BookingResult(
     orderId: 1,
     bookingCode: 'TEST',
@@ -52,6 +75,61 @@ const booking = BookingResult(
     qrCode: 'existing-qr');
 
 void main() {
+  testWidgets('applying voucher updates total and health consent is required',
+      (tester) async {
+    final repository = FakeVoucherBooking();
+    await tester.pumpWidget(MaterialApp(
+        home:
+            BookingPage(tour: tour([schedule('1')]), repository: repository)));
+    final scrollable = find
+        .descendant(
+            of: find.byType(ListView), matching: find.byType(Scrollable))
+        .first;
+    await tester.scrollUntilVisible(
+        find.widgetWithText(TextFormField, 'Nhập mã voucher'), 150,
+        scrollable: scrollable);
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nhập mã voucher'), 'TEST-10K');
+    await tester.ensureVisible(find.text('Áp dụng'));
+    await tester.tap(find.text('Áp dụng'));
+    await tester.pumpAndSettle();
+    expect(find.text('440.000 đ'), findsOneWidget);
+    expect(find.text('Giảm giá: -10.000 đ'), findsOneWidget);
+    await tester.scrollUntilVisible(
+        find.widgetWithText(TextFormField, 'Họ và tên'), 150,
+        scrollable: scrollable);
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Họ và tên'), 'Test User');
+    await tester.scrollUntilVisible(
+        find.widgetWithText(TextFormField, 'Số điện thoại'), 150,
+        scrollable: scrollable);
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Số điện thoại'), '0901234567');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tiếp tục thanh toán'));
+    await tester.pumpAndSettle();
+    expect(repository.submitted, isNull);
+    expect(find.text('Vui lòng xác nhận sức khỏe của tất cả người tham gia.'),
+        findsOneWidget);
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tiếp tục thanh toán'));
+    await tester.pumpAndSettle();
+    expect(repository.submitted, isNull);
+    expect(find.text('Xem lại thông tin đặt tour'), findsOneWidget);
+    expect(find.textContaining('Điện thoại: 0901234567'), findsOneWidget);
+    await tester.tap(find.text('Chỉnh sửa'));
+    await tester.pumpAndSettle();
+    expect(repository.submitted, isNull);
+    await tester.tap(find.text('Tiếp tục thanh toán'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận đặt tour'));
+    await tester.pumpAndSettle();
+    expect(repository.submitted?.healthDeclared, true);
+    expect(repository.submitted?.voucherCode, 'TEST-10K');
+  });
   testWidgets('child tickets appear only for family tours', (tester) async {
     for (final type in ['individual', 'corporate', 'family']) {
       await tester.pumpWidget(MaterialApp(

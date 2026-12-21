@@ -7,6 +7,7 @@ from rest_framework import status, permissions
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from common.permissions import IsBQL, IsVendorOrBQL
+from common.supabase_storage import create_signed_url, parse_private_storage_ref
 from ..models import Guides, Vendors
 from ..serializers.vendor_serializers import (
     VendorRegisterSerializer,
@@ -15,6 +16,7 @@ from ..serializers.vendor_serializers import (
     VendorCompanyProfileSerializer,
     VendorCompanyProfileUpdateSerializer,
     VendorReviewActionSerializer,
+    VendorSendApprovalEmailSerializer,
     VendorGuideSerializer,
     GuideTeammateSerializer,
     VendorGuideCreateSerializer,
@@ -153,6 +155,66 @@ class VendorApplicationDetailView(APIView):
         }, status=status.HTTP_200_OK)
 
 
+class VendorApplicationLicenseUrlView(APIView):
+    """
+    GET /api/v1/vendors/applications/<int:pk>/license-url/
+    Cấp Signed URL ngắn hạn để Admin BQL xem tệp giấy phép kinh doanh trong private bucket.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsBQL]
+
+    def get(self, request, pk):
+        vendor = VendorService.get_application_detail(pk)
+        if not vendor:
+            return Response({
+                "status": "error",
+                "message": "Không tìm thấy hồ sơ đối tác yêu cầu."
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        raw_ref = (getattr(vendor, 'license_file_url', None) or '').strip()
+        if not raw_ref:
+            return Response({
+                "status": "success",
+                "data": {
+                    "has_file": False,
+                    "url": None,
+                    "file_name": None,
+                    "is_pdf": False,
+                },
+            }, status=status.HTTP_200_OK)
+
+        bucket, object_path = parse_private_storage_ref(raw_ref)
+        if bucket and object_path:
+            signed_url, error = create_signed_url(bucket, object_path, expires_in=300)
+            if error:
+                return Response({
+                    "status": "error",
+                    "message": error,
+                }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            file_name = object_path.split('/')[-1]
+            return Response({
+                "status": "success",
+                "data": {
+                    "has_file": True,
+                    "url": signed_url,
+                    "expires_in": 300,
+                    "file_name": file_name,
+                    "is_pdf": file_name.lower().endswith('.pdf'),
+                },
+            }, status=status.HTTP_200_OK)
+
+        file_name = raw_ref.split('?')[0].split('/')[-1]
+        return Response({
+            "status": "success",
+            "data": {
+                "has_file": True,
+                "url": raw_ref,
+                "expires_in": None,
+                "file_name": file_name,
+                "is_pdf": file_name.lower().endswith('.pdf'),
+            },
+        }, status=status.HTTP_200_OK)
+
+
 class VendorApplicationReviewView(APIView):
     """
     PATCH /api/v1/vendors/applications/<int:pk>/review/
@@ -182,11 +244,27 @@ class VendorApplicationReviewView(APIView):
                 vendor_id=pk,
                 new_status=serializer.validated_data['status'],
                 reason=serializer.validated_data.get('rejection_reason', ''),
-                admin_user=admin_user
+                admin_user=admin_user,
+                send_email_on_approve=True,
             )
 
+            email_delivery = getattr(updated_vendor, '_email_delivery', None)
+            if updated_vendor.status == 'approved':
+                if email_delivery and email_delivery.get('sent'):
+                    approved_msg = (
+                        f"Đã phê duyệt đối tác và gửi thông tin tài khoản tới email {email_delivery.get('recipient')}."
+                    )
+                elif email_delivery and email_delivery.get('error'):
+                    approved_msg = (
+                        f"Đã phê duyệt đối tác thành công, nhưng chưa gửi được email: {email_delivery.get('error')}"
+                    )
+                else:
+                    approved_msg = 'Đã phê duyệt đối tác thành công. Tài khoản đối tác đã được kích hoạt.'
+            else:
+                approved_msg = None
+
             status_messages = {
-                'approved': 'Đã phê duyệt đối tác thành công. Tài khoản đối tác đã được kích hoạt.',
+                'approved': approved_msg,
                 'need_info': 'Đã cập nhật trạng thái yêu cầu bổ sung hồ sơ.',
                 'rejected': 'Đã từ chối hồ sơ đối tác.'
             }
@@ -194,7 +272,8 @@ class VendorApplicationReviewView(APIView):
             return Response({
                 "status": "success",
                 "message": status_messages.get(updated_vendor.status, 'Đã cập nhật trạng thái hồ sơ.'),
-                "data": VendorApplicationDetailSerializer(updated_vendor).data
+                "data": VendorApplicationDetailSerializer(updated_vendor).data,
+                "email_delivery": email_delivery,
             }, status=status.HTTP_200_OK)
         except Exception as e:
             msg = f"Lỗi khi cập nhật thẩm định hồ sơ: {str(e)}" if getattr(settings, 'DEBUG', False) else "Lỗi hệ thống khi cập nhật thẩm định hồ sơ."
@@ -202,6 +281,62 @@ class VendorApplicationReviewView(APIView):
                 "status": "error",
                 "message": msg
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class VendorApplicationSendEmailView(APIView):
+    """
+    POST /api/v1/vendors/applications/<int:pk>/send-approval-email/
+    Gửi lại (hoặc cấp lại mật khẩu tạm mới và gửi) email bàn giao tài khoản tới Gmail đối tác.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsBQL]
+
+    def post(self, request, pk):
+        serializer = VendorSendApprovalEmailSerializer(data=request.data or {})
+        if not serializer.is_valid():
+            return Response({
+                "status": "error",
+                "message": "Tham số gửi email không hợp lệ.",
+                "errors": serializer.errors,
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            delivery = VendorService.resend_approval_email(
+                vendor_id=pk,
+                reissue_password=serializer.validated_data['reissue_password'],
+                confirm_reset=serializer.validated_data['confirm_reset'],
+            )
+        except ValidationError as exc:
+            detail = exc.detail
+            if isinstance(detail, dict):
+                return Response({
+                    "status": "error",
+                    "code": detail.get('code', 'VALIDATION_ERROR'),
+                    "message": str(detail.get('message', 'Không thể gửi email bàn giao.')),
+                }, status=status.HTTP_400_BAD_REQUEST)
+            msg = detail[0] if isinstance(detail, (list, tuple)) and detail else str(detail)
+            return Response({"status": "error", "message": str(msg)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            msg = f"Lỗi khi gửi email đối tác: {str(e)}" if getattr(settings, 'DEBUG', False) else "Lỗi hệ thống khi gửi email đối tác."
+            return Response({"status": "error", "message": msg}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        if delivery is None:
+            return Response({
+                "status": "error",
+                "message": "Không tìm thấy hồ sơ đối tác yêu cầu.",
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        if not delivery.get('sent'):
+            return Response({
+                "status": "error",
+                "message": delivery.get('error') or "Không thể gửi email tới địa chỉ đối tác.",
+                "data": delivery,
+            }, status=status.HTTP_502_BAD_GATEWAY)
+
+        return Response({
+            "status": "success",
+            "message": f"Đã gửi email thông tin tài khoản tới {delivery.get('recipient')}.",
+            "data": delivery,
+        }, status=status.HTTP_200_OK)
 
 
 class VendorCompanyProfileView(APIView):
@@ -363,15 +498,15 @@ class VendorDashboardView(APIView):
     def get(self, request):
         if request.user.role != 'vendor_admin':
             raise PermissionDenied('Tài khoản không có quyền truy cập cổng đối tác.')
-        vendor_id = Vendors.objects.filter(
+        vendor = Vendors.objects.filter(
             user_id=request.user.id, deleted_at__isnull=True,
-        ).values_list('id', flat=True).first()
-        if vendor_id is None:
+        ).first()
+        if vendor is None:
             raise PermissionDenied('Tài khoản chưa có hồ sơ đối tác.')
         period = request.query_params.get('period', DEFAULT_REVENUE_PERIOD)
         if period not in REVENUE_PERIODS:
             raise ValidationError({'period': 'Chọn 7d, 30d, 3m hoặc 12m.'})
-        data = VendorService.get_vendor_dashboard(vendor_id, period)
+        data = VendorService.get_vendor_dashboard(vendor.id, period, vendor=vendor)
         return Response({
             "status": "success",
             "data": data

@@ -19,7 +19,7 @@ export default function PublicNavbar({ activePath = '' }) {
     <header className="sticky top-0 z-30 bg-[#F5F5F5]/92 backdrop-blur-md border-b border-black/8 px-6 py-4">
       <div className="max-w-[88rem] mx-auto flex items-center justify-between gap-4">
         <Link to="/" className="flex items-center gap-2.5 text-black hover:opacity-80 transition-opacity shrink-0">
-          <BrandLogo className="w-7 h-7" alt="Logo Sơn Trà REloop" />
+          <BrandLogo className="w-9 h-9 md:w-10 md:h-10" alt="Logo Sơn Trà REloop" />
           <span className="text-lg md:text-xl font-semibold tracking-tight text-black">Sơn Trà REloop</span>
         </Link>
 

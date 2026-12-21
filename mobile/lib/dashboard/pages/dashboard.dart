@@ -38,6 +38,7 @@ class _DashboardPageState extends State<DashboardPage> {
   static const _orange = Color(0xFFE47A25);
 
   int _selectedTab = 0;
+  final List<int> _tabHistory = [];
   late Future<Map<String, dynamic>> _stats =
       const RewardRepository().getStats();
 
@@ -89,7 +90,7 @@ class _DashboardPageState extends State<DashboardPage> {
         return PopScope(
           canPop: _selectedTab == 0,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop && _selectedTab != 0) _handleTabChanged(0);
+            if (!didPop && _selectedTab != 0) _goBackTab();
           },
           child: Scaffold(
             floatingActionButton: _selectedTab == 1
@@ -107,10 +108,11 @@ class _DashboardPageState extends State<DashboardPage> {
               index: _selectedTab,
               children: [
                 _buildHomeTab(summary, syncedSummary),
-                SafeTrekkingPage(onBack: () => _handleTabChanged(0)),
-                MissionListPage(onBack: () => _handleTabChanged(0)),
-                const RewardsPage(),
+                SafeTrekkingPage(onBack: _goBackTab),
+                MissionListPage(onBack: _goBackTab),
+                RewardsPage(onBack: _goBackTab),
                 ProfilePage(
+                  onBack: _goBackTab,
                   userName: AuthSession.userName ?? widget.userName ?? 'Bạn',
                   onLogout: widget.onLogout,
                 ),
@@ -174,7 +176,15 @@ class _DashboardPageState extends State<DashboardPage> {
 
   void _handleTabChanged(int index) {
     if (index < 0 || index > 4 || index == _selectedTab) return;
-    setState(() => _selectedTab = index);
+    setState(() {
+      _tabHistory.add(_selectedTab);
+      _selectedTab = index;
+    });
+  }
+
+  void _goBackTab() {
+    setState(() =>
+        _selectedTab = _tabHistory.isEmpty ? 0 : _tabHistory.removeLast());
   }
 
   void _showChat(BuildContext context) {

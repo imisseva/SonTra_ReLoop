@@ -173,7 +173,8 @@ class _ScheduleChatPageState extends State<ScheduleChatPage> {
                           child: const Text('Xem tin cũ hơn'));
                     }
                     final message = _messages[ids[index]]!;
-                    final mine = message['is_mine'] == true;
+                    final automatic = message['is_departure_notice'] == true;
+                    final mine = message['is_mine'] == true && !automatic;
                     final sender = message['sender'] is Map
                         ? Map<String, dynamic>.from(message['sender'] as Map)
                         : <String, dynamic>{'name': message['sender_name']};
@@ -217,6 +218,14 @@ class _ScheduleChatPageState extends State<ScheduleChatPage> {
                                       ]),
                                 ),
                               ),
+                              if (automatic)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text('Thông báo tự động',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall),
+                                ),
                               SelectableText(text(message['content'])),
                               if (stamp.isNotEmpty)
                                 Text(stamp,

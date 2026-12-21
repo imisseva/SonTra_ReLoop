@@ -7,11 +7,58 @@ import 'package:son_tra_trail_quest/tours/data/walking_route_repository.dart';
 import 'package:son_tra_trail_quest/guide/pages/trip_map.dart';
 
 void main() {
+  test('temporary routing failure retries and returns the walking path',
+      () async {
+    var calls = 0;
+    final repository = WalkingRouteRepository(
+        retryDelay: Duration.zero,
+        client: MockClient((request) async {
+          expect(request.url.queryParameters.containsKey('mode'), isFalse);
+          calls++;
+          if (calls == 1) return http.Response('{}', 503);
+          return http.Response(
+              jsonEncode({
+                'data': {
+                  'coordinates': [
+                    [16.1, 108.25],
+                    [16.11, 108.27]
+                  ]
+                }
+              }),
+              200);
+        }));
+    expect(
+        await repository.getRoute([
+          [16.1, 108.25],
+          [16.11, 108.27]
+        ]),
+        hasLength(2));
+    expect(calls, 2);
+  });
+
+  test('permanent input errors preserve server explanation without retrying',
+      () async {
+    var calls = 0;
+    final repository = WalkingRouteRepository(
+        retryDelay: Duration.zero,
+        client: MockClient((_) async {
+          calls++;
+          return http.Response('{"detail":"Invalid checkpoint"}', 400);
+        }));
+    await expectLater(
+        repository.getRoute([
+          [16.1, 108.25],
+          [16.11, 108.27]
+        ]),
+        throwsA(predicate((error) => '$error'.contains('Invalid checkpoint'))));
+    expect(calls, 1);
+  });
   testWidgets('map draws routed bends instead of a checkpoint chord',
       (tester) async {
     final repository =
         WalkingRouteRepository(client: MockClient((request) async {
       expect(request.url.path, '/api/v1/tours/walking-route/');
+      expect(request.url.queryParameters['mode'], 'preview');
       expect(jsonDecode(request.url.queryParameters['points']!), [
         [16.1, 108.25],
         [16.11, 108.27]
@@ -43,7 +90,7 @@ void main() {
         widget is CustomPaint &&
         widget.painter.runtimeType.toString() == '_RoutePainter'));
     expect((paint.painter as dynamic).points.length, 4);
-    expect(find.text('Lộ trình đi bộ theo OpenStreetMap'), findsOneWidget);
+    expect(find.text('Lộ trình tham khảo của tour'), findsOneWidget);
     expect(find.byType(CircleAvatar), findsNWidgets(2));
   });
 
@@ -51,6 +98,7 @@ void main() {
       'routing failure keeps markers without drawing a straight fallback',
       (tester) async {
     final repository = WalkingRouteRepository(
+        retryDelay: Duration.zero,
         client: MockClient((_) async => http.Response('{}', 503)));
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(

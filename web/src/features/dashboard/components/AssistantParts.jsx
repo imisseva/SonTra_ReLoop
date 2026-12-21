@@ -1,16 +1,17 @@
 import React from 'react'
 
 import DynamicChartRenderer from './DynamicChartRenderer'
+import MarkdownText from './MarkdownText'
 
 /**
- * Render `message.parts` của assistant: text + chart.
+ * Render `message.parts` của assistant: text (Markdown nhẹ) + chart.
  * Part lạ bị bỏ qua để không làm vỡ bubble; nếu không có part nào thì dùng text fallback.
  */
 export default function AssistantParts({ parts, fallback }) {
   const list = Array.isArray(parts) ? parts : []
 
   if (!list.length) {
-    return fallback ? <p className="reloop-part-text">{fallback}</p> : null
+    return fallback ? <MarkdownText text={fallback} /> : null
   }
 
   return (
@@ -18,11 +19,7 @@ export default function AssistantParts({ parts, fallback }) {
       {list.map((part, index) => {
         if (!part || typeof part !== 'object') return null
         if (part.type === 'text' && part.text) {
-          return (
-            <p className="reloop-part-text" key={`text-${index}`}>
-              {part.text}
-            </p>
-          )
+          return <MarkdownText key={`text-${index}`} text={part.text} />
         }
         if (part.type === 'chart') {
           return <DynamicChartRenderer key={`chart-${index}`} chart={part.chart} />

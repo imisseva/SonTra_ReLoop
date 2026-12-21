@@ -24,7 +24,7 @@ import {
 import { api } from "../lib/axios";
 import { vendorApplicationService } from "../services/vendorApplicationService";
 import NotificationBell from "../components/notifications/NotificationBell";
-import AdminProfileModal from "../components/admin/AdminProfileModal";
+import AdminProfileModal from "../features/admin/components/AdminProfileModal";
 import BrandLogo from "../components/BrandLogo";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";
@@ -144,7 +144,7 @@ export default function AdminLayout() {
 
   useEffect(() => {
     fetchLiveCounts();
-    const interval = setInterval(fetchLiveCounts, 15000);
+    const interval = setInterval(fetchLiveCounts, 30000);
     const handleUpdate = () => fetchLiveCounts();
     window.addEventListener("incidents-updated", handleUpdate);
     window.addEventListener("vendor-applications-updated", handleUpdate);
@@ -158,7 +158,16 @@ export default function AdminLayout() {
       window.removeEventListener("tour-reviews-updated", handleUpdate);
       window.removeEventListener("customer-reviews-updated", handleUpdate);
     };
-  }, [location.pathname]);
+  }, []);
+
+  useEffect(() => {
+    if (
+      location.pathname === "/admin/incidents" ||
+      (location.pathname === "/admin/content" && location.search.includes("tab=incidents"))
+    ) {
+      setHasUnreadIncidents(false);
+    }
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     if (!sidebarOpen) return undefined;
@@ -404,7 +413,7 @@ export default function AdminLayout() {
           </div>
         </header>
 
-        <main key={location.pathname} className={`sr-main motion-page-enter ${isFlushPage ? "is-flush" : ""}`}>
+        <main className={`sr-main motion-page-enter ${isFlushPage ? "is-flush" : ""}`}>
           <Outlet context={{ globalSearch, setGlobalSearch }} />
         </main>
       </div>

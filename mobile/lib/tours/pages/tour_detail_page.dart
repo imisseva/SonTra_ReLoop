@@ -1,3 +1,4 @@
+import '../widgets/tour_cover.dart';
 import 'package:flutter/material.dart';
 import '../domain/entities/tour.dart';
 import 'tour_map_page.dart';
@@ -48,7 +49,7 @@ class _TourDetailPageState extends State<TourDetailPage> {
       if (checkpoints.length < 2) return null;
       final route = await widget.walkingRepository.getRouteDetails([
         for (final point in checkpoints) [point.latitude, point.longitude],
-      ]);
+      ], preview: true);
       final distance = double.tryParse('${route['distance_km']}');
       return distance != null && distance.isFinite && distance > 0
           ? distance
@@ -88,23 +89,7 @@ class _TourDetailPageState extends State<TourDetailPage> {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(20),
-                child: tour.imageUrl.isEmpty
-                    ? _imageFallback()
-                    : Image.network(tour.imageUrl,
-                        height: 150,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        loadingBuilder: (context, child, progress) {
-                          if (progress == null) return child;
-                          return _imageFallback(
-                            child: const CircularProgressIndicator(),
-                          );
-                        },
-                        errorBuilder: (_, __, ___) => Container(
-                            height: 150,
-                            color: const Color(0xFFDCE8E1),
-                            child: const Icon(Icons.landscape_rounded,
-                                color: _forest, size: 44))),
+                child: TourCover(tour: tour, height: 150),
               ),
               const SizedBox(height: 14),
               Row(children: [
@@ -131,7 +116,7 @@ class _TourDetailPageState extends State<TourDetailPage> {
                             : snapshot.data == null
                                 ? 'Chưa xác định'
                                 : '${snapshot.data!.toStringAsFixed(2)} km',
-                        'Độ dài đi bộ')),
+                        'Độ dài tuyến')),
                 _stat('${tour.durationHours.toStringAsFixed(1)} giờ',
                     'Thời gian'),
                 _stat(tour.difficultyLabel, 'Độ khó'),
@@ -207,7 +192,9 @@ class _TourDetailPageState extends State<TourDetailPage> {
                   child: OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                            builder: (_) => TourMapPage(tour: tour))),
+                            builder: (_) => TourMapPage(
+                                tour: tour,
+                                repository: widget.walkingRepository))),
                     icon: const Icon(Icons.map_outlined, size: 17),
                     label: const Text('Xem bản đồ'),
                   ),
@@ -240,13 +227,5 @@ class _TourDetailPageState extends State<TourDetailPage> {
             Text(label, style: const TextStyle(color: _muted, fontSize: 9)),
           ]),
         ),
-      );
-
-  Widget _imageFallback({Widget? child}) => Container(
-        height: 150,
-        width: double.infinity,
-        color: const Color(0xFFDCE8E1),
-        child: child ??
-            const Icon(Icons.landscape_rounded, color: _forest, size: 44),
       );
 }

@@ -4,7 +4,9 @@ from .views.vendor_views import (
     VendorApplicationsView,
     VendorApplicationStatsView,
     VendorApplicationDetailView,
+    VendorApplicationLicenseUrlView,
     VendorApplicationReviewView,
+    VendorApplicationSendEmailView,
     VendorCompanyProfileView,
     VendorGuidesView,
     VendorGuideDetailView,
@@ -38,7 +40,9 @@ urlpatterns = [
 
     # 3. Chi tiết và Thẩm định phê duyệt hồ sơ đối tác
     path('applications/<int:pk>/', VendorApplicationDetailView.as_view(), name='vendor-application-detail'),
+    path('applications/<int:pk>/license-url/', VendorApplicationLicenseUrlView.as_view(), name='vendor-application-license-url'),
     path('applications/<int:pk>/review/', VendorApplicationReviewView.as_view(), name='vendor-application-review'),
+    path('applications/<int:pk>/send-approval-email/', VendorApplicationSendEmailView.as_view(), name='vendor-application-send-email'),
 
     # 4. Thống kê và thông tin tổng quan Vendor Dashboard
     path('dashboard/', VendorDashboardView.as_view(), name='vendor-dashboard'),

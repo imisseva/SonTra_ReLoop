@@ -1,7 +1,10 @@
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 from apps.accounts.models.user_models import Users
+from common.email_service import build_vendor_approval_email, send_email
 from ..models.vendor_models import Guides, Vendors
 from apps.tours.models.tour_models import Tours
 from apps.orders.models.order_models import Orders, OrderVendors, OrderItems
@@ -19,9 +22,56 @@ class VendorService:
     """
 
     @staticmethod
-    def _generate_default_password():
-        """Mật khẩu khởi tạo mặc định khớp với thông báo bàn giao của BQL khi chưa nhập mật khẩu."""
-        return 'Vendor@2026'
+    def _generate_temporary_password(length=12):
+        """Sinh mật khẩu tạm thời ngẫu nhiên an toàn cho lần đăng nhập đầu tiên của đối tác."""
+        upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+        lower = 'abcdefghijkmnopqrstuvwxyz'
+        digits = '23456789'
+        symbols = '@#$%!'
+        all_chars = upper + lower + digits + symbols
+        chars = [
+            secrets.choice(upper),
+            secrets.choice(lower),
+            secrets.choice(digits),
+            secrets.choice(symbols),
+        ] + [secrets.choice(all_chars) for _ in range(max(length - 4, 4))]
+        secrets.SystemRandom().shuffle(chars)
+        return ''.join(chars)
+
+    @staticmethod
+    def _get_user_meta(user):
+        raw = getattr(user, 'raw_user_meta_data', None)
+        return dict(raw) if isinstance(raw, dict) else {}
+
+    @classmethod
+    def issue_temporary_password(cls, user):
+        """Đặt mật khẩu tạm ngẫu nhiên mới và bật cờ bắt buộc đổi mật khẩu ở lần đầu đăng nhập."""
+        temp_password = cls._generate_temporary_password()
+        user.set_password(temp_password)
+        meta = cls._get_user_meta(user)
+        meta['must_change_password'] = True
+        meta['password_set_by_user'] = False
+        user.raw_user_meta_data = meta
+        return temp_password
+
+    @classmethod
+    def deliver_approval_email(cls, vendor, temp_password=None):
+        """Gửi email thông báo phê duyệt & thông tin đăng nhập tới Gmail của đối tác."""
+        recipient = (vendor.email or getattr(vendor.user, 'email', None) or '').strip()
+        login_url = f"{getattr(settings, 'FRONTEND_BASE_URL', 'http://localhost:5173').rstrip('/')}/partner/login"
+        subject, text_body, html_body = build_vendor_approval_email(
+            vendor,
+            temp_password=temp_password,
+            login_url=login_url,
+        )
+        sent, error = send_email(recipient, subject, text_body, html_body=html_body)
+        return {
+            'sent': sent,
+            'recipient': recipient,
+            'error': error,
+            'temp_password_issued': bool(temp_password),
+            'must_change_password': bool(cls._get_user_meta(vendor.user).get('must_change_password')) if vendor.user else False,
+        }
 
     @classmethod
     def register_vendor(cls, data):
@@ -30,7 +80,8 @@ class VendorService:
         1. Tạo tài khoản người dùng Users (role: vendor_admin, status: unverified)
         2. Tạo hồ sơ đối tác Vendors (status: pending_approval, commission_rate: 10%)
         """
-        raw_password = data.get('password') or cls._generate_default_password()
+        raw_password = data.get('password') or ''
+        has_custom_password = bool(raw_password)
         brand_name = data.get('brand_name')
         email = data.get('email')
 
@@ -42,10 +93,15 @@ class VendorService:
                 phone=data.get('phone') or None,
                 avatar_url=logo_url or None,
                 role='vendor_admin',
-                status='unverified'
+                status='unverified',
+                raw_user_meta_data={
+                    'password_set_by_user': has_custom_password,
+                    'must_change_password': not has_custom_password,
+                },
             )
-            user.set_password(raw_password)
-            user.save()
+            if has_custom_password:
+                user.set_password(raw_password)
+                user.save()
 
             vendor = Vendors.objects.create(
                 user=user,
@@ -53,6 +109,7 @@ class VendorService:
                 brand_name=brand_name,
                 logo_url=logo_url,
                 business_license_code=data.get('business_license_code') or data.get('tax_number') or '',
+                license_file_url=data.get('license_file_url') or '',
                 phone=data.get('phone') or '',
                 email=email,
                 status='pending_approval',
@@ -95,10 +152,13 @@ class VendorService:
         return cls.get_application_detail(vendor_id)
 
     @classmethod
-    def review_application(cls, vendor_id, new_status, reason=None, admin_user=None):
+    def review_application(cls, vendor_id, new_status, reason=None, admin_user=None, send_email_on_approve=False):
         """
-        Phê duyệt hoặc từ chối hồ sơ đối tác
+        Phê duyệt hoặc từ chối hồ sơ đối tác.
+        Khi phê duyệt lần đầu (chưa có mật khẩu do người dùng tự đặt), sinh mật khẩu tạm ngẫu nhiên
+        và bật cờ bắt buộc đổi mật khẩu ở lần đầu đăng nhập.
         """
+        temp_password = None
         with transaction.atomic():
             vendor = Vendors.objects.select_related('user').get(id=vendor_id)
             vendor.status = new_status
@@ -111,9 +171,18 @@ class VendorService:
             if new_status == 'approved':
                 if vendor.user:
                     update_fields = ['status']
-                    if not vendor.user.password_hash:
-                        vendor.user.set_password(cls._generate_default_password())
-                        update_fields.append('password_hash')
+                    meta = cls._get_user_meta(vendor.user)
+                    should_issue_temp = (
+                        not meta.get('password_set_by_user')
+                        and (
+                            vendor.user.status != 'active'
+                            or not vendor.user.password_hash
+                            or bool(meta.get('must_change_password'))
+                        )
+                    )
+                    if should_issue_temp:
+                        temp_password = cls.issue_temporary_password(vendor.user)
+                        update_fields.extend(['password_hash', 'raw_user_meta_data'])
                     vendor.user.status = 'active'
                     vendor.user.save(update_fields=update_fields)
                 vendor.rejection_reason = ''
@@ -121,25 +190,71 @@ class VendorService:
                 vendor.rejection_reason = reason or ''
 
             vendor.save()
-            return vendor
+
+        vendor._email_delivery = None
+        if new_status == 'approved' and send_email_on_approve:
+            vendor._email_delivery = cls.deliver_approval_email(vendor, temp_password=temp_password)
+
+        return vendor
+
+    @classmethod
+    def resend_approval_email(cls, vendor_id, reissue_password=True, confirm_reset=False):
+        """
+        Gửi lại email bàn giao tài khoản cho đối tác đã duyệt.
+        Nếu đối tác đã tự đổi mật khẩu trước đó, yêu cầu confirm_reset=True trước khi cấp lại mật khẩu tạm mới.
+        """
+        vendor = Vendors.objects.select_related('user').filter(
+            id=vendor_id, deleted_at__isnull=True
+        ).first()
+        if not vendor:
+            return None
+
+        if vendor.status != 'approved':
+            raise ValidationError('Chỉ có thể gửi email bàn giao cho hồ sơ đã được phê duyệt.')
+        if not vendor.user:
+            raise ValidationError('Hồ sơ đối tác chưa liên kết tài khoản đăng nhập.')
+
+        meta = cls._get_user_meta(vendor.user)
+        already_activated = bool(vendor.user.password_hash) and not bool(meta.get('must_change_password', False))
+        if reissue_password and already_activated and not confirm_reset:
+            raise ValidationError({
+                'code': 'CONFIRM_PASSWORD_RESET',
+                'message': 'Đối tác này đã đổi mật khẩu trước đó. Bạn có chắc muốn cấp lại mật khẩu tạm mới và gửi email không?',
+            })
+
+        temp_password = None
+        if reissue_password:
+            with transaction.atomic():
+                temp_password = cls.issue_temporary_password(vendor.user)
+                if vendor.user.status != 'active':
+                    vendor.user.status = 'active'
+                    vendor.user.save(update_fields=['status', 'password_hash', 'raw_user_meta_data'])
+                else:
+                    vendor.user.save(update_fields=['password_hash', 'raw_user_meta_data'])
+
+        return cls.deliver_approval_email(vendor, temp_password=temp_password)
 
     @classmethod
     def get_stats(cls):
-        all_vendors = Vendors.objects.all()
+        agg = Vendors.objects.aggregate(
+            total=Count('id'),
+            pending=Count('id', filter=Q(status='pending_approval')),
+            approved=Count('id', filter=Q(status='approved')),
+            need_info=Count('id', filter=Q(status='need_info')),
+            rejected=Count('id', filter=Q(status='rejected')),
+        )
         return {
-            'total': all_vendors.count(),
-            'pending': all_vendors.filter(status='pending_approval').count(),
-            'approved': all_vendors.filter(status='approved').count(),
-            'need_info': all_vendors.filter(status='need_info').count(),
-            'rejected': all_vendors.filter(status='rejected').count(),
+            key: int(agg.get(key) or 0)
+            for key in ('total', 'pending', 'approved', 'need_info', 'rejected')
         }
 
     @classmethod
-    def get_vendor_dashboard(cls, vendor_id, period=DEFAULT_REVENUE_PERIOD):
+    def get_vendor_dashboard(cls, vendor_id, period=DEFAULT_REVENUE_PERIOD, vendor=None):
         """
         Lấy thông tin tổng quan Vendor Dashboard từ CSDL PostgreSQL
         """
-        vendor = Vendors.objects.get(id=vendor_id, deleted_at__isnull=True)
+        if vendor is None:
+            vendor = Vendors.objects.get(id=vendor_id, deleted_at__isnull=True)
         totals, revenue_chart, reconciliation = vendor_finance(vendor.id, period)
         total_revenue = totals['total_gross_amount']
         monthly_revenue = totals['monthly_revenue']
@@ -148,14 +263,18 @@ class VendorService:
             float(round((monthly_revenue - previous_month_revenue) / previous_month_revenue * 100, 1))
             if previous_month_revenue else None
         )
-        ov_qs = OrderVendors.objects.filter(vendor=vendor)
-        booking_counts = {
-            row['status']: row['count']
-            for row in ov_qs.values('status').annotate(count=Count('id'))
-        }
-        monthly_bookings = ov_qs.filter(created_at__gte=timezone.localtime().replace(
+        month_start = timezone.localtime().replace(
             day=1, hour=0, minute=0, second=0, microsecond=0,
-        )).count()
+        )
+        ov_qs = OrderVendors.objects.filter(vendor=vendor)
+        ov_agg = ov_qs.aggregate(
+            total_bookings=Count('id'),
+            confirmed=Count('id', filter=Q(status='confirmed')),
+            completed=Count('id', filter=Q(status='completed')),
+            cancelled=Count('id', filter=Q(status='cancelled')),
+            monthly_bookings=Count('id', filter=Q(created_at__gte=month_start)),
+        )
+        monthly_bookings = int(ov_agg['monthly_bookings'] or 0)
 
         paid_tours = OrderItems.objects.filter(
             tour__vendor=vendor, order_vendor__vendor=vendor, order_vendor__order__payment_status='paid',
@@ -263,7 +382,7 @@ class VendorService:
                 'monthly_revenue': int(monthly_revenue),
                 'monthly_revenue_formatted': f"{int(monthly_revenue):,} đ".replace(',', '.'),
                 'monthly_revenue_growth': monthly_growth,
-                'total_bookings': sum(booking_counts.values()),
+                'total_bookings': int(ov_agg['total_bookings'] or 0),
                 'monthly_bookings_diff': monthly_bookings,
                 'avg_rating': float(vendor.avg_rating) if int(vendor.total_reviews or 0) > 0 else 0.0,
                 'total_reviews': int(vendor.total_reviews or 0),
@@ -272,7 +391,7 @@ class VendorService:
             'revenue_chart': revenue_chart,
             'reconciliation': reconciliation,
             'booking_overview': {
-                name: booking_counts.get(name, 0)
+                name: int(ov_agg.get(name) or 0)
                 for name in ('confirmed', 'completed', 'cancelled')
             },
             'experience_performance': experience_performance,

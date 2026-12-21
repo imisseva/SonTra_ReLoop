@@ -248,9 +248,12 @@ void main() {
             .descendant(
                 of: find.byType(ListView), matching: find.byType(Scrollable))
             .first);
-    final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'Khach Test');
-    await tester.enterText(fields.at(1), '0901234567');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Họ và tên'), 'Khach Test');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Số điện thoại'), '0901234567');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
     final submit = find.text('Tiếp tục thanh toán');
     await tester.scrollUntilVisible(
         find.text('Tổng thanh toán: 299.000 đ'), 120,
@@ -259,7 +262,15 @@ void main() {
                 of: find.byType(ListView), matching: find.byType(Scrollable))
             .first);
     expect(find.text('Tổng thanh toán: 299.000 đ'), findsOneWidget);
+    await Scrollable.ensureVisible(
+        tester.element(find.byType(CheckboxListTile)),
+        alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
     await tester.tap(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận đặt tour'));
     await tester.pumpAndSettle();
     expect(submitted?['campaign_item_id'], 9);
     expect(submitted?['schedule_id'], '12');

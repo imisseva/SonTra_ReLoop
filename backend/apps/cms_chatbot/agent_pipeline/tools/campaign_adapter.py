@@ -1,11 +1,12 @@
 from apps.flash_sales.services.flash_sale_service import FlashSaleService
 from ..admin_security import PERMISSIONS
 from ..core import ToolSpec
+from .analytics_common import redact
 from .common import mutation_or_preview, require_object
 
 
 def summary(args, context):
-    return [FlashSaleService.get_admin_campaigns_overview()]
+    return [redact(FlashSaleService.get_admin_campaigns_overview())]
 
 
 def review_item(args, context):

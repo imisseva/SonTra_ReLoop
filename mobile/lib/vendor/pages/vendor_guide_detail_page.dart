@@ -62,8 +62,13 @@ class _VendorGuideDetailPageState extends State<VendorGuideDetailPage> {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text('${snapshot.error}'),
                   TextButton(
-                      onPressed: () => setState(() => _guide = widget.api
-                          .request('vendors/guides/${widget.guideId}/')),
+                      onPressed: () {
+                        final guide = widget.api
+                            .request('vendors/guides/${widget.guideId}/');
+                        setState(() {
+                          _guide = guide;
+                        });
+                      },
                       child: const Text('Thử lại')),
                 ]));
               }

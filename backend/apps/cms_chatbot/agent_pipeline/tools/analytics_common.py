@@ -8,6 +8,45 @@ from ..core import AgentPipelineError
 MAX_ROWS = 100
 ALLOWED_GROUPS = {"day", "week", "month", "tour", "status"}
 
+# Free-text fields that may contain identifiers typed by users/vendors.
+# Identifier/code fields (order_code, id, dates, statuses) are intentionally
+# not scrubbed to avoid corrupting operational data.
+FREE_TEXT_KEYS = frozenset({
+    "address",
+    "author_name",
+    "bql_note",
+    "brand_name",
+    "content",
+    "description",
+    "experience_name",
+    "incident_type",
+    "location_name",
+    "message",
+    "name",
+    "note",
+    "reason",
+    "reporter_name",
+    "title",
+    "vendor_name",
+})
+
+# Direct identifiers that can appear inside free-text fields (post content,
+# incident descriptions, notes). Field-name blocking alone cannot catch these.
+EMAIL_PATTERN = re.compile(
+    r"(?<![\w.+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?![\w-])"
+)
+PHONE_PATTERN = re.compile(
+    r"(?<!\d)(?:\+84|0)(?:[\s.\-]?\d){9,10}(?!\d)"
+)
+
+
+def redact_text(value: str) -> str:
+    """Mask email addresses and Vietnamese phone numbers inside free text."""
+    if not isinstance(value, str):
+        return value
+    value = EMAIL_PATTERN.sub("[redacted-email]", value)
+    return PHONE_PATTERN.sub("[redacted-phone]", value)
+
 
 def validate_report_args(args, allowed=None):
     allowed = allowed or {"from", "to", "group_by", "status", "top_n"}
@@ -49,7 +88,17 @@ def redact(value):
     """Remove secrets and direct identifiers before data reaches a provider."""
     if isinstance(value, dict):
         blocked = {"token", "approval_token", "password", "email", "phone", "customer_id", "raw_sql", "stack_trace"}
-        return {k: redact(v) for k, v in value.items() if k.lower() not in blocked}
+        result = {}
+        for key, item in value.items():
+            if key.lower() in blocked:
+                continue
+            if isinstance(item, str):
+                result[key] = redact_text(item) if key.lower() in FREE_TEXT_KEYS else item
+            else:
+                result[key] = redact(item)
+        return result
     if isinstance(value, list):
         return [redact(item) for item in value]
+    if isinstance(value, str):
+        return redact_text(value)
     return json_value(value)

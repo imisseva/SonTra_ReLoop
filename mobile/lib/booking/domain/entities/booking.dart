@@ -11,6 +11,8 @@ class BookingRequest {
     required this.email,
     required this.pickupLocation,
     this.campaignItemId,
+    this.voucherCode,
+    this.healthDeclared = false,
     this.payment = BookingPayment.payos,
   });
 
@@ -23,6 +25,8 @@ class BookingRequest {
   final String email;
   final String pickupLocation;
   final int? campaignItemId;
+  final String? voucherCode;
+  final bool healthDeclared;
   final BookingPayment payment;
 }
 

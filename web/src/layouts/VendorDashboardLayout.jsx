@@ -20,8 +20,9 @@ import {
 } from "lucide-react";
 import { api } from "../lib/axios";
 import NotificationBell from "../components/notifications/NotificationBell";
-import VendorAvatar from "../components/vendor/VendorAvatar";
+import VendorAvatar from "../features/vendor/components/VendorAvatar";
 import BrandLogo from "../components/BrandLogo";
+import ForceChangePasswordModal from "../features/vendor/components/ForceChangePasswordModal";
 import { VENDOR_LABELS } from "../constants/labels";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";
@@ -43,6 +44,22 @@ export default function VendorDashboardLayout() {
     "sr_vendor_sidebar_collapsed"
   );
   const [globalSearch, setGlobalSearch] = useState("");
+  const [mustChangePassword, setMustChangePassword] = useState(() => {
+    try {
+      const info = JSON.parse(localStorage.getItem("user_info") || "null");
+      return Boolean(info?.must_change_password);
+    } catch {
+      return false;
+    }
+  });
+  const [vendorEmail, setVendorEmail] = useState(() => {
+    try {
+      const info = JSON.parse(localStorage.getItem("user_info") || "null");
+      return info?.email || "";
+    } catch {
+      return "";
+    }
+  });
   const [vendorInfo, setVendorInfo] = useState(() => ({
     brand_name: localStorage.getItem("user_name")?.trim() || VENDOR_LABELS.BRAND_DEFAULT,
     status_label: VENDOR_LABELS.ROLE_LABEL,
@@ -51,6 +68,9 @@ export default function VendorDashboardLayout() {
   }));
 
   const currentTab = searchParams.get("tab");
+  const pathname = location.pathname;
+  const isDashboardRoot =
+    pathname.endsWith("/dashboard") || pathname === "/vendor" || pathname === "/partner";
 
   useEffect(() => {
     if (searchParams.get("profile") === "1") {
@@ -59,6 +79,7 @@ export default function VendorDashboardLayout() {
   }, [searchParams, navigate]);
 
   useEffect(() => {
+    if (isDashboardRoot) return undefined;
     const controller = new AbortController();
     api
       .get("/vendors/dashboard/", {
@@ -70,6 +91,30 @@ export default function VendorDashboardLayout() {
         const info = res.data?.data?.vendor_info;
         if (info && !controller.signal.aborted) {
           setVendorInfo((prev) => ({ ...prev, ...info }));
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isDashboardRoot]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api
+      .get("/accounts/me/", { signal: controller.signal, timeout: 10000 })
+      .then((res) => {
+        const me = res.data;
+        if (me && !controller.signal.aborted) {
+          setMustChangePassword(Boolean(me.must_change_password));
+          if (me.email) setVendorEmail(me.email);
+          try {
+            const prev = JSON.parse(localStorage.getItem("user_info") || "null") || {};
+            localStorage.setItem(
+              "user_info",
+              JSON.stringify({ ...prev, must_change_password: Boolean(me.must_change_password) })
+            );
+          } catch {
+            // ignore storage errors
+          }
         }
       })
       .catch(() => {});
@@ -101,10 +146,6 @@ export default function VendorDashboardLayout() {
     ].forEach((key) => localStorage.removeItem(key));
     navigate("/partner/login", { replace: true });
   };
-
-  const pathname = location.pathname;
-  const isDashboardRoot =
-    pathname.endsWith("/dashboard") || pathname === "/vendor" || pathname === "/partner";
 
   const activeKey = pathname.includes("/profile")
     ? "profile"
@@ -370,7 +411,7 @@ export default function VendorDashboardLayout() {
           </div>
         </header>
 
-        <main key={location.pathname + location.search} className={`sr-main ${isFlushPage ? "is-flush" : ""}`}>
+        <main className={`sr-main ${isFlushPage ? "is-flush" : ""}`}>
           <Outlet
             context={{
               vendorInfo,
@@ -403,6 +444,24 @@ export default function VendorDashboardLayout() {
       </nav>
 
       <SidebarRailTooltip tooltip={tooltip} />
+
+      {mustChangePassword && (
+        <ForceChangePasswordModal
+          email={vendorEmail}
+          onSuccess={() => setMustChangePassword(false)}
+          onLogout={() => {
+            [
+              "access_token",
+              "refresh_token",
+              "user_info",
+              "user_role",
+              "user_name",
+              "current_vendor_profile",
+            ].forEach((key) => localStorage.removeItem(key));
+            navigate("/partner/login", { replace: true });
+          }}
+        />
+      )}
     </div>
   );
 }

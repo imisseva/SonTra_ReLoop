@@ -18,6 +18,7 @@ class VendorRegisterSerializer(serializers.Serializer):
     email = serializers.EmailField()
     website = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
     business_license_code = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    license_file_url = serializers.CharField(required=False, allow_blank=True, default='')
     logo_url = serializers.CharField(required=False, allow_blank=True, default='')
     logo = serializers.FileField(required=False, allow_null=True, write_only=True)
     password = serializers.CharField(max_length=128, required=False, allow_blank=True)
@@ -47,6 +48,16 @@ class VendorRegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError("Tên thương hiệu doanh nghiệp này đã tồn tại.")
         return name_clean
 
+    def validate_license_file_url(self, value):
+        cleaned = (value or '').strip()
+        if not cleaned:
+            return ''
+        if '..' in cleaned.split('/'):
+            raise serializers.ValidationError("Đường dẫn tệp giấy phép không hợp lệ.")
+        if cleaned.startswith(('supabase://', 'https://', 'http://', '/media/')):
+            return cleaned
+        raise serializers.ValidationError("Định dạng đường dẫn tệp giấy phép không được hỗ trợ.")
+
 
 class VendorApplicationListSerializer(serializers.ModelSerializer):
     """
@@ -55,6 +66,7 @@ class VendorApplicationListSerializer(serializers.ModelSerializer):
     user_id = serializers.IntegerField(source='user.id', read_only=True)
     user_status = serializers.CharField(source='user.status', read_only=True)
     verified_by_admin_name = serializers.CharField(source='verified_by_admin.name', read_only=True, default=None)
+    must_change_password = serializers.SerializerMethodField()
 
     class Meta:
         model = Vendors
@@ -65,17 +77,24 @@ class VendorApplicationListSerializer(serializers.ModelSerializer):
             'vendor_type',
             'logo_url',
             'business_license_code',
+            'license_file_url',
             'phone',
             'email',
             'commission_rate',
             'status',
             'rejection_reason',
             'user_status',
+            'must_change_password',
             'verified_by_admin_name',
             'verified_at',
             'created_at',
             'updated_at'
         ]
+
+    def get_must_change_password(self, obj):
+        user = getattr(obj, 'user', None)
+        meta = getattr(user, 'raw_user_meta_data', None) if user else None
+        return bool(meta.get('must_change_password', False)) if isinstance(meta, dict) else False
 
 
 class VendorApplicationDetailSerializer(serializers.ModelSerializer):
@@ -87,6 +106,7 @@ class VendorApplicationDetailSerializer(serializers.ModelSerializer):
     user_email = serializers.CharField(source='user.email', read_only=True)
     user_status = serializers.CharField(source='user.status', read_only=True)
     verified_by_admin_name = serializers.CharField(source='verified_by_admin.name', read_only=True, default=None)
+    must_change_password = serializers.SerializerMethodField()
 
     class Meta:
         model = Vendors
@@ -96,10 +116,12 @@ class VendorApplicationDetailSerializer(serializers.ModelSerializer):
             'user_name',
             'user_email',
             'user_status',
+            'must_change_password',
             'brand_name',
             'vendor_type',
             'logo_url',
             'business_license_code',
+            'license_file_url',
             'phone',
             'email',
             'commission_rate',
@@ -112,6 +134,16 @@ class VendorApplicationDetailSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at'
         ]
+
+    def get_must_change_password(self, obj):
+        user = getattr(obj, 'user', None)
+        meta = getattr(user, 'raw_user_meta_data', None) if user else None
+        return bool(meta.get('must_change_password', False)) if isinstance(meta, dict) else False
+
+
+class VendorSendApprovalEmailSerializer(serializers.Serializer):
+    reissue_password = serializers.BooleanField(required=False, default=True)
+    confirm_reset = serializers.BooleanField(required=False, default=False)
 
 
 class VendorCompanyProfileSerializer(serializers.ModelSerializer):

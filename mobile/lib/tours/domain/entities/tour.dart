@@ -1,3 +1,6 @@
+import '../../../core/utils/media_url.dart';
+import 'route_coordinates.dart';
+
 class Tour {
   const Tour({
     required this.id,
@@ -16,18 +19,23 @@ class Tour {
     this.tourType = 'individual',
     this.vendor = const {},
     this.distanceIsEstimate = true,
+    this.galleryUrls = const [],
+    this.routeCoordinates = const [],
   });
 
   factory Tour.fromJson(Map<String, dynamic> json) {
     final route = _map(json['route']);
     final images = _imageList(json['images']);
-    final cover = _string(json['cover_image_url']);
+    final resolvedImages =
+        images.map(resolveMediaUrl).where((url) => url.isNotEmpty).toList();
+    final cover = resolveMediaUrl(_string(json['cover_image_url']));
     return Tour(
       id: _int(json['id']),
       vendor: {
         'id': json['vendor_id'],
         'name': json['vendor_name'],
-        'avatar_url': json['vendor_logo_url'] ?? json['vendor_logo'],
+        'avatar_url':
+            resolveMediaUrl(json['vendor_logo_url'] ?? json['vendor_logo']),
         'phone': json['vendor_phone'],
         'email': json['vendor_email'],
         'verified': json['vendor_verified'] == true,
@@ -37,8 +45,9 @@ class Tour {
       tourType: _string(json['tour_type'], 'individual'),
       title: _string(json['title'], 'Cung đường Sơn Trà'),
       description: _string(json['description']),
-      images: images,
-      imageUrl: images.isNotEmpty ? images.first : cover,
+      images: resolvedImages,
+      imageUrl: resolvedImages.isNotEmpty ? resolvedImages.first : cover,
+      galleryUrls: resolvedImages,
       difficulty: _string(json['difficulty_level'], 'moderate'),
       difficultyLabel: _string(
         json['difficulty_label'],
@@ -48,6 +57,12 @@ class Tour {
         route['total_distance_km'] ?? json['total_distance_km'],
       ),
       distanceIsEstimate: route['distance_is_estimate'] != false,
+      routeCoordinates: parseWalkingGeometry(
+        route['coordinates'] ?? json['coordinates'],
+        isRouted:
+            (route['distance_is_estimate'] ?? json['distance_is_estimate']) ==
+                false,
+      ),
       durationHours: _double(json['duration_hours']),
       price: _int(json['price']),
       priceFormatted: _string(json['price_formatted']),
@@ -76,6 +91,8 @@ class Tour {
   final String description;
   final String imageUrl;
   final List<String> images;
+  final List<List<double>> routeCoordinates;
+  final List<String> galleryUrls;
   final String difficulty;
   final String difficultyLabel;
   final double distanceKm;

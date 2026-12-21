@@ -1,24 +1,27 @@
 import 'package:flutter/material.dart';
-import '../../guide/domain/trip.dart';
 import '../../guide/pages/trip_map.dart';
+import '../../tours/domain/entities/route_coordinates.dart';
 import '../domain/vendor_repository.dart';
 import 'checkpoint_map_picker.dart';
 
 Widget vendorRoutePreview(VendorRecord tour) {
   final checkpoints = vendorRecords(tour['checkpoints']);
-  return TripMap(
-      detail: TripDetail({
-    'route': {
-      'checkpoints': [
+  final route = vendorRecord(tour['route']);
+  return TripMap.preview(
+      previewCoordinates: parseWalkingGeometry(
+        route['coordinates'] ?? tour['coordinates'],
+        isRouted:
+            (route['distance_is_estimate'] ?? tour['distance_is_estimate']) ==
+                false,
+      ),
+      checkpoints: [
         for (final cp in checkpoints)
           {
             ...cp,
             'latitude': cp['lat'] ?? cp['latitude'],
             'longitude': cp['lng'] ?? cp['longitude']
           },
-      ]
-    }
-  }));
+      ]);
 }
 
 class VendorRouteEditor extends StatefulWidget {
@@ -153,7 +156,10 @@ class _VendorRouteEditorState extends State<VendorRouteEditor> {
             onPressed: () => _point(),
             icon: const Icon(Icons.add_location_alt_outlined),
             label: const Text('Thêm checkpoint')),
-        FilledButton(
+      ]),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: FilledButton(
             onPressed: _points.length < 2
                 ? null
                 : () => Navigator.pop(context, <VendorRecord>[
@@ -161,5 +167,5 @@ class _VendorRouteEditorState extends State<VendorRouteEditor> {
                         {...point, 'order_index': index + 1}
                     ]),
             child: const Text('Tiếp tục • Chuyến khởi hành')),
-      ]));
+      ));
 }

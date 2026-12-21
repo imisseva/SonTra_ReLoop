@@ -44,23 +44,31 @@ String identityRole(dynamic role) =>
 
 Future<void> showIdentityDetails(
     BuildContext context, Map<String, dynamic> identity,
-    {bool vendor = false}) {
+    {bool vendor = false, String? subtitle}) {
   String value(String key) => '${identity[key] ?? ''}'.trim();
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    constraints: const BoxConstraints(maxWidth: 420),
     builder: (context) => SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          IdentityAvatar(url: identity['avatar_url'] as String?, radius: 40),
+          const SizedBox(width: double.infinity),
+          IdentityAvatar(url: identity['avatar_url'] as String?, radius: 46),
           const SizedBox(height: 12),
           Text(value('name').isEmpty ? 'Thành viên' : value('name'),
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge),
+              style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 8),
-          Text(vendor ? 'Đơn vị tổ chức tour' : identityRole(identity['role'])),
+          Text(
+              subtitle ??
+                  (vendor
+                      ? 'Đơn vị tổ chức tour'
+                      : identityRole(identity['role'])),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyLarge),
           if (vendor) ...[
             if (identity['verified'] == true)
               const ListTile(

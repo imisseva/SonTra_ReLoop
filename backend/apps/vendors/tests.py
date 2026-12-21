@@ -14,7 +14,9 @@ from .services.trip_chat_service import TripChatService
 from .services.vendor_service import VendorService
 from .views.vendor_views import (
     VendorApplicationDetailView,
+    VendorApplicationLicenseUrlView,
     VendorApplicationReviewView,
+    VendorApplicationSendEmailView,
     VendorCompanyProfileView,
     VendorDashboardView,
     VendorTripChatMessagesView,
@@ -113,8 +115,14 @@ class VendorServiceAndReviewTests(SimpleTestCase):
             self.assertNotIn('tax_number', create_kwargs)
             self.assertNotIn('profile_data', create_kwargs)
 
-    def test_review_application_preserves_password_and_omits_initial_password(self):
-        user = Users(id=11, email='partner@example.com', password_hash='existing-hash', status='unverified')
+    def test_review_application_preserves_user_password_and_omits_initial_password(self):
+        user = Users(
+            id=11,
+            email='partner@example.com',
+            password_hash='existing-hash',
+            status='unverified',
+            raw_user_meta_data={'password_set_by_user': True},
+        )
         user.save = Mock()
         user.set_password = Mock()
         vendor = Vendors(id=5, user=user, brand_name='Partner', status='pending_approval')
@@ -132,6 +140,85 @@ class VendorServiceAndReviewTests(SimpleTestCase):
         self.assertEqual(user.status, 'active')
         serialized = VendorApplicationDetailSerializer(updated).data
         self.assertNotIn('initial_password', serialized)
+
+    def test_review_application_issues_temp_password_and_sends_email_for_onboarding(self):
+        user = Users(
+            id=12,
+            email='vendor.gmail@gmail.com',
+            password_hash=None,
+            status='unverified',
+            raw_user_meta_data={'password_set_by_user': False, 'must_change_password': True},
+        )
+        user.save = Mock()
+        vendor = Vendors(
+            id=6,
+            user=user,
+            brand_name='Son Tra Trek',
+            email='vendor.gmail@gmail.com',
+            status='pending_approval',
+        )
+        vendor.save = Mock()
+
+        module = 'apps.vendors.services.vendor_service.'
+        with ExitStack() as stack:
+            vendors = stack.enter_context(patch(module + 'Vendors'))
+            stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
+            send_mock = stack.enter_context(patch(module + 'send_email', return_value=(True, None)))
+            vendors.objects.select_related.return_value.get.return_value = vendor
+
+            updated = VendorService.review_application(6, 'approved', send_email_on_approve=True)
+
+        self.assertEqual(user.status, 'active')
+        self.assertTrue(user.password_hash)
+        self.assertTrue(user.raw_user_meta_data['must_change_password'])
+        self.assertTrue(updated._email_delivery['sent'])
+        self.assertEqual(updated._email_delivery['recipient'], 'vendor.gmail@gmail.com')
+        send_mock.assert_called_once()
+        self.assertEqual(send_mock.call_args.args[0], 'vendor.gmail@gmail.com')
+        serialized = VendorApplicationDetailSerializer(updated).data
+        self.assertNotIn('initial_password', serialized)
+        self.assertTrue(serialized['must_change_password'])
+
+    def test_send_approval_email_endpoint_requires_bql_and_guards_changed_password(self):
+        factory = APIRequestFactory()
+        anon_req = factory.post('/api/v1/vendors/applications/5/send-approval-email/', {}, format='json')
+        self.assertIn(VendorApplicationSendEmailView.as_view()(anon_req, pk=5).status_code, (401, 403))
+
+        vendor_user = SimpleNamespace(id=10, role='vendor_admin', is_authenticated=True)
+        v_req = factory.post('/api/v1/vendors/applications/5/send-approval-email/', {}, format='json')
+        force_authenticate(v_req, user=vendor_user)
+        self.assertEqual(VendorApplicationSendEmailView.as_view()(v_req, pk=5).status_code, 403)
+
+        bql_user = SimpleNamespace(id=99, role='system_admin', is_authenticated=True)
+        active_user = Users(
+            id=15,
+            email='changed@gmail.com',
+            password_hash='user-hash',
+            status='active',
+            raw_user_meta_data={'must_change_password': False, 'password_set_by_user': True},
+        )
+        active_user.save = Mock()
+        approved_vendor = Vendors(id=5, user=active_user, brand_name='Active Partner', email='changed@gmail.com', status='approved')
+
+        module = 'apps.vendors.services.vendor_service.'
+        with patch(module + 'Vendors.objects.select_related') as sr_mock:
+            sr_mock.return_value.filter.return_value.first.return_value = approved_vendor
+            req = factory.post('/api/v1/vendors/applications/5/send-approval-email/', {}, format='json')
+            force_authenticate(req, user=bql_user)
+            resp = VendorApplicationSendEmailView.as_view()(req, pk=5)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data['code'], 'CONFIRM_PASSWORD_RESET')
+
+        with patch(module + 'Vendors.objects.select_related') as sr_mock, \
+             patch(module + 'transaction.atomic', side_effect=nullcontext), \
+             patch(module + 'send_email', return_value=(True, None)) as send_mock:
+            sr_mock.return_value.filter.return_value.first.return_value = approved_vendor
+            req = factory.post('/api/v1/vendors/applications/5/send-approval-email/', {'confirm_reset': True}, format='json')
+            force_authenticate(req, user=bql_user)
+            resp = VendorApplicationSendEmailView.as_view()(req, pk=5)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(active_user.raw_user_meta_data['must_change_password'])
+        send_mock.assert_called_once()
 
     def test_application_detail_and_review_require_bql_and_call_existing_method(self):
         factory = APIRequestFactory()
@@ -595,3 +682,73 @@ class VendorDashboardReviewOverviewTests(SimpleTestCase):
         self.assertEqual(res['guides'], [{'id': 3, 'name': 'HDV Minh'}])
         self.assertEqual(res['tours'], [{'id': 6, 'title': 'Đỉnh Bàn Cờ'}])
         self.assertEqual(res['summary']['total_reviews'], 0)
+
+
+class VendorLicenseStorageTests(SimpleTestCase):
+    def test_parse_private_storage_ref_validates_format_and_traversal(self):
+        from common.supabase_storage import parse_private_storage_ref
+
+        self.assertEqual(
+            parse_private_storage_ref('supabase://vendor-licenses/pending/gpkd.pdf'),
+            ('vendor-licenses', 'pending/gpkd.pdf'),
+        )
+        self.assertEqual(parse_private_storage_ref('supabase://vendor-licenses/../secret.pdf'), (None, None))
+        self.assertEqual(parse_private_storage_ref('/media/vendor_logos/a.png'), (None, None))
+
+    def test_create_signed_url_handles_missing_config_and_success(self):
+        from django.test import override_settings
+        from common.supabase_storage import create_signed_url
+
+        with override_settings(SUPABASE_URL='', SUPABASE_SECRET_KEY=''), patch.dict(
+            'os.environ', {'SUPABASE_URL': '', 'SUPABASE_SECRET_KEY': '', 'SUPABASE_SERVICE_ROLE_KEY': ''}
+        ):
+            url, err = create_signed_url('vendor-licenses', 'pending/gpkd.pdf')
+            self.assertIsNone(url)
+            self.assertIn('SUPABASE_URL', err)
+
+        mock_resp = Mock(status_code=200)
+        mock_resp.json.return_value = {'signedURL': '/object/sign/vendor-licenses/pending/gpkd.pdf?token=abc'}
+        with override_settings(
+            SUPABASE_URL='https://proj.supabase.co',
+            SUPABASE_SECRET_KEY='sb_secret_test',
+        ), patch('common.supabase_storage.requests.post', return_value=mock_resp) as post_mock:
+            url, err = create_signed_url('vendor-licenses', 'pending/gpkd.pdf', expires_in=300)
+
+        self.assertIsNone(err)
+        self.assertEqual(
+            url,
+            'https://proj.supabase.co/storage/v1/object/sign/vendor-licenses/pending/gpkd.pdf?token=abc',
+        )
+        self.assertEqual(post_mock.call_args.kwargs['json'], {'expiresIn': 300})
+
+    def test_license_url_endpoint_requires_bql_and_returns_signed_url(self):
+        factory = APIRequestFactory()
+        view = VendorApplicationLicenseUrlView.as_view()
+
+        req_anon = factory.get('/api/v1/vendors/applications/5/license-url/')
+        self.assertIn(view(req_anon, pk=5).status_code, (401, 403))
+
+        req_cust = factory.get('/api/v1/vendors/applications/5/license-url/')
+        force_authenticate(req_cust, user=SimpleNamespace(id=9, role='customer', is_authenticated=True))
+        self.assertEqual(view(req_cust, pk=5).status_code, 403)
+
+        bql_user = SimpleNamespace(id=1, role='system_admin', is_authenticated=True)
+        vendor_with_file = SimpleNamespace(id=5, license_file_url='supabase://vendor-licenses/pending/123.pdf')
+        req_bql = factory.get('/api/v1/vendors/applications/5/license-url/')
+        force_authenticate(req_bql, user=bql_user)
+        with patch('apps.vendors.views.vendor_views.VendorService.get_application_detail', return_value=vendor_with_file), \
+             patch('apps.vendors.views.vendor_views.create_signed_url', return_value=('https://signed.example/123.pdf', None)):
+            resp = view(req_bql, pk=5)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['data']['has_file'], True)
+        self.assertEqual(resp.data['data']['url'], 'https://signed.example/123.pdf')
+        self.assertEqual(resp.data['data']['is_pdf'], True)
+
+        vendor_empty = SimpleNamespace(id=6, license_file_url='')
+        req_empty = factory.get('/api/v1/vendors/applications/6/license-url/')
+        force_authenticate(req_empty, user=bql_user)
+        with patch('apps.vendors.views.vendor_views.VendorService.get_application_detail', return_value=vendor_empty):
+            resp_empty = view(req_empty, pk=6)
+        self.assertEqual(resp_empty.status_code, 200)
+        self.assertEqual(resp_empty.data['data']['has_file'], False)

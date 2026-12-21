@@ -37,6 +37,11 @@ class CommunityService:
         post.link_url = json.dumps({'likes': likes, 'comments': comments}, ensure_ascii=False)
         post.save(update_fields=['link_url', 'updated_at'])
 
+    @staticmethod
+    def _public_comment_author(user):
+        return {'id': user.id, 'name': user.name or 'Du khách',
+                'avatar_url': user.avatar_url, 'role': user.role}
+
     @classmethod
     def get_feed(cls, feed_type='all', location_tag=None, current_user=None):
         """
@@ -104,6 +109,23 @@ class CommunityService:
         elif feed_type == 'bql':
             results = [p for p in results if p.get('author_role') in ['system_admin', 'staff']]
 
+        author_ids = {
+            comment['author_id']
+            for post in results for comment in post['comments']
+            if isinstance(comment, dict) and type(comment.get('author_id')) is int
+        }
+        authors = {
+            user.id: cls._public_comment_author(user)
+            for user in Users.objects.filter(id__in=author_ids, deleted_at__isnull=True)
+            .only('id', 'name', 'avatar_url', 'role')
+        }
+        for post in results:
+            post['comments'] = [
+                {**comment, 'author': (
+                    authors.get(comment['author_id']) if type(comment.get('author_id')) is int else None
+                )}
+                for comment in post['comments'] if isinstance(comment, dict)
+            ]
         return results
 
     @classmethod
@@ -225,7 +247,7 @@ class CommunityService:
             }
 
     @classmethod
-    def add_comment(cls, post_id, author_name, content):
+    def add_comment(cls, post_id, author, content):
         with transaction.atomic():
             post = Posts.objects.select_for_update().filter(
                 id=post_id, status='published', deleted_at__isnull=True
@@ -233,10 +255,13 @@ class CommunityService:
             if not post:
                 return None
             likes_list, comments_list = cls._parse_post_interactions(post)
+            identity = cls._public_comment_author(author)
+            author_name = identity['name']
             initials = ''.join([p[0] for p in author_name.split() if p])[:2].upper() or 'US'
             new_comment = {
                 "id": f"c_{int(timezone.now().timestamp())}_{len(comments_list) + 1}",
                 "post_id": post.id,
+                "author_id": author.id,
                 "author_name": author_name,
                 "author_initials": initials,
                 "content": content,
@@ -244,7 +269,7 @@ class CommunityService:
             }
             comments_list.append(new_comment)
             cls._save_post_interactions(post, likes_list, comments_list)
-            return new_comment
+            return {**new_comment, 'author': identity}
 
     @classmethod
     def get_leaderboard(cls):

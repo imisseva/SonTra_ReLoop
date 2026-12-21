@@ -2,6 +2,7 @@
 // Kết nối trực tiếp Django Backend API (DRF)
 
 import api from '../lib/axios';
+import { uploadImageToSupabase, uploadLicenseToSupabase } from '../utils/imageUpload';
 
 const STORAGE_KEY = 'sontra_vendor_applications';
 const REQUEST_TIMEOUT_MS = 15000;
@@ -27,7 +28,10 @@ function normalizeVendorApplication(item, overrides = {}) {
     operating_area: 'Bán đảo Sơn Trà',
     hotline: item.phone,
     submitted_at: item.created_at || new Date().toISOString(),
-    license_file_name: item.business_license_code ? `${item.business_license_code}.pdf` : 'GPKD_Scan.pdf',
+    license_file_url: item.license_file_url || '',
+    license_file_name: item.license_file_url
+      ? item.license_file_url.split('/').pop()
+      : (item.business_license_code ? `${item.business_license_code}.pdf` : 'GPKD_Scan.pdf'),
     logo_url: item.logo_url || '',
     logo_file_name: item.logo_url ? item.logo_url.split('/').pop() : 'Chưa tải logo',
     ...overrides,
@@ -97,10 +101,24 @@ export const vendorApplicationService = {
     };
 
     try {
-      let res;
+      let uploadedLogoUrl = '';
       if (formData.logoFile) {
+        uploadedLogoUrl = (await uploadImageToSupabase(formData.logoFile, 'vendor-logos')) || '';
+      }
+
+      let uploadedLicenseRef = '';
+      if (formData.licenseFile) {
+        uploadedLicenseRef = (await uploadLicenseToSupabase(formData.licenseFile, 'pending')) || '';
+      }
+
+      const submitPayload = uploadedLicenseRef
+        ? { ...payload, license_file_url: uploadedLicenseRef }
+        : payload;
+
+      let res;
+      if (formData.logoFile && !uploadedLogoUrl) {
         const body = new FormData();
-        Object.entries(payload).forEach(([key, value]) => {
+        Object.entries(submitPayload).forEach(([key, value]) => {
           body.append(key, typeof value === 'boolean' ? String(value) : value);
         });
         body.append('logo', formData.logoFile);
@@ -109,7 +127,8 @@ export const vendorApplicationService = {
           timeout: REQUEST_TIMEOUT_MS,
         });
       } else {
-        res = await api.post('/vendors/register/', payload, { timeout: REQUEST_TIMEOUT_MS });
+        const requestBody = uploadedLogoUrl ? { ...submitPayload, logo_url: uploadedLogoUrl } : submitPayload;
+        res = await api.post('/vendors/register/', requestBody, { timeout: REQUEST_TIMEOUT_MS });
       }
       if (res.data && res.data.status === 'success' && res.data.data) {
         return normalizeVendorApplication(res.data.data, {
@@ -145,12 +164,43 @@ export const vendorApplicationService = {
           rejection_reason: res.data.data.rejection_reason ?? (reason || ''),
           verified_by_admin: res.data.data.verified_by_admin_name || adminName,
           verified_at: res.data.data.verified_at || new Date().toISOString(),
+          email_delivery: res.data.email_delivery || null,
           is_new: false,
         });
       }
       throw new Error(res.data?.message || 'Không thể cập nhật trạng thái hồ sơ.');
     } catch (err) {
       rethrowApiError(err, 'Không kết nối được máy chủ khi thẩm định hồ sơ. Vui lòng thử lại.');
+    }
+  },
+
+  // Gửi lại hoặc cấp lại mật khẩu tạm và gửi email bàn giao cho đối tác đã duyệt
+  async sendApprovalEmail(id, { reissuePassword = true, confirmReset = false } = {}) {
+    try {
+      const res = await api.post(
+        `/vendors/applications/${id}/send-approval-email/`,
+        {
+          reissue_password: reissuePassword,
+          confirm_reset: confirmReset,
+        },
+        { timeout: REQUEST_TIMEOUT_MS }
+      );
+      return res.data;
+    } catch (err) {
+      rethrowApiError(err, 'Không thể gửi email bàn giao tài khoản đối tác.');
+    }
+  },
+
+  // Lấy Signed URL ngắn hạn để Admin BQL xem tệp giấy phép kinh doanh trong private bucket
+  async getLicenseSignedUrl(id) {
+    try {
+      const res = await api.get(`/vendors/applications/${id}/license-url/`, { timeout: REQUEST_TIMEOUT_MS });
+      if (res.data && res.data.status === 'success' && res.data.data) {
+        return res.data.data;
+      }
+      throw new Error('Không nhận được liên kết tệp giấy phép.');
+    } catch (err) {
+      rethrowApiError(err, 'Không thể tải liên kết xem giấy phép kinh doanh.');
     }
   },
 
