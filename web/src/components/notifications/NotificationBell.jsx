@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import notificationService from '../../services/notificationService';
 import { realtimeBus } from '../../lib/realtimeBus';
-import { useSyncedQueryState } from '../../lib/queryClient';
+import { useAppQuery } from '../../lib/queryClient';
 import { QUERY_TIERS, qk } from '../../lib/queryKeys';
 
 // Subtle Web Audio notification chime (like Facebook's soft ding)
@@ -46,18 +46,37 @@ export function NotificationBell({ role = 'customer', className = '' }) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'unread'
 
-  const [notifications, setNotifications, notificationsQuery] = useSyncedQueryState(
-    {
-      queryKey: qk.notifications(),
-      queryFn: async () => {
-        const res = await notificationService.getNotifications(role);
-        return res.notifications || [];
-      },
-      ...QUERY_TIERS.VOLATILE,
-      refetchInterval: () => (typeof document === 'undefined' || !document.hidden ? 30000 : false),
+  const roleKey = role || 'customer';
+  const notificationsQuery = useAppQuery({
+    queryKey: [...qk.notifications(), roleKey],
+    queryFn: async () => {
+      const res = await notificationService.getNotifications(roleKey);
+      return res.notifications || [];
     },
-    []
-  );
+    ...QUERY_TIERS.VOLATILE,
+    refetchInterval: () => (typeof document === 'undefined' || !document.hidden ? 30000 : false),
+  });
+
+  const [overridesByRole, setOverridesByRole] = useState({});
+  const baseNotifications = Array.isArray(notificationsQuery.data) ? notificationsQuery.data : [];
+  const notifications = overridesByRole[roleKey] ?? baseNotifications;
+
+  useEffect(() => {
+    setOverridesByRole((prev) => {
+      if (!(roleKey in prev)) return prev;
+      const next = { ...prev };
+      delete next[roleKey];
+      return next;
+    });
+  }, [roleKey, notificationsQuery.data, notificationsQuery.dataUpdatedAt]);
+
+  const setNotifications = (updater) => {
+    setOverridesByRole((prev) => {
+      const current = prev[roleKey] ?? baseNotifications;
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      return { ...prev, [roleKey]: next };
+    });
+  };
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 

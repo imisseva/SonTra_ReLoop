@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../../../lib/axios";
-import { useAppQuery, useSyncedQueryState } from "../../../lib/queryClient";
+import { useAppQuery } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { PageHeader } from "../../../components/ui/SaasPrimitives";
@@ -40,37 +40,50 @@ export default function CommunityFigmaPage() {
     ...QUERY_TIERS.CATALOG,
   });
 
-  const [postsPayload, setPostsPayload, postsQuery] = useSyncedQueryState(
-    {
-      queryKey: qk.communityPosts(feedType),
-      queryFn: async () => {
-        const res = await api.get(`/cms-chatbot/community/posts/?feed_type=${feedType}&location=all`);
-        if (!Array.isArray(res.data?.data)) {
-          throw new Error("Không thể tải bảng tin cộng đồng lúc này.");
-        }
-        return {
-          items: res.data.data,
-          can_post: typeof res.data?.can_post === "boolean" ? res.data.can_post : true,
-        };
-      },
-      ...QUERY_TIERS.PORTAL,
-      placeholderData: keepPreviousData,
+  const postsQuery = useAppQuery({
+    queryKey: qk.communityPosts(feedType),
+    queryFn: async () => {
+      const res = await api.get(`/cms-chatbot/community/posts/?feed_type=${feedType}&location=all`);
+      if (!Array.isArray(res.data?.data)) {
+        throw new Error("Không thể tải bảng tin cộng đồng lúc này.");
+      }
+      return {
+        items: res.data.data,
+        can_post: typeof res.data?.can_post === "boolean" ? res.data.can_post : true,
+      };
     },
-    { items: [], can_post: true }
-  );
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
 
+  const [postOverridesByTab, setPostOverridesByTab] = useState({});
   const leaders = Array.isArray(leadersQuery.data) ? leadersQuery.data : [];
-  const posts = Array.isArray(postsPayload?.items) ? postsPayload.items : [];
-  const canPost = typeof postsPayload?.can_post === "boolean" ? postsPayload.can_post : true;
-  const setPosts = useCallback(
-    (updater) => {
-      setPostsPayload((current) => {
-        const prevItems = Array.isArray(current?.items) ? current.items : [];
+  const serverPosts = Array.isArray(postsQuery.data?.items) ? postsQuery.data.items : [];
+  const posts =
+    !postsQuery.isPlaceholderData && postOverridesByTab[feedType]
+      ? postOverridesByTab[feedType]
+      : serverPosts;
+  const canPost = typeof postsQuery.data?.can_post === "boolean" ? postsQuery.data.can_post : true;
+
+  useEffect(() => {
+    if (postsQuery.isPlaceholderData || postsQuery.data === undefined) return;
+    setPostOverridesByTab((prev) => {
+      if (!(feedType in prev)) return prev;
+      const next = { ...prev };
+      delete next[feedType];
+      return next;
+    });
+  }, [feedType, postsQuery.data, postsQuery.dataUpdatedAt, postsQuery.isPlaceholderData]);
+
+  const setPostsForTab = useCallback(
+    (targetTab, updater) => {
+      setPostOverridesByTab((prev) => {
+        const prevItems = prev[targetTab] ?? serverPosts;
         const nextItems = typeof updater === "function" ? updater(prevItems) : updater;
-        return { ...current, items: nextItems };
+        return { ...prev, [targetTab]: nextItems };
       });
     },
-    [setPostsPayload]
+    [serverPosts]
   );
   const loading = postsQuery.isPending && postsQuery.data === undefined;
   const feedError =
@@ -129,8 +142,10 @@ export default function CommunityFigmaPage() {
   }, [feedType, loadCommunity]);
 
   const handleLike = async (postId) => {
+    if (postsQuery.isPlaceholderData) return;
+    const targetTab = feedType;
     const previous = posts;
-    setPosts((current) =>
+    setPostsForTab(targetTab, (current) =>
       current.map((post) =>
         post.id === postId
           ? {
@@ -145,17 +160,19 @@ export default function CommunityFigmaPage() {
       const response = await api.post(`/cms-chatbot/community/posts/${postId}/like/`);
       const updated = response.data?.data || response.data;
       if (updated && typeof updated.likes_count === "number") {
-        setPosts((current) =>
+        setPostsForTab(targetTab, (current) =>
           current.map((post) => (post.id === postId ? { ...post, ...updated } : post))
         );
       }
     } catch {
-      setPosts(previous);
+      setPostsForTab(targetTab, previous);
     }
   };
 
   const handleAddComment = async (e, postId) => {
     e.preventDefault();
+    if (postsQuery.isPlaceholderData) return;
+    const targetTab = feedType;
     const content = (commentDrafts[postId] || "").trim();
     if (!content || submittingCommentId === postId) return;
     setSubmittingCommentId(postId);
@@ -163,7 +180,7 @@ export default function CommunityFigmaPage() {
       const res = await api.post(`/cms-chatbot/community/posts/${postId}/comments/`, { content });
       const created = res.data?.data;
       if (created) {
-        setPosts((current) =>
+        setPostsForTab(targetTab, (current) =>
           current.map((p) =>
             p.id === postId
               ? {

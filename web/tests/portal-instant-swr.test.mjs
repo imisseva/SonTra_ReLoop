@@ -11,12 +11,16 @@ import { createServer } from 'vite'
 let server
 let queryKeys
 let queryClientMod
+let queryInvalidationMod
+let flashSaleServiceMod
 let axiosMod
 let BookingsPage
 let PublicToursPage
 let PublicTourDetailPage
 let UserEcoContextMod
 let DashboardFigmaPage
+let CommunityFigmaPage
+let NotificationBell
 let routePrefetchMod
 let originalApiGet
 
@@ -89,6 +93,8 @@ before(async () => {
   })
   queryKeys = await server.ssrLoadModule('/src/lib/queryKeys.js')
   queryClientMod = await server.ssrLoadModule('/src/lib/queryClient.jsx')
+  queryInvalidationMod = await server.ssrLoadModule('/src/lib/queryInvalidation.js')
+  flashSaleServiceMod = await server.ssrLoadModule('/src/services/flashSaleService.js')
   axiosMod = await server.ssrLoadModule('/src/lib/axios.js')
   originalApiGet = axiosMod.api.get
 
@@ -97,6 +103,8 @@ before(async () => {
   ;({ default: PublicTourDetailPage } = await server.ssrLoadModule('/src/features/trekking/pages/PublicTourDetailPage.jsx'))
   UserEcoContextMod = await server.ssrLoadModule('/src/context/UserEcoContext.jsx')
   ;({ default: DashboardFigmaPage } = await server.ssrLoadModule('/src/features/dashboard/pages/DashboardFigmaPage.jsx'))
+  ;({ default: CommunityFigmaPage } = await server.ssrLoadModule('/src/features/dashboard/pages/CommunityFigmaPage.jsx'))
+  ;({ default: NotificationBell } = await server.ssrLoadModule('/src/components/notifications/NotificationBell.jsx'))
   routePrefetchMod = await server.ssrLoadModule('/src/lib/routePrefetch.js')
 })
 
@@ -148,6 +156,9 @@ afterEach(async () => {
   }
   if (queryClientMod?.appQueryClient) {
     queryClientMod.appQueryClient.clear()
+  }
+  if (flashSaleServiceMod?.invalidateActiveSessionCache) {
+    flashSaleServiceMod.invalidateActiveSessionCache()
   }
   globalThis.window = originalWindow
   globalThis.document = originalDocument
@@ -476,5 +487,280 @@ test('UserEcoContext does not reset isLoadingEco=true on revisit when cached, an
   assert.equal(initialLoadingState, false)
   const flashQuery = client.getQueryCache().findAll().find((q) => q.queryKey.includes('flash-active-session'))
   assert.ok(flashQuery, 'Expected flash active session query to exist')
+  assert.equal(flashQuery.queryKey[1], 'flash-active-session')
+  assert.equal(flashQuery.queryKey.includes('public-tours'), false)
   assert.equal(flashQuery.meta?.persist, false)
+})
+
+test('NotificationBell separates cache entries by role and refetches on role change', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  const seenRoles = []
+  axiosMod.api.get = async (url, config) => {
+    if (url === '/cms-chatbot/community/notifications/') {
+      const role = config?.params?.role
+      seenRoles.push(role)
+      return {
+        status: 200,
+        data: {
+          status: 'success',
+          data: [
+            {
+              id: role === 'admin' ? 900 : 100,
+              title: role === 'admin' ? 'Duyệt bài mới' : 'Đơn tour đã xác nhận',
+              content: `Role ${role}`,
+              category: 'system_alert',
+              is_read: false,
+            },
+          ],
+        },
+      }
+    }
+    return { status: 200, data: { status: 'success', data: [] } }
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/dashboard/home'] },
+            React.createElement(NotificationBell, { role: 'customer' })
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+
+  // Open bell popover to inspect rendered customer notification
+  const openBtn = renderer.root.find((n) => n.type === 'button' && n.props['aria-label'] === 'Thông báo')
+  await act(async () => {
+    openBtn.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  })
+  assert.match(collectText(renderer.root), /Đơn tour đã xác nhận/)
+
+  // Switch role prop to admin within 15s staleTime: must use separate cache entry and refetch
+  await act(async () => {
+    renderer.update(
+      React.createElement(
+        queryClientMod.AppQueryProvider,
+        { client, allowSyncHydrate: false },
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/admin/dashboard'] },
+          React.createElement(NotificationBell, { role: 'admin' })
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+
+  const adminText = collectText(renderer.root)
+  assert.match(adminText, /Duyệt bài mới/)
+  assert.doesNotMatch(adminText, /Đơn tour đã xác nhận/)
+  assert.ok(seenRoles.includes('customer'))
+  assert.ok(seenRoles.includes('admin'))
+
+  const customerKey = [...queryKeys.qk.notifications(), 'customer']
+  const adminKey = [...queryKeys.qk.notifications(), 'admin']
+  assert.equal(customerKey[1], 'notifications')
+  assert.equal(adminKey[1], 'notifications')
+  assert.equal(client.getQueryData(customerKey)?.[0]?.id, 100)
+  assert.equal(client.getQueryData(adminKey)?.[0]?.id, 900)
+})
+
+test('CommunityFigmaPage does not retain stale tab posts when switching feedType fails', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  axiosMod.api.get = async (url) => {
+    if (url.includes('feed_type=all')) {
+      return {
+        status: 200,
+        data: {
+          status: 'success',
+          can_post: true,
+          data: [
+            {
+              id: 1,
+              title: 'Bài viết tab Tất cả',
+              content: 'Nội dung chỉ thuộc tab tất cả',
+              author_name: 'Du khách A',
+              author_role: 'customer',
+              likes_count: 2,
+              comments_count: 0,
+            },
+          ],
+        },
+      }
+    }
+    if (url.includes('feed_type=bql')) {
+      throw new Error('Lỗi tải thông báo BQL')
+    }
+    if (url.includes('/leaderboard/')) {
+      return { status: 200, data: { status: 'success', data: [] } }
+    }
+    return { status: 200, data: { status: 'success', data: [] } }
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/dashboard/community'] },
+            React.createElement(CommunityFigmaPage)
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+  assert.match(collectText(renderer.root), /Bài viết tab Tất cả/)
+
+  const bqlTab = renderer.root.find(
+    (n) => n.type === 'button' && n.props.role === 'tab' && collectText(n).includes('Thông báo BQL')
+  )
+  await act(async () => {
+    bqlTab.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 35))
+  })
+
+  const text = collectText(renderer.root)
+  assert.match(text, /Lỗi tải thông báo BQL|Không thể tải bảng tin/)
+  assert.doesNotMatch(text, /Bài viết tab Tất cả/)
+})
+
+test('DashboardFigmaPage bypasses 10s flash cache via force:true and isolates flash invalidation domain', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  let flashCalls = 0
+  axiosMod.api.get = async (url) => {
+    if (url === '/flash-sales/active-session/') {
+      flashCalls += 1
+      return {
+        status: 200,
+        data: {
+          data: {
+            has_session: true,
+            session_type: 'live',
+            session: {
+              id: flashCalls,
+              items: [],
+              end_time: new Date(Date.now() + 3600_000).toISOString(),
+            },
+          },
+        },
+      }
+    }
+    if (url === '/accounts/me/') return { status: 200, data: { id: 77, name: 'Eco Tester', email: 'eco77@example.com' } }
+    if (url === '/tours/') return { status: 200, data: { status: 'success', data: [] } }
+    if (url === '/tours/my-bookings/') return { status: 200, data: { status: 'success', data: [] } }
+    return { status: 200, data: {} }
+  }
+
+  // Prime the 10s module cache in flashSaleService
+  await flashSaleServiceMod.default.getActiveSession()
+  assert.equal(flashCalls, 1)
+
+  await act(async () => {
+    trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/dashboard/home'] },
+            React.createElement(
+              UserEcoContextMod.UserEcoProvider,
+              null,
+              React.createElement(DashboardFigmaPage)
+            )
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 35))
+  })
+
+  // Mounting DashboardFigmaPage must have bypassed the 10s in-memory cache via force:true
+  assert.equal(flashCalls, 2)
+
+  // Verify selective invalidation rules
+  assert.ok(
+    queryInvalidationMod.getInvalidationDomainsForMutation('post', '/orders/booking/').includes('flash-active-session')
+  )
+  assert.ok(
+    queryInvalidationMod.getInvalidationDomainsForMutation('patch', '/flash-sales/admin/items/1/review/').includes('flash-active-session')
+  )
+  const flashKey = [queryKeys.resolveAuthScope(), 'flash-active-session']
+  assert.ok(client.getQueryState(flashKey), 'Expected dedicated flash-active-session query')
+  await act(async () => {
+    await queryInvalidationMod.invalidateForRealtimeEvent(client, 'TOUR_REVIEWED')
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  })
+  assert.equal(flashCalls, 2)
+  assert.equal(client.getQueryState(flashKey)?.isInvalidated, false)
+
+  await act(async () => {
+    await queryInvalidationMod.invalidateForRealtimeEvent(client, 'FLASH_SALE_SLOT_UPDATED')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  assert.equal(flashCalls, 3)
+
+  await act(async () => {
+    await queryInvalidationMod.invalidateForRealtimeEvent(client, 'ORDER_BOOKED')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  assert.equal(flashCalls, 4)
+})
+
+test('routePrefetch inbox and profile queryFns throw instead of caching empty/null on invalid responses', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  axiosMod.api.get = async (url) => {
+    if (url === '/tours/inbox/trips/') return { status: 200, data: { status: 'error', message: 'fail' } }
+    if (url === '/vendors/inbox/trips/') return { status: 200, data: { status: 'error', message: 'fail' } }
+    if (url === '/accounts/me/') return { status: 200, data: null }
+    if (url === '/gamification/my-badges/') return { status: 200, data: { results: [] } }
+    return { status: 200, data: {} }
+  }
+
+  routePrefetchMod.prefetchPortalRoute('/dashboard/inbox', client)
+  routePrefetchMod.prefetchPortalRoute('/vendor/inbox', client)
+  routePrefetchMod.prefetchPortalRoute('/dashboard/profile', client)
+  await new Promise((resolve) => setTimeout(resolve, 40))
+
+  assert.equal(client.getQueryData(queryKeys.qk.inboxTrips('customer')), undefined)
+  assert.equal(client.getQueryData(queryKeys.qk.inboxTrips('vendor')), undefined)
+  assert.equal(client.getQueryData(queryKeys.qk.userProfile()), undefined)
+  assert.equal(client.getQueryState(queryKeys.qk.inboxTrips('customer'))?.status, 'error')
+  assert.equal(client.getQueryState(queryKeys.qk.inboxTrips('vendor'))?.status, 'error')
+  assert.equal(client.getQueryState(queryKeys.qk.userProfile())?.status, 'error')
 })

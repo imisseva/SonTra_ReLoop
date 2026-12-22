@@ -8,7 +8,7 @@ const MUTATION_RULES = [
   [/^\/cms-chatbot\/(community\/)?incidents(\/|$)/, ['admin-content', 'admin-badges', 'admin-reports', 'staff-stats']],
   [/^\/tours\/my-bookings\/[^/]+\/complete\/?$/, ['user-bookings', 'vendor-bookings', 'vendor-dashboard', 'public-tours']],
   [/^\/tours\/my-bookings\/[^/]+\/refund-request\/?$/, ['user-bookings', 'vendor-bookings', 'admin-refunds', 'admin-badges']],
-  [/^\/orders\/booking\/?$/, ['user-bookings', 'vendor-bookings', 'vendor-dashboard', 'public-tours', 'admin-dashboard']],
+  [/^\/orders\/booking\/?$/, ['user-bookings', 'vendor-bookings', 'vendor-dashboard', 'public-tours', 'admin-dashboard', 'flash-active-session']],
   [/^\/tours\/admin\/[^/]+\/review\/?$/, ['admin-tour-queue', 'admin-tour-detail', 'admin-badges', 'public-tours', 'vendor-tours', 'vendor-dashboard']],
   [/^\/tours\/([^/]+\/reviews|reviews)(\/|$)/, ['public-tours', 'vendor-reviews', 'vendor-dashboard', 'admin-reviews', 'admin-badges']],
   [/^\/tours\/vendor\/schedules(\/|$)/, ['vendor-tours', 'vendor-bookings', 'vendor-guides']],
@@ -19,7 +19,7 @@ const MUTATION_RULES = [
   [/^\/vendors\/tours(\/|$)/, ['vendor-tours', 'vendor-dashboard', 'public-tours', 'admin-tour-queue', 'admin-badges']],
   [/^\/vendors\/guides(\/|$)/, ['vendor-guides', 'vendor-tours']],
   [/^\/vendors\/reviews(\/|$)/, ['vendor-reviews', 'vendor-dashboard', 'public-tours', 'admin-reviews']],
-  [/^\/flash-sales(\/|$)/, ['vendor-flash-registrations', 'admin-campaigns', 'admin-badges', 'public-tours']],
+  [/^\/flash-sales(\/|$)/, ['vendor-flash-registrations', 'admin-campaigns', 'admin-badges', 'public-tours', 'flash-active-session']],
   [/^\/payments\/payouts(\/|$)/, ['admin-payouts', 'admin-dashboard', 'vendor-dashboard']],
   [/^\/payments\/refunds(\/|$)/, ['admin-refunds', 'admin-badges', 'user-bookings', 'vendor-bookings', 'vendor-dashboard']],
   [/^\/payments\/conservation-funds(\/|$)/, ['admin-funds', 'admin-dashboard', 'admin-reports']],
@@ -34,9 +34,9 @@ const REALTIME_EVENT_DOMAINS = {
   POST_CREATED: ['community-posts', 'admin-content', 'admin-badges'],
   POST_STATUS_CHANGED: ['community-posts', 'admin-content', 'admin-badges', 'notifications'],
   INCIDENT_REPORTED: ['admin-content', 'admin-badges', 'admin-reports', 'staff-stats', 'notifications'],
-  ORDER_BOOKED: ['user-bookings', 'vendor-bookings', 'vendor-dashboard', 'public-tours', 'admin-dashboard', 'admin-badges', 'notifications'],
+  ORDER_BOOKED: ['user-bookings', 'vendor-bookings', 'vendor-dashboard', 'public-tours', 'admin-dashboard', 'admin-badges', 'notifications', 'flash-active-session'],
   TOUR_REVIEWED: ['public-tours', 'vendor-reviews', 'vendor-dashboard', 'admin-reviews', 'admin-badges'],
-  FLASH_SALE_SLOT_UPDATED: ['vendor-flash-registrations', 'admin-campaigns', 'public-tours'],
+  FLASH_SALE_SLOT_UPDATED: ['vendor-flash-registrations', 'admin-campaigns', 'public-tours', 'flash-active-session'],
 }
 
 function normalizePath(url) {

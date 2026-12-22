@@ -70,12 +70,15 @@ const fetchCustomerInboxTrips = async () => {
   if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
     return res.data.data
   }
-  return []
+  throw new Error('Invalid customer inbox trips payload')
 }
 
 const fetchVendorInboxTrips = async () => {
   const res = await api.get('/vendors/inbox/trips/')
-  return res.data?.status === 'success' && Array.isArray(res.data.data) ? res.data.data : []
+  if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
+    return res.data.data
+  }
+  throw new Error('Invalid vendor inbox trips payload')
 }
 
 const CHUNK_LOADERS = {
@@ -205,7 +208,11 @@ function getQuerySpecs(canonicalPath) {
       return [
         {
           queryKey: qk.userProfile(),
-          queryFn: () => authService.getProfile(),
+          queryFn: async () => {
+            const data = await authService.getProfile()
+            if (!data) throw new Error('Empty profile response')
+            return data
+          },
           ...QUERY_TIERS.PORTAL,
         },
         {

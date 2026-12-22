@@ -19,9 +19,9 @@ import {
 } from "lucide-react";
 import { api } from "../../../lib/axios";
 import { useAppQuery } from "../../../lib/queryClient";
-import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
+import { QUERY_TIERS, qk, resolveAuthScope } from "../../../lib/queryKeys";
 import { useUserEco } from "../../../context/UserEcoContext";
-import flashSaleService, { invalidateActiveSessionCache } from "../../../services/flashSaleService";
+import flashSaleService from "../../../services/flashSaleService";
 import { PageHeader } from "../../../components/ui/SaasPrimitives";
 import { extractErrorMessage } from "../../../utils/apiError";
 import {
@@ -108,8 +108,8 @@ export default function DashboardFigmaPage() {
   });
 
   const flashQuery = useAppQuery({
-    queryKey: [...qk.publicTours(), "flash-active-session"],
-    queryFn: () => flashSaleService.getActiveSession(),
+    queryKey: [resolveAuthScope(), "flash-active-session"],
+    queryFn: () => flashSaleService.getActiveSession({ force: true }),
     ...QUERY_TIERS.REALTIME,
   });
 
@@ -135,7 +135,6 @@ export default function DashboardFigmaPage() {
   const expiredSessionRef = React.useRef("");
 
   const refreshFlashData = useCallback(async () => {
-    invalidateActiveSessionCache();
     await flashQuery.refetch();
   }, [flashQuery.refetch]);
 
