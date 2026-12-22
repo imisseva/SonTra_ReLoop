@@ -1,4 +1,6 @@
 import axios from 'axios'
+import { appQueryClient, resetAppQueryCache } from './queryClient'
+import { getInvalidationDomainsForMutation, invalidateQueryDomains } from './queryInvalidation'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
 
@@ -114,16 +116,18 @@ const SKIP_REFRESH_PATHS = [
   '/accounts/token/refresh/',
 ]
 
-function clearAuthSession() {
+export function clearAuthSession() {
   clearApiCache()
   const storage = getStorage()
-  if (!storage) return
-  storage.removeItem('access_token')
-  storage.removeItem('refresh_token')
-  storage.removeItem('user_info')
-  storage.removeItem('user_role')
-  storage.removeItem('user_name')
-  storage.removeItem('user_eco_stats')
+  if (storage && typeof storage.removeItem === 'function') {
+    storage.removeItem('access_token')
+    storage.removeItem('refresh_token')
+    storage.removeItem('user_info')
+    storage.removeItem('user_role')
+    storage.removeItem('user_name')
+    storage.removeItem('user_eco_stats')
+  }
+  return resetAppQueryCache()
 }
 
 api.interceptors.response.use(
@@ -131,6 +135,10 @@ api.interceptors.response.use(
     const method = String(response?.config?.method || 'get').toLowerCase()
     if (method !== 'get' && method !== 'head' && method !== 'options') {
       clearApiCache()
+      const domains = getInvalidationDomainsForMutation(method, response?.config?.url || '')
+      if (domains.length > 0) {
+        void invalidateQueryDomains(appQueryClient, domains)
+      }
     }
     return response
   },

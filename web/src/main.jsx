@@ -7,12 +7,6 @@ import './index.css'
 initAnalytics()
 
 const rootEl = document.getElementById('root')
-const appTree = (
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-)
-
 const normalizedPath = window.location.pathname.replace(/\/+$/, '') || '/'
 const prerenderedPath = rootEl?.dataset?.prerenderedPath
 const hasPrerenderedHtml =
@@ -20,6 +14,12 @@ const hasPrerenderedHtml =
   prerenderedPath === normalizedPath &&
   rootEl.innerHTML.trim().length > 0 &&
   rootEl.innerHTML.trim() !== '<!--app-html-->'
+
+const appTree = (
+  <React.StrictMode>
+    <App allowSyncHydrate={!hasPrerenderedHtml} />
+  </React.StrictMode>
+)
 
 if (hasPrerenderedHtml) {
   ReactDOM.hydrateRoot(rootEl, appTree)

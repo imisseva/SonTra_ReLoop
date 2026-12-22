@@ -1,6 +1,21 @@
-import { api } from '../../../lib/axios'
+import { api, clearAuthSession } from '../../../lib/axios'
+import { resetAppQueryCache } from '../../../lib/queryClient'
+
+function readStoredUserId() {
+  try {
+    const raw = localStorage.getItem('user_info')
+    return raw ? JSON.parse(raw)?.id ?? null : null
+  } catch {
+    return null
+  }
+}
 
 function persistAuthSession(data) {
+  const prevUserId = readStoredUserId()
+  const nextUserId = data?.user?.id ?? null
+  if (prevUserId != null && nextUserId != null && String(prevUserId) !== String(nextUserId)) {
+    void resetAppQueryCache()
+  }
   localStorage.removeItem('user_eco_stats')
   if (data?.access) localStorage.setItem('access_token', data.access)
   if (data?.refresh) localStorage.setItem('refresh_token', data.refresh)
@@ -164,12 +179,7 @@ export const authService = {
 
   // Logout Handler
   logout() {
-    localStorage.removeItem('access_token')
-    localStorage.removeItem('refresh_token')
-    localStorage.removeItem('user_info')
-    localStorage.removeItem('user_role')
-    localStorage.removeItem('user_name')
-    localStorage.removeItem('user_eco_stats')
+    return clearAuthSession()
   }
 }
 
