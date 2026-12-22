@@ -5,13 +5,11 @@ export const missionService = {
    * Fetch all active missions & challenges from database with user completion status.
    */
   async fetchMissions() {
-    try {
-      const response = await api.get('/challenging/missions/');
-      return response.data?.results || [];
-    } catch (error) {
-      console.warn("Backend missions unreachable:", error);
-      return [];
+    const response = await api.get('/challenging/missions/');
+    if (!Array.isArray(response.data?.results)) {
+      throw new Error('Dữ liệu danh sách nhiệm vụ không hợp lệ.');
     }
+    return response.data.results;
   },
 
   /**

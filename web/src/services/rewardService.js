@@ -67,23 +67,19 @@ export const rewardService = {
   },
 
   async fetchMyBadges() {
-    try {
-      const response = await api.get('/gamification/my-badges/');
-      return response.data?.results || [];
-    } catch (error) {
-      console.warn("Backend my-badges unreachable:", error);
-      return [];
+    const response = await api.get('/gamification/my-badges/');
+    if (!Array.isArray(response.data?.results)) {
+      throw new Error('Dữ liệu danh sách huy hiệu không hợp lệ.');
     }
+    return response.data.results;
   },
 
   async fetchMyCertificates() {
-    try {
-      const response = await api.get('/gamification/my-certificates/');
-      return response.data?.results || [];
-    } catch (error) {
-      console.warn("Backend my-certificates unreachable:", error);
-      return [];
+    const response = await api.get('/gamification/my-certificates/');
+    if (!Array.isArray(response.data?.results)) {
+      throw new Error('Dữ liệu danh sách chứng nhận không hợp lệ.');
     }
+    return response.data.results;
   },
 
   async verifyCertificate(code) {

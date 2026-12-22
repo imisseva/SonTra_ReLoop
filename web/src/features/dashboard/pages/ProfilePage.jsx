@@ -44,11 +44,19 @@ export default function ProfilePage() {
     async function fetchFreshProfile() {
       try {
         setLoading(true);
-        const [data, badgeItems] = await Promise.all([
+        const [profileRes, badgesRes] = await Promise.allSettled([
           authService.getProfile(),
           rewardService.fetchMyBadges(),
         ]);
-        if (Array.isArray(badgeItems)) setBadges(badgeItems);
+        if (badgesRes.status === "fulfilled" && Array.isArray(badgesRes.value)) {
+          setBadges(badgesRes.value);
+        } else if (badgesRes.status === "rejected") {
+          console.warn("Could not fetch user badges:", badgesRes.reason);
+        }
+        if (profileRes.status === "rejected") {
+          throw profileRes.reason;
+        }
+        const data = profileRes.value;
         if (data) {
           setUser(data);
           if (setCurrentUser) setCurrentUser(data);
@@ -70,9 +78,12 @@ export default function ProfilePage() {
   const userAvatar = user?.avatar_url;
   const currentPoints = user?.total_eco_points ?? userPoints ?? 0;
 
-  const handleLogout = () => {
-    authService.logout();
-    window.location.href = "/login";
+  const handleLogout = async () => {
+    try {
+      await authService.logout();
+    } finally {
+      window.location.href = "/login";
+    }
   };
 
   const handleMenuClick = (actionName) => {

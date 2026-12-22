@@ -12,13 +12,23 @@ export default function CertificateModal({ isOpen, onClose }) {
     if (!isOpen) return;
     let active = true;
     setLoading(true);
-    rewardService.fetchMyCertificates().then((items) => {
-      if (!active) return;
-      const list = Array.isArray(items) ? items : [];
-      setCertificates(list);
-      setSelected(list[0] || null);
-      setLoading(false);
-    });
+    rewardService
+      .fetchMyCertificates()
+      .then((items) => {
+        if (!active) return;
+        const list = Array.isArray(items) ? items : [];
+        setCertificates(list);
+        setSelected(list[0] || null);
+      })
+      .catch((error) => {
+        console.warn("Could not fetch certificates:", error);
+        if (!active) return;
+        setCertificates([]);
+        setSelected(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };

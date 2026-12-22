@@ -97,9 +97,12 @@ export default function ProfileFigmaPage() {
   const points = Number(user?.total_eco_points ?? outlet.userPoints ?? 0);
   const memberRank = rank && rank !== "—" ? rank : "Thành viên Xanh";
 
-  const logout = () => {
-    authService.logout();
-    window.location.href = "/login";
+  const logout = async () => {
+    try {
+      await authService.logout();
+    } finally {
+      window.location.href = "/login";
+    }
   };
 
   const handleUpdated = (next) => {

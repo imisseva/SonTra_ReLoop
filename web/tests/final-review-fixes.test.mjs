@@ -1,0 +1,526 @@
+import assert from 'node:assert/strict'
+import { after, afterEach, before, beforeEach, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { createServer as createHttpServer } from 'node:http'
+import React from 'react'
+import TestRenderer, { act } from 'react-test-renderer'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient } from '@tanstack/react-query'
+import { createServer } from 'vite'
+
+let server
+let axiosMod
+let authServiceMod
+let missionServiceMod
+let rewardServiceMod
+let queryKeys
+let queryClientMod
+let routePrefetchMod
+let UserEcoContextMod
+let ProfileFigmaPage
+let ProfilePage
+let MarketplaceFigmaPage
+let CertificateModal
+let originalApiGet
+let originalLogout
+
+const originalWindow = globalThis.window
+const originalDocument = globalThis.document
+const originalLocalStorage = globalThis.localStorage
+const originalSessionStorage = globalThis.sessionStorage
+const createdClients = new Set()
+const mountedRenderers = new Set()
+
+function createMemoryStorage() {
+  const map = new Map()
+  return {
+    get length() {
+      return map.size
+    },
+    key(index) {
+      return Array.from(map.keys())[index] ?? null
+    },
+    getItem(key) {
+      return map.has(key) ? map.get(key) : null
+    },
+    setItem(key, value) {
+      map.set(String(key), String(value))
+    },
+    removeItem(key) {
+      map.delete(String(key))
+    },
+    clear() {
+      map.clear()
+    },
+  }
+}
+
+function trackClient(client) {
+  createdClients.add(client)
+  return client
+}
+
+function trackRenderer(renderer) {
+  mountedRenderers.add(renderer)
+  return renderer
+}
+
+function collectText(node) {
+  if (!node) return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(collectText).join(' ')
+  if (node.children) return node.children.map(collectText).join(' ')
+  return ''
+}
+
+function makeDeferred() {
+  let resolve
+  let reject
+  const promise = new Promise((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+async function flushAsync(ms = 25) {
+  await new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+before(async () => {
+  server = await createServer({
+    root: fileURLToPath(new URL('..', import.meta.url)),
+    cacheDir: 'node_modules/.cache/final-review-fixes-tests',
+    server: { middlewareMode: true, hmr: { server: createHttpServer() } },
+    appType: 'custom',
+    optimizeDeps: { noDiscovery: true },
+  })
+  axiosMod = await server.ssrLoadModule('/src/lib/axios.js')
+  authServiceMod = await server.ssrLoadModule('/src/features/auth/api/authService.js')
+  missionServiceMod = await server.ssrLoadModule('/src/services/missionService.js')
+  rewardServiceMod = await server.ssrLoadModule('/src/services/rewardService.js')
+  queryKeys = await server.ssrLoadModule('/src/lib/queryKeys.js')
+  queryClientMod = await server.ssrLoadModule('/src/lib/queryClient.jsx')
+  routePrefetchMod = await server.ssrLoadModule('/src/lib/routePrefetch.js')
+  UserEcoContextMod = await server.ssrLoadModule('/src/context/UserEcoContext.jsx')
+  ;({ default: ProfileFigmaPage } = await server.ssrLoadModule('/src/features/dashboard/pages/ProfileFigmaPage.jsx'))
+  ;({ default: ProfilePage } = await server.ssrLoadModule('/src/features/dashboard/pages/ProfilePage.jsx'))
+  ;({ default: MarketplaceFigmaPage } = await server.ssrLoadModule('/src/features/dashboard/pages/MarketplaceFigmaPage.jsx'))
+  ;({ default: CertificateModal } = await server.ssrLoadModule('/src/features/dashboard/components/CertificateModal.jsx'))
+
+  originalApiGet = axiosMod.api.get
+  originalLogout = authServiceMod.default.logout
+})
+
+beforeEach(() => {
+  const local = createMemoryStorage()
+  const session = createMemoryStorage()
+  local.setItem('user_info', JSON.stringify({ id: 77, name: 'Eco Tester', email: 'eco77@example.com' }))
+  local.setItem('access_token', 'tok-test-1234567890abcdef')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: local })
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, writable: true, value: session })
+
+  globalThis.window = {
+    location: { href: 'http://localhost/dashboard/profile', origin: 'http://localhost' },
+    scrollTo() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {},
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+  }
+  globalThis.document = {
+    hidden: false,
+    visibilityState: 'visible',
+    addEventListener() {},
+    removeEventListener() {},
+    head: { querySelector: () => null, querySelectorAll: () => [], appendChild() {} },
+    createElement: () => ({ setAttribute() {}, remove() {} }),
+    querySelectorAll: () => [],
+  }
+})
+
+afterEach(async () => {
+  for (const renderer of mountedRenderers) {
+    try {
+      act(() => renderer.unmount())
+    } catch {
+      // ignore already unmounted
+    }
+  }
+  mountedRenderers.clear()
+  for (const client of createdClients) {
+    client.clear()
+  }
+  createdClients.clear()
+  if (axiosMod) {
+    axiosMod.api.get = originalApiGet
+    axiosMod.clearApiCache()
+  }
+  if (authServiceMod) {
+    authServiceMod.default.logout = originalLogout
+  }
+  if (queryClientMod?.appQueryClient) {
+    queryClientMod.appQueryClient.clear()
+  }
+  globalThis.window = originalWindow
+  globalThis.document = originalDocument
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: originalLocalStorage })
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, writable: true, value: originalSessionStorage })
+})
+
+after(async () => {
+  await server?.close()
+})
+
+test('ProfileFigmaPage logout awaits authService.logout() before assigning window.location.href', async () => {
+  const events = []
+  const logoutDeferred = makeDeferred()
+  let currentHref = '/dashboard/profile'
+
+  globalThis.window.location = {
+    origin: 'http://localhost',
+    get href() {
+      return currentHref
+    },
+    set href(next) {
+      events.push(`redirect:${next}`)
+      currentHref = next
+    },
+  }
+
+  authServiceMod.default.logout = () => {
+    events.push('logout:start')
+    return logoutDeferred.promise.then(() => {
+      events.push('logout:resolved')
+    })
+  }
+
+  axiosMod.api.get = async (url) => {
+    if (url === '/gamification/my-badges/') return { status: 200, data: { results: [] } }
+    return { status: 200, data: { id: 77, name: 'Eco Tester', email: 'eco77@example.com' } }
+  }
+
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/dashboard/profile'] },
+            React.createElement(ProfileFigmaPage)
+          )
+        )
+      )
+    )
+    await flushAsync()
+  })
+
+  const logoutBtn = renderer.root
+    .findAllByType('button')
+    .find((btn) => collectText(btn).includes('Đăng xuất'))
+  assert.ok(logoutBtn, 'Expected logout button in ProfileFigmaPage')
+
+  let clickPromise
+  await act(async () => {
+    clickPromise = logoutBtn.props.onClick()
+    await flushAsync(10)
+  })
+
+  assert.equal(currentHref, '/dashboard/profile', 'Must not redirect before authService.logout() resolves')
+  assert.deepEqual(events, ['logout:start'])
+
+  await act(async () => {
+    logoutDeferred.resolve()
+    await clickPromise
+  })
+
+  assert.equal(currentHref, '/login')
+  assert.deepEqual(events, ['logout:start', 'logout:resolved', 'redirect:/login'])
+})
+
+test('ProfileFigmaPage logout still redirects when authService.logout() rejects', async () => {
+  let currentHref = '/dashboard/profile'
+  globalThis.window.location = {
+    origin: 'http://localhost',
+    get href() {
+      return currentHref
+    },
+    set href(next) {
+      currentHref = next
+    },
+  }
+
+  authServiceMod.default.logout = () => Promise.reject(new Error('idb failed'))
+  axiosMod.api.get = async (url) => {
+    if (url === '/gamification/my-badges/') return { status: 200, data: { results: [] } }
+    return { status: 200, data: { id: 77, name: 'Eco Tester', email: 'eco77@example.com' } }
+  }
+
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/dashboard/profile'] },
+            React.createElement(ProfileFigmaPage)
+          )
+        )
+      )
+    )
+    await flushAsync()
+  })
+
+  const logoutBtn = renderer.root
+    .findAllByType('button')
+    .find((btn) => collectText(btn).includes('Đăng xuất'))
+  await act(async () => {
+    await Promise.resolve(logoutBtn.props.onClick()).catch(() => {})
+  })
+  assert.equal(currentHref, '/login')
+})
+
+test('ProfilePage logout awaits authService.logout() before assigning window.location.href', async () => {
+  const events = []
+  const logoutDeferred = makeDeferred()
+  let currentHref = '/dashboard/profile'
+
+  globalThis.window.location = {
+    origin: 'http://localhost',
+    get href() {
+      return currentHref
+    },
+    set href(next) {
+      events.push(`redirect:${next}`)
+      currentHref = next
+    },
+  }
+
+  authServiceMod.default.logout = () => {
+    events.push('logout:start')
+    return logoutDeferred.promise.then(() => {
+      events.push('logout:resolved')
+    })
+  }
+
+  axiosMod.api.get = async (url) => {
+    if (url === '/gamification/my-badges/') return { status: 200, data: { results: [] } }
+    return { status: 200, data: { id: 77, name: 'Eco Tester', email: 'eco77@example.com' } }
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/dashboard/profile'] },
+          React.createElement(ProfilePage)
+        )
+      )
+    )
+    await flushAsync()
+  })
+
+  const logoutBtn = renderer.root
+    .findAllByType('button')
+    .find((btn) => collectText(btn).includes('Đăng xuất'))
+  assert.ok(logoutBtn, 'Expected logout button in ProfilePage')
+
+  let clickPromise
+  await act(async () => {
+    clickPromise = logoutBtn.props.onClick()
+    await flushAsync(10)
+  })
+
+  assert.equal(currentHref, '/dashboard/profile', 'Must not redirect before authService.logout() resolves')
+  assert.deepEqual(events, ['logout:start'])
+
+  await act(async () => {
+    logoutDeferred.resolve()
+    await clickPromise
+  })
+
+  assert.equal(currentHref, '/login')
+  assert.deepEqual(events, ['logout:start', 'logout:resolved', 'redirect:/login'])
+})
+
+test('fetchMissions, fetchMyBadges, and fetchMyCertificates reject on HTTP errors and invalid envelopes', async () => {
+  const cases = [
+    ['fetchMissions', () => missionServiceMod.missionService.fetchMissions()],
+    ['fetchMyBadges', () => rewardServiceMod.rewardService.fetchMyBadges()],
+    ['fetchMyCertificates', () => rewardServiceMod.rewardService.fetchMyCertificates()],
+  ]
+
+  for (const [name, invoke] of cases) {
+    axiosMod.api.get = async () => {
+      const err = new Error(`500 on ${name}`)
+      err.response = { status: 500 }
+      throw err
+    }
+    await assert.rejects(invoke, /500/, `${name} should reject on HTTP 500`)
+
+    for (const badData of [null, undefined, {}, { results: null }, { results: 'invalid' }, []]) {
+      axiosMod.api.get = async () => ({ status: 200, data: badData })
+      await assert.rejects(invoke, `${name} should reject on invalid envelope: ${JSON.stringify(badData)}`)
+    }
+
+    const expected = [{ id: 1, name: `valid-${name}` }]
+    axiosMod.api.get = async () => ({ status: 200, data: { results: expected } })
+    assert.deepEqual(await invoke(), expected)
+  }
+})
+
+test('AppQueryProvider retains cached missions, badges, and certificates on failed refetch and does not cache [] on failed initial prefetch', async () => {
+  const missions = [{ id: 1, title: 'Dọn rác Bãi Bắc', status: 'pending' }]
+  const badges = [{ id: 2, badge_name: 'Người gác rừng', unlocked: true }]
+  const certs = [{ id: 3, certificate_code: 'CERT-001', challenge_title: 'Xanh Sơn Trà' }]
+
+  // 1. Failed initial prefetches must NOT cache []
+  const emptyClient = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  axiosMod.api.get = async (url) => {
+    if (
+      url === '/challenging/missions/' ||
+      url === '/gamification/my-badges/' ||
+      url === '/gamification/my-certificates/'
+    ) {
+      throw new Error(`503 unavailable: ${url}`)
+    }
+    if (url === '/accounts/me/') {
+      return { status: 200, data: { id: 77, name: 'Eco Tester', email: 'eco77@example.com' } }
+    }
+    return { status: 200, data: { results: [] } }
+  }
+
+  const prefetchPromises = []
+  const origPrefetch = emptyClient.prefetchQuery.bind(emptyClient)
+  emptyClient.prefetchQuery = (options) => {
+    const p = origPrefetch(options)
+    prefetchPromises.push(p)
+    return p
+  }
+
+  routePrefetchMod.prefetchPortalRoute('/dashboard/tasks', emptyClient)
+  routePrefetchMod.prefetchPortalRoute('/dashboard/profile', emptyClient)
+  routePrefetchMod.prefetchPortalRoute('/dashboard/marketplace', emptyClient)
+  await Promise.allSettled(prefetchPromises)
+
+  assert.ok(prefetchPromises.length >= 3, 'Expected prefetchQuery calls for tasks, profile, and marketplace')
+  assert.equal(emptyClient.getQueryData(queryKeys.qk.userMissions()), undefined)
+  assert.equal(emptyClient.getQueryData(queryKeys.qk.userBadges()), undefined)
+  assert.equal(emptyClient.getQueryData(queryKeys.qk.marketplace('my-certificates')), undefined)
+
+  // 2. Populated cache retained when background refetch fails under mounted components
+  const warmClient = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let shouldFail = false
+  axiosMod.api.get = async (url) => {
+    if (shouldFail && (
+      url === '/challenging/missions/' ||
+      url === '/gamification/my-badges/' ||
+      url === '/gamification/my-certificates/'
+    )) {
+      throw new Error(`500 transient: ${url}`)
+    }
+    if (url === '/challenging/missions/') return { status: 200, data: { results: missions } }
+    if (url === '/gamification/my-badges/') return { status: 200, data: { results: badges } }
+    if (url === '/gamification/my-certificates/') return { status: 200, data: { results: certs } }
+    if (url === '/gamification/stats/') return { status: 200, data: { points: 100, total_km: 5, total_trash_kg: 1 } }
+    if (url === '/gamification/rewards/') return { status: 200, data: { results: [] } }
+    if (url === '/gamification/my-vouchers/') return { status: 200, data: { results: [] } }
+    if (url === '/gamification/points-ledger/') return { status: 200, data: { results: [] } }
+    return { status: 200, data: { id: 77, name: 'Eco Tester', email: 'eco77@example.com' } }
+  }
+
+  let ecoValue
+  function EcoProbe() {
+    ecoValue = UserEcoContextMod.useUserEco()
+    return null
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client: warmClient, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/dashboard/profile'] },
+            React.createElement(
+              UserEcoContextMod.UserEcoProvider,
+              null,
+              React.createElement(EcoProbe),
+              React.createElement(ProfileFigmaPage),
+              React.createElement(MarketplaceFigmaPage)
+            )
+          )
+        )
+      )
+    )
+    await flushAsync(40)
+  })
+
+  assert.deepEqual(warmClient.getQueryData(queryKeys.qk.userMissions()), missions)
+  assert.deepEqual(warmClient.getQueryData(queryKeys.qk.userBadges()), badges)
+  assert.deepEqual(warmClient.getQueryData(queryKeys.qk.marketplace('my-certificates')), certs)
+  assert.deepEqual(ecoValue.tasks, missions)
+  assert.match(collectText(renderer.root), /Người gác rừng/)
+
+  shouldFail = true
+  await act(async () => {
+    await Promise.allSettled([
+      warmClient.refetchQueries({ queryKey: queryKeys.qk.userMissions() }),
+      warmClient.refetchQueries({ queryKey: queryKeys.qk.userBadges() }),
+      warmClient.refetchQueries({ queryKey: queryKeys.qk.marketplace('my-certificates') }),
+    ])
+    await flushAsync(20)
+  })
+
+  assert.deepEqual(warmClient.getQueryData(queryKeys.qk.userMissions()), missions)
+  assert.deepEqual(warmClient.getQueryData(queryKeys.qk.userBadges()), badges)
+  assert.deepEqual(warmClient.getQueryData(queryKeys.qk.marketplace('my-certificates')), certs)
+  assert.ok(warmClient.getQueryState(queryKeys.qk.userMissions())?.error)
+  assert.ok(warmClient.getQueryState(queryKeys.qk.userBadges())?.error)
+  assert.ok(warmClient.getQueryState(queryKeys.qk.marketplace('my-certificates'))?.error)
+  assert.deepEqual(ecoValue.tasks, missions)
+  assert.match(collectText(renderer.root), /Người gác rừng/)
+})
+
+test('CertificateModal exits loading state cleanly when fetchMyCertificates rejects', async () => {
+  axiosMod.api.get = async (url) => {
+    if (url === '/gamification/my-certificates/') {
+      throw new Error('500 certificates down')
+    }
+    return { status: 200, data: { results: [] } }
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/dashboard/profile'] },
+          React.createElement(CertificateModal, { isOpen: true, onClose() {} })
+        )
+      )
+    )
+    await flushAsync(30)
+  })
+
+  const text = collectText(renderer.root)
+  assert.doesNotMatch(text, /Đang tải chứng nhận/)
+  assert.match(text, /chưa có chứng nhận điện tử/i)
+})
