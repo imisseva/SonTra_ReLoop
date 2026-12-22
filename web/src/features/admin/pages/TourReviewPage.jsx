@@ -1,11 +1,21 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { CheckCircle2, RefreshCw, Search, X, XCircle } from "lucide-react";
 import RouteMapPreview from "../../../components/common/RouteMapPreview";
 import { adminTourService } from "../../../services/adminTourService";
+import { AppQueryClientContext, useAppQuery } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { extractErrorMessage } from "../../../utils/apiError";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
 import { AdminStatCard } from "../components/AdminPrimitives";
+
+const EMPTY_METRICS = {
+  pending_approval: 0,
+  published: 0,
+  rejected: 0,
+  all: 0,
+};
 
 const TABS = [
   ["pending_approval", "Chờ duyệt"],
@@ -41,77 +51,69 @@ function StatusBadge({ status }) {
 }
 
 export default function TourReviewPage() {
+  const queryClient = useContext(AppQueryClientContext);
   const [filter, setFilter] = useState("pending_approval");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [reload, setReload] = useState(0);
-  const [items, setItems] = useState([]);
-  const [metrics, setMetrics] = useState({
-    pending_approval: 0,
-    published: 0,
-    rejected: 0,
-    all: 0,
-  });
-  const [totalPages, setTotalPages] = useState(1);
-  const [count, setCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [selectedId, setSelectedId] = useState(null);
-  const [detail, setDetail] = useState(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState("");
+  const [conflictDetailId, setConflictDetailId] = useState(null);
+  const [actionDetailError, setActionDetailError] = useState("");
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError("");
-    adminTourService
-      .list({ status: filter, search, page }, controller.signal)
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        setItems(data.results);
-        setMetrics(data.metrics);
-        setTotalPages(data.total_pages);
-        setCount(data.count);
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        setItems([]);
-        setError(
-          extractErrorMessage(err, "Không thể tải danh sách tour. Vui lòng thử lại.")
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [filter, search, page, reload]);
+  const queueQuery = useAppQuery({
+    queryKey: qk.adminTourQueue({ status: filter, search, page }),
+    queryFn: async ({ signal }) => {
+      const data = await adminTourService.list({ status: filter, search, page }, signal);
+      if (data && Array.isArray(data.results)) {
+        return data;
+      }
+      throw new Error("Không thể tải danh sách tour. Vui lòng thử lại.");
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
+
+  const detailQuery = useAppQuery({
+    queryKey: qk.adminTourDetail(selectedId),
+    enabled: selectedId !== null,
+    queryFn: async ({ signal }) => {
+      const data = await adminTourService.detail(selectedId, signal);
+      if (data && typeof data === "object") {
+        return data;
+      }
+      throw new Error("Không thể tải chi tiết tour.");
+    },
+    ...QUERY_TIERS.PORTAL,
+  });
+
+  const isQueueError = queueQuery.isError && queueQuery.data === undefined;
+  const items = isQueueError ? [] : queueQuery.data?.results ?? [];
+  const metrics = isQueueError ? EMPTY_METRICS : queueQuery.data?.metrics ?? EMPTY_METRICS;
+  const totalPages = isQueueError ? 1 : queueQuery.data?.total_pages ?? 1;
+  const count = isQueueError ? 0 : queueQuery.data?.count ?? 0;
+  const loading = queueQuery.isPending && queueQuery.data === undefined;
+  const error = isQueueError
+    ? extractErrorMessage(
+        queueQuery.error,
+        "Không thể tải danh sách tour. Vui lòng thử lại."
+      )
+    : "";
+
+  const detail = conflictDetailId === selectedId ? null : detailQuery.data ?? null;
+  const detailLoading = selectedId !== null && detailQuery.isPending && detail === null;
+  const detailError =
+    actionDetailError ||
+    (selectedId !== null && detailQuery.isError && detailQuery.data === undefined
+      ? extractErrorMessage(detailQuery.error, "Không thể tải chi tiết tour.")
+      : "");
 
   useEffect(() => {
-    if (selectedId === null) return undefined;
-    const controller = new AbortController();
-    setDetail(null);
     setReason("");
-    setDetailError("");
-    setDetailLoading(true);
-    adminTourService
-      .detail(selectedId, controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) setDetail(data);
-      })
-      .catch((err) => {
-        if (!controller.signal.aborted) {
-          setDetailError(extractErrorMessage(err, "Không thể tải chi tiết tour."));
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setDetailLoading(false);
-      });
-    return () => controller.abort();
+    setActionDetailError("");
+    setConflictDetailId(null);
   }, [selectedId]);
 
   useEffect(() => {
@@ -126,11 +128,11 @@ export default function TourReviewPage() {
   const review = async (action) => {
     if (submitting || !detail || detail.status !== "pending_approval") return;
     if (action === "reject" && !reason.trim()) {
-      setDetailError("Vui lòng nhập lý do từ chối tour.");
+      setActionDetailError("Vui lòng nhập lý do từ chối tour.");
       return;
     }
     setSubmitting(true);
-    setDetailError("");
+    setActionDetailError("");
     try {
       const result = await adminTourService.review(
         detail.id,
@@ -139,19 +141,20 @@ export default function TourReviewPage() {
       );
       setNotice(result.message);
       setSelectedId(null);
-      setReload((value) => value + 1);
+      await queueQuery.refetch();
       realtimeBus.emit("TOUR_REVIEWED", {
         tourId: detail.id,
         status: result.data.status,
       });
       window.dispatchEvent(new Event("tour-reviews-updated"));
     } catch (err) {
-      setDetailError(
+      setActionDetailError(
         extractErrorMessage(err, "Không thể xử lý tour. Vui lòng thử lại.")
       );
       if (err.response?.status === 409) {
-        setDetail(null);
-        setReload((value) => value + 1);
+        setConflictDetailId(detail.id);
+        queryClient?.removeQueries({ queryKey: qk.adminTourDetail(detail.id) });
+        void queueQuery.refetch();
       }
     } finally {
       setSubmitting(false);
@@ -167,10 +170,10 @@ export default function TourReviewPage() {
           <button
             type="button"
             className="sr-btn sr-btn-sm sr-btn-secondary"
-            disabled={loading}
-            onClick={() => setReload((value) => value + 1)}
+            disabled={queueQuery.isFetching}
+            onClick={() => void queueQuery.refetch()}
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            <RefreshCw size={14} className={queueQuery.isFetching ? "animate-spin" : ""} aria-hidden="true" />
             <span>Tải lại</span>
           </button>
         }

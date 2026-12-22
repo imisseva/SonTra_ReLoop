@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { Download, Search, TrendingUp } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { useAppQuery } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
 
 const money = (value) => `${Number(value || 0).toLocaleString("vi-VN")} đ`;
@@ -21,35 +24,30 @@ export default function BusinessReportsPage() {
       end: toInputDate(now),
     };
   });
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [refresh, setRefresh] = useState(0);
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError("");
-    setData(null);
-    api
-      .get("/payments/reports/revenue/", {
+  const reportsQuery = useAppQuery({
+    queryKey: qk.adminReports(dateRange),
+    queryFn: async ({ signal }) => {
+      const response = await api.get("/payments/reports/revenue/", {
         params: { start_date: dateRange.start, end_date: dateRange.end },
-        signal: controller.signal,
-      })
-      .then((response) => setData(response.data))
-      .catch((err) => {
-        if (!controller.signal.aborted) {
-          setError(
-            err.response?.data?.detail || "Không tải được báo cáo. Vui lòng thử lại."
-          );
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        signal,
       });
-    return () => controller.abort();
-  }, [dateRange.start, dateRange.end, refresh]);
+      if (response.data && typeof response.data === "object" && response.data.gross_total !== undefined) {
+        return response.data;
+      }
+      throw new Error("Không tải được báo cáo. Vui lòng thử lại.");
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
+
+  const isError = reportsQuery.isError && reportsQuery.data === undefined;
+  const data = isError ? null : reportsQuery.data ?? null;
+  const loading = reportsQuery.isPending && reportsQuery.data === undefined;
+  const error = isError
+    ? reportsQuery.error?.response?.data?.detail || "Không tải được báo cáo. Vui lòng thử lại."
+    : "";
 
   const business = data?.business || {};
   const tours = (data?.tours_breakdown || []).filter((row) =>
@@ -146,7 +144,7 @@ export default function BusinessReportsPage() {
   let cumulativePct = 0;
 
   return (
-    <AdminPageShell aria-busy={loading}>
+    <AdminPageShell aria-busy={reportsQuery.isFetching}>
       <AdminPageHeader
         title="Báo cáo kinh doanh & doanh thu"
         subtitle="Tổng hợp từ sổ cái đơn đã thanh toán trong kỳ, loại trừ đơn đối tác đã hủy"
@@ -193,13 +191,13 @@ export default function BusinessReportsPage() {
       {error && (
         <div role="alert" className="sr-callout sr-callout-urgent justify-between">
           <span>{error}</span>
-          <button
-            type="button"
-            onClick={() => setRefresh((value) => value + 1)}
-            className="sr-btn sr-btn-sm sr-btn-secondary"
-          >
-            Thử lại
-          </button>
+            <button
+              type="button"
+              onClick={() => void reportsQuery.refetch()}
+              className="sr-btn sr-btn-sm sr-btn-secondary"
+            >
+              Thử lại
+            </button>
         </div>
       )}
 

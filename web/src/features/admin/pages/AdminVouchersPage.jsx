@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
   Check,
   Coins,
@@ -12,6 +13,8 @@ import {
   X,
 } from "lucide-react";
 import rewardService from "../../../services/rewardService";
+import { useAppQuery } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
 
 const REDEEM_TYPE_OPTIONS = [
@@ -58,8 +61,6 @@ const FIELD_STYLE = {
 };
 
 export default function AdminVouchersPage() {
-  const [vouchers, setVouchers] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [filterType, setFilterType] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [form, setForm] = useState(INITIAL_FORM);
@@ -70,26 +71,36 @@ export default function AdminVouchersPage() {
   const [showWinbackPanel, setShowWinbackPanel] = useState(false);
   const [winbackDays, setWinbackDays] = useState(60);
   const [runningWinback, setRunningWinback] = useState(false);
-  const [feedback, setFeedback] = useState({ type: "", text: "" });
+  const [actionFeedback, setFeedback] = useState({ type: "", text: "" });
+
+  const vouchersQuery = useAppQuery({
+    queryKey: qk.adminVouchers({ filterType }),
+    queryFn: async () => {
+      const items = await rewardService.fetchAdminVouchers(filterType);
+      if (Array.isArray(items)) return items;
+      throw new Error("Không thể tải danh sách voucher.");
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
+
+  const isQueryError = vouchersQuery.isError && vouchersQuery.data === undefined;
+  const vouchers = isQueryError ? [] : vouchersQuery.data ?? [];
+  const loading = vouchersQuery.isPending && vouchersQuery.data === undefined;
+  const feedback = actionFeedback.text
+    ? actionFeedback
+    : isQueryError
+      ? {
+          type: "error",
+          text:
+            vouchersQuery.error?.response?.data?.error ||
+            "Không thể tải danh sách voucher.",
+        }
+      : { type: "", text: "" };
 
   const loadVouchers = async () => {
-    setLoading(true);
-    try {
-      const items = await rewardService.fetchAdminVouchers(filterType);
-      setVouchers(Array.isArray(items) ? items : []);
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text: err.response?.data?.error || "Không thể tải danh sách voucher.",
-      });
-    } finally {
-      setLoading(false);
-    }
+    await vouchersQuery.refetch();
   };
-
-  useEffect(() => {
-    loadVouchers();
-  }, [filterType]);
 
   const isAutoType = AUTO_TYPES.has(form.reward_type);
 

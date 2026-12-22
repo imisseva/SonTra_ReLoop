@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Building2,
@@ -12,9 +13,30 @@ import {
   UserCheck,
 } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { useAppQuery } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { SaasSelect } from "../../../components/ui/SaasPrimitives";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
 import { extractErrorMessage } from "../../../utils/apiError";
+
+const EMPTY_REVIEWS = {
+  summary: {
+    avg_rating: 0,
+    total_approved: 0,
+    pending_approval_count: 0,
+    reported_count: 0,
+    low_rating_count: 0,
+    rejected_count: 0,
+    all_count: 0,
+    attention_count: 0,
+    flagged_tours_count: 0,
+  },
+  flagged_tours: [],
+  flagged_vendors: [],
+  vendors: [],
+  tours: [],
+  results: [],
+};
 
 const TABS = [
   ["all", "Tất cả", "all_count"],
@@ -51,71 +73,64 @@ export default function AdminReviewsPage() {
   const [starFilter, setStarFilter] = useState("all");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
   const [rejectTargetId, setRejectTargetId] = useState(null);
   const [rejectReason, setRejectReason] = useState("");
   const [submittingId, setSubmittingId] = useState(null);
 
-  const [data, setData] = useState({
-    summary: {
-      avg_rating: 0,
-      total_approved: 0,
-      pending_approval_count: 0,
-      reported_count: 0,
-      low_rating_count: 0,
-      rejected_count: 0,
-      all_count: 0,
-      attention_count: 0,
-      flagged_tours_count: 0,
+  const trimmedSearch = search.trim();
+  const reviewParams = useMemo(() => {
+    const next = { tab };
+    if (vendorFilter !== "all") next.vendorFilter = vendorFilter;
+    if (tourFilter !== "all") next.tourFilter = tourFilter;
+    if (starFilter !== "all") next.starFilter = starFilter;
+    if (trimmedSearch) next.search = trimmedSearch;
+    return next;
+  }, [tab, vendorFilter, tourFilter, starFilter, trimmedSearch]);
+
+  const reviewsQuery = useAppQuery({
+    queryKey: qk.adminReviews(reviewParams),
+    queryFn: async ({ signal }) => {
+      const params = { tab };
+      if (vendorFilter !== "all") params.vendor_id = vendorFilter;
+      if (tourFilter !== "all") params.tour_id = tourFilter;
+      if (starFilter !== "all") params.rating = starFilter;
+      if (trimmedSearch) params.search = trimmedSearch;
+
+      const res = await api.get("/tours/admin/customer-reviews/", { params, signal });
+      if (res.data?.data && typeof res.data.data === "object") {
+        return res.data.data;
+      }
+      throw new Error("Không tải được danh sách đánh giá khách hàng.");
     },
-    flagged_tours: [],
-    flagged_vendors: [],
-    vendors: [],
-    tours: [],
-    results: [],
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
   });
 
-  const loadReviews = useCallback(
-    async (signal) => {
-      setLoading(true);
-      setError("");
-      try {
-        const params = { tab };
-        if (vendorFilter !== "all") params.vendor_id = vendorFilter;
-        if (tourFilter !== "all") params.tour_id = tourFilter;
-        if (starFilter !== "all") params.rating = starFilter;
-        if (search.trim()) params.search = search.trim();
-
-        const res = await api.get("/tours/admin/customer-reviews/", { params });
-        if (res.data?.data) {
-          setData(res.data.data);
-        }
-      } catch (err) {
-        setError(
-          extractErrorMessage(err, "Không tải được danh sách đánh giá khách hàng.")
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    [tab, vendorFilter, tourFilter, starFilter, search]
-  );
-
-  useEffect(() => {
-    loadReviews();
-  }, [loadReviews]);
+  const data =
+    reviewsQuery.isError && reviewsQuery.data === undefined
+      ? EMPTY_REVIEWS
+      : reviewsQuery.data ?? EMPTY_REVIEWS;
+  const loading = reviewsQuery.isPending && reviewsQuery.data === undefined;
+  const error =
+    actionError ||
+    (reviewsQuery.isError && reviewsQuery.data === undefined
+      ? extractErrorMessage(
+          reviewsQuery.error,
+          "Không tải được danh sách đánh giá khách hàng."
+        )
+      : "");
 
   const handleModerate = async (reviewId, action, note = "") => {
     if (submittingId) return;
     if (action === "reject" && !note.trim()) {
-      setError("Vui lòng nhập lý do ẩn hoặc từ chối đánh giá.");
+      setActionError("Vui lòng nhập lý do ẩn hoặc từ chối đánh giá.");
       return;
     }
 
     setSubmittingId(reviewId);
-    setError("");
+    setActionError("");
     setNotice("");
     try {
       const res = await api.post(
@@ -126,9 +141,9 @@ export default function AdminReviewsPage() {
       setRejectTargetId(null);
       setRejectReason("");
       window.dispatchEvent(new Event("customer-reviews-updated"));
-      await loadReviews();
+      await reviewsQuery.refetch();
     } catch (err) {
-      setError(extractErrorMessage(err, "Không thể xử lý kiểm duyệt đánh giá."));
+      setActionError(extractErrorMessage(err, "Không thể xử lý kiểm duyệt đánh giá."));
     } finally {
       setSubmittingId(null);
     }
@@ -163,10 +178,10 @@ export default function AdminReviewsPage() {
         actions={
           <button
             type="button"
-            onClick={() => loadReviews()}
+            onClick={() => void reviewsQuery.refetch()}
             className="sr-btn sr-btn-secondary sr-btn-sm"
           >
-            <RefreshCw size={14} aria-hidden="true" />
+            <RefreshCw size={14} className={reviewsQuery.isFetching ? "animate-spin" : ""} aria-hidden="true" />
             <span>Làm mới</span>
           </button>
         }

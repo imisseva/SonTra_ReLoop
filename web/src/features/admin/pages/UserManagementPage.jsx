@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
   BadgeCheck,
   Building,
@@ -16,6 +17,8 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { useAppQuery } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { SaasSelect } from "../../../components/ui/SaasPrimitives";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
 import VendorAvatar from "../../vendor/components/VendorAvatar";
@@ -368,13 +371,48 @@ const StaffAccountFormSection = ({
 
 export default function UserManagementPage() {
   const [activeTab, setActiveTab] = useState("customer");
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [isSubmittingStaff, setIsSubmittingStaff] = useState(false);
   const [counts, setCounts] = useState({
     customers: 0,
     vendors: 0,
     staffs: 0,
   });
+
+  const usersQuery = useAppQuery({
+    queryKey: qk.adminUsers(activeTab),
+    enabled: activeTab !== "create",
+    queryFn: async ({ signal }) => {
+      const res = await api.get("/accounts/users/", { params: { role: activeTab }, signal });
+      if (res.data && Array.isArray(res.data.results)) {
+        return res.data;
+      }
+      throw new Error("Không tải được danh sách tài khoản.");
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
+
+  useEffect(() => {
+    const data = usersQuery.data;
+    if (data && !usersQuery.isPlaceholderData) {
+      setCounts({
+        customers: data.total_customers ?? 0,
+        vendors: data.total_vendors ?? 0,
+        staffs: data.total_staffs ?? 0,
+      });
+    }
+  }, [usersQuery.data, usersQuery.isPlaceholderData]);
+
+  const isUsersError =
+    activeTab !== "create" && usersQuery.isError && usersQuery.data === undefined;
+  const users = isUsersError ? [] : usersQuery.data?.results ?? [];
+  const loading =
+    activeTab !== "create" && usersQuery.isPending && usersQuery.data === undefined;
+  const fetchUsers = () => {
+    if (activeTab !== "create") {
+      void usersQuery.refetch();
+    }
+  };
 
   const [formData, setFormData] = useState({
     employeeCode: "BQL-2026-005",
@@ -395,32 +433,6 @@ export default function UserManagementPage() {
 
   const [showPassword, setShowPassword] = useState(false);
 
-  const fetchUsers = async (role = activeTab) => {
-    setLoading(true);
-    try {
-      const res = await api.get("/accounts/users/", { params: { role } });
-      const data = res.data;
-      if (data?.results) {
-        setUsers(data.results);
-        setCounts({
-          customers: data.total_customers,
-          vendors: data.total_vendors,
-          staffs: data.total_staffs,
-        });
-      }
-    } catch {
-      /* Keep existing state */
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (activeTab !== "create") {
-      fetchUsers(activeTab);
-    }
-  }, [activeTab]);
-
   const handleToggleStatus = async (userId, userName, isCurrentlyLocked) => {
     const actionText = isCurrentlyLocked ? "Mở khóa" : "Tạm khóa";
     if (!window.confirm(`Bạn có chắc chắn muốn ${actionText} tài khoản của "${userName}"?`)) {
@@ -432,7 +444,7 @@ export default function UserManagementPage() {
       const data = res.data;
       if (data?.success) {
         alert(`${data.message}`);
-        fetchUsers(activeTab);
+        fetchUsers();
       } else {
         alert(`Lỗi: ${data?.error || "Không thể đổi trạng thái"}`);
       }
@@ -481,7 +493,7 @@ export default function UserManagementPage() {
       return;
     }
 
-    setLoading(true);
+    setIsSubmittingStaff(true);
     const payload = {
       employee_code: formData.employeeCode,
       name: formData.fullName,
@@ -527,7 +539,7 @@ export default function UserManagementPage() {
         alert("Không thể kết nối tới API backend!");
       }
     } finally {
-      setLoading(false);
+      setIsSubmittingStaff(false);
     }
   };
 
@@ -598,15 +610,29 @@ export default function UserManagementPage() {
           generateNewPassword={generateNewPassword}
           handleSubmit={handleSubmitStaff}
           handleCancel={handleCancel}
-          loading={loading}
+          loading={isSubmittingStaff}
         />
       ) : (
-        <UsersListView
-          users={users}
-          loading={loading}
-          onRefresh={() => fetchUsers(activeTab)}
-          onToggleStatus={handleToggleStatus}
-        />
+        <>
+          {isUsersError && (
+            <div role="alert" className="sr-callout sr-callout-urgent justify-between">
+              <span>Không tải được danh sách tài khoản. Vui lòng thử lại.</span>
+              <button
+                type="button"
+                onClick={fetchUsers}
+                className="sr-btn sr-btn-sm sr-btn-secondary"
+              >
+                Thử lại
+              </button>
+            </div>
+          )}
+          <UsersListView
+            users={users}
+            loading={loading}
+            onRefresh={fetchUsers}
+            onToggleStatus={handleToggleStatus}
+          />
+        </>
       )}
     </AdminPageShell>
   );

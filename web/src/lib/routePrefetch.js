@@ -121,6 +121,102 @@ const fetchVendorGuides = async () => {
   throw new Error('Invalid vendor guides payload')
 }
 
+function getDefaultReportDateRange() {
+  const now = new Date()
+  const toInputDate = (value) => {
+    const local = new Date(value)
+    return `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, '0')}-${String(local.getDate()).padStart(2, '0')}`
+  }
+  return {
+    start: toInputDate(new Date(now.getFullYear(), now.getMonth(), 1)),
+    end: toInputDate(now),
+  }
+}
+
+const fetchAdminDashboard = async (period = '3m') => {
+  const [metricsRes, fundRes, incidentsRes, vendorStatsRes, tourQueueRes, missionQueueRes] =
+    await Promise.allSettled([
+      api.get('/gamification/admin/esg-metrics/', { params: { period } }),
+      api.get('/payments/conservation-funds/'),
+      api.get('/cms-chatbot/incidents/admin/'),
+      vendorApplicationService.getStats(),
+      api.get('/tours/admin/review-queue/', { params: { page_size: 1 } }),
+      api.get('/challenging/missions/review-queue/'),
+    ])
+
+  const metrics =
+    metricsRes.status === 'fulfilled' && metricsRes.value.data?.status === 'success'
+      ? metricsRes.value.data.data
+      : null
+  const fundData =
+    fundRes.status === 'fulfilled' &&
+    fundRes.value.data &&
+    Array.isArray(fundRes.value.data.allocations)
+      ? fundRes.value.data
+      : null
+  const incidentsOk =
+    incidentsRes.status === 'fulfilled' && Array.isArray(incidentsRes.value.data?.results)
+  const vendorStatsOk =
+    vendorStatsRes.status === 'fulfilled' &&
+    vendorStatsRes.value &&
+    typeof vendorStatsRes.value === 'object'
+  const tourQueueOk =
+    tourQueueRes.status === 'fulfilled' &&
+    tourQueueRes.value.data?.metrics &&
+    typeof tourQueueRes.value.data.metrics === 'object'
+  const missionQueueOk =
+    missionQueueRes.status === 'fulfilled' &&
+    (typeof missionQueueRes.value.data?.count === 'number' ||
+      Array.isArray(missionQueueRes.value.data?.results))
+
+  if (!metrics && !fundData && !incidentsOk && !vendorStatsOk && !tourQueueOk && !missionQueueOk) {
+    throw new Error('Invalid admin dashboard payload')
+  }
+
+  return {
+    metrics,
+    fundData,
+    incidents: incidentsOk ? incidentsRes.value.data.results : [],
+    queueCounts: {
+      pendingVendors: vendorStatsOk ? Number(vendorStatsRes.value?.pending || 0) : 0,
+      approvedVendors: vendorStatsOk
+        ? Number(vendorStatsRes.value?.approved || vendorStatsRes.value?.active || 0)
+        : 0,
+      pendingTours: tourQueueOk
+        ? Number(tourQueueRes.value.data?.metrics?.pending_approval || 0)
+        : 0,
+      publishedTours: tourQueueOk
+        ? Number(tourQueueRes.value.data?.metrics?.published || 0)
+        : 0,
+      pendingMissions: missionQueueOk
+        ? Number(
+            missionQueueRes.value.data?.count ??
+              missionQueueRes.value.data?.results?.length ??
+              0
+          )
+        : 0,
+    },
+  }
+}
+
+const fetchAdminMissionsBundle = async () => {
+  const [queueRes, adminMissionsRes] = await Promise.all([
+    api.get('/challenging/missions/review-queue/'),
+    api.get('/challenging/missions/admin/'),
+  ])
+  if (!queueRes.data || !Array.isArray(queueRes.data.results)) {
+    throw new Error('Invalid mission review queue payload')
+  }
+  if (!adminMissionsRes.data?.data || typeof adminMissionsRes.data.data !== 'object') {
+    throw new Error('Invalid admin missions payload')
+  }
+  return {
+    queueItems: queueRes.data.results,
+    missions: adminMissionsRes.data.data.missions || [],
+    tourOptions: adminMissionsRes.data.data.tours || [],
+  }
+}
+
 const CHUNK_LOADERS = {
   '/dashboard/home': () => import('../features/dashboard/pages/DashboardFigmaPage'),
   '/dashboard/trekking': () => import('../features/dashboard/pages/TrekkingFigmaPage'),
@@ -314,9 +410,8 @@ function getQuerySpecs(canonicalPath) {
     case '/admin/dashboard':
       return [
         {
-          queryKey: qk.adminDashboard('month'),
-          queryFn: () =>
-            api.get('/gamification/admin/esg-metrics/', { params: { period: 'month' } }).then((r) => r.data),
+          queryKey: qk.adminDashboard('3m'),
+          queryFn: () => fetchAdminDashboard('3m'),
           ...QUERY_TIERS.PORTAL,
         },
       ]
@@ -324,15 +419,19 @@ function getQuerySpecs(canonicalPath) {
       return [
         {
           queryKey: qk.adminFunds(),
-          queryFn: () => api.get('/payments/conservation-funds/').then((r) => r.data),
+          queryFn: async () => {
+            const res = await api.get('/payments/conservation-funds/')
+            if (res.data && Array.isArray(res.data.allocations)) return res.data
+            throw new Error('Invalid conservation funds payload')
+          },
           ...QUERY_TIERS.PORTAL,
         },
       ]
     case '/admin/vendors':
       return [
         {
-          queryKey: qk.adminVendors(),
-          queryFn: () => vendorApplicationService.getAll(),
+          queryKey: qk.adminVendors({ status: 'pending_approval', search: '' }),
+          queryFn: () => vendorApplicationService.getAll({ status: 'pending_approval', search: '' }),
           ...QUERY_TIERS.PORTAL,
         },
         {
@@ -344,40 +443,77 @@ function getQuerySpecs(canonicalPath) {
     case '/admin/tours':
       return [
         {
-          queryKey: qk.adminTourQueue(),
-          queryFn: () => adminTourService.list(),
+          queryKey: qk.adminTourQueue({ status: 'pending_approval', search: '', page: 1 }),
+          queryFn: async () => {
+            const data = await adminTourService.list({ status: 'pending_approval', search: '', page: 1 })
+            if (data && Array.isArray(data.results)) return data
+            throw new Error('Invalid admin tour queue payload')
+          },
           ...QUERY_TIERS.PORTAL,
         },
       ]
     case '/admin/reviews':
       return [
         {
-          queryKey: qk.adminReviews(),
-          queryFn: () => api.get('/tours/admin/customer-reviews/').then((r) => r.data),
+          queryKey: qk.adminReviews({ tab: 'all' }),
+          queryFn: async () => {
+            const res = await api.get('/tours/admin/customer-reviews/', { params: { tab: 'all' } })
+            if (res.data?.data && typeof res.data.data === 'object') return res.data.data
+            throw new Error('Invalid admin reviews payload')
+          },
           ...QUERY_TIERS.PORTAL,
         },
       ]
-    case '/admin/reports':
+    case '/admin/reports': {
+      const range = getDefaultReportDateRange()
       return [
         {
-          queryKey: qk.adminReports(),
-          queryFn: () => api.get('/payments/reports/revenue/').then((r) => r.data),
+          queryKey: qk.adminReports(range),
+          queryFn: async () => {
+            const res = await api.get('/payments/reports/revenue/', {
+              params: { start_date: range.start, end_date: range.end },
+            })
+            if (res.data && typeof res.data === 'object' && res.data.gross_total !== undefined) {
+              return res.data
+            }
+            throw new Error('Invalid revenue report payload')
+          },
           ...QUERY_TIERS.PORTAL,
         },
       ]
+    }
     case '/admin/payouts':
       return [
         {
           queryKey: qk.adminPayouts(),
-          queryFn: () => api.get('/payments/payouts/').then((r) => r.data),
+          queryFn: async () => {
+            const res = await api.get('/payments/payouts/')
+            if (res.data && Array.isArray(res.data.pending_payouts)) return res.data
+            throw new Error('Invalid payouts payload')
+          },
+          ...QUERY_TIERS.PORTAL,
+        },
+        {
+          queryKey: qk.adminRefunds(),
+          queryFn: async () => {
+            const res = await api.get('/payments/refunds/')
+            if (res.data && Array.isArray(res.data.results)) return res.data
+            throw new Error('Invalid refunds payload')
+          },
           ...QUERY_TIERS.PORTAL,
         },
       ]
     case '/admin/content':
       return [
         {
-          queryKey: qk.adminContent('posts'),
-          queryFn: () => api.get('/cms-chatbot/community/admin/posts/').then((r) => r.data),
+          queryKey: qk.adminContent('moderation', { status: 'all' }),
+          queryFn: async () => {
+            const res = await api.get('/cms-chatbot/community/admin/posts/', { params: { status: 'all' } })
+            if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
+              return res.data.data
+            }
+            throw new Error('Invalid admin content moderation payload')
+          },
           ...QUERY_TIERS.PORTAL,
         },
       ]
@@ -385,15 +521,23 @@ function getQuerySpecs(canonicalPath) {
       return [
         {
           queryKey: qk.adminCampaigns(),
-          queryFn: () => flashSaleService.getAdminCampaigns(),
+          queryFn: async () => {
+            const data = await flashSaleService.getAdminCampaigns()
+            if (data && typeof data === 'object' && Array.isArray(data.campaigns)) return data
+            throw new Error('Invalid admin campaigns payload')
+          },
           ...QUERY_TIERS.PORTAL,
         },
       ]
     case '/admin/vouchers':
       return [
         {
-          queryKey: qk.adminVouchers(),
-          queryFn: () => rewardService.fetchAdminVouchers(),
+          queryKey: qk.adminVouchers({ filterType: '' }),
+          queryFn: async () => {
+            const items = await rewardService.fetchAdminVouchers('')
+            if (Array.isArray(items)) return items
+            throw new Error('Invalid admin vouchers payload')
+          },
           ...QUERY_TIERS.PORTAL,
         },
       ]
@@ -401,15 +545,19 @@ function getQuerySpecs(canonicalPath) {
       return [
         {
           queryKey: qk.adminMissions(),
-          queryFn: () => api.get('/challenging/missions/admin/').then((r) => r.data),
+          queryFn: fetchAdminMissionsBundle,
           ...QUERY_TIERS.PORTAL,
         },
       ]
     case '/admin/users':
       return [
         {
-          queryKey: qk.adminUsers(),
-          queryFn: () => api.get('/accounts/users/').then((r) => r.data),
+          queryKey: qk.adminUsers('customer'),
+          queryFn: async () => {
+            const res = await api.get('/accounts/users/', { params: { role: 'customer' } })
+            if (res.data && Array.isArray(res.data.results)) return res.data
+            throw new Error('Invalid admin users payload')
+          },
           ...QUERY_TIERS.PORTAL,
         },
       ]
@@ -417,7 +565,11 @@ function getQuerySpecs(canonicalPath) {
       return [
         {
           queryKey: qk.staffStats(),
-          queryFn: () => api.get('/challenging/staff/dashboard-stats/').then((r) => r.data),
+          queryFn: async () => {
+            const res = await api.get('/challenging/staff/dashboard-stats/')
+            if (res.data?.data && typeof res.data.data === 'object') return res.data.data
+            throw new Error('Invalid staff stats payload')
+          },
           ...QUERY_TIERS.PORTAL,
         },
       ]

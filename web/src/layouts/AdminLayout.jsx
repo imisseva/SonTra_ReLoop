@@ -21,7 +21,10 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { api } from "../lib/axios";
+import { api, clearAuthSession } from "../lib/axios";
+import { useAppQuery } from "../lib/queryClient";
+import { QUERY_TIERS, qk } from "../lib/queryKeys";
+import { prefetchPortalRoute } from "../lib/routePrefetch";
 import { vendorApplicationService } from "../services/vendorApplicationService";
 import NotificationBell from "../components/notifications/NotificationBell";
 import AdminProfileModal from "../features/admin/components/AdminProfileModal";
@@ -65,10 +68,13 @@ function AdminLayoutContent() {
     "sr_admin_sidebar_collapsed"
   );
   const [globalSearch, setGlobalSearch] = useState("");
-  const [hasUnreadIncidents, setHasUnreadIncidents] = useState(false);
-  const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
-  const [pendingToursCount, setPendingToursCount] = useState(0);
-  const [pendingReviewsCount, setPendingReviewsCount] = useState(0);
+  const [lastReadIncidentId, setLastReadIncidentId] = useState(() => {
+    try {
+      return localStorage.getItem("admin_last_read_incident_id");
+    } catch {
+      return null;
+    }
+  });
 
   const userRole = (localStorage.getItem("user_role") || "").toLowerCase();
   const isSystemAdmin = userRole === "system_admin";
@@ -91,99 +97,117 @@ function AdminLayoutContent() {
   const { pageTitle: contextPageTitle } = usePageTitleValue() || {};
   const pageTitle = contextPageTitle || PAGE_TITLES[location.pathname] || "Cổng quản trị BQL";
 
-  const fetchLiveCounts = async () => {
-    try {
+  const badgesQuery = useAppQuery({
+    queryKey: qk.adminBadges(),
+    queryFn: async () => {
       const [incResult, vStatsResult, toursResult, reviewsResult] = await Promise.allSettled([
         api.get("/cms-chatbot/incidents/admin/", { params: { summary_only: 1 } }),
         vendorApplicationService.getStats(),
-                api.get("/tours/admin/review-queue/", { params: { page_size: 1 } }),
+        api.get("/tours/admin/review-queue/", { params: { page_size: 1 } }),
         api.get("/tours/admin/customer-reviews/", { params: { tab: "pending_approval", summary_only: 1 } }),
       ]);
 
-      if (incResult.status === "fulfilled") {
-        const incData = incResult.value.data;
-        const pendingCount = incData?.pending_count || 0;
-        const totalCount = incData?.total_incidents ?? (incData?.results?.length || 0);
-        const latestIncident = incData?.results?.[0];
-
-        if (totalCount === 0 || pendingCount === 0) {
-          setHasUnreadIncidents(false);
-        } else if (
-          location.pathname === "/admin/incidents" ||
-          (location.pathname === "/admin/content" && location.search.includes("tab=incidents"))
-        ) {
-          setHasUnreadIncidents(false);
-          if (latestIncident) {
-            localStorage.setItem("admin_last_read_incident_id", String(latestIncident.id));
-          }
-        } else {
-          const lastReadId = localStorage.getItem("admin_last_read_incident_id");
-          setHasUnreadIncidents(Boolean(latestIncident && lastReadId !== String(latestIncident.id)));
-        }
+      if (
+        incResult.status === "rejected" &&
+        vStatsResult.status === "rejected" &&
+        toursResult.status === "rejected" &&
+        reviewsResult.status === "rejected"
+      ) {
+        throw new Error("Không thể tải số lượng thông báo quản trị.");
       }
 
-      if (vStatsResult.status === "fulfilled") {
-        const vStats = vStatsResult.value;
-        if (vStats && typeof vStats.pending === "number") {
-          setPendingApprovalsCount(vStats.pending);
-        }
-      }
+      const incData = incResult.status === "fulfilled" ? incResult.value.data : null;
+      const vStats = vStatsResult.status === "fulfilled" ? vStatsResult.value : null;
 
-      if (toursResult.status === "fulfilled") {
-        setPendingToursCount(toursResult.value.data?.metrics?.pending_approval || 0);
-      }
+      return {
+        pendingIncidents: incData?.pending_count || 0,
+        totalIncidents: incData?.total_incidents ?? (incData?.results?.length || 0),
+        latestIncidentId: incData?.results?.[0]?.id ?? null,
+        pendingApprovalsCount:
+          vStats && typeof vStats.pending === "number" ? vStats.pending : 0,
+        pendingToursCount:
+          toursResult.status === "fulfilled"
+            ? toursResult.value.data?.metrics?.pending_approval || 0
+            : 0,
+        pendingReviewsCount:
+          reviewsResult.status === "fulfilled"
+            ? reviewsResult.value.data?.data?.summary?.attention_count || 0
+            : 0,
+      };
+    },
+    ...QUERY_TIERS.VOLATILE,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+  });
 
-      if (reviewsResult.status === "fulfilled") {
-        setPendingReviewsCount(reviewsResult.value.data?.data?.summary?.attention_count || 0);
-      }
-    } catch {
-      /* Ignore background count polling errors */
-    }
-  };
+  const isOnIncidentsView =
+    location.pathname === "/admin/incidents" ||
+    (location.pathname === "/admin/content" && location.search.includes("tab=incidents"));
+  const badgeData = badgesQuery.data;
+  const pendingApprovalsCount = badgeData?.pendingApprovalsCount || 0;
+  const pendingToursCount = badgeData?.pendingToursCount || 0;
+  const pendingReviewsCount = badgeData?.pendingReviewsCount || 0;
+  const hasUnreadIncidents = Boolean(
+    badgeData &&
+      badgeData.totalIncidents > 0 &&
+      badgeData.pendingIncidents > 0 &&
+      !isOnIncidentsView &&
+      badgeData.latestIncidentId &&
+      lastReadIncidentId !== String(badgeData.latestIncidentId)
+  );
 
   const markIncidentsAsRead = () => {
-    setHasUnreadIncidents(false);
+    const latestId = badgeData?.latestIncidentId;
+    if (latestId) {
+      const next = String(latestId);
+      setLastReadIncidentId(next);
+      try {
+        localStorage.setItem("admin_last_read_incident_id", next);
+      } catch {
+        /* Ignore storage errors */
+      }
+    }
     api
       .get("/cms-chatbot/incidents/admin/")
       .then((res) => {
         const latest = res.data?.results?.[0];
         if (latest) {
-          localStorage.setItem("admin_last_read_incident_id", String(latest.id));
+          const next = String(latest.id);
+          setLastReadIncidentId(next);
+          localStorage.setItem("admin_last_read_incident_id", next);
         }
       })
       .catch(() => {});
   };
 
   useEffect(() => {
-    fetchLiveCounts();
-    const interval = setInterval(() => {
-      if (typeof document === "undefined" || !document.hidden) {
-        fetchLiveCounts();
-      }
-    }, 60000);
-    const handleUpdate = () => fetchLiveCounts();
+    const handleUpdate = () => {
+      void badgesQuery.refetch();
+    };
     window.addEventListener("incidents-updated", handleUpdate);
     window.addEventListener("vendor-applications-updated", handleUpdate);
     window.addEventListener("tour-reviews-updated", handleUpdate);
     window.addEventListener("customer-reviews-updated", handleUpdate);
 
     return () => {
-      clearInterval(interval);
       window.removeEventListener("incidents-updated", handleUpdate);
       window.removeEventListener("vendor-applications-updated", handleUpdate);
       window.removeEventListener("tour-reviews-updated", handleUpdate);
       window.removeEventListener("customer-reviews-updated", handleUpdate);
     };
-  }, []);
+  }, [badgesQuery.refetch]);
 
   useEffect(() => {
-    if (
-      location.pathname === "/admin/incidents" ||
-      (location.pathname === "/admin/content" && location.search.includes("tab=incidents"))
-    ) {
-      setHasUnreadIncidents(false);
+    if (isOnIncidentsView && badgeData?.latestIncidentId) {
+      const next = String(badgeData.latestIncidentId);
+      setLastReadIncidentId(next);
+      try {
+        localStorage.setItem("admin_last_read_incident_id", next);
+      } catch {
+        /* Ignore storage errors */
+      }
     }
-  }, [location.pathname, location.search]);
+  }, [isOnIncidentsView, badgeData?.latestIncidentId]);
 
   useEffect(() => {
     if (!sidebarOpen) return undefined;
@@ -196,12 +220,7 @@ function AdminLayoutContent() {
 
   const handleLogout = () => {
     if (!window.confirm("Bạn có chắc chắn muốn đăng xuất khỏi Cổng quản trị BQL?")) return;
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("refresh_token");
-    localStorage.removeItem("user_role");
-    localStorage.removeItem("user_name");
-    localStorage.removeItem("user_info");
-    localStorage.removeItem("user_eco_stats");
+    void clearAuthSession();
     navigate("/bql-portal/login", { replace: true });
   };
 
@@ -307,9 +326,15 @@ function AdminLayoutContent() {
                       key={item.path}
                       to={item.path}
                       aria-label={collapsed ? item.label : undefined}
-                      onMouseEnter={(e) => showTooltip(item.label, e.currentTarget)}
+                      onMouseEnter={(e) => {
+                        showTooltip(item.label, e.currentTarget);
+                        prefetchPortalRoute(item.path);
+                      }}
                       onMouseLeave={hideTooltip}
-                      onFocus={(e) => showTooltip(item.label, e.currentTarget)}
+                      onFocus={(e) => {
+                        showTooltip(item.label, e.currentTarget);
+                        prefetchPortalRoute(item.path);
+                      }}
                       onBlur={hideTooltip}
                       onClick={() => {
                         setSidebarOpen(false);

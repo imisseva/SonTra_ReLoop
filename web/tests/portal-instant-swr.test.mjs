@@ -27,6 +27,11 @@ let VendorDashboardPage
 let VendorCompanyProfile
 let VendorReviewsPanel
 let VendorSidebar
+let AdminLayout
+let AdminReviewsPage
+let BusinessReportsPage
+let StaffDashboardPage
+let VendorApprovalsPage
 let originalApiGet
 
 const originalWindow = globalThis.window
@@ -116,6 +121,11 @@ before(async () => {
   ;({ default: VendorCompanyProfile } = await server.ssrLoadModule('/src/features/vendor/pages/VendorCompanyProfile.jsx'))
   ;({ default: VendorReviewsPanel } = await server.ssrLoadModule('/src/features/vendor/components/VendorReviewsPanel.jsx'))
   ;({ default: VendorSidebar } = await server.ssrLoadModule('/src/features/vendor/components/VendorSidebar.jsx'))
+  ;({ default: AdminLayout } = await server.ssrLoadModule('/src/layouts/AdminLayout.jsx'))
+  ;({ default: AdminReviewsPage } = await server.ssrLoadModule('/src/features/admin/pages/AdminReviewsPage.jsx'))
+  ;({ default: BusinessReportsPage } = await server.ssrLoadModule('/src/features/admin/pages/BusinessReportsPage.jsx'))
+  ;({ default: StaffDashboardPage } = await server.ssrLoadModule('/src/features/staff/pages/StaffDashboardPage.jsx'))
+  ;({ default: VendorApprovalsPage } = await server.ssrLoadModule('/src/features/admin/pages/VendorApprovalsPage.jsx'))
 })
 
 beforeEach(() => {
@@ -1278,4 +1288,641 @@ test('VendorDashboardLayout and VendorSidebar logout clear current_vendor_profil
   assert.equal(localStorage.getItem('access_token'), null)
   assert.equal(queryClientMod.appQueryClient.getQueryData(queryKeys.qk.vendorProfile()), undefined)
   assert.equal(queryClientMod.appQueryClient.getQueryCache().getAll().length, 0)
+})
+
+function makeAdminReviewsPayload(tab, overrides = {}) {
+  const baseReview = {
+    id: tab === 'reported' ? 202 : 201,
+    status: tab === 'reported' ? 'approved' : 'pending_approval',
+    status_label: tab === 'reported' ? 'Đang hiển thị' : 'Chờ kiểm duyệt',
+    tour_id: 6,
+    tour_title: 'Tuyến Bàn Cờ',
+    vendor_id: 5,
+    vendor_name: 'Son Tra Eco',
+    order_code: tab === 'reported' ? 'ORD-REP-202' : 'ORD-ALL-201',
+    customer_name: tab === 'reported' ? 'Khách Báo Cáo' : 'Khách Tất Cả',
+    rating: tab === 'reported' ? 2 : 5,
+    tour_rating: tab === 'reported' ? 2 : 5,
+    comment: tab === 'reported' ? 'Nội dung bị báo cáo' : 'Nội dung tab tất cả',
+    reports: [],
+    reports_count: tab === 'reported' ? 1 : 0,
+    created_at: '22/12/2026 09:00',
+  }
+  return {
+    summary: {
+      avg_rating: 4.2,
+      total_approved: 1,
+      pending_approval_count: 1,
+      reported_count: 1,
+      low_rating_count: 1,
+      rejected_count: 0,
+      all_count: 2,
+      attention_count: 2,
+      flagged_tours_count: 0,
+    },
+    flagged_tours: [],
+    flagged_vendors: [],
+    vendors: [{ id: 5, brand_name: 'Son Tra Eco' }],
+    tours: [{ id: 6, title: 'Tuyến Bàn Cờ', vendor_id: 5 }],
+    results: [baseReview],
+    ...overrides,
+  }
+}
+
+function makeBusinessReportPayload(grossTotal, tourName = 'Tour Báo Cáo') {
+  return {
+    gross_total: grossTotal,
+    platform_fee: Math.round(grossTotal * 0.1),
+    bql_fund: Math.round(grossTotal * 0.1),
+    net_vendor: Math.round(grossTotal * 0.8),
+    range: { start: '2026-12-01', end: '2026-12-22' },
+    generated_at: '2026-12-22T12:00:00Z',
+    business: {
+      paid_orders: 12,
+      average_order_value: Math.round(grossTotal / 12),
+      active_vendors: 3,
+      previous_revenue: 10000000,
+      revenue_change_pct: 20,
+    },
+    timeline_chart: [{ label: 'Tháng 12', revenue: grossTotal }],
+    tours_breakdown: [{ tour_name: tourName, bookings_count: 12, revenue: grossTotal, pct: 100 }],
+    vendors: [{ id: 5, name: 'Son Tra Eco', orders: 12, revenue: grossTotal, net: Math.round(grossTotal * 0.8) }],
+  }
+}
+
+function getCurrentMonthDateRange() {
+  const now = new Date()
+  const fmt = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return {
+    start: fmt(new Date(now.getFullYear(), now.getMonth(), 1)),
+    end: fmt(now),
+  }
+}
+
+test('AdminReviewsPage renders cached reviews synchronously on remount, keeps previous tab during fetch, and clears stale data on error', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  const reportedDeferred = makeDeferred()
+  let allCalls = 0
+  axiosMod.api.get = async (url, config) => {
+    if (url === '/tours/admin/customer-reviews/') {
+      const tab = config?.params?.tab || 'all'
+      if (tab === 'all') {
+        allCalls += 1
+        return { status: 200, data: { status: 'success', data: makeAdminReviewsPayload('all') } }
+      }
+      if (tab === 'reported') {
+        return reportedDeferred.promise
+      }
+      if (tab === 'low_rating') {
+        throw new Error('Lỗi tải đánh giá thấp')
+      }
+    }
+    return { status: 200, data: { status: 'success', data: {} } }
+  }
+
+  let r1
+  await act(async () => {
+    r1 = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/admin/reviews'] },
+            React.createElement(AdminReviewsPage)
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  })
+  assert.match(collectText(r1.root), /Nội dung tab tất cả/)
+  assert.equal(allCalls, 1)
+
+  // Switch to 'reported' tab -> keep previous 'all' data visible while pending
+  const reportedTab = r1.root.find(
+    (n) => n.type === 'button' && n.props.role === 'tab' && collectText(n).includes('Bị báo cáo')
+  )
+  await act(async () => {
+    reportedTab.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  })
+  const pendingText = collectText(r1.root)
+  assert.match(pendingText, /Nội dung tab tất cả/)
+  assert.doesNotMatch(pendingText, /Đang tải dữ liệu kiểm duyệt đánh giá/)
+
+  // Resolve reported tab
+  await act(async () => {
+    reportedDeferred.resolve({
+      status: 200,
+      data: { status: 'success', data: makeAdminReviewsPayload('reported') },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+  assert.match(collectText(r1.root), /Nội dung bị báo cáo/)
+
+  // Switch back to cached 'all' tab -> immediate 0-frame switch (no stale 'reported' text)
+  const allTab = r1.root.find(
+    (n) => n.type === 'button' && n.props.role === 'tab' && collectText(n).includes('Tất cả')
+  )
+  act(() => {
+    allTab.props.onClick()
+  })
+  const switchedBackText = collectText(r1.root)
+  assert.match(switchedBackText, /Nội dung tab tất cả/)
+  assert.doesNotMatch(switchedBackText, /Nội dung bị báo cáo/)
+
+  // Switch to failing 'low_rating' tab -> must clear stale previous data
+  const lowTab = r1.root.find(
+    (n) => n.type === 'button' && n.props.role === 'tab' && collectText(n).includes('Đánh giá thấp')
+  )
+  await act(async () => {
+    lowTab.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 35))
+  })
+  const errText = collectText(r1.root)
+  assert.match(errText, /Lỗi tải đánh giá thấp|Không tải được danh sách đánh giá/)
+  assert.doesNotMatch(errText, /Nội dung tab tất cả/)
+
+  // Unmount and remount -> cached 'all' renders synchronously with 0 loading flash and 0 extra fetch
+  act(() => r1.unmount())
+  mountedRenderers.delete(r1)
+  const callsBeforeRemount = allCalls
+
+  let r2
+  act(() => {
+    r2 = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/admin/reviews'] },
+            React.createElement(AdminReviewsPage)
+          )
+        )
+      )
+    )
+  })
+  const remountText = collectText(r2.root)
+  assert.match(remountText, /Nội dung tab tất cả/)
+  assert.doesNotMatch(remountText, /Đang tải dữ liệu kiểm duyệt đánh giá/)
+
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+  assert.equal(allCalls, callsBeforeRemount)
+})
+
+test('BusinessReportsPage renders cached report synchronously on remount, keeps previous range during fetch, and clears stale report on error', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  const defaultRange = getCurrentMonthDateRange()
+  const secondRangeDeferred = makeDeferred()
+  let defaultCalls = 0
+
+  axiosMod.api.get = async (url, config) => {
+    if (url === '/payments/reports/revenue/') {
+      const start = config?.params?.start_date
+      if (start === defaultRange.start) {
+        defaultCalls += 1
+        return { status: 200, data: makeBusinessReportPayload(15000000, 'Tour Mặc Định') }
+      }
+      if (start === '2026-11-01') {
+        return secondRangeDeferred.promise
+      }
+      if (start === '2026-10-01') {
+        throw new Error('Lỗi tải kỳ tháng 10')
+      }
+    }
+    return { status: 200, data: {} }
+  }
+
+  let r1
+  await act(async () => {
+    r1 = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/admin/reports'] },
+            React.createElement(BusinessReportsPage)
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  })
+  assert.match(collectText(r1.root), /15\.000\.000 đ/)
+  assert.equal(defaultCalls, 1)
+
+  // Change start date to 2026-11-01 -> must keep 15.000.000 đ visible while pending
+  const startInput = r1.root.findAllByType('input').find((n) => n.props.type === 'date')
+  await act(async () => {
+    startInput.props.onChange({ target: { value: '2026-11-01' } })
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  })
+  const pendingText = collectText(r1.root)
+  assert.match(pendingText, /15\.000\.000 đ/)
+  assert.doesNotMatch(pendingText, /Đang tổng hợp dữ liệu kinh doanh/)
+
+  // Resolve 2026-11-01 report
+  await act(async () => {
+    secondRangeDeferred.resolve({
+      status: 200,
+      data: makeBusinessReportPayload(28000000, 'Tour Tháng 11'),
+    })
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+  assert.match(collectText(r1.root), /28\.000\.000 đ/)
+
+  // Switch to failing range 2026-10-01 -> must clear stale 28.000.000 đ
+  await act(async () => {
+    startInput.props.onChange({ target: { value: '2026-10-01' } })
+    await new Promise((resolve) => setTimeout(resolve, 35))
+  })
+  const errorText = collectText(r1.root)
+  assert.match(errorText, /Không tải được báo cáo/)
+  assert.doesNotMatch(errorText, /28\.000\.000 đ/)
+
+  // Remount renders cached defaultRange synchronously with 0 network calls
+  act(() => r1.unmount())
+  mountedRenderers.delete(r1)
+  const callsBeforeRemount = defaultCalls
+
+  let r2
+  act(() => {
+    r2 = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/admin/reports'] },
+            React.createElement(BusinessReportsPage)
+          )
+        )
+      )
+    )
+  })
+  const remountText = collectText(r2.root)
+  assert.match(remountText, /15\.000\.000 đ/)
+  assert.doesNotMatch(remountText, /Đang tổng hợp dữ liệu kinh doanh/)
+
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+  assert.equal(defaultCalls, callsBeforeRemount)
+})
+
+test('AdminLayout and StaffDashboardPage logout clear appQueryClient cache via clearAuthSession()', async () => {
+  globalThis.window.confirm = () => true
+  localStorage.setItem('user_role', 'system_admin')
+  localStorage.setItem('user_name', 'Admin Test')
+  queryClientMod.appQueryClient.setQueryData(
+    queryKeys.qk.adminReviews({ tab: 'all' }),
+    makeAdminReviewsPayload('all')
+  )
+  queryClientMod.appQueryClient.setQueryData(queryKeys.qk.staffStats(), {
+    pending_trash_count: 3,
+    pending_trash_kg: 12,
+    pending_incidents_count: 1,
+    processed_today_count: 5,
+    points_awarded_today: 500,
+  })
+
+  axiosMod.api.get = async (url) => {
+    if (url === '/challenging/staff/dashboard-stats/') {
+      return { status: 200, data: { status: 'success', data: { pending_trash_count: 3, pending_trash_kg: 12, pending_incidents_count: 1, processed_today_count: 5, points_awarded_today: 500 } } }
+    }
+    return { status: 200, data: { status: 'success', data: {} } }
+  }
+
+  // Test AdminLayout logout
+  let r1
+  await act(async () => {
+    r1 = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client: queryClientMod.appQueryClient, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/admin/dashboard'] },
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(Route, {
+                path: '/admin/dashboard',
+                element: React.createElement(AdminLayout),
+              }),
+              React.createElement(Route, {
+                path: '/bql-portal/login',
+                element: React.createElement('div', null, 'BQL Login'),
+              })
+            )
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+  const adminLogoutBtn = r1.root.find((n) => n.type === 'button' && collectText(n).includes('Đăng xuất'))
+  await act(async () => {
+    adminLogoutBtn.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  })
+  assert.match(collectText(r1.root), /BQL Login/)
+  assert.equal(localStorage.getItem('access_token'), null)
+  assert.equal(queryClientMod.appQueryClient.getQueryData(queryKeys.qk.adminReviews({ tab: 'all' })), undefined)
+  assert.equal(queryClientMod.appQueryClient.getQueryCache().getAll().length, 0)
+
+  act(() => r1.unmount())
+  mountedRenderers.delete(r1)
+
+  // Re-seed and test StaffDashboardPage cached render + logout
+  localStorage.setItem('access_token', 'tok-staff-1234567890')
+  localStorage.setItem('user_info', JSON.stringify({ id: 88, name: 'Ranger 88' }))
+  localStorage.setItem('user_role', 'staff')
+  localStorage.setItem('user_name', 'Ranger 88')
+  queryClientMod.appQueryClient.setQueryData(queryKeys.qk.staffStats(), {
+    pending_trash_count: 7,
+    pending_trash_kg: 21,
+    pending_incidents_count: 2,
+    processed_today_count: 4,
+    points_awarded_today: 450,
+  })
+
+  let r2
+  act(() => {
+    r2 = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client: queryClientMod.appQueryClient, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/staff/dashboard'] },
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(Route, {
+                path: '/staff/dashboard',
+                element: React.createElement(StaffDashboardPage),
+              }),
+              React.createElement(Route, {
+                path: '/bql-portal/login',
+                element: React.createElement('div', null, 'BQL Login Staff'),
+              })
+            )
+          )
+        )
+      )
+    )
+  })
+  assert.match(collectText(r2.root), /7 lượt nộp/)
+  const staffLogoutBtn = r2.root.find((n) => n.type === 'button' && collectText(n).includes('Đăng xuất'))
+  await act(async () => {
+    staffLogoutBtn.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  })
+  assert.match(collectText(r2.root), /BQL Login Staff/)
+  assert.equal(localStorage.getItem('access_token'), null)
+  assert.equal(queryClientMod.appQueryClient.getQueryData(queryKeys.qk.staffStats()), undefined)
+  assert.equal(queryClientMod.appQueryClient.getQueryCache().getAll().length, 0)
+})
+
+test('routePrefetch admin and staff specs match page defaults, unwrap payloads, and throw on invalid envelopes', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  const seenDashboardPeriods = []
+  const seenTourStatuses = []
+  axiosMod.api.get = async (url, config) => {
+    if (url === '/gamification/admin/esg-metrics/') {
+      seenDashboardPeriods.push(config?.params?.period)
+      return { status: 200, data: { status: 'success', data: { certified_vendors_count: 4 } } }
+    }
+    if (url === '/payments/conservation-funds/') {
+      return { status: 200, data: { total_fund_accumulated: 1000000, allocations: [] } }
+    }
+    if (url === '/cms-chatbot/incidents/admin/') {
+      return { status: 200, data: { pending_count: 1, results: [] } }
+    }
+    if (url === '/vendors/applications/stats/') {
+      return { status: 200, data: { status: 'success', data: { total: 5, pending: 2, approved: 3, need_info: 0, rejected: 0 } } }
+    }
+    if (url === '/vendors/applications/') {
+      return { status: 200, data: { status: 'success', data: [{ id: 1, brand_name: 'Eco V1', status: 'pending_approval' }] } }
+    }
+    if (url === '/tours/admin/review-queue/') {
+      seenTourStatuses.push(config?.params?.status)
+      return { status: 200, data: { success: true, results: [{ id: 11, title: 'Tour Q1' }], metrics: { pending_approval: 1, published: 2, rejected: 0, all: 3 }, total_pages: 1, count: 1 } }
+    }
+    if (url === '/challenging/missions/review-queue/') {
+      return { status: 200, data: { results: [{ id: 31, title: 'Proof 1' }], count: 1 } }
+    }
+    if (url === '/challenging/missions/admin/') {
+      return { status: 200, data: { status: 'success', data: { missions: [{ id: 41, title: 'Mission 1' }], tours: [] } } }
+    }
+    if (url === '/tours/admin/customer-reviews/') {
+      return { status: 200, data: { status: 'success', data: makeAdminReviewsPayload('all') } }
+    }
+    if (url === '/payments/reports/revenue/') {
+      return { status: 200, data: makeBusinessReportPayload(9900000) }
+    }
+    if (url === '/payments/payouts/') {
+      return { status: 200, data: { pending_payouts: [], batches_history: [], summary: {} } }
+    }
+    if (url === '/payments/refunds/') {
+      return { status: 200, data: { results: [], pending_count: 0, refunded_count: 0 } }
+    }
+    if (url === '/accounts/users/') {
+      return { status: 200, data: { results: [{ id: 9, name: 'User 9' }], total_customers: 1, total_vendors: 0, total_staffs: 0 } }
+    }
+    if (url === '/cms-chatbot/community/admin/posts/') {
+      return { status: 200, data: { status: 'success', data: [{ id: 51, status: 'draft', title: 'Post 51' }] } }
+    }
+    if (url === '/flash-sales/admin/campaigns/') {
+      return { status: 200, data: { status: 'success', data: { metrics: {}, campaigns: [{ id: 61 }], pending_items: [] } } }
+    }
+    if (url === '/gamification/admin/vouchers/') {
+      return { status: 200, data: { results: [{ id: 71, code: 'ECO71' }] } }
+    }
+    if (url === '/challenging/staff/dashboard-stats/') {
+      return { status: 200, data: { status: 'success', data: { pending_trash_count: 2 } } }
+    }
+    return { status: 200, data: {} }
+  }
+
+  for (const path of [
+    '/admin/dashboard',
+    '/admin/reviews',
+    '/admin/tours',
+    '/admin/vendors',
+    '/admin/reports',
+    '/admin/payouts',
+    '/admin/fund-allocation',
+    '/admin/users',
+    '/admin/content',
+    '/admin/campaigns',
+    '/admin/vouchers',
+    '/admin/missions/review',
+    '/staff/dashboard',
+  ]) {
+    routePrefetchMod.prefetchPortalRoute(path, client)
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50))
+
+  assert.deepEqual(seenDashboardPeriods, ['3m'])
+  assert.ok(seenTourStatuses.includes('pending_approval'))
+  assert.equal(client.getQueryData(queryKeys.qk.adminDashboard('3m'))?.metrics?.certified_vendors_count, 4)
+  assert.equal(client.getQueryData(queryKeys.qk.adminReviews({ tab: 'all' }))?.results?.[0]?.order_code, 'ORD-ALL-201')
+  assert.equal(client.getQueryData(queryKeys.qk.adminTourQueue({ status: 'pending_approval', search: '', page: 1 }))?.results?.[0]?.title, 'Tour Q1')
+  assert.equal(client.getQueryData(queryKeys.qk.adminVendors({ status: 'pending_approval', search: '' }))?.[0]?.brand_name, 'Eco V1')
+  assert.equal(client.getQueryData(queryKeys.qk.adminVendorStats())?.pending, 2)
+  assert.equal(client.getQueryData(queryKeys.qk.adminReports(getCurrentMonthDateRange()))?.gross_total, 9900000)
+  assert.deepEqual(client.getQueryData(queryKeys.qk.adminPayouts())?.pending_payouts, [])
+  assert.deepEqual(client.getQueryData(queryKeys.qk.adminRefunds())?.results, [])
+  assert.equal(client.getQueryData(queryKeys.qk.adminFunds())?.total_fund_accumulated, 1000000)
+  assert.equal(client.getQueryData(queryKeys.qk.adminUsers('customer'))?.results?.[0]?.name, 'User 9')
+  assert.equal(client.getQueryData(queryKeys.qk.adminContent('moderation', { status: 'all' }))?.[0]?.title, 'Post 51')
+  assert.equal(client.getQueryData(queryKeys.qk.adminCampaigns())?.campaigns?.[0]?.id, 61)
+  assert.equal(client.getQueryData(queryKeys.qk.adminVouchers({ filterType: '' }))?.[0]?.code, 'ECO71')
+  assert.equal(client.getQueryData(queryKeys.qk.adminMissions())?.missions?.[0]?.title, 'Mission 1')
+  assert.equal(client.getQueryData(queryKeys.qk.staffStats())?.pending_trash_count, 2)
+
+  // Invalid envelopes must throw instead of caching bogus data
+  const badClient = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  axiosMod.api.get = async () => ({ status: 200, data: { status: 'error', message: 'bad' } })
+
+  for (const path of [
+    '/admin/dashboard',
+    '/admin/reviews',
+    '/admin/tours',
+    '/admin/vendors',
+    '/admin/reports',
+    '/admin/payouts',
+    '/admin/fund-allocation',
+    '/admin/users',
+    '/admin/content',
+    '/admin/campaigns',
+    '/admin/vouchers',
+    '/admin/missions/review',
+    '/staff/dashboard',
+  ]) {
+    routePrefetchMod.prefetchPortalRoute(path, badClient)
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50))
+
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminDashboard('3m'))?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminReviews({ tab: 'all' }))?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminTourQueue({ status: 'pending_approval', search: '', page: 1 }))?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminVendors({ status: 'pending_approval', search: '' }))?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminVendorStats())?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminReports(getCurrentMonthDateRange()))?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminPayouts())?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminRefunds())?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminFunds())?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminUsers('customer'))?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminContent('moderation', { status: 'all' }))?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminCampaigns())?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminVouchers({ filterType: '' }))?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.adminMissions())?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.staffStats())?.status, 'error')
+})
+
+test('VendorApprovalsPage keeps signed license URLs outside TanStack Query cache', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  axiosMod.api.get = async (url) => {
+    if (url === '/vendors/applications/') {
+      return {
+        status: 200,
+        data: {
+          status: 'success',
+          data: [
+            {
+              id: 7,
+              brand_name: 'Eco License Test',
+              status: 'pending_approval',
+              license_file_url: 'licenses/7/gpkd.pdf',
+              created_at: '2026-12-20T00:00:00Z',
+            },
+          ],
+        },
+      }
+    }
+    if (url === '/vendors/applications/stats/') {
+      return { status: 200, data: { status: 'success', data: { total: 1, pending: 1, approved: 0, need_info: 0, rejected: 0 } } }
+    }
+    if (url === '/vendors/applications/7/license-url/') {
+      return {
+        status: 200,
+        data: {
+          status: 'success',
+          data: { has_file: true, url: 'https://signed.example/secret-license-token', file_name: 'gpkd.pdf', is_pdf: true },
+        },
+      }
+    }
+    return { status: 200, data: {} }
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/admin/vendors'] },
+            React.createElement(VendorApprovalsPage)
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 35))
+  })
+  assert.match(collectText(renderer.root), /Eco License Test/)
+
+  const viewBtn = renderer.root.find((n) => n.type === 'button' && collectText(n).includes('Xem hồ sơ'))
+  await act(async () => {
+    viewBtn.props.onClick({ stopPropagation() {} })
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  })
+  const docTab = renderer.root.find((n) => n.type === 'button' && collectText(n).includes('Giấy phép kinh doanh'))
+  await act(async () => {
+    docTab.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  })
+
+  const serializedCache = JSON.stringify(
+    client.getQueryCache().getAll().map((q) => ({ key: q.queryKey, data: q.state.data }))
+  )
+  assert.doesNotMatch(serializedCache, /secret-license-token/)
+  assert.match(JSON.stringify(renderer.toJSON()), /secret-license-token/)
 })

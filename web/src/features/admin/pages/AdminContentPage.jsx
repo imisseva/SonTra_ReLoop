@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { keepPreviousData } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { 
   FileText, 
@@ -29,6 +30,8 @@ import {
   X
 } from 'lucide-react';
 import { api } from '../../../lib/axios';
+import { useAppQuery } from '../../../lib/queryClient';
+import { QUERY_TIERS, qk } from '../../../lib/queryKeys';
 import { realtimeBus } from '../../../lib/realtimeBus';
 import { SaasSelect } from '../../../components/ui/SaasPrimitives';
 import { AdminPageHeader, AdminPageShell } from '../components/AdminPageShell';
@@ -43,18 +46,98 @@ export default function AdminContentPage() {
     ? searchParams.get('tab')
     : 'moderation';
   const [activeTab, setActiveTab] = useState(initialTab); // 'moderation' | 'alerts' | 'campaigns' | 'incidents'
-  const [incidentPendingCount, setIncidentPendingCount] = useState(0);
-  const [alerts, setAlerts] = useState([]);
-  const [campaigns, setCampaigns] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
 
   // Community Moderation State
-  const [allModerationPosts, setAllModerationPosts] = useState([]);
+  const [optimisticPostStatuses, setOptimisticPostStatuses] = useState({});
   const [moderationFilter, setModerationFilter] = useState('draft'); // 'draft' | 'published' | 'archived' | 'all'
   const [moderationSearch, setModerationSearch] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [toastNotification, setToastNotification] = useState(null);
+
+  const moderationQuery = useAppQuery({
+    queryKey: qk.adminContent('moderation', { status: 'all' }),
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/cms-chatbot/community/admin/posts/', {
+        params: { status: 'all' },
+        signal,
+      });
+      if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
+        return res.data.data;
+      }
+      throw new Error('Không tải được danh sách bài viết kiểm duyệt.');
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+  });
+
+  const alertsQuery = useAppQuery({
+    queryKey: qk.adminContent('alerts', { feed_type: 'bql' }),
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/cms-chatbot/community/posts/', {
+        params: { feed_type: 'bql' },
+        signal,
+      });
+      if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
+        return res.data.data;
+      }
+      throw new Error('Không tải được danh sách cảnh báo BQL.');
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
+
+  const campaignsQuery = useAppQuery({
+    queryKey: qk.adminContent('campaigns'),
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/cms-chatbot/community/events/', { signal });
+      if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
+        return res.data.data;
+      }
+      throw new Error('Không tải được danh sách chiến dịch dọn rác.');
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
+
+  const incidentCountQuery = useAppQuery({
+    queryKey: qk.adminContent('incidents', { summary_only: 1 }),
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/cms-chatbot/incidents/admin/', {
+        params: { summary_only: 1 },
+        signal,
+      });
+      if (res.data && typeof res.data === 'object') {
+        return Number(res.data.pending_count ?? 0);
+      }
+      throw new Error('Không tải được số lượng sự cố chờ xử lý.');
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
+
+  const isModerationError =
+    moderationQuery.isError && moderationQuery.data === undefined;
+  const isAlertsError = alertsQuery.isError && alertsQuery.data === undefined;
+  const isCampaignsError =
+    campaignsQuery.isError && campaignsQuery.data === undefined;
+
+  const allModerationPosts = useMemo(() => {
+    const base = isModerationError ? [] : moderationQuery.data ?? [];
+    return base.map((p) =>
+      optimisticPostStatuses[p.id] ? { ...p, ...optimisticPostStatuses[p.id] } : p
+    );
+  }, [isModerationError, moderationQuery.data, optimisticPostStatuses]);
+
+  const alerts = isAlertsError ? [] : alertsQuery.data ?? [];
+  const campaigns = isCampaignsError ? [] : campaignsQuery.data ?? [];
+  const incidentPendingCount = incidentCountQuery.data ?? 0;
+  const loading =
+    (activeTab === 'moderation' && moderationQuery.isFetching) ||
+    (activeTab === 'alerts' && alertsQuery.isFetching) ||
+    (activeTab === 'campaigns' && campaignsQuery.isFetching);
 
   // Auto-dismiss toast after 3.5s
   useEffect(() => {
@@ -81,18 +164,12 @@ export default function AdminContentPage() {
   };
 
   useEffect(() => {
-    const fetchIncidentCount = async () => {
-      try {
-        const res = await api.get('/cms-chatbot/incidents/admin/');
-        setIncidentPendingCount(Number(res.data?.pending_count ?? 0));
-      } catch {
-        // Keep current count on transient failure
-      }
+    const handleIncidentsUpdated = () => {
+      void incidentCountQuery.refetch();
     };
-    fetchIncidentCount();
-    window.addEventListener('incidents-updated', fetchIncidentCount);
-    return () => window.removeEventListener('incidents-updated', fetchIncidentCount);
-  }, []);
+    window.addEventListener('incidents-updated', handleIncidentsUpdated);
+    return () => window.removeEventListener('incidents-updated', handleIncidentsUpdated);
+  }, [incidentCountQuery.refetch]);
 
   // Derived Metrics (Calculated instantly in 0ms without server request)
   const moderationMetrics = useMemo(() => {
@@ -153,96 +230,46 @@ export default function AdminContentPage() {
     image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=600&q=80'
   });
 
-  // Fetch BQL Alerts & Campaigns
-  const fetchData = async () => {
-    setLoading(true);
-    try {
-      // 1. Fetch BQL Alerts
-      const resPosts = await api.get('/cms-chatbot/community/posts/', {
-        params: { feed_type: 'bql' }
-      });
-      if (resPosts.data?.status === 'success') {
-        setAlerts(resPosts.data.data || []);
-      }
-
-      // 2. Fetch Cleanup campaigns
-      const resEvents = await api.get('/cms-chatbot/community/events/');
-      if (resEvents.data?.status === 'success') {
-        setCampaigns(resEvents.data.data || []);
-      }
-    } catch (err) {
-      console.error('Failed to load content data:', err);
-    } finally {
-      setLoading(false);
-    }
+  const fetchData = () => {
+    void alertsQuery.refetch();
+    void campaignsQuery.refetch();
   };
 
-  // Fetch Moderation Posts from DB (All posts cached in memory for 0ms tab switching)
-  const fetchModerationData = async (silent = false) => {
-    if (!silent && allModerationPosts.length === 0) setLoading(true);
-    try {
-      const res = await api.get('/cms-chatbot/community/admin/posts/', {
-        params: { status: 'all' }
-      });
-      if (res.data?.status === 'success') {
-        setAllModerationPosts(res.data.data || []);
-      }
-    } catch (err) {
-      console.error('Failed to load moderation posts:', err);
-    } finally {
-      if (!silent) setLoading(false);
-    }
+  const fetchModerationData = () => {
+    void moderationQuery.refetch();
   };
 
   useEffect(() => {
-    fetchData();
-    fetchModerationData();
-
     // Lắng nghe sự kiện Du khách/Vendor đăng bài -> Cập nhật ngầm tức thì (<10ms)
     const unsubscribe = realtimeBus.subscribe((event) => {
       if (event.type === 'POST_CREATED' || event.type === 'POST_STATUS_CHANGED') {
-        fetchModerationData(true);
-        fetchData();
+        void moderationQuery.refetch();
+        void alertsQuery.refetch();
+        void campaignsQuery.refetch();
       }
     });
 
-    // Auto-poll ngầm dự phòng mỗi 30 giây khi tab đang mở
-    const autoPoll = setInterval(() => {
-      if (typeof document === 'undefined' || !document.hidden) {
-        fetchModerationData(true);
-      }
-    }, 30000);
-
     return () => {
       unsubscribe();
-      clearInterval(autoPoll);
     };
-  }, []);
+  }, [moderationQuery.refetch, alertsQuery.refetch, campaignsQuery.refetch]);
 
   // Review Actions: Approve, Reject, Restore with 0ms Optimistic UI
   const handleReviewPost = async (postId, action, customReason = '') => {
     setActionLoadingId(postId);
-    const backup = [...allModerationPosts];
 
     // Optimistic Update: Cập nhật giao diện & số đếm ngay lập tức trong 0ms!
-    setAllModerationPosts(prev => prev.map(p => {
-      if (p.id === postId) {
-        let newStatus = p.status;
-        let newStatusLabel = p.status_label;
-        if (action === 'approve') {
-          newStatus = 'published';
-          newStatusLabel = 'Đã phê duyệt';
-        } else if (action === 'reject') {
-          newStatus = 'archived';
-          newStatusLabel = 'Đã gỡ bỏ';
-        } else if (action === 'restore') {
-          newStatus = 'draft';
-          newStatusLabel = 'Chờ kiểm duyệt';
-        }
-        return { ...p, status: newStatus, status_label: newStatusLabel };
-      }
-      return p;
-    }));
+    let optimisticPatch = null;
+    if (action === 'approve') {
+      optimisticPatch = { status: 'published', status_label: 'Đã phê duyệt' };
+    } else if (action === 'reject') {
+      optimisticPatch = { status: 'archived', status_label: 'Đã gỡ bỏ' };
+    } else if (action === 'restore') {
+      optimisticPatch = { status: 'draft', status_label: 'Chờ kiểm duyệt' };
+    }
+    if (optimisticPatch) {
+      setOptimisticPostStatuses((prev) => ({ ...prev, [postId]: optimisticPatch }));
+    }
 
     // Phát sự kiện realtime đồng bộ sang giao diện Du khách ngay lập tức (<10ms)
     realtimeBus.emit('POST_STATUS_CHANGED', { postId, action });
@@ -263,18 +290,20 @@ export default function AdminContentPage() {
           msg = 'Đã đưa bài viết về hàng đợi chờ kiểm duyệt.';
         }
         setToastNotification({ text: msg, type: action === 'reject' ? 'warning' : 'success' });
-        // Đồng bộ ngầm để đảm bảo tính nhất quán của máy chủ
-        fetchModerationData(true);
-        fetchData();
+        await Promise.all([moderationQuery.refetch(), alertsQuery.refetch(), campaignsQuery.refetch()]);
       } else {
-        setAllModerationPosts(backup);
         setToastNotification({ text: 'Có lỗi xảy ra khi xử lý kiểm duyệt.', type: 'error' });
       }
     } catch (err) {
       console.error('Error reviewing post:', err);
-      setAllModerationPosts(backup);
       setToastNotification({ text: 'Lỗi kết nối tới máy chủ khi kiểm duyệt.', type: 'error' });
     } finally {
+      setOptimisticPostStatuses((prev) => {
+        if (!(postId in prev)) return prev;
+        const next = { ...prev };
+        delete next[postId];
+        return next;
+      });
       setActionLoadingId(null);
     }
   };
@@ -445,6 +474,30 @@ export default function AdminContentPage() {
       />
 
       {/* 2. Content Body based on Active Tab */}
+      {activeTab === 'moderation' && isModerationError && (
+        <div role="alert" className="sr-callout sr-callout-urgent justify-between">
+          <span>Không tải được danh sách bài viết kiểm duyệt. Vui lòng thử lại.</span>
+          <button type="button" onClick={fetchModerationData} className="sr-btn sr-btn-sm sr-btn-secondary">
+            Thử lại
+          </button>
+        </div>
+      )}
+      {activeTab === 'alerts' && isAlertsError && (
+        <div role="alert" className="sr-callout sr-callout-urgent justify-between">
+          <span>Không tải được danh sách cảnh báo BQL. Vui lòng thử lại.</span>
+          <button type="button" onClick={fetchData} className="sr-btn sr-btn-sm sr-btn-secondary">
+            Thử lại
+          </button>
+        </div>
+      )}
+      {activeTab === 'campaigns' && isCampaignsError && (
+        <div role="alert" className="sr-callout sr-callout-urgent justify-between">
+          <span>Không tải được danh sách chiến dịch dọn rác. Vui lòng thử lại.</span>
+          <button type="button" onClick={fetchData} className="sr-btn sr-btn-sm sr-btn-secondary">
+            Thử lại
+          </button>
+        </div>
+      )}
       {activeTab === 'moderation' ? (
         <>
           {/* Band 1: Moderation Summary */}

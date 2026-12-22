@@ -11,49 +11,44 @@ import {
   UserCheck,
   Scale
 } from 'lucide-react';
-import { api } from '../../../lib/axios';
+import { api, clearAuthSession } from '../../../lib/axios';
+import { useAppQuery } from '../../../lib/queryClient';
+import { QUERY_TIERS, qk } from '../../../lib/queryKeys';
 import BrandLogo from '../../../components/BrandLogo';
+
+const EMPTY_STAFF_STATS = {
+  pending_trash_count: 0,
+  pending_trash_kg: 0,
+  pending_incidents_count: 0,
+  processed_today_count: 0,
+  points_awarded_today: 0,
+};
 
 export const StaffDashboardPage = () => {
   const navigate = useNavigate();
   const [userName, setUserName] = useState('Nhân viên BQL');
-  const [stats, setStats] = useState({
-    pending_trash_count: 0,
-    pending_trash_kg: 0,
-    pending_incidents_count: 0,
-    processed_today_count: 0,
-    points_awarded_today: 0,
-  });
-  const [loadingStats, setLoadingStats] = useState(true);
 
   useEffect(() => {
-    const name = localStorage.getItem('user_name') || 'Nhân viên BQL';
-    setUserName(name);
-
-    let mounted = true;
-    api
-      .get('/challenging/staff/dashboard-stats/')
-      .then((res) => {
-        if (mounted && res.data?.data) {
-          setStats(res.data.data);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (mounted) setLoadingStats(false);
-      });
-    return () => {
-      mounted = false;
-    };
+    setUserName(localStorage.getItem('user_name') || 'Nhân viên BQL');
   }, []);
 
+  const statsQuery = useAppQuery({
+    queryKey: qk.staffStats(),
+    queryFn: async ({ signal }) => {
+      const res = await api.get('/challenging/staff/dashboard-stats/', { signal });
+      if (res.data?.data && typeof res.data.data === 'object') {
+        return res.data.data;
+      }
+      throw new Error('Invalid staff dashboard stats payload');
+    },
+    ...QUERY_TIERS.PORTAL,
+  });
+
+  const stats = statsQuery.data ?? EMPTY_STAFF_STATS;
+  const loadingStats = statsQuery.isPending && statsQuery.data === undefined;
+
   const handleLogout = () => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
-    localStorage.removeItem('user_role');
-    localStorage.removeItem('user_name');
-    localStorage.removeItem('user_info');
-    localStorage.removeItem('user_eco_stats');
+    void clearAuthSession();
     navigate('/bql-portal/login');
   };
 

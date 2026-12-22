@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { keepPreviousData } from '@tanstack/react-query';
 import VendorAvatar from '../../vendor/components/VendorAvatar';
 import { 
   Building2, 
@@ -32,15 +33,17 @@ import {
   Send
 } from 'lucide-react';
 import { vendorApplicationService, formatDisplayId } from '../../../services/vendorApplicationService';
+import { useAppQuery } from '../../../lib/queryClient';
+import { QUERY_TIERS, qk } from '../../../lib/queryKeys';
 import { AdminPageHeader, AdminPageShell } from '../components/AdminPageShell';
 import { AdminStatCard, AdminSearchInput } from '../components/AdminPrimitives';
 import { extractErrorMessage } from '../../../utils/apiError';
 
+const EMPTY_VENDOR_STATS = { total: 0, pending: 0, approved: 0, need_info: 0, rejected: 0 };
+
 export const VendorApprovalsPage = () => {
   const [activeTab, setActiveTab] = useState('pending_approval');
   const [searchQuery, setSearchQuery] = useState('');
-  const [applications, setApplications] = useState([]);
-  const [stats, setStats] = useState({ total: 0, pending: 0, approved: 0, need_info: 0, rejected: 0 });
   const [selectedApp, setSelectedApp] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   
@@ -68,27 +71,34 @@ export const VendorApprovalsPage = () => {
   const [copiedField, setCopiedField] = useState(null); // 'email' | 'all'
   const [credentialTab, setCredentialTab] = useState('credentials'); // 'credentials' | 'letter'
 
-  // Tải dữ liệu từ service
-  const loadData = async () => {
-    try {
-      const [list, st] = await Promise.all([
-        vendorApplicationService.getAll({
-          status: activeTab,
-          search: searchQuery
-        }),
-        vendorApplicationService.getStats()
-      ]);
-      setApplications(list);
-      setStats(st);
-    } catch (err) {
-      console.error('Lỗi tải danh sách hồ sơ:', err);
-      showToast(extractErrorMessage(err, 'Không thể tải danh sách hồ sơ từ máy chủ.'), 'warning');
-    }
-  };
+  const appsQuery = useAppQuery({
+    queryKey: qk.adminVendors({ status: activeTab, search: searchQuery }),
+    queryFn: () =>
+      vendorApplicationService.getAll({
+        status: activeTab,
+        search: searchQuery,
+      }),
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
 
-  useEffect(() => {
-    loadData();
-  }, [activeTab, searchQuery]);
+  const statsQuery = useAppQuery({
+    queryKey: qk.adminVendorStats(),
+    queryFn: () => vendorApplicationService.getStats(),
+    ...QUERY_TIERS.PORTAL,
+  });
+
+  const isAppsError = appsQuery.isError && appsQuery.data === undefined;
+  const applications = isAppsError ? [] : appsQuery.data ?? [];
+  const stats = statsQuery.data ?? EMPTY_VENDOR_STATS;
+  const appsError = isAppsError
+    ? extractErrorMessage(appsQuery.error, 'Không thể tải danh sách hồ sơ từ máy chủ.')
+    : '';
+
+  // Tải lại cả danh sách hồ sơ và số lượng thống kê
+  const loadData = async () => {
+    await Promise.all([appsQuery.refetch(), statsQuery.refetch()]);
+  };
 
   useEffect(() => {
     if (!drawerOpen || dossierTab !== 'documents' || !selectedApp?.id) return;
@@ -339,6 +349,19 @@ export const VendorApprovalsPage = () => {
         <AdminStatCard label="Đã duyệt" value={stats.approved} helper="Đối tác đang hoạt động" tone="success" />
         <AdminStatCard label="Từ chối" value={stats.rejected} helper={`${stats.need_info} hồ sơ cần bổ sung`} tone="danger" />
       </section>
+
+      {appsError && (
+        <div role="alert" className="sr-callout sr-callout-urgent justify-between">
+          <span>{appsError}</span>
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="sr-btn sr-btn-sm sr-btn-secondary"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
 
       {/* Band 2: Filter Toolbar + Applications Table */}
       <section className="sr-table-card">

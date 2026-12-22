@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import {
   AlertTriangle,
@@ -14,8 +15,18 @@ import {
   Wallet,
 } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { useAppQuery } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { vendorApplicationService } from "../../../services/vendorApplicationService";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
+
+const EMPTY_QUEUE_COUNTS = {
+  pendingVendors: 0,
+  approvedVendors: 0,
+  pendingTours: 0,
+  publishedTours: 0,
+  pendingMissions: 0,
+};
 
 const PERIOD_OPTIONS = [
   ["7d", "7 ngày"],
@@ -30,25 +41,14 @@ export const AdminDashboardPage = () => {
   const userRole = (localStorage.getItem("user_role") || "").toLowerCase();
   const isSystemAdmin = userRole === "system_admin";
 
-  const [metrics, setMetrics] = useState(null);
-  const [fundData, setFundData] = useState(null);
-  const [incidents, setIncidents] = useState([]);
-  const [queueCounts, setQueueCounts] = useState({
-    pendingVendors: 0,
-    approvedVendors: 0,
-    pendingTours: 0,
-    publishedTours: 0,
-    pendingMissions: 0,
-  });
-  const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState("3m");
 
-  const fetchMetrics = useCallback(async (activePeriod = period) => {
-    setLoading(true);
-    try {
+  const dashboardQuery = useAppQuery({
+    queryKey: qk.adminDashboard(period),
+    queryFn: async () => {
       const [metricsRes, fundRes, incidentsRes, vendorStatsRes, tourQueueRes, missionQueueRes] =
         await Promise.allSettled([
-          api.get("/gamification/admin/esg-metrics/", { params: { period: activePeriod } }),
+          api.get("/gamification/admin/esg-metrics/", { params: { period } }),
           api.get("/payments/conservation-funds/"),
           api.get("/cms-chatbot/incidents/admin/"),
           vendorApplicationService.getStats(),
@@ -56,48 +56,79 @@ export const AdminDashboardPage = () => {
           api.get("/challenging/missions/review-queue/"),
         ]);
 
-      if (metricsRes.status === "fulfilled" && metricsRes.value.data?.status === "success") {
-        setMetrics(metricsRes.value.data.data);
-      }
-      if (fundRes.status === "fulfilled" && fundRes.value.data) {
-        setFundData(fundRes.value.data);
-      }
-      if (incidentsRes.status === "fulfilled" && Array.isArray(incidentsRes.value.data?.results)) {
-        setIncidents(incidentsRes.value.data.results);
+      const nextMetrics =
+        metricsRes.status === "fulfilled" && metricsRes.value.data?.status === "success"
+          ? metricsRes.value.data.data
+          : null;
+      const nextFundData =
+        fundRes.status === "fulfilled" &&
+        fundRes.value.data &&
+        Array.isArray(fundRes.value.data.allocations)
+          ? fundRes.value.data
+          : null;
+      const incidentsOk =
+        incidentsRes.status === "fulfilled" && Array.isArray(incidentsRes.value.data?.results);
+      const vendorStatsOk =
+        vendorStatsRes.status === "fulfilled" &&
+        vendorStatsRes.value &&
+        typeof vendorStatsRes.value === "object";
+      const tourQueueOk =
+        tourQueueRes.status === "fulfilled" &&
+        tourQueueRes.value.data?.metrics &&
+        typeof tourQueueRes.value.data.metrics === "object";
+      const missionQueueOk =
+        missionQueueRes.status === "fulfilled" &&
+        (typeof missionQueueRes.value.data?.count === "number" ||
+          Array.isArray(missionQueueRes.value.data?.results));
+
+      if (
+        !nextMetrics &&
+        !nextFundData &&
+        !incidentsOk &&
+        !vendorStatsOk &&
+        !tourQueueOk &&
+        !missionQueueOk
+      ) {
+        throw new Error("Không thể tải dữ liệu tổng quan BQL.");
       }
 
-      setQueueCounts({
-        pendingVendors:
-          vendorStatsRes.status === "fulfilled" ? Number(vendorStatsRes.value?.pending || 0) : 0,
-        approvedVendors:
-          vendorStatsRes.status === "fulfilled"
+      return {
+        metrics: nextMetrics,
+        fundData: nextFundData,
+        incidents: incidentsOk ? incidentsRes.value.data.results : [],
+        queueCounts: {
+          pendingVendors: vendorStatsOk ? Number(vendorStatsRes.value?.pending || 0) : 0,
+          approvedVendors: vendorStatsOk
             ? Number(vendorStatsRes.value?.approved || vendorStatsRes.value?.active || 0)
             : 0,
-        pendingTours:
-          tourQueueRes.status === "fulfilled"
+          pendingTours: tourQueueOk
             ? Number(tourQueueRes.value.data?.metrics?.pending_approval || 0)
             : 0,
-        publishedTours:
-          tourQueueRes.status === "fulfilled"
+          publishedTours: tourQueueOk
             ? Number(tourQueueRes.value.data?.metrics?.published || 0)
             : 0,
-        pendingMissions:
-          missionQueueRes.status === "fulfilled"
+          pendingMissions: missionQueueOk
             ? Number(
                 missionQueueRes.value.data?.count ??
                   missionQueueRes.value.data?.results?.length ??
                   0
               )
             : 0,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [period]);
+        },
+      };
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
 
-  useEffect(() => {
-    fetchMetrics(period);
-  }, [period, fetchMetrics]);
+  const isDashboardError = dashboardQuery.isError && dashboardQuery.data === undefined;
+  const dashboardData = isDashboardError ? null : dashboardQuery.data;
+  const metrics = dashboardData?.metrics ?? null;
+  const fundData = dashboardData?.fundData ?? null;
+  const incidents = useMemo(() => dashboardData?.incidents ?? [], [dashboardData?.incidents]);
+  const queueCounts = dashboardData?.queueCounts ?? EMPTY_QUEUE_COUNTS;
+  const loading = dashboardQuery.isPending && dashboardQuery.data === undefined;
+  const isFetching = dashboardQuery.isFetching;
 
   const staffCount = Number(metrics?.total_active_staffs ?? 0);
   const certifiedVendors = Number(metrics?.certified_vendors_count ?? 0);
@@ -241,16 +272,29 @@ export const AdminDashboardPage = () => {
 
             <button
               type="button"
-              onClick={() => fetchMetrics(period)}
-              disabled={loading}
+              onClick={() => void dashboardQuery.refetch()}
+              disabled={isFetching}
               className="sr-btn sr-btn-sm sr-btn-primary"
             >
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+              <RefreshCw size={14} className={isFetching ? "animate-spin" : ""} aria-hidden="true" />
               <span>Làm mới</span>
             </button>
           </div>
         }
       />
+
+      {isDashboardError && (
+        <div role="alert" className="sr-callout sr-callout-urgent justify-between">
+          <span>Không tải được dữ liệu tổng quan BQL. Vui lòng thử lại.</span>
+          <button
+            type="button"
+            onClick={() => void dashboardQuery.refetch()}
+            className="sr-btn sr-btn-sm sr-btn-secondary"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
 
       {/* Khu vực 1: Tóm tắt quỹ bảo tồn, không lặp lại số liệu ở nơi khác */}
       <section className="sr-admin-fund-hero" aria-label="Tổng quan quỹ bảo tồn">

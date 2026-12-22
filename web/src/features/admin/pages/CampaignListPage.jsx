@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { keepPreviousData } from '@tanstack/react-query';
 import { 
   Megaphone, 
   Plus, 
@@ -21,6 +22,8 @@ import {
   Compass
 } from 'lucide-react';
 import flashSaleService from '../../../services/flashSaleService';
+import { useSyncedQueryState } from '../../../lib/queryClient';
+import { QUERY_TIERS, qk } from '../../../lib/queryKeys';
 import { realtimeBus } from '../../../lib/realtimeBus';
 import { resolveTrailImage } from '../../../utils/trailImages';
 import {
@@ -32,21 +35,43 @@ import {
 import { SaasSelect } from '../../../components/ui/SaasPrimitives';
 import { AdminPageHeader, AdminPageShell } from '../components/AdminPageShell';
 
+const EMPTY_CAMPAIGNS_DATA = {
+  metrics: {
+    total_campaigns: 0,
+    active_sessions: 0,
+    total_slots: 0,
+    total_sold: 0,
+    avg_fill_rate: 0,
+    pending_items_count: 0,
+  },
+  campaigns: [],
+  pending_items: [],
+};
+
 export const CampaignListPage = () => {
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [data, setData] = useState({
-    metrics: {
-      total_campaigns: 0,
-      active_sessions: 0,
-      total_slots: 0,
-      total_sold: 0,
-      avg_fill_rate: 0,
-      pending_items_count: 0
+  const [data, setData, campaignsQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.adminCampaigns(),
+      queryFn: async () => {
+        const res = await flashSaleService.getAdminCampaigns();
+        if (res && typeof res === 'object' && Array.isArray(res.campaigns)) {
+          return res;
+        }
+        throw new Error('Không tải được dữ liệu Flash Sale.');
+      },
+      ...QUERY_TIERS.PORTAL,
+      placeholderData: keepPreviousData,
     },
-    campaigns: [],
-    pending_items: []
-  });
+    EMPTY_CAMPAIGNS_DATA
+  );
+
+  const loadError =
+    campaignsQuery.isError && campaignsQuery.data === undefined
+      ? campaignsQuery.error?.response?.status === 403
+        ? 'Tài khoản hiện tại không có quyền xem dữ liệu Flash Sale. Chiến dịch chưa bị xóa; hãy đăng nhập bằng tài khoản BQL/staff được cấp quyền rồi tải lại.'
+        : 'Không tải được dữ liệu Flash Sale. Hãy thử tải lại trang.'
+      : '';
+  const loading = campaignsQuery.isFetching;
 
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'live' | 'pending'
   const [toastMessage, setToastMessage] = useState(null);
@@ -75,37 +100,22 @@ export const CampaignListPage = () => {
     dynamic_pricing_enabled: false
   });
 
-  // Load Admin Data from API
-  const loadData = async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const res = await flashSaleService.getAdminCampaigns();
-      if (res) {
-        setData(res);
-        setLoadError('');
-        if (res.campaigns && res.campaigns.length > 0 && !sessionForm.campaign_id) {
-          setSessionForm(prev => ({ ...prev, campaign_id: res.campaigns[0].id }));
-        }
-      }
-    } catch (err) {
-      console.error('Failed to load flash sale campaigns:', err);
-      setLoadError(err.response?.status === 403
-        ? 'Tài khoản hiện tại không có quyền xem dữ liệu Flash Sale. Chiến dịch chưa bị xóa; hãy đăng nhập bằng tài khoản BQL/staff được cấp quyền rồi tải lại.'
-        : 'Không tải được dữ liệu Flash Sale. Hãy thử tải lại trang.');
-    } finally {
-      if (!silent) setLoading(false);
-    }
+  // Reload Admin Data from Query Cache
+  const loadData = () => {
+    void campaignsQuery.refetch();
   };
+
+  useEffect(() => {
+    if (data.campaigns?.length > 0 && !sessionForm.campaign_id) {
+      setSessionForm(prev => ({ ...prev, campaign_id: data.campaigns[0].id }));
+    }
+  }, [data.campaigns, sessionForm.campaign_id]);
 
   const nowMs = useNowTick(1000);
   const expiredRefreshRef = React.useRef(new Set());
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
   useFlashSaleRealtime(() => {
-    loadData(true);
+    loadData();
   });
 
   // Auto-refresh silently when any live/upcoming session hits 00:00:00 (e.g. auto-extend or status flip)

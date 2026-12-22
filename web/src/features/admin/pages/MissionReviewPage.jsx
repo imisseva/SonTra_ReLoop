@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
   Award,
@@ -16,8 +17,16 @@ import {
   XCircle,
 } from "lucide-react";
 import api from "../../../lib/axios";
+import { useSyncedQueryState } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { extractErrorMessage } from "../../../utils/apiError";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
+
+const EMPTY_MISSIONS_BUNDLE = {
+  queueItems: [],
+  missions: [],
+  tourOptions: [],
+};
 
 const MISSION_TYPE_OPTIONS = [
   { value: "eco_action", label: "Hành động xanh (Ảnh minh chứng)" },
@@ -60,12 +69,9 @@ export default function MissionReviewPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get("tab") === "review" ? "review" : "missions";
   const [activeTab, setActiveTab] = useState(initialTab);
+  const autoSwitchedTabRef = useRef(false);
 
-  const [queueItems, setQueueItems] = useState([]);
-  const [missions, setMissions] = useState([]);
-  const [tourOptions, setTourOptions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
 
   // Proof reject inline state
@@ -81,32 +87,72 @@ export default function MissionReviewPage() {
   const [formError, setFormError] = useState("");
   const [togglingId, setTogglingId] = useState(null);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const [queueRes, adminMissionsRes] = await Promise.all([
-        api.get("/challenging/missions/review-queue/"),
-        api.get("/challenging/missions/admin/"),
-      ]);
-      const queueList = queueRes.data?.results || [];
-      const adminData = adminMissionsRes.data?.data || {};
-      setQueueItems(queueList);
-      setMissions(adminData.missions || []);
-      setTourOptions(adminData.tours || []);
-      if (!searchParams.get("tab") && queueList.length > 0) {
-        setActiveTab("review");
-      }
-    } catch (e) {
-      setError(extractErrorMessage(e, "Không thể tải dữ liệu nhiệm vụ xanh."));
-    } finally {
-      setLoading(false);
-    }
-  }, [searchParams]);
+  const [bundle, setBundle, missionsQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.adminMissions(),
+      queryFn: async ({ signal }) => {
+        const [queueRes, adminMissionsRes] = await Promise.all([
+          api.get("/challenging/missions/review-queue/", { signal }),
+          api.get("/challenging/missions/admin/", { signal }),
+        ]);
+        if (!queueRes.data || !Array.isArray(queueRes.data.results)) {
+          throw new Error("Không thể tải dữ liệu hàng đợi duyệt nhiệm vụ.");
+        }
+        if (!adminMissionsRes.data?.data || typeof adminMissionsRes.data.data !== "object") {
+          throw new Error("Không thể tải dữ liệu nhiệm vụ xanh.");
+        }
+        return {
+          queueItems: queueRes.data.results,
+          missions: adminMissionsRes.data.data.missions || [],
+          tourOptions: adminMissionsRes.data.data.tours || [],
+        };
+      },
+      ...QUERY_TIERS.PORTAL,
+      placeholderData: keepPreviousData,
+    },
+    EMPTY_MISSIONS_BUNDLE
+  );
+
+  const isMissionsError = missionsQuery.isError && missionsQuery.data === undefined;
+  const queueItems = isMissionsError ? [] : bundle.queueItems || [];
+  const missions = isMissionsError ? [] : bundle.missions || [];
+  const tourOptions = isMissionsError ? [] : bundle.tourOptions || [];
+  const loading = missionsQuery.isPending && missionsQuery.data === undefined;
+  const error =
+    actionError ||
+    (isMissionsError
+      ? extractErrorMessage(missionsQuery.error, "Không thể tải dữ liệu nhiệm vụ xanh.")
+      : "");
+
+  const setError = setActionError;
+  const setQueueItems = (updater) => {
+    setBundle((prev) => ({
+      ...prev,
+      queueItems: typeof updater === "function" ? updater(prev.queueItems || []) : updater,
+    }));
+  };
+  const setMissions = (updater) => {
+    setBundle((prev) => ({
+      ...prev,
+      missions: typeof updater === "function" ? updater(prev.missions || []) : updater,
+    }));
+  };
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    if (
+      !autoSwitchedTabRef.current &&
+      !searchParams.get("tab") &&
+      (missionsQuery.data?.queueItems?.length || 0) > 0
+    ) {
+      autoSwitchedTabRef.current = true;
+      setActiveTab("review");
+    }
+  }, [missionsQuery.data, searchParams]);
+
+  const loadAll = async () => {
+    setActionError("");
+    await missionsQuery.refetch();
+  };
 
   const switchTab = (nextTab) => {
     setActiveTab(nextTab);

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import axios from 'axios'
+import { clearAuthSession } from '../lib/axios'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
 
@@ -27,15 +28,6 @@ function decodeJwtPayload(token) {
   } catch {
     return null
   }
-}
-
-function clearStoredAuth() {
-  localStorage.removeItem('access_token')
-  localStorage.removeItem('refresh_token')
-  localStorage.removeItem('user_info')
-  localStorage.removeItem('user_role')
-  localStorage.removeItem('user_name')
-  localStorage.removeItem('user_eco_stats')
 }
 
 export default function ProtectedRoute({ allowedRoles = [], redirectTo = '/login' }) {
@@ -73,7 +65,7 @@ export default function ProtectedRoute({ allowedRoles = [], redirectTo = '/login
       })
       .catch(() => {
         if (!active) return
-        clearStoredAuth()
+        void clearAuthSession()
         setRefreshStatus('failed')
       })
     return () => {
@@ -81,14 +73,29 @@ export default function ProtectedRoute({ allowedRoles = [], redirectTo = '/login
     }
   }, [accessExpired, hasValidRefresh, refreshToken, refreshStatus])
 
+  const shouldClearExpired = accessExpired && (!hasValidRefresh || refreshStatus === 'failed')
+  const role = user?.role || tokenPayload?.role
+  const normalizedAllowed = allowedRoles.map((r) => r.toLowerCase())
+  const hasUnauthorizedRole =
+    !accessExpired &&
+    normalizedAllowed.length > 0 &&
+    (!role || !normalizedAllowed.includes(role.toLowerCase()))
+  const fallbackHome = hasUnauthorizedRole ? getHomePathForRole(role) : null
+  const shouldClearUnauthorized = hasUnauthorizedRole && !fallbackHome
+
+  useEffect(() => {
+    if (shouldClearExpired || shouldClearUnauthorized) {
+      void clearAuthSession()
+    }
+  }, [shouldClearExpired, shouldClearUnauthorized])
+
   const loginRedirectTarget =
     redirectTo === '/login'
       ? `/login?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`
       : redirectTo
 
   if (accessExpired) {
-    if (!hasValidRefresh || refreshStatus === 'failed') {
-      clearStoredAuth()
+    if (shouldClearExpired) {
       return <Navigate to={loginRedirectTarget} replace />
     }
     return (
@@ -98,12 +105,8 @@ export default function ProtectedRoute({ allowedRoles = [], redirectTo = '/login
     )
   }
 
-  const role = user?.role || tokenPayload?.role
-  const normalizedAllowed = allowedRoles.map((r) => r.toLowerCase())
-  if (normalizedAllowed.length > 0 && (!role || !normalizedAllowed.includes(role.toLowerCase()))) {
-    const fallbackHome = getHomePathForRole(role)
-    if (!fallbackHome) {
-      clearStoredAuth()
+  if (hasUnauthorizedRole) {
+    if (shouldClearUnauthorized) {
       return <Navigate to={loginRedirectTarget} replace />
     }
     return <Navigate to={fallbackHome} replace />

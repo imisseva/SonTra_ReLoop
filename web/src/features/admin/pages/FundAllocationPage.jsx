@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
   Calendar,
   ChevronRight,
@@ -12,6 +13,8 @@ import {
 } from "lucide-react";
 import { useOutletContext } from "react-router-dom";
 import { api } from "../../../lib/axios";
+import { useAppQuery } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { SaasSelect } from "../../../components/ui/SaasPrimitives";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
 
@@ -55,8 +58,6 @@ function parseDisbursedDate(dateStr) {
 
 export default function FundAllocationPage() {
   const { globalSearch = "" } = useOutletContext() || {};
-  const [loading, setLoading] = useState(false);
-  const [fundData, setFundData] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [selectedAlloc, setSelectedAlloc] = useState(null);
   const [hoveredCategory, setHoveredCategory] = useState(null);
@@ -70,21 +71,24 @@ export default function FundAllocationPage() {
     description: "",
   });
 
-  const fetchFundData = async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/payments/conservation-funds/");
-      setFundData(res.data);
-    } catch {
-      /* Keep fallback display when API is unavailable */
-    } finally {
-      setLoading(false);
-    }
-  };
+  const fundQuery = useAppQuery({
+    queryKey: qk.adminFunds(),
+    queryFn: async ({ signal }) => {
+      const res = await api.get("/payments/conservation-funds/", { signal });
+      if (res.data && Array.isArray(res.data.allocations)) {
+        return res.data;
+      }
+      throw new Error("Không tải được dữ liệu quỹ bảo tồn.");
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
 
-  useEffect(() => {
-    fetchFundData();
-  }, []);
+  const fundData = fundQuery.isError && fundQuery.data === undefined ? null : fundQuery.data ?? null;
+  const loading = fundQuery.isPending && fundQuery.data === undefined;
+  const fetchFundData = () => {
+    void fundQuery.refetch();
+  };
 
   const handleCreateAllocation = async (e) => {
     e.preventDefault();
@@ -237,10 +241,10 @@ export default function FundAllocationPage() {
             <button
               type="button"
               onClick={fetchFundData}
-              disabled={loading}
+              disabled={fundQuery.isFetching}
               className="sr-btn sr-btn-sm sr-btn-secondary"
             >
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+              <RefreshCw size={14} className={fundQuery.isFetching ? "animate-spin" : ""} aria-hidden="true" />
               <span>Làm mới số liệu</span>
             </button>
             <button

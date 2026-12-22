@@ -1,10 +1,15 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { BarChart3, Building2, ChevronDown, ChevronUp, CircleDollarSign, Download, Info, Landmark, RefreshCw, RotateCcw, WalletCards, X } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { useAppQuery } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { SaasSelect } from "../../../components/ui/SaasPrimitives";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
 import { extractErrorMessage } from "../../../utils/apiError";
 import { AdminEmptyState, AdminSearchInput, AdminStatCard } from "../components/AdminPrimitives";
+
+const EMPTY_REFUNDS_DATA = { results: [], pending_count: 0, refunded_count: 0 };
 
 const money = (value) => `${Number(value || 0).toLocaleString("vi-VN")} đ`;
 const formatDate = (value) =>
@@ -34,13 +39,8 @@ const BATCH_STATUS_OPTIONS = [
 ];
 
 export default function BusinessPayoutsPage() {
-  const [data, setData] = useState(null);
-  const [refundsData, setRefundsData] = useState({ results: [], pending_count: 0, refunded_count: 0 });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [actionMsg, setActionMsg] = useState("");
   const [actionError, setActionError] = useState("");
-  const [revision, setRevision] = useState(0);
   const [tab, setTab] = useState("pending");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
@@ -51,34 +51,46 @@ export default function BusinessPayoutsPage() {
   const [processingRefund, setProcessingRefund] = useState(false);
   const [simulatingPayout, setSimulatingPayout] = useState(false);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError("");
+  const payoutsQuery = useAppQuery({
+    queryKey: qk.adminPayouts(),
+    queryFn: async ({ signal }) => {
+      const res = await api.get("/payments/payouts/", { signal });
+      if (res.data && Array.isArray(res.data.pending_payouts)) {
+        return res.data;
+      }
+      throw new Error("Không tải được dữ liệu đối soát. Vui lòng thử lại.");
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
+
+  const refundsQuery = useAppQuery({
+    queryKey: qk.adminRefunds(),
+    queryFn: async ({ signal }) => {
+      const res = await api.get("/payments/refunds/", { signal });
+      if (res.data && Array.isArray(res.data.results)) {
+        return res.data;
+      }
+      throw new Error("Không tải được danh sách hoàn tiền.");
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
+
+  const isPayoutsError = payoutsQuery.isError && payoutsQuery.data === undefined;
+  const data = isPayoutsError ? null : payoutsQuery.data ?? null;
+  const refundsData = refundsQuery.data ?? EMPTY_REFUNDS_DATA;
+  const loading = payoutsQuery.isPending && payoutsQuery.data === undefined;
+  const error = isPayoutsError
+    ? payoutsQuery.error?.response?.data?.detail ||
+      "Không tải được dữ liệu đối soát. Vui lòng thử lại."
+    : "";
+
+  const refreshAll = () => {
     setExpanded(null);
-    Promise.allSettled([
-      api.get("/payments/payouts/", { signal: controller.signal }),
-      api.get("/payments/refunds/", { signal: controller.signal }),
-    ])
-      .then(([payoutRes, refundRes]) => {
-        if (controller.signal.aborted) return;
-        if (payoutRes.status === "fulfilled") {
-          setData(payoutRes.value.data);
-        } else {
-          setError(
-            payoutRes.reason?.response?.data?.detail ||
-              "Không tải được dữ liệu đối soát. Vui lòng thử lại."
-          );
-        }
-        if (refundRes.status === "fulfilled" && refundRes.value.data) {
-          setRefundsData(refundRes.value.data);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [revision]);
+    void payoutsQuery.refetch();
+    void refundsQuery.refetch();
+  };
 
   const pending = data?.pending_payouts || [];
   const history = data?.batches_history || [];
@@ -125,7 +137,7 @@ export default function BusinessPayoutsPage() {
         ? "Đã ghi nhận hoàn tiền mô phỏng. Chưa chuyển tiền."
         : res.data?.message || "Đã xử lý hoàn tiền thành công.");
       setRefundModal(null);
-      setRevision((v) => v + 1);
+      refreshAll();
     } catch (err) {
       setActionError(extractErrorMessage(err, "Không thể xử lý yêu cầu hoàn tiền."));
       setRefundModal(null);
@@ -216,7 +228,7 @@ export default function BusinessPayoutsPage() {
     try {
       const res = await api.post("/payments/payouts/execute/");
       setActionMsg(res.data?.message || "Đã tạo bảng kê payout mô phỏng. Chưa chuyển tiền thật.");
-      setRevision((value) => value + 1);
+      refreshAll();
     } catch (err) {
       setActionError(extractErrorMessage(err, "Không thể tạo bảng kê payout mô phỏng."));
     } finally {
@@ -233,12 +245,16 @@ export default function BusinessPayoutsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={loading}
-              onClick={() => setRevision((value) => value + 1)}
+              disabled={payoutsQuery.isFetching || refundsQuery.isFetching}
+              onClick={refreshAll}
               aria-label="Làm mới đối soát"
               className="sr-btn sr-btn-sm sr-btn-secondary"
             >
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+              <RefreshCw
+                size={14}
+                className={payoutsQuery.isFetching || refundsQuery.isFetching ? "animate-spin" : ""}
+                aria-hidden="true"
+              />
               <span>Làm mới</span>
             </button>
             <button
@@ -259,7 +275,7 @@ export default function BusinessPayoutsPage() {
           <span>{error}</span>
           <button
             type="button"
-            onClick={() => setRevision((value) => value + 1)}
+            onClick={refreshAll}
             className="sr-btn sr-btn-sm sr-btn-secondary"
           >
             Thử lại

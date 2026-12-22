@@ -94,7 +94,10 @@ export const rewardService = {
   async fetchAdminVouchers(rewardType = '') {
     const params = rewardType ? { reward_type: rewardType } : {};
     const response = await api.get('/gamification/admin/vouchers/', { params });
-    return response.data?.results || [];
+    if (!Array.isArray(response.data?.results)) {
+      throw new Error('Dữ liệu danh sách voucher không hợp lệ.');
+    }
+    return response.data.results;
   },
 
   async createAdminVoucher(payload) {
