@@ -4,35 +4,91 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
   },
 })
 
 const inflightGets = new Map()
+const responseCache = new Map()
+const DEFAULT_CACHE_MAX_AGE_MS = 60000
+const MAX_CACHE_ENTRIES = 80
 const originalApiGet = api.get.bind(api)
-
-api.get = (url, config = {}) => {
-  if (config?.signal || config?.skipDedup) {
-    return originalApiGet(url, config)
-  }
-  let key
-  try {
-    key = JSON.stringify([url, config?.params || null])
-  } catch {
-    return originalApiGet(url, config)
-  }
-  const pending = inflightGets.get(key)
-  if (pending) return pending
-  const request = originalApiGet(url, config).finally(() => {
-    inflightGets.delete(key)
-  })
-  inflightGets.set(key, request)
-  return request
-}
 
 function getStorage() {
   return typeof localStorage !== 'undefined' ? localStorage : null
+}
+
+function buildCacheKey(url, config = {}) {
+  const token = getStorage()?.getItem('access_token') || ''
+  const scope = token ? token.slice(-16) : 'anon'
+  return JSON.stringify([scope, url, config?.params || null])
+}
+
+export function peekApiCache(url, config = {}, maxAgeMs = DEFAULT_CACHE_MAX_AGE_MS) {
+  if (config?.skipCache) return null
+  try {
+    const key = buildCacheKey(url, config)
+    const entry = responseCache.get(key)
+    if (!entry) return null
+    if (Date.now() - entry.ts > maxAgeMs) {
+      responseCache.delete(key)
+      return null
+    }
+    return entry.data
+  } catch {
+    return null
+  }
+}
+
+export function clearApiCache(urlPrefix = '') {
+  if (!urlPrefix) {
+    responseCache.clear()
+    return
+  }
+  for (const key of responseCache.keys()) {
+    if (key.includes(urlPrefix)) {
+      responseCache.delete(key)
+    }
+  }
+}
+
+api.get = (url, config = {}) => {
+  const storeInCache = (response) => {
+    if (!config?.skipCache && response && response.status >= 200 && response.status < 300) {
+      try {
+        const key = buildCacheKey(url, config)
+        if (responseCache.size >= MAX_CACHE_ENTRIES) {
+          const oldestKey = responseCache.keys().next().value
+          if (oldestKey) responseCache.delete(oldestKey)
+        }
+        responseCache.set(key, { data: response.data, ts: Date.now() })
+      } catch {
+        // ignore unserializable params
+      }
+    }
+    return response
+  }
+
+  if (config?.signal || config?.skipDedup) {
+    return originalApiGet(url, config).then(storeInCache)
+  }
+  let key
+  try {
+    key = buildCacheKey(url, config)
+  } catch {
+    return originalApiGet(url, config).then(storeInCache)
+  }
+  const pending = inflightGets.get(key)
+  if (pending) return pending
+  const request = originalApiGet(url, config)
+    .then(storeInCache)
+    .finally(() => {
+      inflightGets.delete(key)
+    })
+  inflightGets.set(key, request)
+  return request
 }
 
 // Request Interceptor: Attach JWT Token if present
@@ -59,6 +115,7 @@ const SKIP_REFRESH_PATHS = [
 ]
 
 function clearAuthSession() {
+  clearApiCache()
   const storage = getStorage()
   if (!storage) return
   storage.removeItem('access_token')
@@ -70,7 +127,13 @@ function clearAuthSession() {
 }
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = String(response?.config?.method || 'get').toLowerCase()
+    if (method !== 'get' && method !== 'head' && method !== 'options') {
+      clearApiCache()
+    }
+    return response
+  },
   async (error) => {
     const originalRequest = error.config
     const statusCode = error.response?.status

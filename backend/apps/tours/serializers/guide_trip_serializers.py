@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from ..models.tour_models import TourAttendanceLogs, TourParticipants
+from ..services.guide_trip_service import GuideTripService
 
 
 class TourParticipantSerializer(serializers.ModelSerializer):
@@ -37,7 +38,7 @@ class TourParticipantSerializer(serializers.ModelSerializer):
         return data
 
     def get_latest_attendance(self, participant):
-        log = participant.attendance_logs.first()
+        log = GuideTripService.latest_attendance_log(participant)
         if not log:
             return None
         return {

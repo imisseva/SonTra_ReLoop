@@ -189,6 +189,15 @@ class VendorCompanyProfileUpdateSerializer(serializers.Serializer):
         return value.strip()
 
 
+class VendorGuideListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        guides = list(data)
+        if guides:
+            from apps.tours.services.review_helpers import guide_review_summaries_bulk
+            self.child._summary_cache = guide_review_summaries_bulk([g.id for g in guides])
+        return super().to_representation(guides)
+
+
 class VendorGuideSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source='user.name', read_only=True)
     email = serializers.EmailField(source='user.email', read_only=True)
@@ -201,6 +210,7 @@ class VendorGuideSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Guides
+        list_serializer_class = VendorGuideListSerializer
         fields = (
             'id', 'name', 'email', 'phone', 'status', 'license_number', 'languages',
             'experience_years', 'avg_rating', 'total_reviews', 'quality_level', 'top_tags',

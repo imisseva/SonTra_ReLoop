@@ -93,15 +93,32 @@ function VendorDashboardLayoutContent() {
     if (isDashboardRoot) return undefined;
     const controller = new AbortController();
     api
-      .get("/vendors/dashboard/", {
-        params: { period: "3m" },
+      .get("/vendors/profile/", {
         signal: controller.signal,
         timeout: 15000,
       })
       .then((res) => {
-        const info = res.data?.data?.vendor_info;
-        if (info && !controller.signal.aborted) {
-          setVendorInfo((prev) => ({ ...prev, ...info }));
+        const profile = res.data?.data;
+        if (profile && !controller.signal.aborted) {
+          const brandName = profile.brand_name || VENDOR_LABELS.BRAND_DEFAULT;
+          const initials =
+            brandName
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((w) => w[0])
+              .join("")
+              .toUpperCase() || "ST";
+          setVendorInfo((prev) => ({
+            ...prev,
+            id: profile.id,
+            brand_name: brandName,
+            logo_url: profile.logo_url || "",
+            status: profile.status === "approved" ? "verified" : profile.status,
+            status_label:
+              profile.status === "approved" ? "Đối tác đã xác minh" : "Đối tác Sơn Trà",
+            avatar_text: initials,
+          }));
         }
       })
       .catch(() => {});

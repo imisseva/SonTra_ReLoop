@@ -59,6 +59,13 @@ class GuideTripService:
         ).select_related('tour', 'guide')
 
     @staticmethod
+    def latest_attendance_log(participant):
+        prefetched = getattr(participant, '_prefetched_objects_cache', None)
+        if isinstance(prefetched, dict) and 'attendance_logs' in prefetched:
+            return next(iter(prefetched['attendance_logs']), None)
+        return participant.attendance_logs.first()
+
+    @staticmethod
     def get_assigned_schedule(user_id, schedule_id):
         return TourSchedules.objects.filter(
             id=schedule_id,
@@ -80,6 +87,25 @@ class GuideTripService:
             if departure and departure.participant_status in {'present', 'late'}:
                 present += 1
         return {'participant_count': len(participants), 'present_count': present}
+
+    @classmethod
+    def attendance_summaries_for_schedules(cls, schedule_ids):
+        ids = [sid for sid in schedule_ids if sid]
+        summaries = {sid: {'participant_count': 0, 'present_count': 0} for sid in ids}
+        if not ids:
+            return summaries
+        participants = list(
+            cls.confirmed_participants()
+            .filter(tour_schedule_id__in=ids)
+            .prefetch_related('attendance_logs')
+        )
+        for person in participants:
+            summary = summaries.setdefault(person.tour_schedule_id, {'participant_count': 0, 'present_count': 0})
+            summary['participant_count'] += 1
+            departure = next((log for log in person.attendance_logs.all() if log.attendance_stage == 'departure'), None)
+            if departure and departure.participant_status in {'present', 'late'}:
+                summary['present_count'] += 1
+        return summaries
 
     @classmethod
     @transaction.atomic
@@ -176,9 +202,10 @@ class GuideTripService:
                 return schedule, 'too_early'
 
             people = list(cls.get_participants(schedule))
-            if not people or any(not p.attendance_logs.first() for p in people):
+            first_logs = [cls.latest_attendance_log(p) for p in people]
+            if not people or any(log is None for log in first_logs):
                 return schedule, 'incomplete_attendance'
-            if not any(p.attendance_logs.first().participant_status in {'present', 'late'} for p in people):
+            if not any(log.participant_status in {'present', 'late'} for log in first_logs):
                 return schedule, 'incomplete_attendance'
 
             schedule.status = 'in_progress'
@@ -203,7 +230,7 @@ class GuideTripService:
             participants = list(cls.get_participants(schedule))
             unresolved = []
             for participant in participants:
-                latest = participant.attendance_logs.first()
+                latest = cls.latest_attendance_log(participant)
                 resolved_absent = (
                     latest
                     and latest.attendance_stage == 'departure'

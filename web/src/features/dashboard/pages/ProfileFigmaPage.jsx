@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Award, ChevronRight, Clock3, Leaf, LogOut, Plus, Settings, Ticket } from "lucide-react";
 import { useNavigate, useOutletContext } from "react-router-dom";
+import { peekApiCache } from "../../../lib/axios";
 import authService from "../../auth/api/authService";
 import ProfileEditModal from "../components/ProfileEditModal";
 import CertificateModal from "../components/CertificateModal";
@@ -45,10 +46,12 @@ export default function ProfileFigmaPage() {
     }
   });
   const [loadingProfile, setLoadingProfile] = useState(!user);
+  const initialBadges = peekApiCache("/gamification/my-badges/")?.results;
   const [editOpen, setEditOpen] = useState(false);
   const [certsOpen, setCertsOpen] = useState(false);
-  const [badges, setBadges] = useState([]);
-  const [badgesLoading, setBadgesLoading] = useState(true);
+  const [badges, setBadges] = useState(() => (Array.isArray(initialBadges) ? initialBadges : []));
+  const [badgesLoading, setBadgesLoading] = useState(() => !Array.isArray(initialBadges));
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -95,6 +98,9 @@ export default function ProfileFigmaPage() {
       .join("")
       .toUpperCase();
   const avatarSrc = resolveMediaUrl(user?.avatar_url || user?.avatarUrl || "");
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [avatarSrc]);
   const points = Number(user?.total_eco_points ?? outlet.userPoints ?? 0);
   const memberRank = rank && rank !== "—" ? rank : "Thành viên Xanh";
 
@@ -193,7 +199,16 @@ export default function ProfileFigmaPage() {
         >
           <div className="flex flex-col items-center text-center gap-3">
             <div className="w-20 h-20 rounded-full overflow-hidden bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] border border-[var(--sr-accent-border)] inline-flex items-center justify-center text-2xl font-bold shrink-0">
-              {avatarSrc ? <img src={avatarSrc} alt={displayName} className="w-full h-full object-cover" /> : initials}
+              {avatarSrc && !avatarFailed ? (
+                <img
+                  src={avatarSrc}
+                  alt={displayName}
+                  className="w-full h-full object-cover"
+                  onError={() => setAvatarFailed(true)}
+                />
+              ) : (
+                initials
+              )}
             </div>
             <div className="min-w-0">
               <h2 className="m-0 text-lg font-semibold text-[var(--sr-text-primary)] truncate">

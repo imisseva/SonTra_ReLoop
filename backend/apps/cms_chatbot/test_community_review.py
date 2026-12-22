@@ -137,7 +137,8 @@ class NotificationStateTests(SimpleTestCase):
         self.assertEqual(count, 2)
         notif_model.objects.filter.assert_called_once()
         notif_model.objects.filter.return_value.update.assert_called_once()
-        self.assertEqual(state_model.objects.update_or_create.call_count, 2)
+        state_model.objects.bulk_create.assert_called_once()
+        self.assertEqual(len(state_model.objects.bulk_create.call_args.args[0]), 2)
 
     def test_admin_incident_list_handles_empty_and_missing_geo_columns(self):
         from rest_framework.test import APIRequestFactory, force_authenticate

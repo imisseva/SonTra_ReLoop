@@ -627,9 +627,12 @@ class GuideScheduleListView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsGuide]
 
     def get(self, request):
-        schedules = GuideTripService.assigned_schedules(request.user.id).order_by(
-            'departure_date', 'start_time',
+        schedules = list(
+            GuideTripService.assigned_schedules(request.user.id).order_by(
+                'departure_date', 'start_time',
+            )
         )
+        summaries = GuideTripService.attendance_summaries_for_schedules([s.id for s in schedules])
         data = [{
             'id': schedule.id,
             'tour_id': schedule.tour_id,
@@ -643,7 +646,7 @@ class GuideScheduleListView(APIView):
             'actual_started_at': schedule.actual_started_at,
             'actual_ended_at': schedule.actual_ended_at,
             'special_notes': schedule.special_notes,
-            **GuideTripService.attendance_summary(schedule),
+            **summaries.get(schedule.id, {'participant_count': 0, 'present_count': 0}),
         } for schedule in schedules]
         return Response({'status': 'success', 'data': data}, status=status.HTTP_200_OK)
 

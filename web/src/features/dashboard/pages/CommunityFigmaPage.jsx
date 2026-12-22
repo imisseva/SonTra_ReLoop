@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Heart,
@@ -6,12 +6,13 @@ import {
   MapPin,
   MessageCircle,
   Plus,
+  RefreshCw,
   Send,
   ShieldAlert,
   Sparkles,
   X,
 } from "lucide-react";
-import { api } from "../../../lib/axios";
+import { api, peekApiCache } from "../../../lib/axios";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { PageHeader } from "../../../components/ui/SaasPrimitives";
 import { extractErrorMessage } from "../../../utils/apiError";
@@ -24,13 +25,35 @@ const FEED_TABS = [
   { id: "user", label: "Nhật ký Du khách" },
 ];
 
+const ALL_POSTS_URL = "/cms-chatbot/community/posts/?feed_type=all&location=all";
+
+function filterPostsByFeedType(list, activeTab) {
+  if (!Array.isArray(list)) return [];
+  if (activeTab === "bql") {
+    return list.filter((p) => ["system_admin", "staff"].includes(p.author_role));
+  }
+  if (activeTab === "user") {
+    return list.filter((p) => p.author_role === "customer");
+  }
+  return list;
+}
+
 export default function CommunityFigmaPage() {
+  const initialLeaders = peekApiCache("/cms-chatbot/community/leaderboard/")?.data;
+  const initialPostsRes = peekApiCache(ALL_POSTS_URL);
+  const initialPosts = initialPostsRes?.data;
+
   const [feedType, setFeedType] = useState("all");
-  const [leaders, setLeaders] = useState([]);
-  const [posts, setPosts] = useState([]);
-  const [canPost, setCanPost] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [leaders, setLeaders] = useState(() => (Array.isArray(initialLeaders) ? initialLeaders.slice(0, 5) : []));
+  const [posts, setPosts] = useState(() => (Array.isArray(initialPosts) ? initialPosts : []));
+  const [canPost, setCanPost] = useState(() =>
+    typeof initialPostsRes?.can_post === "boolean" ? initialPostsRes.can_post : true
+  );
+  const [loading, setLoading] = useState(() => !Array.isArray(initialPosts));
+  const [feedError, setFeedError] = useState("");
   const [toast, setToast] = useState("");
+  const requestSeqRef = useRef(0);
+  const leadersLoadedRef = useRef(Array.isArray(initialLeaders));
 
   // Create Post modal
   const [postModalOpen, setPostModalOpen] = useState(false);
@@ -59,21 +82,53 @@ export default function CommunityFigmaPage() {
     window.setTimeout(() => setToast(""), 4000);
   };
 
-  const loadCommunity = useCallback(async (activeTab = feedType) => {
-    setLoading(true);
-    const [leaderResult, postResult] = await Promise.allSettled([
-      api.get("/cms-chatbot/community/leaderboard/"),
-      api.get(`/cms-chatbot/community/posts/?feed_type=${activeTab}&location=all`),
-    ]);
+  const loadCommunity = useCallback(async (activeTab = feedType, { force = false } = {}) => {
+    const seq = ++requestSeqRef.current;
+    const postUrl = `/cms-chatbot/community/posts/?feed_type=${activeTab}&location=all`;
+    const cachedTabPosts = !force ? peekApiCache(postUrl)?.data : null;
+    const cachedAllPosts = !force ? peekApiCache(ALL_POSTS_URL)?.data : null;
+    const immediatePosts = Array.isArray(cachedTabPosts)
+      ? cachedTabPosts
+      : Array.isArray(cachedAllPosts)
+        ? filterPostsByFeedType(cachedAllPosts, activeTab)
+        : null;
 
-    if (leaderResult.status === "fulfilled" && Array.isArray(leaderResult.value.data?.data)) {
+    setFeedError("");
+    if (immediatePosts !== null) {
+      setPosts(immediatePosts);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    const needLeaders = force || !leadersLoadedRef.current;
+    const requests = [api.get(postUrl)];
+    if (needLeaders) {
+      requests.push(api.get("/cms-chatbot/community/leaderboard/"));
+    }
+
+    const [postResult, leaderResult] = await Promise.allSettled(requests);
+    if (seq !== requestSeqRef.current) return;
+
+    if (leaderResult?.status === "fulfilled" && Array.isArray(leaderResult.value.data?.data)) {
+      leadersLoadedRef.current = true;
       setLeaders(leaderResult.value.data.data.slice(0, 5));
     }
-    if (postResult.status === "fulfilled" && Array.isArray(postResult.value.data?.data)) {
+
+    if (postResult?.status === "fulfilled" && Array.isArray(postResult.value.data?.data)) {
       setPosts(postResult.value.data.data);
       if (typeof postResult.value.data?.can_post === "boolean") {
         setCanPost(postResult.value.data.can_post);
       }
+      setFeedError("");
+    } else if (immediatePosts === null) {
+      setPosts([]);
+      setFeedError(
+        extractErrorMessage(
+          postResult?.reason,
+          "Không thể tải bảng tin cộng đồng lúc này. Vui lòng thử lại."
+        )
+      );
     }
     setLoading(false);
   }, [feedType]);
@@ -82,7 +137,7 @@ export default function CommunityFigmaPage() {
     loadCommunity(feedType);
     const unsubscribe = realtimeBus.subscribe((event) => {
       if (event.type === "POST_STATUS_CHANGED" || event.type === "POST_CREATED") {
-        loadCommunity(feedType);
+        loadCommunity(feedType, { force: true });
       }
     });
     return () => unsubscribe();
@@ -303,6 +358,21 @@ export default function CommunityFigmaPage() {
             <div className="sr-surface text-sm text-[var(--sr-text-muted)]" role="status">
               Đang tải bảng tin cộng đồng Sơn Trà...
             </div>
+          ) : feedError ? (
+            <div className="sr-surface flex flex-col items-start gap-3 text-sm" role="alert">
+              <div className="flex items-center gap-2 font-semibold text-amber-800">
+                <AlertTriangle size={16} aria-hidden="true" />
+                <span>{feedError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => loadCommunity(feedType, { force: true })}
+                className="sr-btn sr-btn-secondary sr-btn-sm"
+              >
+                <RefreshCw size={14} aria-hidden="true" />
+                <span>Thử lại</span>
+              </button>
+            </div>
           ) : posts.length === 0 ? (
             <div className="sr-surface text-sm text-[var(--sr-text-muted)]">
               Chưa có bài viết nào trong mục này. Hãy là người đầu tiên chia sẻ hành trình!
@@ -352,6 +422,10 @@ export default function CommunityFigmaPage() {
                     <img
                       src={post.thumbnail_url}
                       alt={post.title || "Ảnh cộng đồng Sơn Trà"}
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
                       className="w-full max-h-72 object-cover rounded-xl bg-[var(--sr-bg-subtle)]"
                     />
                   )}

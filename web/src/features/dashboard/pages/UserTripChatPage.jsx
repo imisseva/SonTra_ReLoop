@@ -809,7 +809,11 @@ export const UserTripChatPage = () => {
   useEffect(() => {
     if (!selectedTrip) return undefined;
     fetchMessages(selectedTrip, true);
-    const interval = window.setInterval(() => fetchMessages(selectedTrip, false), 5000);
+    const interval = window.setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        fetchMessages(selectedTrip, false);
+      }
+    }, 5000);
     return () => window.clearInterval(interval);
   }, [selectedTrip?.tour_id, selectedTrip?.scheduled_date]);
 

@@ -50,13 +50,16 @@ class AdminCustomerReviewsListView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsBQL]
 
     def get(self, request):
-        data = CustomerReviewAdminService.list_reviews(
-            tab=request.query_params.get('tab', 'all'),
-            vendor_id=request.query_params.get('vendor_id'),
-            tour_id=request.query_params.get('tour_id'),
-            rating=request.query_params.get('rating'),
-            search=request.query_params.get('search', ''),
-        )
+        kwargs = {
+            'tab': request.query_params.get('tab', 'all'),
+            'vendor_id': request.query_params.get('vendor_id'),
+            'tour_id': request.query_params.get('tour_id'),
+            'rating': request.query_params.get('rating'),
+            'search': request.query_params.get('search', ''),
+        }
+        if str(request.query_params.get('summary_only', '')).strip().lower() in ('1', 'true', 'yes'):
+            kwargs['summary_only'] = True
+        data = CustomerReviewAdminService.list_reviews(**kwargs)
         return Response({'status': 'success', 'data': data}, status=status.HTTP_200_OK)
 
 

@@ -144,7 +144,9 @@ def sync_pending_payos_transactions(limit=10, user=None, email=None, vendor=None
     """
     Tự động quét và đối soát các giao dịch PayOS đang 'pending' trực tiếp từ máy chủ PayOS.
     Giới hạn theo người dùng hoặc đối tác (khi có) và các đơn còn hiệu lực để tránh chặn request lâu.
+    Trả về số lượng đơn hàng vừa được xác nhận thanh toán thành công.
     """
+    confirmed_count = 0
     try:
         from datetime import timedelta
         from apps.payments.models.payment_models import PaymentTransactions
@@ -175,9 +177,11 @@ def sync_pending_payos_transactions(limit=10, user=None, email=None, vendor=None
                 if payos_res.get("status") == "success":
                     data = payos_res.get("data", {})
                     if data.get("status") == "PAID":
-                        confirm_order_payment(tx.transaction_code, data)
+                        if confirm_order_payment(tx.transaction_code, data):
+                            confirmed_count += 1
     except Exception as e:
         logger.warning("PayOS sync failed (%s)", type(e).__name__)
+    return confirmed_count
 
 
 @method_decorator(csrf_exempt, name='dispatch')

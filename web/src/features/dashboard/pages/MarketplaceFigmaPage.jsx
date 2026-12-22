@@ -13,6 +13,7 @@ import {
   Ticket,
 } from "lucide-react";
 import { useUserEco } from "../../../context/UserEcoContext";
+import { peekApiCache } from "../../../lib/axios";
 import rewardService from "../../../services/rewardService";
 import { PageHeader } from "../../../components/ui/SaasPrimitives";
 import CertificateModal from "../components/CertificateModal";
@@ -74,20 +75,26 @@ export default function MarketplaceFigmaPage() {
   const navigate = useNavigate();
   const { points = 0, updatePoints, refreshEcoData } = useUserEco();
 
+  const initialRewards = peekApiCache("/gamification/rewards/")?.results;
+  const initialVouchers = peekApiCache("/gamification/my-vouchers/")?.results;
+  const initialLedger = peekApiCache("/gamification/points-ledger/")?.results;
+  const initialCerts = peekApiCache("/gamification/my-certificates/")?.results;
+  const hasWarmMarketplaceCache = Array.isArray(initialRewards) && Array.isArray(initialVouchers);
+
   const [tab, setTab] = useState("all");
   const [walletFilter, setWalletFilter] = useState("usable");
   const [toast, setToast] = useState("");
   const [copiedCode, setCopiedCode] = useState("");
-  const [items, setItems] = useState([]);
-  const [myVouchers, setMyVouchers] = useState([]);
-  const [ledger, setLedger] = useState([]);
-  const [certificates, setCertificates] = useState([]);
+  const [items, setItems] = useState(() => (Array.isArray(initialRewards) ? initialRewards : []));
+  const [myVouchers, setMyVouchers] = useState(() => (Array.isArray(initialVouchers) ? initialVouchers : []));
+  const [ledger, setLedger] = useState(() => (Array.isArray(initialLedger) ? initialLedger : []));
+  const [certificates, setCertificates] = useState(() => (Array.isArray(initialCerts) ? initialCerts : []));
   const [certModalOpen, setCertModalOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !hasWarmMarketplaceCache);
   const [redeemingId, setRedeemingId] = useState(null);
 
-  const loadRewardData = useCallback(async () => {
-    setLoading(true);
+  const loadRewardData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     const [rewardsRes, vouchersRes, ledgerRes, certsRes] = await Promise.allSettled([
       rewardService.fetchRewards(),
       rewardService.fetchMyVouchers(),
@@ -97,30 +104,30 @@ export default function MarketplaceFigmaPage() {
 
     if (rewardsRes.status === "fulfilled" && Array.isArray(rewardsRes.value)) {
       setItems(rewardsRes.value);
-    } else {
+    } else if (!silent) {
       setItems([]);
     }
     if (vouchersRes.status === "fulfilled" && Array.isArray(vouchersRes.value)) {
       setMyVouchers(vouchersRes.value);
-    } else {
+    } else if (!silent) {
       setMyVouchers([]);
     }
     if (ledgerRes.status === "fulfilled" && Array.isArray(ledgerRes.value)) {
       setLedger(ledgerRes.value);
-    } else {
+    } else if (!silent) {
       setLedger([]);
     }
     if (certsRes.status === "fulfilled" && Array.isArray(certsRes.value)) {
       setCertificates(certsRes.value);
-    } else {
+    } else if (!silent) {
       setCertificates([]);
     }
     setLoading(false);
   }, []);
 
   useEffect(() => {
-    loadRewardData();
-  }, [loadRewardData]);
+    loadRewardData({ silent: hasWarmMarketplaceCache });
+  }, [loadRewardData, hasWarmMarketplaceCache]);
 
   const nonDonationWallet = useMemo(
     () => myVouchers.filter((v) => v.type !== "donation"),

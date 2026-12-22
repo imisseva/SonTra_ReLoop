@@ -146,32 +146,25 @@ def compute_top_tags(tag_lists, limit=3):
     return [{'tag': name, 'count': cnt} for name, cnt in counter.most_common(limit)]
 
 
-def guide_review_summary(guide_id):
-    """Tổng hợp điểm đánh giá riêng của Hướng dẫn viên từ bảng reviews."""
-    from apps.gamification.models.gamification_models import Reviews
+def _empty_guide_review_summary():
+    return {
+        'avg_rating': 0.0,
+        'total_reviews': 0,
+        'rating_breakdown': {'5': 0, '4': 0, '3': 0, '2': 0, '1': 0},
+        'top_tags': [],
+        'quality_level': 'new',
+        'items': [],
+    }
 
-    if not guide_id:
-        return {
-            'avg_rating': 0.0,
-            'total_reviews': 0,
-            'rating_breakdown': {'5': 0, '4': 0, '3': 0, '2': 0, '1': 0},
-            'top_tags': [],
-            'quality_level': 'new',
-            'items': [],
-        }
 
-    qs = (
-        Reviews.objects.filter(guide_id=int(guide_id), status='approved')
-        .select_related('customer', 'tour')
-        .order_by('-created_at', '-id')
-    )
+def _build_guide_summary_from_reviews(reviews):
     breakdown = {'5': 0, '4': 0, '3': 0, '2': 0, '1': 0}
     rating_sum = 0
     count = 0
     guide_tag_lists = []
     items = []
 
-    for rev in qs:
+    for rev in reviews:
         photos, vendor_reply, replied_at, meta = parse_review_payload(rev.images)
         g_rating = meta.get('guide_rating')
         if g_rating is None:
@@ -219,3 +212,36 @@ def guide_review_summary(guide_id):
         'quality_level': quality_level,
         'items': items,
     }
+
+
+def guide_review_summaries_bulk(guide_ids):
+    """Tổng hợp điểm đánh giá cho nhiều Hướng dẫn viên trong 1 truy vấn duy nhất."""
+    from apps.gamification.models.gamification_models import Reviews
+
+    ids = [int(gid) for gid in guide_ids if gid]
+    if not ids:
+        return {}
+    by_guide = {gid: [] for gid in ids}
+    qs = (
+        Reviews.objects.filter(guide_id__in=ids, status='approved')
+        .select_related('customer', 'tour')
+        .order_by('-created_at', '-id')
+    )
+    for rev in qs:
+        by_guide.setdefault(rev.guide_id, []).append(rev)
+    return {gid: _build_guide_summary_from_reviews(revs) for gid, revs in by_guide.items()}
+
+
+def guide_review_summary(guide_id):
+    """Tổng hợp điểm đánh giá riêng của Hướng dẫn viên từ bảng reviews."""
+    from apps.gamification.models.gamification_models import Reviews
+
+    if not guide_id:
+        return _empty_guide_review_summary()
+
+    qs = (
+        Reviews.objects.filter(guide_id=int(guide_id), status='approved')
+        .select_related('customer', 'tour')
+        .order_by('-created_at', '-id')
+    )
+    return _build_guide_summary_from_reviews(qs)

@@ -38,7 +38,12 @@ def paid_trip_items(user):
 
 
 def authorize(user, schedule_id):
-    schedule = TourSchedules.objects.select_related('tour', 'guide__user').filter(id=schedule_id).first()
+    schedule = (
+        TourSchedules.objects.select_related('tour__routes', 'guide__user')
+        .prefetch_related('tour__routes__checkpoints')
+        .filter(id=schedule_id)
+        .first()
+    )
     if not schedule:
         raise NotFound('Không tìm thấy chuyến đi.')
     guide = user.role == 'guide' and schedule.guide and schedule.guide.user_id == user.id
@@ -108,7 +113,11 @@ class FieldTripView(APIView):
     def get(self, request, schedule_id):
         schedule, guide = authorize(request.user, schedule_id)
         route = getattr(schedule.tour, 'routes', None)
-        people = GuideTripService.get_participants(schedule) if guide else paid_participants(request.user).filter(tour_schedule=schedule)
+        people = (
+            GuideTripService.get_participants(schedule)
+            if guide
+            else paid_participants(request.user).filter(tour_schedule=schedule).prefetch_related('attendance_logs')
+        )
         events = TripFieldEvent.objects.filter(schedule_id=schedule_id).exclude(kind__in=['attendance', 'position'])
         if not guide:
             events = events.filter(kind='notice') | events.filter(user_id=request.user.id)
@@ -151,7 +160,11 @@ class FieldTripView(APIView):
                 raise ValidationError('Chuyến đã kết thúc hoặc hủy.')
             participant_id = data.pop('participant_id', None)
             if participant_id:
-                people = GuideTripService.get_participants(schedule) if guide else paid_participants(request.user).filter(tour_schedule=schedule)
+                people = (
+            GuideTripService.get_participants(schedule)
+            if guide
+            else paid_participants(request.user).filter(tour_schedule=schedule).prefetch_related('attendance_logs')
+        )
                 if not people.filter(id=participant_id).exists():
                     raise PermissionDenied('Thành viên không thuộc quyền quản lý của bạn.')
             if kind == 'position':

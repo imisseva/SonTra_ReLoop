@@ -370,7 +370,7 @@ class VendorService:
             'vendor_info': {
                 'id': vendor.id,
                 'brand_name': vendor.brand_name,
-                'logo_url': vendor.logo_url or '',
+                'logo_url': getattr(vendor, 'logo_url', None) or '',
                 'status': 'verified' if vendor.status == 'approved' else vendor.status,
                 'status_label': 'Đối tác đã xác minh' if vendor.status == 'approved' else 'Đối tác Sơn Trà',
                 'avatar_text': ''.join(word[0] for word in vendor.brand_name.split()[:2]).upper(),

@@ -43,22 +43,23 @@ class VendorDashboardAccessTests(SimpleTestCase):
     @patch('apps.vendors.views.vendor_views.Vendors.objects.filter')
     @patch('apps.vendors.views.vendor_views.VendorService.get_vendor_dashboard')
     def test_uses_authenticated_vendor_for_report(self, dashboard, vendors):
-        vendors.return_value.values_list.return_value.first.return_value = 23
+        mock_vendor = SimpleNamespace(id=23, user_id=17)
+        vendors.return_value.first.return_value = mock_vendor
         dashboard.return_value = {'vendor_info': {'id': 23}}
         response = self.get('vendor_admin', vendor_id=42, period='7d')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data['data']['vendor_info']['id'], 23)
         vendors.assert_called_once_with(user_id=17, deleted_at__isnull=True)
-        dashboard.assert_called_once_with(23, '7d')
+        dashboard.assert_called_once_with(23, '7d', vendor=mock_vendor)
 
     @patch('apps.vendors.views.vendor_views.Vendors.objects.filter')
     def test_rejects_unknown_period(self, vendors):
-        vendors.return_value.values_list.return_value.first.return_value = 23
+        vendors.return_value.first.return_value = SimpleNamespace(id=23, user_id=17)
         self.assertEqual(self.get('vendor_admin', period='custom').status_code, 400)
 
     @patch('apps.vendors.views.vendor_views.Vendors.objects.filter')
     def test_rejects_vendor_account_without_profile(self, vendors):
-        vendors.return_value.values_list.return_value.first.return_value = None
+        vendors.return_value.first.return_value = None
         self.assertEqual(self.get('vendor_admin').status_code, 403)
 
 

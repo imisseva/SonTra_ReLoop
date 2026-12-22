@@ -1,8 +1,9 @@
 import datetime
 from uuid import uuid4
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
-from django.db.models import Sum
+from django.db.models import Count, Q, Sum
 from rest_framework.exceptions import PermissionDenied
 from apps.accounts.models.user_models import Users
 from apps.cms_chatbot.models.cms_models import Posts, NotificationUserState
@@ -16,6 +17,13 @@ class CommunityService:
     Dịch vụ xử lý dữ liệu cộng đồng, bài đăng sinh thái, bảng xếp hạng Eco-Hero
     và phản ánh sự cố môi trường trực tiếp từ Database PostgreSQL.
     """
+    FEED_CACHE_KEY = 'community:feed:all:v1'
+    LEADERBOARD_CACHE_KEY = 'community:leaderboard:v1'
+    CACHE_TTL_SECONDS = 60
+
+    @classmethod
+    def invalidate_feed_cache(cls):
+        cache.delete_many([cls.FEED_CACHE_KEY, cls.LEADERBOARD_CACHE_KEY])
 
     @staticmethod
     def _parse_post_interactions(post):
@@ -43,15 +51,27 @@ class CommunityService:
                 'avatar_url': user.avatar_url, 'role': user.role}
 
     @classmethod
-    def get_feed(cls, feed_type='all', location_tag=None, current_user=None):
-        """
-        Lấy danh sách bài đăng từ bảng `posts` trong Database
-        """
+    def _build_all_feed_entries(cls):
         qs = Posts.objects.filter(status='published', deleted_at__isnull=True).select_related('author').order_by('-created_at')
-        current_user_id = getattr(current_user, 'id', None) if getattr(current_user, 'is_authenticated', False) else None
 
-        results = []
-        for post in qs:
+        raw_posts = list(qs)
+        author_ids = set()
+        parsed_interactions = {}
+        for post in raw_posts:
+            likes_list, comments_list = cls._parse_post_interactions(post)
+            parsed_interactions[post.id] = (likes_list, comments_list)
+            for comment in comments_list:
+                if isinstance(comment, dict) and type(comment.get('author_id')) is int:
+                    author_ids.add(comment['author_id'])
+
+        authors = {
+            user.id: cls._public_comment_author(user)
+            for user in Users.objects.filter(id__in=author_ids, deleted_at__isnull=True)
+            .only('id', 'name', 'avatar_url', 'role')
+        } if author_ids else {}
+
+        entries = []
+        for post in raw_posts:
             author = post.author
             author_name = (author.name or (author.email or '').split('@')[0] or 'Du khách') if author else "Ban Quản Lý Sơn Trà"
             initials = ''.join([part[0] for part in author_name.split() if part])[:2].upper() or "ST"
@@ -68,11 +88,16 @@ class CommunityService:
             )
 
             is_pinned = bool(post.post_type in ['announcement', 'cleanup_event'] and alert_level == 'warning')
-            likes_list, comments_list = cls._parse_post_interactions(post)
+            likes_list, comments_list = parsed_interactions[post.id]
             base_likes = 12 + (post.id % 9)
-            is_liked = bool(current_user_id and current_user_id in likes_list)
+            hydrated_comments = [
+                {**comment, 'author': (
+                    authors.get(comment['author_id']) if type(comment.get('author_id')) is int else None
+                )}
+                for comment in comments_list if isinstance(comment, dict)
+            ]
 
-            results.append({
+            entries.append({
                 "id": post.id,
                 "author_id": post.author_id,
                 "author_name": author_name,
@@ -92,40 +117,42 @@ class CommunityService:
                 "is_pinned": is_pinned,
                 "alert_level": alert_level,
                 "likes_count": base_likes + len(likes_list),
-                "is_liked": is_liked,
-                "comments_count": len(comments_list),
-                "comments": comments_list,
+                "_liked_user_ids": likes_list,
+                "comments_count": len(hydrated_comments),
+                "comments": hydrated_comments,
                 "created_at": post.created_at.strftime('%d/%m/%Y %H:%M') if post.created_at else "Vừa xong",
-                "time_ago": "Hôm nay"
+                "time_ago": "Hôm nay",
             })
 
         # Sắp xếp ưu tiên Pinned lên đầu
-        results.sort(key=lambda x: (not x.get('is_pinned', False), -x['id']))
+        entries.sort(key=lambda x: (not x.get('is_pinned', False), -x['id']))
+        return entries
 
-        if feed_type == 'user':
-            results = [p for p in results if p.get('author_role') == 'customer']
-        elif feed_type == 'vendor':
-            results = [p for p in results if p.get('author_role') in ['vendor', 'vendor_admin']]
-        elif feed_type == 'bql':
-            results = [p for p in results if p.get('author_role') in ['system_admin', 'staff']]
+    @classmethod
+    def get_feed(cls, feed_type='all', location_tag=None, current_user=None):
+        """
+        Lấy danh sách bài đăng từ bảng `posts` trong Database (có Redis cache)
+        """
+        entries = cache.get(cls.FEED_CACHE_KEY)
+        if entries is None:
+            entries = cls._build_all_feed_entries()
+            cache.set(cls.FEED_CACHE_KEY, entries, timeout=cls.CACHE_TTL_SECONDS)
 
-        author_ids = {
-            comment['author_id']
-            for post in results for comment in post['comments']
-            if isinstance(comment, dict) and type(comment.get('author_id')) is int
-        }
-        authors = {
-            user.id: cls._public_comment_author(user)
-            for user in Users.objects.filter(id__in=author_ids, deleted_at__isnull=True)
-            .only('id', 'name', 'avatar_url', 'role')
-        }
-        for post in results:
-            post['comments'] = [
-                {**comment, 'author': (
-                    authors.get(comment['author_id']) if type(comment.get('author_id')) is int else None
-                )}
-                for comment in post['comments'] if isinstance(comment, dict)
-            ]
+        current_user_id = getattr(current_user, 'id', None) if getattr(current_user, 'is_authenticated', False) else None
+        results = []
+        for entry in entries:
+            author_role = entry.get('author_role')
+            if feed_type == 'user' and author_role != 'customer':
+                continue
+            if feed_type == 'vendor' and author_role not in ['vendor', 'vendor_admin']:
+                continue
+            if feed_type == 'bql' and author_role not in ['system_admin', 'staff']:
+                continue
+
+            liked_ids = entry.get('_liked_user_ids') or []
+            item = {k: v for k, v in entry.items() if k != '_liked_user_ids'}
+            item['is_liked'] = bool(current_user_id and current_user_id in liked_ids)
+            results.append(item)
         return results
 
     @classmethod
@@ -189,6 +216,9 @@ class CommunityService:
             status=post_status
         )
 
+        if post_status == 'published':
+            cls.invalidate_feed_cache()
+
         author_name = user.name or (user.email or '').split('@')[0] or 'Du khách'
         initials = ''.join([part[0] for part in author_name.split() if part])[:2].upper() or "ST"
 
@@ -239,6 +269,7 @@ class CommunityService:
                 likes_list.append(uid)
                 is_liked = True
             cls._save_post_interactions(post, likes_list, comments_list)
+            cls.invalidate_feed_cache()
             base_likes = 12 + (post.id % 9)
             return {
                 "id": post.id,
@@ -269,13 +300,18 @@ class CommunityService:
             }
             comments_list.append(new_comment)
             cls._save_post_interactions(post, likes_list, comments_list)
+            cls.invalidate_feed_cache()
             return {**new_comment, 'author': identity}
 
     @classmethod
     def get_leaderboard(cls):
         """
-        Bảng xếp hạng Eco-Hero thực tế truy vấn từ bảng `users` theo `total_eco_points`
+        Bảng xếp hạng Eco-Hero thực tế truy vấn từ bảng `users` theo `total_eco_points` (có Redis cache)
         """
+        cached = cache.get(cls.LEADERBOARD_CACHE_KEY)
+        if cached is not None:
+            return cached
+
         top_users = Users.objects.filter(
             role='customer',
             total_eco_points__gt=0
@@ -303,6 +339,7 @@ class CommunityService:
                 "badge": badges[b_idx]
             })
 
+        cache.set(cls.LEADERBOARD_CACHE_KEY, leaderboard, timeout=cls.CACHE_TTL_SECONDS)
         return leaderboard
 
     @classmethod
@@ -357,6 +394,7 @@ class CommunityService:
             status='published'
         )
 
+        cls.invalidate_feed_cache()
         return {
             'id': post.id,
             'title': post.title,
@@ -621,13 +659,29 @@ class CommunityService:
                 })
 
         else: # customer (Du khách)
+            # Gộp 3 truy vấn Posts (bài viết được duyệt + cảnh báo BQL + sự kiện xanh) thành 1 truy vấn
+            relevant_posts = list(
+                Posts.objects.filter(status='published')
+                .filter(
+                    Q(author=user, post_type='article')
+                    | Q(post_type__in=['announcement', 'cleanup_event'])
+                )
+                .order_by('-updated_at', '-created_at')
+            )
+            approved_posts = [p for p in relevant_posts if p.author_id == user.id and p.post_type == 'article'][:2]
+            ann_posts = sorted(
+                (p for p in relevant_posts if p.post_type == 'announcement'),
+                key=lambda p: p.created_at or now,
+                reverse=True,
+            )[:2]
+            ev_posts = sorted(
+                (p for p in relevant_posts if p.post_type == 'cleanup_event'),
+                key=lambda p: p.created_at or now,
+                reverse=True,
+            )[:2]
+
             # 0. Thông báo kết quả Ban Quản Lý phê duyệt bài viết của chính người dùng
-            approved_posts_qs = Posts.objects.filter(
-                author=user,
-                status='published',
-                post_type='article'
-            ).order_by('-updated_at')[:2]
-            for ap in approved_posts_qs:
+            for ap in approved_posts:
                 pts_msg = f" và cộng thưởng +{int(ap.collected_kg * 10)} RE-Points!" if (ap.collected_kg and ap.collected_kg > 0) else "!"
                 items.append({
                     "id": f"notif-post-approved-{ap.id}",
@@ -643,8 +697,7 @@ class CommunityService:
                 })
 
             # 1. Cảnh báo khẩn cấp từ Ban Quản Lý (posts announcement)
-            ann_qs = Posts.objects.filter(post_type='announcement', status='published').order_by('-created_at')[:2]
-            for p in ann_qs:
+            for p in ann_posts:
                 items.append({
                     "id": f"notif-ann-{p.id}",
                     "category": "system_alert",
@@ -679,8 +732,7 @@ class CommunityService:
                 })
 
             # 3. Sự kiện nhặt rác cộng đồng sắp diễn ra (posts cleanup_event)
-            ev_qs = Posts.objects.filter(post_type='cleanup_event', status='published').order_by('-created_at')[:2]
-            for ev in ev_qs:
+            for ev in ev_posts:
                 items.append({
                     "id": f"notif-ev-{ev.id}",
                     "category": "event",
@@ -767,12 +819,27 @@ class CommunityService:
         else:
             cls._mark_db_notifications_read(user, keys, now)
 
-        for key in keys:
-            NotificationUserState.objects.update_or_create(
-                user_id=user.id,
-                notification_key=key,
-                defaults={'is_read': True, 'read_at': now},
-            )
+        if keys:
+            existing = {
+                s.notification_key: s
+                for s in NotificationUserState.objects.filter(user_id=user.id, notification_key__in=keys)
+            }
+            to_create = []
+            to_update = []
+            for key in keys:
+                state = existing.get(key)
+                if state is None:
+                    to_create.append(NotificationUserState(
+                        user_id=user.id, notification_key=key, is_read=True, read_at=now,
+                    ))
+                elif not state.is_read:
+                    state.is_read = True
+                    state.read_at = now
+                    to_update.append(state)
+            if to_create:
+                NotificationUserState.objects.bulk_create(to_create, ignore_conflicts=True)
+            if to_update:
+                NotificationUserState.objects.bulk_update(to_update, ['is_read', 'read_at'])
         return len(keys)
 
     @classmethod
@@ -800,12 +867,18 @@ class CommunityService:
         Lấy danh sách tất cả bài viết phục vụ BQL kiểm duyệt nội dung (AD-03)
         """
         from django.db.models import Q
-        qs = Posts.objects.select_related('author').all().order_by('-created_at')
+        base_qs = Posts.objects.select_related('author').all().order_by('-created_at')
 
-        total_pending = qs.filter(status='draft').count()
-        total_published = qs.filter(status='published').count()
-        total_archived = qs.filter(status='archived').count()
+        counts = base_qs.aggregate(
+            total_pending=Count('id', filter=Q(status='draft')),
+            total_published=Count('id', filter=Q(status='published')),
+            total_archived=Count('id', filter=Q(status='archived')),
+        )
+        total_pending = int(counts.get('total_pending') or 0)
+        total_published = int(counts.get('total_published') or 0)
+        total_archived = int(counts.get('total_archived') or 0)
 
+        qs = base_qs
         if status and status != 'all':
             qs = qs.filter(status=status)
 
@@ -931,6 +1004,8 @@ class CommunityService:
                 post.status = 'draft'
                 post.save(update_fields=['status', 'updated_at'])
                 message = f"Đã đưa bài viết #{post.id} về hàng đợi chờ kiểm duyệt."
+
+            cls.invalidate_feed_cache()
 
             return {
                 "id": post.id,

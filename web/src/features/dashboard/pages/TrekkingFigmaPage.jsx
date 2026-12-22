@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, BadgeCheck, Check, CheckCircle2, ChevronDown, Clock, Flag, LayoutGrid, List, MessageSquare, Minus, Navigation, Pencil, Plus, RefreshCw, Star, UserCheck, X } from "lucide-react";
 import TourGuideReviewForm from "../../../components/reviews/TourGuideReviewForm";
-import { api } from "../../../lib/axios";
+import { api, peekApiCache } from "../../../lib/axios";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { useUserEco } from "../../../context/UserEcoContext";
 import flashSaleService from "../../../services/flashSaleService";
@@ -108,6 +108,12 @@ const formatCountdown = (seconds) => {
   return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
 };
 
+const readCachedAllTours = () => {
+  const cached = peekApiCache("/tours/");
+  const payload = cached?.status === "success" ? cached.data : cached;
+  return Array.isArray(payload) ? payload : null;
+};
+
 export default function TrekkingFigmaPage({ flashOnly = false }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -120,8 +126,8 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
   const [filter, setFilter] = useState(searchParams.get("gps") ? "gps" : "all");
   const [tourTypeFilter, setTourTypeFilter] = useState("all");
   const [sortBy, setSortBy] = useState("popular");
-  const [rows, setRows] = useState([]);
-  const [loadingTours, setLoadingTours] = useState(true);
+  const [rows, setRows] = useState(() => readCachedAllTours() || []);
+  const [loadingTours, setLoadingTours] = useState(() => readCachedAllTours() === null);
   const [toursError, setToursError] = useState("");
   const [view, setView] = useState(() => (tourId ? "detail" : "list"));
   const [selected, setSelected] = useState(() => initialTour);
@@ -332,33 +338,36 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
     return undefined;
   }, [selected?.id, view, loadTourReviews]);
 
-  const loadToursList = React.useCallback(async () => {
-    setLoadingTours(true);
+  const loadToursList = React.useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoadingTours(true);
     setToursError("");
     try {
       const res = await api.get("/tours/");
       const data = res.data?.status === "success" ? res.data?.data : res.data;
       if (Array.isArray(data)) {
         setRows(data);
-      } else {
+      } else if (!silent) {
         setRows([]);
         setToursError("Dữ liệu danh sách tour từ máy chủ không hợp lệ.");
       }
     } catch (err) {
-      setRows([]);
-      setToursError(
-        extractErrorMessage(
-          err,
-          "Không thể kết nối máy chủ để tải danh sách tuyến trekking."
-        )
-      );
+      if (!silent) {
+        setRows([]);
+        setToursError(
+          extractErrorMessage(
+            err,
+            "Không thể kết nối máy chủ để tải danh sách tuyến trekking."
+          )
+        );
+      }
     } finally {
       setLoadingTours(false);
     }
   }, []);
 
   useEffect(() => {
-    loadToursList();
+    const hasWarmCache = readCachedAllTours() !== null;
+    loadToursList({ silent: hasWarmCache });
   }, [loadToursList]);
 
   const syncSelectedFlashItem = React.useCallback((nextFlashData) => {

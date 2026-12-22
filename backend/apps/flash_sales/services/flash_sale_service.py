@@ -18,13 +18,35 @@ from apps.accounts.models.notification_models import Notifications
 class FlashSaleService:
     @classmethod
     def get_public_sessions(cls):
-        sessions = (
+        sessions = list(
             CampaignSessions.objects.filter(campaign__status='active', status__in=['active', 'upcoming', 'ended'])
             .select_related('campaign')
+            .annotate(
+                prefetched_items_total_slots=Sum('campaignitems__slot_quantity'),
+                prefetched_items_total_sold=Sum('campaignitems__sold_quantity'),
+            )
             .prefetch_related(Prefetch('campaignitems_set', queryset=CampaignItems.objects.select_related('tour', 'vendor')))
             .order_by('start_time', 'id')
         )
-        return CampaignSessionDetailSerializer(sessions, many=True, context={'hide_expired_tours': True}).data
+        tour_ids = {
+            item.tour_id
+            for s in sessions
+            for item in s.campaignitems_set.all()
+            if item.status == 'approved' and item.tour_id is not None
+        }
+        visible_tour_ids = set()
+        if tour_ids:
+            from apps.tours.services.tour_service import TourService
+            visible_tour_ids = set(
+                TourService._with_expiry(Tours.objects.all()).filter(
+                    pk__in=tour_ids, is_expired=False,
+                ).values_list('pk', flat=True)
+            )
+        return CampaignSessionDetailSerializer(
+            sessions,
+            many=True,
+            context={'hide_expired_tours': True, 'visible_tour_ids': visible_tour_ids},
+        ).data
 
     AUTO_EXTEND_WINDOW_MINUTES = 5
     AUTO_EXTEND_MIN_REMAINING_RATIO = 0.20
@@ -371,6 +393,18 @@ class FlashSaleService:
         if not vendor:
             raise ValueError('Không tìm thấy hồ sơ đối tác.')
         now = timezone.now()
-        sessions = CampaignSessions.objects.exclude(campaign__status__in=['paused', 'ended']).filter(campaign__registration_deadline__gt=now, status__in=['upcoming', 'active'], end_time__gt=now).select_related('campaign').order_by('start_time')
+        sessions = (
+            CampaignSessions.objects.exclude(campaign__status__in=['paused', 'ended'])
+            .filter(campaign__registration_deadline__gt=now, status__in=['upcoming', 'active'], end_time__gt=now)
+            .select_related('campaign')
+            .annotate(
+                prefetched_items_total_slots=Sum('campaignitems__slot_quantity'),
+                prefetched_items_total_sold=Sum('campaignitems__sold_quantity'),
+            )
+            .prefetch_related(
+                Prefetch('campaignitems_set', queryset=CampaignItems.objects.select_related('tour', 'vendor')),
+            )
+            .order_by('start_time')
+        )
         registrations = CampaignItems.objects.filter(vendor=vendor).select_related('tour', 'vendor', 'session', 'session__campaign').order_by('-updated_at')
         return {'sessions': CampaignSessionDetailSerializer(sessions, many=True).data, 'registrations': CampaignItemDetailSerializer(registrations, many=True).data}

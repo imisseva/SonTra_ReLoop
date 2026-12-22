@@ -82,7 +82,7 @@ class TripChatService:
             scheduled_date__isnull=False,
             status__in=['confirmed', 'completed'],
             order__payment_status='paid',
-        ).select_related('order__customer', 'vendor')
+        ).select_related('order__customer', 'vendor__user')
 
         scoped_ov_query = base_ov_query
         if vendor_id:
@@ -96,27 +96,40 @@ class TripChatService:
         # rồi đếm đủ toàn bộ thành viên trong các chuyến đó (không chỉ đếm riêng đơn của khách).
         allowed_trip_keys = None
         if customer_id or email:
+            scoped_ovs = list(scoped_ov_query)
             allowed_trip_keys = set()
-            for ov in scoped_ov_query:
-                for it in OrderItems.objects.filter(order_vendor=ov, tour__isnull=False).only('tour_id'):
-                    allowed_trip_keys.add((it.tour_id, ov.scheduled_date))
+            if scoped_ovs:
+                ov_date_map = {ov.id: ov.scheduled_date for ov in scoped_ovs}
+                for ov_id, t_id in OrderItems.objects.filter(
+                    order_vendor_id__in=ov_date_map.keys(),
+                    tour__isnull=False,
+                ).values_list('order_vendor_id', 'tour_id'):
+                    allowed_trip_keys.add((t_id, ov_date_map[ov_id]))
             if not allowed_trip_keys:
-                ov_query = OrderVendors.objects.none()
+                ov_list = []
             else:
                 target_tour_ids = {t_id for t_id, _ in allowed_trip_keys}
                 target_dates = {d for _, d in allowed_trip_keys}
-                ov_query = base_ov_query.filter(
+                ov_list = list(base_ov_query.filter(
                     scheduled_date__in=target_dates,
                     orderitems__tour_id__in=target_tour_ids,
-                ).distinct()
+                ).distinct())
         else:
-            ov_query = scoped_ov_query
+            ov_list = list(scoped_ov_query)
 
-        for ov in ov_query:
+        items_by_ov = {}
+        if ov_list:
+            ov_ids = [ov.id for ov in ov_list]
+            for it in OrderItems.objects.filter(
+                order_vendor_id__in=ov_ids,
+                tour__isnull=False,
+            ).select_related('tour__vendor__user'):
+                items_by_ov.setdefault(it.order_vendor_id, []).append(it)
+
+        for ov in ov_list:
             if ov.order and ov.order.payment_status != 'paid':
                 continue
-            items = OrderItems.objects.filter(order_vendor=ov, tour__isnull=False).select_related('tour')
-            for it in items:
+            for it in items_by_ov.get(ov.id, ()):
                 tour = it.tour
                 key = (tour.id, ov.scheduled_date)
                 if allowed_trip_keys is not None and key not in allowed_trip_keys:
@@ -147,11 +160,22 @@ class TripChatService:
             chat_qs = TripChatMessages.objects.all()
             if vendor_id:
                 chat_qs = chat_qs.filter(tour__vendor_id=vendor_id)
-            chat_keys = chat_qs.values_list('tour_id', 'scheduled_date').distinct()
+            chat_keys = list(chat_qs.values_list('tour_id', 'scheduled_date').distinct())
+            missing_tour_ids = {
+                tour_id for tour_id, sched_date in chat_keys
+                if (tour_id, sched_date) not in trip_map
+            }
+            tours_by_id = (
+                {
+                    t.id: t
+                    for t in Tours.objects.filter(id__in=missing_tour_ids).select_related('vendor__user')
+                }
+                if missing_tour_ids else {}
+            )
             for tour_id, sched_date in chat_keys:
                 key = (tour_id, sched_date)
                 if key not in trip_map:
-                    tour = Tours.objects.filter(id=tour_id).first()
+                    tour = tours_by_id.get(tour_id)
                     if not tour:
                         continue
                     if search and search.lower() not in tour.title.lower():
@@ -171,6 +195,7 @@ class TripChatService:
         tour_ids = [t_id for (t_id, _) in trip_map.keys()]
         sched_dates = [d for (_, d) in trip_map.keys()]
         schedule_guide_map = {}
+        last_msg_map = {}
         if tour_ids and sched_dates:
             for sched in TourSchedules.objects.filter(
                 tour_id__in=tour_ids,
@@ -180,10 +205,18 @@ class TripChatService:
                 if sched.guide and sched.guide.user:
                     schedule_guide_map[(sched.tour_id, sched.departure_date)] = sched.guide
 
+            for msg in TripChatMessages.objects.filter(
+                tour_id__in=tour_ids,
+                scheduled_date__in=sched_dates,
+            ).select_related('sender').order_by('-created_at', '-id'):
+                msg_key = (msg.tour_id, msg.scheduled_date)
+                if msg_key not in last_msg_map:
+                    last_msg_map[msg_key] = msg
+
         trips = []
         for (t_id, sched_date), info in trip_map.items():
             tour = info['tour']
-            last_msg = TripChatMessages.objects.filter(tour=tour, scheduled_date=sched_date).select_related('sender').order_by('-created_at').first()
+            last_msg = last_msg_map.get((tour.id, sched_date))
 
             last_msg_data = None
             if last_msg:
@@ -246,7 +279,7 @@ class TripChatService:
         if not sched_date:
             raise ValueError("Tham số ngày khởi hành không hợp lệ (định dạng YYYY-MM-DD).")
 
-        tour = Tours.objects.filter(id=tour_id).first()
+        tour = Tours.objects.select_related('vendor__user', 'routes').filter(id=tour_id).first()
         if not tour:
             return None
 
@@ -331,17 +364,24 @@ class TripChatService:
         # 3. Danh sách du khách tham gia hôm đó (chỉ lấy đơn đã thanh toán & đã xác nhận)
         customers = []
         customer_index_by_key = {}
-        ov_list = OrderVendors.objects.filter(
-            scheduled_date=sched_date,
-            status__in=['confirmed', 'completed'],
-            order__payment_status='paid',
-        ).select_related('order__customer')
+        matching_items = list(
+            OrderItems.objects.filter(
+                tour_id=tour.id,
+                order_vendor__scheduled_date=sched_date,
+                order_vendor__status__in=['confirmed', 'completed'],
+                order_vendor__order__payment_status='paid',
+            ).select_related('order_vendor__order__customer')
+        )
+        items_by_ov = {}
+        ov_by_id = {}
+        for it in matching_items:
+            ov = it.order_vendor
+            ov_by_id[ov.id] = ov
+            items_by_ov.setdefault(ov.id, []).append(it)
 
         seen_order_keys = set()
-        for ov in ov_list:
-            matching_items = OrderItems.objects.filter(order_vendor=ov, tour_id=tour.id)
-            if not matching_items.exists():
-                continue
+        for ov_id, ov_items in items_by_ov.items():
+            ov = ov_by_id[ov_id]
             cust = ov.order.customer if (ov.order and ov.order.customer) else None
             is_walkin = not cust or getattr(cust, 'email', None) == 'walkin@sontra.internal'
             shipping = ov.order.shipping_address if (ov.order and isinstance(ov.order.shipping_address, dict)) else {}
@@ -357,7 +397,7 @@ class TripChatService:
                 continue
             seen_order_keys.add(order_dedup_key)
 
-            guest_qty = sum((it.quantity or 1) for it in matching_items)
+            guest_qty = sum((it.quantity or 1) for it in ov_items)
             member_key = ('user', cust.id) if not is_walkin else ('guest', order_code or ov.id)
             if member_key in customer_index_by_key:
                 existing = customers[customer_index_by_key[member_key]]

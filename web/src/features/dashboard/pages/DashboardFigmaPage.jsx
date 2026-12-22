@@ -17,7 +17,7 @@ import {
   Ticket,
   Users,
 } from "lucide-react";
-import { api } from "../../../lib/axios";
+import { api, peekApiCache } from "../../../lib/axios";
 import { useUserEco } from "../../../context/UserEcoContext";
 import flashSaleService from "../../../services/flashSaleService";
 import { PageHeader } from "../../../components/ui/SaasPrimitives";
@@ -75,17 +75,33 @@ const getBookingStatusLabel = (status) => {
   return "Sắp khởi hành";
 };
 
+const readCachedDashboardTours = () => {
+  const cached = peekApiCache("/tours/", { params: { limit: 4 } }) || peekApiCache("/tours/");
+  const payload = cached?.status === "success" ? cached.data : cached;
+  return Array.isArray(payload) ? payload.slice(0, 4) : null;
+};
+
+const readCachedBookings = () => {
+  const cached = peekApiCache("/tours/my-bookings/");
+  return cached?.status === "success" && Array.isArray(cached.data) ? cached.data : null;
+};
+
+const readCachedFlash = () => {
+  const cached = peekApiCache("/flash-sales/active-session/");
+  return cached?.data || null;
+};
+
 export default function DashboardFigmaPage() {
   const navigate = useNavigate();
   const { globalSearch = "" } = useOutletContext() || {};
   const { points = 0, rank, isLoadingEco } = useUserEco();
 
-  const [rows, setRows] = useState([]);
-  const [flashData, setFlashData] = useState(null);
-  const [bookings, setBookings] = useState([]);
+  const [rows, setRows] = useState(() => readCachedDashboardTours() || []);
+  const [flashData, setFlashData] = useState(() => readCachedFlash());
+  const [bookings, setBookings] = useState(() => readCachedBookings() || []);
   const [toursError, setToursError] = useState("");
   const [bookingsError, setBookingsError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => readCachedDashboardTours() === null);
   const nowMs = useNowTick(1000);
   const expiredSessionRef = React.useRef("");
 
@@ -98,8 +114,8 @@ export default function DashboardFigmaPage() {
     }
   }, []);
 
-  const fetchDashboardData = useCallback(async () => {
-    setLoading(true);
+  const fetchDashboardData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     setToursError("");
     setBookingsError("");
     const [toursResult, flashResult, bookingsResult] = await Promise.allSettled([
@@ -115,11 +131,11 @@ export default function DashboardFigmaPage() {
           : toursResult.value.data;
       if (Array.isArray(payload)) {
         setRows(payload.slice(0, 4));
-      } else {
+      } else if (!silent) {
         setRows([]);
         setToursError("Dữ liệu tuyến trekking trả về chưa đúng định dạng.");
       }
-    } else {
+    } else if (!silent) {
       setRows([]);
       setToursError(
         extractErrorMessage(
@@ -131,13 +147,13 @@ export default function DashboardFigmaPage() {
 
     if (flashResult.status === "fulfilled") {
       setFlashData(flashResult.value);
-    } else {
+    } else if (!silent) {
       setFlashData(null);
     }
 
     if (bookingsResult.status === "fulfilled" && bookingsResult.value.data?.status === "success") {
       setBookings(Array.isArray(bookingsResult.value.data.data) ? bookingsResult.value.data.data : []);
-    } else if (bookingsResult.status === "rejected") {
+    } else if (bookingsResult.status === "rejected" && !silent) {
       setBookings([]);
       setBookingsError(
         extractErrorMessage(
@@ -151,7 +167,8 @@ export default function DashboardFigmaPage() {
   }, []);
 
   useEffect(() => {
-    fetchDashboardData();
+    const hasWarmCache = readCachedDashboardTours() !== null;
+    fetchDashboardData({ silent: hasWarmCache });
   }, [fetchDashboardData]);
 
   useFlashSaleRealtime(refreshFlashData);

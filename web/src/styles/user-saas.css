@@ -333,14 +333,12 @@
 }
 
 .sr-brand-mark {
-  width: 2.125rem;
-  height: 2.125rem;
+  width: 2.5rem;
+  height: 2.5rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--sr-radius-sm);
-  background-color: var(--sr-accent);
-  color: var(--sr-on-accent);
+  background-color: transparent;
   flex-shrink: 0;
 }
 

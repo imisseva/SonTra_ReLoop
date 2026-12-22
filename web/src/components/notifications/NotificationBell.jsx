@@ -99,8 +99,12 @@ export function NotificationBell({ role = 'customer', className = '' }) {
       }
     });
 
-    // Auto-refresh notifications every 30s
-    const interval = setInterval(loadNotifications, 30000);
+    // Auto-refresh notifications every 30s when tab is visible
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        loadNotifications();
+      }
+    }, 30000);
     return () => {
       unsubscribe();
       clearInterval(interval);

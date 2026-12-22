@@ -28,6 +28,28 @@ import "../styles/user-dashboard.css";
 import "../styles/user-saas.css";
 import { PageTitleProvider, usePageTitleValue } from "../context/PageTitleContext";
 
+const TAB_PREFETCHERS = {
+  "/dashboard/home": () => import("../features/dashboard/pages/DashboardFigmaPage"),
+  "/dashboard/trekking": () => import("../features/dashboard/pages/TrekkingFigmaPage"),
+  "/dashboard/bookings": () => import("../features/dashboard/pages/BookingsPage"),
+  "/dashboard/flash-sale": () => import("../features/dashboard/pages/FlashSaleFigmaPage"),
+  "/dashboard/marketplace": () => import("../features/dashboard/pages/MarketplaceFigmaPage"),
+  "/dashboard/tasks": () => import("../features/dashboard/pages/MissionsFigmaPage"),
+  "/dashboard/community": () => import("../features/dashboard/pages/CommunityFigmaPage"),
+  "/dashboard/inbox": () => import("../features/dashboard/pages/UserTripChatPage"),
+  "/dashboard/assistant": () => import("../features/dashboard/pages/ReLoopAssistantPage"),
+  "/dashboard/profile": () => import("../features/dashboard/pages/ProfileFigmaPage"),
+};
+
+const prefetchedTabs = new Set();
+function prefetchTabChunk(path) {
+  if (prefetchedTabs.has(path)) return;
+  const loader = TAB_PREFETCHERS[path];
+  if (!loader) return;
+  prefetchedTabs.add(path);
+  loader().catch(() => prefetchedTabs.delete(path));
+}
+
 export default function UserDashboardLayout() {
   return (
     <UserEcoProvider>
@@ -85,6 +107,20 @@ function UserDashboardContent() {
       .toUpperCase() ||
     "ST";
   const userAvatar = resolveMediaUrl(user?.avatarUrl || user?.avatar_url || "");
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [userAvatar]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      ["/dashboard/bookings", "/dashboard/trekking", "/dashboard/flash-sale", "/dashboard/marketplace"].forEach(
+        prefetchTabChunk
+      );
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -241,6 +277,8 @@ function UserDashboardContent() {
                   key={item.id}
                   type="button"
                   aria-current={active ? "page" : undefined}
+                  onMouseEnter={() => prefetchTabChunk(item.path)}
+                  onFocus={() => prefetchTabChunk(item.path)}
                   onClick={() => {
                     navigate(item.path);
                     setSidebarOpen(false);
@@ -260,6 +298,8 @@ function UserDashboardContent() {
           type="button"
           aria-label="Mở hồ sơ của bạn"
           aria-current={isProfilePage ? "page" : undefined}
+          onMouseEnter={() => prefetchTabChunk("/dashboard/profile")}
+          onFocus={() => prefetchTabChunk("/dashboard/profile")}
           onClick={() => {
             navigate("/dashboard/profile");
             setSidebarOpen(false);
@@ -267,7 +307,11 @@ function UserDashboardContent() {
           className="sr-sidebar-user"
         >
           <span className="sr-avatar" aria-hidden="true">
-            {userAvatar ? <img src={userAvatar} alt="" /> : userInitials}
+            {userAvatar && !avatarFailed ? (
+              <img src={userAvatar} alt="" onError={() => setAvatarFailed(true)} />
+            ) : (
+              userInitials
+            )}
           </span>
           <span className="sr-user-meta flex-1">
             <span className="sr-user-name">{userName}</span>

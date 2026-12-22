@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'vite'
 
-let server, api, flashSaleService, invalidateActiveSessionCache, getSonTraWeather, originalAdapter
+let server, api, peekApiCache, clearApiCache, flashSaleService, invalidateActiveSessionCache, getSonTraWeather, originalAdapter
 const originalFetch = globalThis.fetch
 
 before(async () => {
@@ -15,7 +15,7 @@ before(async () => {
     appType: 'custom',
     optimizeDeps: { noDiscovery: true },
   })
-  ;({ api } = await server.ssrLoadModule('/src/lib/axios.js'))
+  ;({ api, peekApiCache, clearApiCache } = await server.ssrLoadModule('/src/lib/axios.js'))
   ;({ default: flashSaleService, invalidateActiveSessionCache } = await server.ssrLoadModule('/src/services/flashSaleService.js'))
   ;({ getSonTraWeather } = await server.ssrLoadModule('/src/services/weatherService.js'))
   originalAdapter = api.defaults.adapter
@@ -24,6 +24,7 @@ before(async () => {
 afterEach(() => {
   api.defaults.adapter = originalAdapter
   globalThis.fetch = originalFetch
+  clearApiCache()
   invalidateActiveSessionCache()
 })
 
@@ -93,4 +94,20 @@ test('weatherService.getSonTraWeather caches responses within TTL', async () => 
   assert.equal(fetchCount, 1)
   assert.equal(w1.temperature, 27)
   assert.equal(w2.temperature, 27)
+})
+
+test('peekApiCache stores GET responses and invalidates on mutations', async () => {
+  api.defaults.adapter = async (config) => {
+    if (config.method === 'post') {
+      return { status: 201, data: { status: 'success' }, config, headers: {} }
+    }
+    return { status: 200, data: { status: 'success', data: [{ id: 1 }] }, config, headers: {} }
+  }
+
+  assert.equal(peekApiCache('/tours/my-bookings/'), null)
+  await api.get('/tours/my-bookings/')
+  assert.deepEqual(peekApiCache('/tours/my-bookings/'), { status: 'success', data: [{ id: 1 }] })
+
+  await api.post('/tours/my-bookings/1/complete/')
+  assert.equal(peekApiCache('/tours/my-bookings/'), null)
 })

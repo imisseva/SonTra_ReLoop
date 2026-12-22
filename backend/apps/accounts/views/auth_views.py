@@ -4,7 +4,7 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from django.core.mail import send_mail
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Count, Q
 
 from common.permissions import IsSystemAdmin
 from ..services.auth_service import AuthService
@@ -248,13 +248,18 @@ class AdminUserListView(APIView):
                 'created_at': u.created_at.strftime('%d/%m/%Y') if u.created_at else 'Chưa ghi nhận'
             })
 
-        active_users = Users.objects.filter(deleted_at__isnull=True)
+        counts = Users.objects.filter(deleted_at__isnull=True).aggregate(
+            total_users=Count('id'),
+            total_customers=Count('id', filter=Q(role='customer')),
+            total_vendors=Count('id', filter=Q(role='vendor_admin')),
+            total_staffs=Count('id', filter=Q(role__in=['staff', 'system_admin'])),
+        )
         return Response({
             'count': len(results),
-            'total_users': active_users.count(),
-            'total_customers': active_users.filter(role='customer').count(),
-            'total_vendors': active_users.filter(role='vendor_admin').count(),
-            'total_staffs': active_users.filter(role__in=['staff', 'system_admin']).count(),
+            'total_users': int(counts.get('total_users') or 0),
+            'total_customers': int(counts.get('total_customers') or 0),
+            'total_vendors': int(counts.get('total_vendors') or 0),
+            'total_staffs': int(counts.get('total_staffs') or 0),
             'results': results
         }, status=status.HTTP_200_OK)
 

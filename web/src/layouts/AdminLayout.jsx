@@ -94,10 +94,10 @@ function AdminLayoutContent() {
   const fetchLiveCounts = async () => {
     try {
       const [incResult, vStatsResult, toursResult, reviewsResult] = await Promise.allSettled([
-        api.get("/cms-chatbot/incidents/admin/"),
+        api.get("/cms-chatbot/incidents/admin/", { params: { summary_only: 1 } }),
         vendorApplicationService.getStats(),
-        api.get("/tours/admin/review-queue/", { params: { page_size: 1 } }),
-        api.get("/tours/admin/customer-reviews/", { params: { tab: "pending_approval" } }),
+                api.get("/tours/admin/review-queue/", { params: { page_size: 1 } }),
+        api.get("/tours/admin/customer-reviews/", { params: { tab: "pending_approval", summary_only: 1 } }),
       ]);
 
       if (incResult.status === "fulfilled") {
@@ -156,7 +156,11 @@ function AdminLayoutContent() {
 
   useEffect(() => {
     fetchLiveCounts();
-    const interval = setInterval(fetchLiveCounts, 30000);
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        fetchLiveCounts();
+      }
+    }, 60000);
     const handleUpdate = () => fetchLiveCounts();
     window.addEventListener("incidents-updated", handleUpdate);
     window.addEventListener("vendor-applications-updated", handleUpdate);

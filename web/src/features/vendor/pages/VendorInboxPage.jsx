@@ -92,7 +92,9 @@ export const VendorInboxPage = () => {
   useEffect(() => {
     if (!selectedTrip) return undefined;
     const interval = window.setInterval(() => {
-      fetchMessages(selectedTrip, false);
+      if (typeof document === "undefined" || !document.hidden) {
+        fetchMessages(selectedTrip, false);
+      }
     }, 5000);
     return () => window.clearInterval(interval);
   }, [selectedTrip]);

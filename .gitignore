@@ -31,3 +31,7 @@ graphify-out/
 .opencode/
 AGENTS.md
 opencode.json
+
+# --- Local Worktrees & Superpowers Scratch ---
+.worktrees/
+.superpowers/

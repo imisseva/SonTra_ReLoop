@@ -26,8 +26,14 @@ def _matches_incident_type(incident_type, type_filter):
         return any(kw in norm_type for kw in keywords)
     return norm_type == str(type_filter).lower()
 
+_FEEDBACKS_HAS_GEO_COLUMNS = None
+
+
 def _feedbacks_has_geo_columns():
     """Guard against unmanaged Feedbacks model fields missing from older DB tables."""
+    global _FEEDBACKS_HAS_GEO_COLUMNS
+    if _FEEDBACKS_HAS_GEO_COLUMNS is not None:
+        return _FEEDBACKS_HAS_GEO_COLUMNS
     try:
         with connection.cursor() as cursor:
             cols = {
@@ -36,7 +42,8 @@ def _feedbacks_has_geo_columns():
                     cursor, Feedbacks._meta.db_table
                 )
             }
-        return 'latitude' in cols and 'longitude' in cols
+        _FEEDBACKS_HAS_GEO_COLUMNS = 'latitude' in cols and 'longitude' in cols
+        return _FEEDBACKS_HAS_GEO_COLUMNS
     except Exception:
         return False
 
@@ -58,6 +65,20 @@ class AdminIncidentListView(APIView):
     permission_classes = [IsAuthenticated, IsBQL]
 
     def get(self, request):
+        if str(request.query_params.get('summary_only', '')).strip().lower() in ('1', 'true', 'yes'):
+            qs = Feedbacks.objects.filter(
+                feedback_type__in=['environmental_issue', 'safety_violation'],
+                target_type='admin_bql',
+            )
+            statuses = list(qs.values_list('id', 'status').order_by('-created_at'))
+            pending_count = sum(1 for _, st in statuses if st == 'pending')
+            latest_id = f'INC-{statuses[0][0]}' if statuses else None
+            return Response({
+                'total_incidents': len(statuses),
+                'pending_count': pending_count,
+                'results': [{'id': latest_id}] if latest_id else [],
+            }, status=status.HTTP_200_OK)
+
         status_filter = request.query_params.get('status', 'all')
         type_filter = request.query_params.get('type', 'all')
         has_geo_cols = _feedbacks_has_geo_columns()

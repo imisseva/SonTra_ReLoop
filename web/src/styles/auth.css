@@ -2096,14 +2096,13 @@
 }
 
 .auth-v2-brand__badge {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: #2F5D4A;
-  color: #FFFFFF;
+  width: 44px;
+  height: 44px;
+  background: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .auth-v2-brand__name {

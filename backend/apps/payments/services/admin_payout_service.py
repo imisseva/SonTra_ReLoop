@@ -11,8 +11,13 @@ from apps.tours.services.pricing_engine import get_active_pricing_config
 from apps.vendors.models.vendor_models import Vendors
 
 
-def _vendor_bank_details(vendor_id):
-    """Read optional vendor profile_data without assuming the column exists."""
+_HAS_PROFILE_DATA_COLUMN = None
+
+
+def _vendors_has_profile_data_column():
+    global _HAS_PROFILE_DATA_COLUMN
+    if _HAS_PROFILE_DATA_COLUMN is not None:
+        return _HAS_PROFILE_DATA_COLUMN
     try:
         with connection.cursor() as cursor:
             columns = {
@@ -21,21 +26,16 @@ def _vendor_bank_details(vendor_id):
                     cursor, Vendors._meta.db_table
                 )
             }
-            if 'profile_data' not in columns:
-                return {}
-
-            table_name = connection.ops.quote_name(Vendors._meta.db_table)
-            cursor.execute(
-                f'SELECT profile_data FROM {table_name} WHERE id = %s',
-                [vendor_id],
-            )
-            row = cursor.fetchone()
+            _HAS_PROFILE_DATA_COLUMN = 'profile_data' in columns
     except Exception:
-        return {}
+        return False
+    return _HAS_PROFILE_DATA_COLUMN
 
-    if not row or not row[0]:
+
+def _parse_bank_profile(raw_profile):
+    if not raw_profile:
         return {}
-    profile = row[0]
+    profile = raw_profile
     if isinstance(profile, str):
         try:
             profile = json.loads(profile)
@@ -48,6 +48,29 @@ def _vendor_bank_details(vendor_id):
         'bank_account_number': str(profile.get('bank_account_number') or '').strip(),
         'bank_account_holder': str(profile.get('bank_account_holder') or '').strip(),
     }
+
+
+def _vendors_bank_details_bulk(vendor_ids):
+    """Read optional vendor profile_data for multiple vendors in one query."""
+    ids = [int(vid) for vid in vendor_ids if vid]
+    if not ids or not _vendors_has_profile_data_column():
+        return {}
+    try:
+        table_name = connection.ops.quote_name(Vendors._meta.db_table)
+        placeholders = ', '.join(['%s'] * len(ids))
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f'SELECT id, profile_data FROM {table_name} WHERE id IN ({placeholders})',
+                ids,
+            )
+            rows = cursor.fetchall()
+    except Exception:
+        return {}
+    return {row[0]: _parse_bank_profile(row[1]) for row in rows}
+
+
+def _vendor_bank_details(vendor_id):
+    return _vendors_bank_details_bulk([vendor_id]).get(vendor_id, {})
 
 
 def _pending_vendor_groups():
@@ -102,8 +125,9 @@ def _pending_vendor_groups():
             detail[field] = amount
         row['orders'].append(detail)
 
+    bank_details_map = _vendors_bank_details_bulk(groups.keys())
     for vendor_id, row in groups.items():
-        row.update(_vendor_bank_details(vendor_id))
+        row.update(bank_details_map.get(vendor_id, {}))
         row['vendor_net_amount_formatted'] = f"{row['vendor_net_amount']:,} VNĐ".replace(',', '.')
         row['bank_details_complete'] = all(row.get(key) for key in (
             'bank_name', 'bank_account_number', 'bank_account_holder',

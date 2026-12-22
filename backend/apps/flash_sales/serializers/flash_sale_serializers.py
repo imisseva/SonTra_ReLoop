@@ -112,14 +112,17 @@ class CampaignSessionDetailSerializer(serializers.ModelSerializer):
 
     def get_items(self, obj):
         prefetched = getattr(obj, '_prefetched_objects_cache', {}).get('campaignitems_set')
-        items = prefetched if prefetched is not None else obj.campaignitems_set.all()
+        items = prefetched if prefetched is not None else obj.campaignitems_set.select_related('tour', 'vendor').all()
         items = [item for item in items if item.status == 'approved']
         if self.context.get('hide_expired_tours') and items:
-            from apps.tours.models import Tours
-            from apps.tours.services.tour_service import TourService
-            visible_ids = set(TourService._with_expiry(Tours.objects.all()).filter(
-                pk__in=[item.tour_id for item in items], is_expired=False,
-            ).values_list('pk', flat=True))
+            if 'visible_tour_ids' in self.context:
+                visible_ids = self.context['visible_tour_ids']
+            else:
+                from apps.tours.models import Tours
+                from apps.tours.services.tour_service import TourService
+                visible_ids = set(TourService._with_expiry(Tours.objects.all()).filter(
+                    pk__in=[item.tour_id for item in items], is_expired=False,
+                ).values_list('pk', flat=True))
             items = [item for item in items if item.tour_id is None or item.tour_id in visible_ids]
         return CampaignItemDetailSerializer(items, many=True).data
 
@@ -153,11 +156,17 @@ class CampaignSessionDetailSerializer(serializers.ModelSerializer):
     def get_total_slots(self, obj):
         if hasattr(obj, 'prefetched_items_total_slots'):
             return obj.prefetched_items_total_slots or 0
+        prefetched = getattr(obj, '_prefetched_objects_cache', {}).get('campaignitems_set')
+        if prefetched is not None:
+            return sum(item.slot_quantity or 0 for item in prefetched)
         return obj.campaignitems_set.aggregate(total=Sum('slot_quantity'))['total'] or 0
 
     def get_total_sold(self, obj):
         if hasattr(obj, 'prefetched_items_total_sold'):
             return obj.prefetched_items_total_sold or 0
+        prefetched = getattr(obj, '_prefetched_objects_cache', {}).get('campaignitems_set')
+        if prefetched is not None:
+            return sum(item.sold_quantity or 0 for item in prefetched)
         return obj.campaignitems_set.aggregate(total=Sum('sold_quantity'))['total'] or 0
 
     def get_fill_rate_percent(self, obj):

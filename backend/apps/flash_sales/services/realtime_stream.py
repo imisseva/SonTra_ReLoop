@@ -1,6 +1,7 @@
 import json
 import threading
 import time
+from django.core.cache import cache
 
 _condition = threading.Condition()
 _version = 0
@@ -9,11 +10,32 @@ _latest_event = {
     'version': 0,
     'timestamp': 0,
 }
+FLASH_SALE_CACHE_VERSION_KEY = 'flash_sales:public:version'
+
+
+def get_flash_sale_cache_version():
+    cache.add(FLASH_SALE_CACHE_VERSION_KEY, 1, timeout=None)
+    val = cache.get(FLASH_SALE_CACHE_VERSION_KEY)
+    try:
+        return int(val) if val is not None else 1
+    except (TypeError, ValueError):
+        cache.set(FLASH_SALE_CACHE_VERSION_KEY, 1, timeout=None)
+        return 1
+
+
+def invalidate_flash_sale_cache():
+    try:
+        return cache.incr(FLASH_SALE_CACHE_VERSION_KEY)
+    except ValueError:
+        next_ver = get_flash_sale_cache_version() + 1
+        cache.set(FLASH_SALE_CACHE_VERSION_KEY, next_ver, timeout=None)
+        return next_ver
 
 
 def publish_flash_sale_event(event_type='slot_updated', payload=None):
     """Broadcast a lightweight Flash Sale state-change event to active SSE listeners."""
     global _version, _latest_event
+    invalidate_flash_sale_cache()
     with _condition:
         _version += 1
         _latest_event = {

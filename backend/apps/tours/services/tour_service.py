@@ -814,13 +814,22 @@ class TourService:
         return photos, vendor_reply, replied_at
 
     @staticmethod
-    def _resolve_booking_guide(order_vendor, tour_obj):
+    def _resolve_booking_guide(order_vendor, tour_obj, prefetched_items=None, fallback_schedule_guides=None):
         if getattr(order_vendor, 'guide', None):
             return order_vendor.guide
-        for item in OrderItems.objects.filter(order_vendor=order_vendor, tour=tour_obj).select_related('tour_schedule__guide__user'):
+        items = (
+            prefetched_items
+            if prefetched_items is not None
+            else OrderItems.objects.filter(order_vendor=order_vendor, tour=tour_obj).select_related('tour_schedule__guide__user')
+        )
+        for item in items:
+            if tour_obj is not None and item.tour_id != tour_obj.id:
+                continue
             if item.tour_schedule and item.tour_schedule.guide:
                 return item.tour_schedule.guide
-        if getattr(order_vendor, 'scheduled_date', None):
+        if getattr(order_vendor, 'scheduled_date', None) and tour_obj is not None:
+            if fallback_schedule_guides is not None:
+                return fallback_schedule_guides.get((tour_obj.id, order_vendor.scheduled_date))
             sch = (
                 TourSchedules.objects.filter(
                     tour=tour_obj,
@@ -1050,12 +1059,24 @@ class TourService:
                 unreviewed_completed = [
                     ov for ov in cust_ovs if ov.status == 'completed' and ov.id not in reviewed_ov_ids
                 ]
+                absent_ov_ids = set()
+                if unreviewed_completed:
+                    statuses_by_ov = {}
+                    for ov_id, p_status in TourAttendanceLogs.objects.filter(
+                        participant__order_item__order_vendor_id__in=[ov.id for ov in unreviewed_completed],
+                        attendance_stage='departure',
+                    ).values_list('participant__order_item__order_vendor_id', 'participant_status'):
+                        statuses_by_ov.setdefault(ov_id, []).append(p_status)
+                    for ov_id, statuses in statuses_by_ov.items():
+                        if 'absent' in statuses and not any(s in {'present', 'late'} for s in statuses):
+                            absent_ov_ids.add(ov_id)
+
                 eligible_ov = None
                 absent_found = False
                 expired_found = False
                 last_deadline = None
                 for ov in unreviewed_completed:
-                    if cls._is_absent_no_show(ov):
+                    if ov.id in absent_ov_ids:
                         absent_found = True
                         continue
                     is_exp, dl_str, days_rem = cls._review_deadline_info(ov)
@@ -2129,32 +2150,44 @@ class TourService:
         Trả về chi tiết: mã đơn, vé E-Ticket, lịch khởi hành, hướng dẫn viên,
         điểm đón, số khách, tổng tiền, nhãn Flash Sale và mã QR check-in.
         """
+        from django.db.models import Q
         from apps.payments.services.refund_service import customer_refund_block_reason
 
-        # Đồng bộ tự động các đơn PayOS đang chờ xử lý của chính người dùng
-        try:
-            from apps.payments.views.payos_views import sync_pending_payos_transactions
-            sync_pending_payos_transactions(limit=5, user=user, email=email)
-        except Exception:
-            pass
+        def _build_base_qs():
+            base = OrderVendors.objects.select_related(
+                'order', 'order__customer', 'vendor', 'guide', 'guide__user'
+            ).prefetch_related(
+                'orderitems_set__tour',
+                'orderitems_set__tour_schedule__guide__user',
+                'orderitems_set__campaign_item',
+            ).filter(orderitems__item_type='tour').distinct().order_by('-created_at')
 
-        from django.db.models import Q
-        qs = OrderVendors.objects.select_related(
-            'order', 'order__customer', 'vendor', 'guide', 'guide__user'
-        ).prefetch_related(
-            'orderitems_set__tour', 'orderitems_set__tour_schedule',
-            'orderitems_set__campaign_item'
-        ).filter(orderitems__item_type='tour').distinct().order_by('-created_at')
+            if user and user.is_authenticated:
+                base = base.filter(Q(order__customer=user))
+            elif email:
+                base = base.filter(order__customer__email__iexact=email.strip())
+            else:
+                return None
 
-        if user and user.is_authenticated:
-            qs = qs.filter(Q(order__customer=user))
-        elif email:
-            qs = qs.filter(order__customer__email__iexact=email.strip())
-        else:
+            if status and status != 'all':
+                base = base.filter(status=status)
+            return base
+
+        qs = _build_base_qs()
+        if qs is None:
             return []
 
-        if status and status != 'all':
-            qs = qs.filter(status=status)
+        ov_list = list(qs)
+
+        # Chỉ sync PayOS khi user thực sự có đơn ở trạng thái pending để tránh query thừa
+        if any(ov.order and ov.order.payment_status == 'pending' for ov in ov_list):
+            try:
+                from apps.payments.views.payos_views import sync_pending_payos_transactions
+                confirmed = sync_pending_payos_transactions(limit=5, user=user, email=email)
+                if confirmed:
+                    ov_list = list(_build_base_qs())
+            except Exception:
+                pass
 
         results = []
         status_map = {
@@ -2164,13 +2197,14 @@ class TourService:
             'cancelled': 'Đã hủy'
         }
 
-        ov_list = list(qs)
         review_map = {}
         tx_by_order = {}
+        absent_map = {}
+        fallback_schedule_guides = {}
         if ov_list:
+            ov_ids = [ov.id for ov in ov_list if getattr(ov, 'id', None) is not None]
             try:
                 from apps.gamification.models.gamification_models import Reviews
-                ov_ids = [ov.id for ov in ov_list if getattr(ov, 'id', None) is not None]
                 for rev in Reviews.objects.filter(order_vendor_id__in=ov_ids):
                     review_map[(rev.order_vendor_id, rev.tour_id)] = rev
             except Exception:
@@ -2182,6 +2216,51 @@ class TourService:
                     tx_by_order[tx.order_id] = tx
             except Exception:
                 tx_by_order = {}
+            try:
+                statuses_by_ov = {}
+                for ov_id, p_status in TourAttendanceLogs.objects.filter(
+                    participant__order_item__order_vendor_id__in=ov_ids,
+                    attendance_stage='departure',
+                ).values_list('participant__order_item__order_vendor_id', 'participant_status'):
+                    statuses_by_ov.setdefault(ov_id, []).append(p_status)
+                for ov_id, statuses in statuses_by_ov.items():
+                    absent_map[ov_id] = 'absent' in statuses and not any(
+                        s in {'present', 'late'} for s in statuses
+                    )
+            except Exception:
+                absent_map = {}
+
+            # Batch-fetch fallback schedule guides for bookings without direct/schedule guide
+            missing_guide_pairs = set()
+            for ov in ov_list:
+                if getattr(ov, 'guide', None) or not getattr(ov, 'scheduled_date', None):
+                    continue
+                items = list(ov.orderitems_set.all())
+                tour_item = min(
+                    (item for item in items if item.item_type == 'tour'),
+                    key=lambda item: item.pk,
+                    default=None,
+                )
+                if not tour_item or not tour_item.tour_id:
+                    continue
+                if not any(
+                    it.tour_id == tour_item.tour_id and it.tour_schedule and it.tour_schedule.guide
+                    for it in items
+                ):
+                    missing_guide_pairs.add((tour_item.tour_id, ov.scheduled_date))
+            if missing_guide_pairs:
+                for sch in (
+                    TourSchedules.objects.filter(
+                        tour_id__in={tid for tid, _ in missing_guide_pairs},
+                        departure_date__in={dt for _, dt in missing_guide_pairs},
+                        guide__isnull=False,
+                    )
+                    .select_related('guide__user')
+                    .order_by('id')
+                ):
+                    pair = (sch.tour_id, sch.departure_date)
+                    if pair in missing_guide_pairs and pair not in fallback_schedule_guides and sch.guide:
+                        fallback_schedule_guides[pair] = sch.guide
 
         for ov in ov_list:
             order = ov.order
@@ -2208,10 +2287,15 @@ class TourService:
 
             tx = tx_by_order.get(order.id)
             tx_meta = tx.raw_response if tx and isinstance(tx.raw_response, dict) else {}
-            resolved_guide = cls._resolve_booking_guide(ov, tour) if tour else ov.guide
+            resolved_guide = (
+                cls._resolve_booking_guide(
+                    ov, tour, prefetched_items=items, fallback_schedule_guides=fallback_schedule_guides
+                )
+                if tour else ov.guide
+            )
             rev_meta = parse_review_payload(existing_rev.images)[3] if existing_rev else {}
             is_expired, deadline_str, days_remaining = cls._review_deadline_info(ov)
-            is_absent_blocked = cls._is_absent_no_show(ov)
+            is_absent_blocked = absent_map.get(ov.id, False)
             review_can_edit = bool(
                 existing_rev
                 and not rev_meta.get('edited_at')

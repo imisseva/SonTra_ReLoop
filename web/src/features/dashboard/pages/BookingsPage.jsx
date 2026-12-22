@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, MessageSquare, Pencil, RefreshCw, RotateCcw, Star } from "lucide-react";
-import { api } from "../../../lib/axios";
+import { api, peekApiCache } from "../../../lib/axios";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { useUserEco } from "../../../context/UserEcoContext";
 import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
@@ -50,14 +50,19 @@ const getStatusLabel = (status) => {
   return status || "Chưa rõ";
 };
 
+const readCachedBookings = () => {
+  const cached = peekApiCache("/tours/my-bookings/");
+  return cached?.status === "success" && Array.isArray(cached.data) ? cached.data : null;
+};
+
 export default function BookingsPage() {
   const navigate = useNavigate();
   const { refreshEcoData } = useUserEco();
-  const [bookings, setBookings] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [bookings, setBookings] = useState(() => readCachedBookings() || []);
+  const [loading, setLoading] = useState(() => readCachedBookings() === null);
   const [loadError, setLoadError] = useState("");
   const [activeTab, setActiveTab] = useState("all");
-  const [selectedBooking, setSelectedBooking] = useState(null);
+  const [selectedBooking, setSelectedBooking] = useState(() => readCachedBookings()?.[0] || null);
   const [completingBooking, setCompletingBooking] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [editReviewOpen, setEditReviewOpen] = useState(false);
@@ -70,35 +75,41 @@ export default function BookingsPage() {
   const [refundAccountHolder, setRefundAccountHolder] = useState("");
   const [submittingRefund, setSubmittingRefund] = useState(false);
 
-  const fetchBookings = useCallback(async () => {
-    setLoading(true);
+  const fetchBookings = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     setLoadError("");
     try {
       const res = await api.get("/tours/my-bookings/");
       if (res.data?.status === "success" && Array.isArray(res.data.data)) {
         setBookings(res.data.data);
         if (res.data.data.length > 0) {
-          setSelectedBooking((prev) => prev || res.data.data[0]);
+          setSelectedBooking((prev) => {
+            if (!prev) return res.data.data[0];
+            return res.data.data.find((b) => b.id === prev.id) || res.data.data[0];
+          });
         }
-      } else {
+      } else if (!silent) {
         setBookings([]);
         setLoadError("Dữ liệu đơn đặt tour trả về chưa hợp lệ.");
       }
     } catch (err) {
-      setBookings([]);
-      setLoadError(
-        extractErrorMessage(
-          err,
-          "Không thể tải danh sách đơn đặt tour từ máy chủ. Vui lòng thử lại."
-        )
-      );
+      if (!silent) {
+        setBookings([]);
+        setLoadError(
+          extractErrorMessage(
+            err,
+            "Không thể tải danh sách đơn đặt tour từ máy chủ. Vui lòng thử lại."
+          )
+        );
+      }
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchBookings();
+    const hasWarmCache = readCachedBookings() !== null;
+    fetchBookings({ silent: hasWarmCache });
     const unsub = realtimeBus.subscribe((event) => {
       if (event.type === "ORDER_CREATED" || event.type === "FLASH_SALE_SLOT_UPDATED") {
         fetchBookings();

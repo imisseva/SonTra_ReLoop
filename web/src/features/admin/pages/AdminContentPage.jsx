@@ -206,10 +206,12 @@ export default function AdminContentPage() {
       }
     });
 
-    // Auto-poll ngầm dự phòng mỗi 12 giây
+    // Auto-poll ngầm dự phòng mỗi 30 giây khi tab đang mở
     const autoPoll = setInterval(() => {
-      fetchModerationData(true);
-    }, 12000);
+      if (typeof document === 'undefined' || !document.hidden) {
+        fetchModerationData(true);
+      }
+    }, 30000);
 
     return () => {
       unsubscribe();

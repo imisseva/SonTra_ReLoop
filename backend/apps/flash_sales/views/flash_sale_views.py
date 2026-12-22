@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.core.cache import cache
 from django.db import close_old_connections
 from django.http import StreamingHttpResponse
 from rest_framework import permissions, status
@@ -9,6 +11,7 @@ from common.permissions import IsBQL, IsVendor
 from apps.flash_sales.services.flash_sale_service import FlashSaleService
 from apps.flash_sales.services.realtime_stream import (
     format_sse,
+    get_flash_sale_cache_version,
     get_stream_state,
     wait_for_next_event,
 )
@@ -22,9 +25,21 @@ class ActiveFlashSaleSessionView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
+        include_sessions = request.query_params.get('include_sessions') == 'true'
+        use_cache = not getattr(settings, '_IS_TESTING', False)
+        cache_key = None
+        if use_cache:
+            ver = get_flash_sale_cache_version()
+            cache_key = f'flash_sales:active:v{ver}:inc={int(include_sessions)}'
+            cached = cache.get(cache_key)
+            if cached is not None:
+                return Response({'status': 'success', 'data': cached})
+
         data = FlashSaleService.get_active_session()
-        if request.query_params.get('include_sessions') == 'true':
+        if include_sessions:
             data['sessions'] = FlashSaleService.get_public_sessions()
+        if use_cache and cache_key:
+            cache.set(cache_key, data, timeout=15)
         return Response({'status': 'success', 'data': data})
 
 

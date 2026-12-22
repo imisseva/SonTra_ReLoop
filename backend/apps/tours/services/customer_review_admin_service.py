@@ -78,7 +78,26 @@ class CustomerReviewAdminService:
         }
 
     @classmethod
-    def list_reviews(cls, tab='all', vendor_id=None, tour_id=None, rating=None, search=''):
+    def list_reviews(cls, tab='all', vendor_id=None, tour_id=None, rating=None, search='', summary_only=False):
+        if summary_only:
+            pending_count = 0
+            reported_count = 0
+            for status_val, raw_images in Reviews.objects.values_list('status', 'images'):
+                if status_val == 'pending_approval':
+                    pending_count += 1
+                if status_val != 'rejected':
+                    _, _, _, meta = parse_review_payload(raw_images)
+                    if meta.get('reports'):
+                        reported_count += 1
+            return {
+                'summary': {
+                    'pending_approval_count': pending_count,
+                    'reported_count': reported_count,
+                    'attention_count': pending_count + reported_count,
+                },
+                'results': [],
+            }
+
         qs = (
             Reviews.objects.select_related('customer', 'vendor', 'tour', 'guide__user', 'order_vendor__order')
             .order_by('-created_at', '-id')

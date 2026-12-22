@@ -32,9 +32,21 @@ export default function VendorSidebar({ open, onClose, vendorInfo, activeMenu: s
   useEffect(() => {
     if (vendorInfo) return;
     const controller = new AbortController();
-    api.get('/vendors/dashboard/', { params: { period: '3m' }, signal: controller.signal, timeout: 15000 })
+    api.get('/vendors/profile/', { signal: controller.signal, timeout: 15000 })
       .then(response => {
-        if (response.data.data?.vendor_info) setLoadedProfile(response.data.data.vendor_info);
+        const p = response.data?.data;
+        if (p) {
+          const brandName = p.brand_name || 'Đối tác Sơn Trà';
+          const avatarText = brandName.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'ST';
+          setLoadedProfile({
+            id: p.id,
+            brand_name: brandName,
+            logo_url: p.logo_url || '',
+            status: p.status === 'approved' ? 'verified' : p.status,
+            status_label: p.status === 'approved' ? 'Đối tác đã xác minh' : 'Đối tác Sơn Trà',
+            avatar_text: avatarText,
+          });
+        }
       })
       .catch(() => {});
     return () => controller.abort();
