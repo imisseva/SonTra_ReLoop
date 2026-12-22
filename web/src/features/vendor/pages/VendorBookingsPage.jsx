@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Calendar as CalendarIcon,
@@ -14,6 +14,8 @@ import {
   Zap,
 } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { useAppQuery, useSyncedQueryState } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { extractErrorMessage } from "../../../utils/apiError";
 import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
 import { VENDOR_LABELS } from "../../../constants/labels";
@@ -112,12 +114,59 @@ export const VendorBookingsPage = () => {
     }
   }, [isFlashTabQuery]);
   const [calendarSelectedDate, setCalendarSelectedDate] = useState(() => toDateKey(new Date()));
-  const [selectedBooking, setSelectedBooking] = useState(null);
   const [toastMessage, setToastMessage] = useState("");
-  const [bookings, setBookings] = useState([]);
-  const [experiences, setExperiences] = useState(AVAILABLE_EXPERIENCES);
-  const [loading, setLoading] = useState(true);
+  const [bookings, setBookings, bookingsQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.vendorBookings(),
+      queryFn: async () => {
+        const res = await api.get("/vendors/bookings/");
+        if (res.data?.status === "success" && Array.isArray(res.data.data?.bookings)) {
+          return res.data.data.bookings;
+        }
+        throw new Error("Invalid vendor bookings payload");
+      },
+      ...QUERY_TIERS.PORTAL,
+    },
+    []
+  );
+  const toursQuery = useAppQuery({
+    queryKey: qk.vendorTours(),
+    queryFn: async () => {
+      const res = await api.get("/vendors/tours/");
+      if (res.data?.status === "success" && Array.isArray(res.data.data)) {
+        return res.data.data;
+      }
+      throw new Error("Invalid vendor tours payload");
+    },
+    ...QUERY_TIERS.PORTAL,
+  });
+  const [selectedBooking, setSelectedBooking] = useState(() => bookings[0] || null);
+  const loading = bookingsQuery.isPending && bookingsQuery.data === undefined;
   const [submittingOrder, setSubmittingOrder] = useState(false);
+
+  const experiences = useMemo(() => {
+    const rawTours = toursQuery.data;
+    if (!Array.isArray(rawTours) || rawTours.length === 0) {
+      return AVAILABLE_EXPERIENCES;
+    }
+    return rawTours.map((t) => {
+      const slots = Array.from(
+        new Set(
+          (t.schedules || [])
+            .map((s) => s.time_slot)
+            .filter(Boolean)
+        )
+      );
+      return {
+        id: t.id,
+        name: t.title,
+        price: Number(t.price || 0),
+        tour_type: t.tour_type,
+        schedules: t.schedules || [],
+        timeSlots: slots.length > 0 ? slots : ["06:00 - 10:30", "14:30 - 18:30"],
+      };
+    });
+  }, [toursQuery.data]);
 
   const [newOrder, setNewOrder] = useState({
     experience_id: 1,
@@ -135,63 +184,24 @@ export const VendorBookingsPage = () => {
   });
 
   useEffect(() => {
-    let active = true;
-    Promise.allSettled([
-      api.get("/vendors/bookings/"),
-      api.get("/vendors/tours/"),
-    ])
-      .then(([bookingsRes, toursRes]) => {
-        if (!active) return;
-        if (
-          bookingsRes.status === "fulfilled" &&
-          bookingsRes.value.data?.status === "success" &&
-          bookingsRes.value.data.data?.bookings
-        ) {
-          const list = bookingsRes.value.data.data.bookings;
-          setBookings(list);
-          if (list.length > 0) setSelectedBooking(list[0]);
-        }
+    if (bookings.length > 0 && !selectedBooking) {
+      setSelectedBooking(bookings[0]);
+    }
+  }, [bookings, selectedBooking]);
 
-        if (
-          toursRes.status === "fulfilled" &&
-          toursRes.value.data?.status === "success" &&
-          Array.isArray(toursRes.value.data.data) &&
-          toursRes.value.data.data.length > 0
-        ) {
-          const mappedTours = toursRes.value.data.data.map((t) => {
-            const slots = Array.from(
-              new Set(
-                (t.schedules || [])
-                  .map((s) => s.time_slot)
-                  .filter(Boolean)
-              )
-            );
-            return {
-              id: t.id,
-              name: t.title,
-              price: Number(t.price || 0),
-              schedules: t.schedules || [],
-              timeSlots: slots.length > 0 ? slots : ["06:00 - 10:30", "14:30 - 18:30"],
-            };
-          });
-          setExperiences(mappedTours);
-          setNewOrder((prev) => ({
-            ...prev,
-            experience_id: mappedTours[0].id,
-            time_slot: mappedTours[0].timeSlots[0],
-          }));
-        }
-      })
-      .catch((err) => {
-        console.error("Lỗi tải dữ liệu đơn đặt:", err);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  useEffect(() => {
+    if (!Array.isArray(toursQuery.data) || toursQuery.data.length === 0) return;
+    setNewOrder((prev) => {
+      if (experiences.some((exp) => String(exp.id) === String(prev.experience_id))) {
+        return prev;
+      }
+      return {
+        ...prev,
+        experience_id: experiences[0].id,
+        time_slot: experiences[0].timeSlots[0],
+      };
+    });
+  }, [toursQuery.data, experiences]);
 
   const showToast = (msg) => {
     setToastMessage(msg);

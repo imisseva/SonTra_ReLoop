@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Award,
@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { Link, useOutletContext } from "react-router-dom";
 import { api } from "../../../lib/axios";
+import { AppQueryClientContext, useSyncedQueryState } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { formatDisplayId } from "../../../services/vendorApplicationService";
 import { extractErrorMessage } from "../../../utils/apiError";
 import { resolveMediaUrl, uploadImageToSupabase } from "../../../utils/imageUpload";
@@ -60,17 +62,29 @@ function buildFormState(data) {
 }
 
 export function VendorCompanyProfile() {
+  const queryClient = useContext(AppQueryClientContext);
   const outletContext = useOutletContext() || {};
   const { setVendorInfo } = outletContext;
   const logoInputRef = useRef(null);
 
-  const [profile, setProfile] = useState(null);
+  const [profile, setProfile, profileQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.vendorProfile(),
+      queryFn: async ({ signal }) => {
+        const res = await api.get("/vendors/profile/", { signal, timeout: 15000 });
+        if (res.data?.status === "success" && res.data.data && typeof res.data.data === "object") {
+          return res.data.data;
+        }
+        throw new Error("Invalid vendor profile payload");
+      },
+      ...QUERY_TIERS.PORTAL,
+    },
+    null
+  );
   const [tab, setTab] = useState("profile");
-  const [error, setError] = useState(null);
-  const [revision, setRevision] = useState(0);
 
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState(() => buildFormState(null));
+  const [form, setForm] = useState(() => buildFormState(profile));
   const [logoFile, setLogoFile] = useState(null);
   const [logoPreview, setLogoPreview] = useState("");
   const [removeLogo, setRemoveLogo] = useState(false);
@@ -79,24 +93,17 @@ export function VendorCompanyProfile() {
   const [saveSuccess, setSaveSuccess] = useState("");
 
   useEffect(() => {
-    const controller = new AbortController();
-    setError(null);
-    api
-      .get("/vendors/profile/", { signal: controller.signal, timeout: 15000 })
-      .then(({ data }) => {
-        if (!controller.signal.aborted) {
-          const loaded = data.data;
-          setProfile(loaded);
-          setForm(buildFormState(loaded));
-        }
-      })
-      .catch((err) => {
-        if (!controller.signal.aborted) {
-          setError([401, 403].includes(err.response?.status) ? "access" : "request");
-        }
-      });
-    return () => controller.abort();
-  }, [revision]);
+    if (profile && !editing) {
+      setForm(buildFormState(profile));
+    }
+  }, [profile, editing]);
+
+  const error =
+    profileQuery.isError && profileQuery.data === undefined
+      ? [401, 403].includes(profileQuery.error?.response?.status)
+        ? "access"
+        : "request"
+      : null;
 
   const status = statuses[profile?.status];
   const activeLogoUrl = removeLogo ? "" : logoPreview || resolveMediaUrl(profile?.logo_url) || "";
@@ -240,6 +247,7 @@ export function VendorCompanyProfile() {
       const updated = res.data?.data;
       if (!updated) throw new Error("Không nhận được dữ liệu cập nhật từ máy chủ.");
       setProfile(updated);
+      queryClient?.setQueryData(qk.vendorProfile(), updated);
       resetDraft(updated);
       setEditing(false);
       setSaveSuccess("Đã cập nhật hồ sơ doanh nghiệp và logo thương hiệu.");
@@ -286,7 +294,7 @@ export function VendorCompanyProfile() {
           <button
             type="button"
             className="sr-btn sr-btn-sm sr-btn-secondary"
-            onClick={() => setRevision((value) => value + 1)}
+            onClick={() => void profileQuery.refetch()}
           >
             Thử lại
           </button>

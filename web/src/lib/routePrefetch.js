@@ -81,6 +81,46 @@ const fetchVendorInboxTrips = async () => {
   throw new Error('Invalid vendor inbox trips payload')
 }
 
+const fetchVendorProfile = async () => {
+  const res = await api.get('/vendors/profile/', { timeout: 15000 })
+  if (res.data?.status === 'success' && res.data.data && typeof res.data.data === 'object') {
+    return res.data.data
+  }
+  throw new Error('Invalid vendor profile payload')
+}
+
+const fetchVendorDashboard = async (period = '3m') => {
+  const res = await api.get('/vendors/dashboard/', { params: { period }, timeout: 15000 })
+  if (res.data?.status === 'success' && res.data.data && typeof res.data.data === 'object') {
+    return res.data.data
+  }
+  throw new Error('Invalid vendor dashboard payload')
+}
+
+const fetchVendorBookings = async () => {
+  const res = await api.get('/vendors/bookings/')
+  if (res.data?.status === 'success' && Array.isArray(res.data.data?.bookings)) {
+    return res.data.data.bookings
+  }
+  throw new Error('Invalid vendor bookings payload')
+}
+
+const fetchVendorTours = async () => {
+  const res = await api.get('/vendors/tours/')
+  if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
+    return res.data.data
+  }
+  throw new Error('Invalid vendor tours payload')
+}
+
+const fetchVendorGuides = async () => {
+  const res = await api.get('/vendors/guides/')
+  if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
+    return res.data.data
+  }
+  throw new Error('Invalid vendor guides payload')
+}
+
 const CHUNK_LOADERS = {
   '/dashboard/home': () => import('../features/dashboard/pages/DashboardFigmaPage'),
   '/dashboard/trekking': () => import('../features/dashboard/pages/TrekkingFigmaPage'),
@@ -224,8 +264,8 @@ function getQuerySpecs(canonicalPath) {
     case '/vendor/dashboard':
       return [
         {
-          queryKey: qk.vendorDashboard('month'),
-          queryFn: () => api.get('/vendors/dashboard/', { params: { period: 'month' } }).then((r) => r.data),
+          queryKey: qk.vendorDashboard('3m'),
+          queryFn: () => fetchVendorDashboard('3m'),
           ...QUERY_TIERS.PORTAL,
         },
       ]
@@ -233,7 +273,12 @@ function getQuerySpecs(canonicalPath) {
       return [
         {
           queryKey: qk.vendorBookings(),
-          queryFn: () => api.get('/vendors/bookings/').then((r) => r.data),
+          queryFn: fetchVendorBookings,
+          ...QUERY_TIERS.PORTAL,
+        },
+        {
+          queryKey: qk.vendorTours(),
+          queryFn: fetchVendorTours,
           ...QUERY_TIERS.PORTAL,
         },
       ]
@@ -241,12 +286,12 @@ function getQuerySpecs(canonicalPath) {
       return [
         {
           queryKey: qk.vendorTours(),
-          queryFn: () => api.get('/vendors/tours/').then((r) => r.data),
+          queryFn: fetchVendorTours,
           ...QUERY_TIERS.PORTAL,
         },
         {
           queryKey: qk.vendorGuides(),
-          queryFn: () => api.get('/vendors/guides/').then((r) => r.data),
+          queryFn: fetchVendorGuides,
           ...QUERY_TIERS.PORTAL,
         },
       ]
@@ -262,7 +307,7 @@ function getQuerySpecs(canonicalPath) {
       return [
         {
           queryKey: qk.vendorProfile(),
-          queryFn: () => api.get('/vendors/profile/').then((r) => r.data),
+          queryFn: fetchVendorProfile,
           ...QUERY_TIERS.PORTAL,
         },
       ]

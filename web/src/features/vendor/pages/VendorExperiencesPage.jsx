@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
@@ -24,6 +24,8 @@ import RouteMapPreview from "../../../components/common/RouteMapPreview";
 import flashSaleService from "../../../services/flashSaleService";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { api } from "../../../lib/axios";
+import { AppQueryClientContext, useAppQuery, useSyncedQueryState } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { extractErrorMessage } from "../../../utils/apiError";
 import { resolveMediaUrl, validateImageFile } from "../../../utils/imageUpload";
 import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
@@ -87,6 +89,7 @@ const getUpcomingDate = (daysAhead = 2) => {
 const formatMoney = (val) => `${Number(val || 0).toLocaleString("vi-VN")} đ`;
 
 export const VendorExperiencesPage = () => {
+  const queryClient = useContext(AppQueryClientContext);
   const navigate = useNavigate();
   const location = useLocation();
   const isRoutesView =
@@ -94,9 +97,36 @@ export const VendorExperiencesPage = () => {
 
   const [selectedRouteForView, setSelectedRouteForView] = useState(null);
   const [toastMessage, setToastMessage] = useState("");
-  const [tours, setTours] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [guides, setGuides] = useState([]);
+  const [tours, setTours, toursQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.vendorTours(),
+      queryFn: async () => {
+        const res = await api.get("/vendors/tours/");
+        if (res.data?.status === "success" && Array.isArray(res.data.data)) {
+          return res.data.data;
+        }
+        throw new Error("Invalid vendor tours payload");
+      },
+      ...QUERY_TIERS.PORTAL,
+    },
+    []
+  );
+  const loading = toursQuery.isPending && toursQuery.data === undefined;
+  const guidesQuery = useAppQuery({
+    queryKey: qk.vendorGuides(),
+    queryFn: async () => {
+      const response = await api.get("/vendors/guides/");
+      if (response.data?.status === "success" && Array.isArray(response.data.data)) {
+        return response.data.data;
+      }
+      throw new Error("Invalid vendor guides payload");
+    },
+    ...QUERY_TIERS.PORTAL,
+  });
+  const guides = useMemo(
+    () => (Array.isArray(guidesQuery.data) ? guidesQuery.data.filter((g) => g.status === "active") : []),
+    [guidesQuery.data]
+  );
 
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDifficulty, setSelectedDifficulty] = useState("all");
@@ -130,14 +160,24 @@ export const VendorExperiencesPage = () => {
   const [flashPromoPrice, setFlashPromoPrice] = useState(350000);
   const [flashSlotQty, setFlashSlotQty] = useState(10);
   const [flashSessionId, setFlashSessionId] = useState("");
-  const [flashContext, setFlashContext] = useState({ sessions: [], registrations: [] });
+  const [flashContext, setFlashContext, flashRegistrationsQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.vendorFlashRegistrations(),
+      queryFn: () => flashSaleService.getVendorRegistrations(),
+      ...QUERY_TIERS.PORTAL,
+      refetchInterval: flashModalOpen ? 15000 : false,
+    },
+    { sessions: [], registrations: [] }
+  );
   const [usePriceTiers, setUsePriceTiers] = useState(false);
   const [flashTiers, setFlashTiers] = useState([
     { label: "Bậc 1", quantity: 4, price: 320000 },
     { label: "Bậc 2", quantity: 6, price: 380000 },
   ]);
   const [isSubmittingFlash, setIsSubmittingFlash] = useState(false);
-  const [isLoadingFlashContext, setIsLoadingFlashContext] = useState(false);
+  const [isLoadingFlashContextManual, setIsLoadingFlashContextManual] = useState(false);
+  const isLoadingFlashContext =
+    isLoadingFlashContextManual || (flashModalOpen && flashRegistrationsQuery.isFetching && flashContext.sessions.length === 0);
   const [flashError, setFlashError] = useState("");
   const [flashLoginRequired, setFlashLoginRequired] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -197,85 +237,45 @@ export const VendorExperiencesPage = () => {
     };
   }, []);
 
-  const fetchTours = async () => {
-    try {
-      const res = await api.get("/vendors/tours/");
-      if (res.data?.status === "success") {
-        setTours(res.data.data || []);
-      }
-    } catch (e) {
-      console.warn("Không thể tải danh sách trải nghiệm:", e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchTours();
-  }, []);
+  const fetchTours = useCallback(() => toursQuery.refetch(), [toursQuery.refetch]);
 
   useEffect(() => {
     const unsubscribe = realtimeBus.subscribe((event) => {
-      if (event.type === "TOUR_REVIEWED") fetchTours();
+      if (event.type === "TOUR_REVIEWED" && !queryClient) {
+        void fetchTours();
+      }
     });
-    window.addEventListener("focus", fetchTours);
+    const onFocus = () => {
+      if (!queryClient) void fetchTours();
+    };
+    window.addEventListener("focus", onFocus);
     return () => {
       unsubscribe();
-      window.removeEventListener("focus", fetchTours);
+      window.removeEventListener("focus", onFocus);
     };
-  }, []);
+  }, [fetchTours, queryClient]);
 
   useEffect(() => {
-    let active = true;
-    api
-      .get("/vendors/guides/")
-      .then((response) => {
-        if (active) {
-          setGuides((response.data.data || []).filter((g) => g.status === "active"));
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!flashModalOpen) return undefined;
-    let mounted = true;
-    setIsLoadingFlashContext(true);
-    const loadFlashContext = () =>
-      flashSaleService
-        .getVendorRegistrations()
-        .then((context) => {
-          if (!mounted) return;
-          setFlashContext(context);
-          setFlashSessionId((current) =>
-            context.sessions.some((s) => String(s.id) === String(current))
-              ? current
-              : context.sessions[0]?.id || ""
-          );
-        })
-        .catch((error) => {
-          if (!mounted) return;
-          setFlashContext({ sessions: [], registrations: [] });
-          setFlashLoginRequired(error.response?.status === 401);
-          setFlashError(
-            error.response?.status === 401
-              ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại tài khoản đối tác."
-              : extractErrorMessage(error, "Không tải được phiên Flash Sale. Vui lòng thử lại.")
-          );
-        })
-        .finally(() => {
-          if (mounted) setIsLoadingFlashContext(false);
-        });
-    loadFlashContext();
-    const timer = window.setInterval(loadFlashContext, 15000);
-    return () => {
-      mounted = false;
-      window.clearInterval(timer);
-    };
-  }, [flashModalOpen]);
+    if (!flashModalOpen) return;
+    if (flashRegistrationsQuery.isError) {
+      const error = flashRegistrationsQuery.error;
+      setFlashContext({ sessions: [], registrations: [] });
+      setFlashLoginRequired(error?.response?.status === 401);
+      setFlashError(
+        error?.response?.status === 401
+          ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại tài khoản đối tác."
+          : extractErrorMessage(error, "Không tải được phiên Flash Sale. Vui lòng thử lại.")
+      );
+      return;
+    }
+    if (flashContext.sessions.length > 0) {
+      setFlashSessionId((current) =>
+        flashContext.sessions.some((s) => String(s.id) === String(current))
+          ? current
+          : flashContext.sessions[0]?.id || ""
+      );
+    }
+  }, [flashModalOpen, flashRegistrationsQuery.isError, flashRegistrationsQuery.error, flashContext.sessions]);
 
   const guideOptions = [
     { value: "", label: "Chưa phân công HDV" },
@@ -528,9 +528,17 @@ export const VendorExperiencesPage = () => {
     setFlashError("");
     setFlashLoginRequired(false);
     setCheckingFlashTourId(tour.id);
+    setIsLoadingFlashContextManual(true);
     try {
-      const context = await flashSaleService.getVendorRegistrations();
+      const hasFreshCache =
+        flashRegistrationsQuery.isSuccess &&
+        !flashRegistrationsQuery.isStale &&
+        flashRegistrationsQuery.data?.sessions?.length > 0;
+      const context = hasFreshCache
+        ? flashRegistrationsQuery.data
+        : await flashSaleService.getVendorRegistrations();
       setFlashContext(context);
+      queryClient?.setQueryData(qk.vendorFlashRegistrations(), context);
       if (!context.sessions || context.sessions.length === 0) {
         setNoFlashModalOpen(true);
         return;
@@ -547,6 +555,7 @@ export const VendorExperiencesPage = () => {
       );
       setFlashModalOpen(true);
     } finally {
+      setIsLoadingFlashContextManual(false);
       setCheckingFlashTourId(null);
     }
   };

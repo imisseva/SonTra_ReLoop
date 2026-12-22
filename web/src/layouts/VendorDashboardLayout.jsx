@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   CalendarDays,
@@ -18,7 +18,10 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { api } from "../lib/axios";
+import { api, clearAuthSession } from "../lib/axios";
+import { AppQueryClientContext, useAppQuery } from "../lib/queryClient";
+import { QUERY_TIERS, qk } from "../lib/queryKeys";
+import { prefetchPortalRoute } from "../lib/routePrefetch";
 import NotificationBell from "../components/notifications/NotificationBell";
 import VendorAvatar from "../features/vendor/components/VendorAvatar";
 import BrandLogo from "../components/BrandLogo";
@@ -47,6 +50,7 @@ export default function VendorDashboardLayout() {
 
 function VendorDashboardLayoutContent() {
   const { pageTitle } = usePageTitleValue() || {};
+  const queryClient = useContext(AppQueryClientContext);
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -89,41 +93,45 @@ function VendorDashboardLayoutContent() {
     }
   }, [searchParams, navigate]);
 
-  useEffect(() => {
-    if (isDashboardRoot) return undefined;
-    const controller = new AbortController();
-    api
-      .get("/vendors/profile/", {
-        signal: controller.signal,
+  const profileQuery = useAppQuery({
+    queryKey: qk.vendorProfile(),
+    queryFn: async ({ signal }) => {
+      const res = await api.get("/vendors/profile/", {
+        signal,
         timeout: 15000,
-      })
-      .then((res) => {
-        const profile = res.data?.data;
-        if (profile && !controller.signal.aborted) {
-          const brandName = profile.brand_name || VENDOR_LABELS.BRAND_DEFAULT;
-          const initials =
-            brandName
-              .split(/\s+/)
-              .filter(Boolean)
-              .slice(0, 2)
-              .map((w) => w[0])
-              .join("")
-              .toUpperCase() || "ST";
-          setVendorInfo((prev) => ({
-            ...prev,
-            id: profile.id,
-            brand_name: brandName,
-            logo_url: profile.logo_url || "",
-            status: profile.status === "approved" ? "verified" : profile.status,
-            status_label:
-              profile.status === "approved" ? "Đối tác đã xác minh" : "Đối tác Sơn Trà",
-            avatar_text: initials,
-          }));
-        }
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [isDashboardRoot]);
+      });
+      if (res.data?.status === "success" && res.data.data && typeof res.data.data === "object") {
+        return res.data.data;
+      }
+      throw new Error("Invalid vendor profile payload");
+    },
+    ...QUERY_TIERS.PORTAL,
+    enabled: !isDashboardRoot,
+  });
+
+  useEffect(() => {
+    const profile = profileQuery.data;
+    if (!profile) return;
+    const brandName = profile.brand_name || VENDOR_LABELS.BRAND_DEFAULT;
+    const initials =
+      brandName
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join("")
+        .toUpperCase() || "ST";
+    setVendorInfo((prev) => ({
+      ...prev,
+      id: profile.id,
+      brand_name: brandName,
+      logo_url: profile.logo_url || "",
+      status: profile.status === "approved" ? "verified" : profile.status,
+      status_label:
+        profile.status === "approved" ? "Đối tác đã xác minh" : "Đối tác Sơn Trà",
+      avatar_text: initials,
+    }));
+  }, [profileQuery.data]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -162,17 +170,15 @@ function VendorDashboardLayoutContent() {
     navigate("/vendor/profile");
   };
 
+  const performLogout = () => {
+    localStorage.removeItem("current_vendor_profile");
+    void clearAuthSession();
+    navigate("/partner/login", { replace: true });
+  };
+
   const handleLogout = () => {
     if (!window.confirm("Bạn có chắc chắn muốn đăng xuất khỏi Cổng đối tác?")) return;
-    [
-      "access_token",
-      "refresh_token",
-      "user_info",
-      "user_role",
-      "user_name",
-      "current_vendor_profile",
-    ].forEach((key) => localStorage.removeItem(key));
-    navigate("/partner/login", { replace: true });
+    performLogout();
   };
 
   const activeKey = pathname.includes("/profile")
@@ -215,6 +221,7 @@ function VendorDashboardLayoutContent() {
       id: "dashboard",
       label: "Tổng quan",
       icon: LayoutDashboard,
+      path: "/vendor/dashboard",
       active: activeKey === "dashboard",
       onClick: () => navigate("/vendor/dashboard"),
     },
@@ -222,6 +229,7 @@ function VendorDashboardLayoutContent() {
       id: "experiences",
       label: "Trải nghiệm",
       icon: Compass,
+      path: "/vendor/experiences",
       active: activeKey === "experiences",
       onClick: () => navigate("/vendor/experiences"),
     },
@@ -229,6 +237,7 @@ function VendorDashboardLayoutContent() {
       id: "bookings",
       label: "Đơn đặt",
       icon: CalendarDays,
+      path: "/vendor/bookings",
       active: activeKey === "bookings",
       onClick: () => navigate("/vendor/bookings"),
     },
@@ -236,6 +245,7 @@ function VendorDashboardLayoutContent() {
       id: "inbox",
       label: "Hộp thư",
       icon: MessageSquare,
+      path: "/vendor/inbox",
       active: activeKey === "inbox",
       onClick: () => navigate("/vendor/inbox"),
     },
@@ -243,6 +253,7 @@ function VendorDashboardLayoutContent() {
       id: "revenue",
       label: "Đối soát",
       icon: TrendingUp,
+      path: "/vendor/dashboard?tab=revenue",
       active: activeKey === "revenue",
       onClick: () => navigate("/vendor/dashboard?tab=revenue"),
     },
@@ -290,6 +301,8 @@ function VendorDashboardLayoutContent() {
             <Link
               to="/vendor/dashboard"
               className="sr-brand-link"
+              onMouseEnter={() => prefetchPortalRoute("/vendor/dashboard", queryClient || undefined)}
+              onFocus={() => prefetchPortalRoute("/vendor/dashboard", queryClient || undefined)}
               onClick={() => setSidebarOpen(false)}
             >
               <span className="sr-brand-mark overflow-hidden bg-transparent" aria-hidden="true">
@@ -321,9 +334,15 @@ function VendorDashboardLayoutContent() {
                   type="button"
                   aria-current={active ? "page" : undefined}
                   aria-label={collapsed ? item.label : undefined}
-                  onMouseEnter={(e) => showTooltip(item.label, e.currentTarget)}
+                  onMouseEnter={(e) => {
+                    showTooltip(item.label, e.currentTarget);
+                    prefetchPortalRoute(item.path, queryClient || undefined);
+                  }}
                   onMouseLeave={hideTooltip}
-                  onFocus={(e) => showTooltip(item.label, e.currentTarget)}
+                  onFocus={(e) => {
+                    showTooltip(item.label, e.currentTarget);
+                    prefetchPortalRoute(item.path, queryClient || undefined);
+                  }}
                   onBlur={hideTooltip}
                   onClick={() => {
                     if (item.id === "profile") {
@@ -361,13 +380,15 @@ function VendorDashboardLayoutContent() {
           <button
             type="button"
             aria-label="Mở hồ sơ doanh nghiệp"
-            onMouseEnter={(e) =>
-              showTooltip(`${vendorInfo.brand_name} · ${vendorInfo.status_label || VENDOR_LABELS.ROLE_LABEL}`, e.currentTarget)
-            }
+            onMouseEnter={(e) => {
+              showTooltip(`${vendorInfo.brand_name} · ${vendorInfo.status_label || VENDOR_LABELS.ROLE_LABEL}`, e.currentTarget);
+              prefetchPortalRoute("/vendor/profile", queryClient || undefined);
+            }}
             onMouseLeave={hideTooltip}
-            onFocus={(e) =>
-              showTooltip(`${vendorInfo.brand_name} · ${vendorInfo.status_label || VENDOR_LABELS.ROLE_LABEL}`, e.currentTarget)
-            }
+            onFocus={(e) => {
+              showTooltip(`${vendorInfo.brand_name} · ${vendorInfo.status_label || VENDOR_LABELS.ROLE_LABEL}`, e.currentTarget);
+              prefetchPortalRoute("/vendor/profile", queryClient || undefined);
+            }}
             onBlur={hideTooltip}
             onClick={() => {
               openProfile();
@@ -461,6 +482,8 @@ function VendorDashboardLayoutContent() {
               key={tab.id}
               type="button"
               aria-current={tab.active ? "page" : undefined}
+              onMouseEnter={() => prefetchPortalRoute(tab.path, queryClient || undefined)}
+              onFocus={() => prefetchPortalRoute(tab.path, queryClient || undefined)}
               onClick={tab.onClick}
               className={`sr-mobile-tab ${tab.active ? "is-selected" : ""}`}
             >
@@ -477,17 +500,7 @@ function VendorDashboardLayoutContent() {
         <ForceChangePasswordModal
           email={vendorEmail}
           onSuccess={() => setMustChangePassword(false)}
-          onLogout={() => {
-            [
-              "access_token",
-              "refresh_token",
-              "user_info",
-              "user_role",
-              "user_name",
-              "current_vendor_profile",
-            ].forEach((key) => localStorage.removeItem(key));
-            navigate("/partner/login", { replace: true });
-          }}
+          onLogout={performLogout}
         />
       )}
     </div>

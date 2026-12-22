@@ -22,6 +22,11 @@ let DashboardFigmaPage
 let CommunityFigmaPage
 let NotificationBell
 let routePrefetchMod
+let VendorDashboardLayout
+let VendorDashboardPage
+let VendorCompanyProfile
+let VendorReviewsPanel
+let VendorSidebar
 let originalApiGet
 
 const originalWindow = globalThis.window
@@ -106,6 +111,11 @@ before(async () => {
   ;({ default: CommunityFigmaPage } = await server.ssrLoadModule('/src/features/dashboard/pages/CommunityFigmaPage.jsx'))
   ;({ default: NotificationBell } = await server.ssrLoadModule('/src/components/notifications/NotificationBell.jsx'))
   routePrefetchMod = await server.ssrLoadModule('/src/lib/routePrefetch.js')
+  ;({ default: VendorDashboardLayout } = await server.ssrLoadModule('/src/layouts/VendorDashboardLayout.jsx'))
+  ;({ default: VendorDashboardPage } = await server.ssrLoadModule('/src/features/vendor/pages/VendorDashboardPage.jsx'))
+  ;({ default: VendorCompanyProfile } = await server.ssrLoadModule('/src/features/vendor/pages/VendorCompanyProfile.jsx'))
+  ;({ default: VendorReviewsPanel } = await server.ssrLoadModule('/src/features/vendor/components/VendorReviewsPanel.jsx'))
+  ;({ default: VendorSidebar } = await server.ssrLoadModule('/src/features/vendor/components/VendorSidebar.jsx'))
 })
 
 beforeEach(() => {
@@ -763,4 +773,509 @@ test('routePrefetch inbox and profile queryFns throw instead of caching empty/nu
   assert.equal(client.getQueryState(queryKeys.qk.inboxTrips('customer'))?.status, 'error')
   assert.equal(client.getQueryState(queryKeys.qk.inboxTrips('vendor'))?.status, 'error')
   assert.equal(client.getQueryState(queryKeys.qk.userProfile())?.status, 'error')
+})
+
+function makeVendorDashboardPayload(period, overrides = {}) {
+  return {
+    vendor_info: { brand_name: 'Sơn Trà Eco', status_label: 'Đối tác đã xác minh', avatar_text: 'ST' },
+    metrics: {
+      monthly_revenue_formatted: period === '30d' ? '25.000.000 đ' : '12.500.000 đ',
+      monthly_revenue_growth: 18,
+      total_bookings: period === '30d' ? 42 : 19,
+      monthly_bookings_diff: 5,
+      avg_rating: 4.9,
+      total_reviews: 7,
+      ...(overrides.metrics || {}),
+    },
+    booking_overview: { confirmed: 4, completed: 14, cancelled: 1 },
+    revenue_chart: { period, data: [{ date: '2026-12-01', label: 'T12', revenue: 12500000 }] },
+    reconciliation: { summary: { gross_amount: 12500000, vendor_net_amount: 11250000 } },
+    experience_performance: [],
+    recent_bookings: [],
+    review_overview: {
+      summary: {
+        avg_rating: 4.9,
+        total_reviews: 7,
+        unreplied_count: 1,
+        five_star_count: 6,
+        five_star_rate: 86,
+        rating_breakdown: { 5: 6, 4: 1, 3: 0, 2: 0, 1: 0 },
+      },
+      recent_reviews: [],
+    },
+  }
+}
+
+test('VendorDashboardPage keeps previous period metrics via keepPreviousData and remounts from cache with 0 network calls', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  const periodCalls = []
+  const period30dDeferred = makeDeferred()
+  axiosMod.api.get = async (url, config) => {
+    if (url === '/vendors/dashboard/') {
+      const period = config?.params?.period || '3m'
+      periodCalls.push(period)
+      if (period === '3m') {
+        return { status: 200, data: { status: 'success', data: makeVendorDashboardPayload('3m') } }
+      }
+      if (period === '30d') {
+        return period30dDeferred.promise
+      }
+    }
+    return { status: 200, data: { status: 'success', data: {} } }
+  }
+
+  let r1
+  await act(async () => {
+    r1 = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/vendor/dashboard'] },
+            React.createElement(VendorDashboardPage)
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  })
+
+  assert.match(collectText(r1.root), /12\.500\.000 đ/)
+  assert.deepEqual(periodCalls, ['3m'])
+
+  // Switch activePeriod from '3m' to '30d': must keep showing '3m' metrics while pending
+  const btn30d = r1.root.find((n) => n.type === 'button' && collectText(n).includes('30 ngày'))
+  await act(async () => {
+    btn30d.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  })
+
+  const pendingText = collectText(r1.root)
+  assert.match(pendingText, /12\.500\.000 đ/)
+  assert.doesNotMatch(pendingText, /Đang tải dữ liệu đối tác/)
+  assert.deepEqual(periodCalls, ['3m', '30d'])
+
+  // Resolve 30d request
+  await act(async () => {
+    period30dDeferred.resolve({
+      status: 200,
+      data: { status: 'success', data: makeVendorDashboardPayload('30d') },
+    })
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+  assert.match(collectText(r1.root), /25\.000\.000 đ/)
+
+  // Unmount and remount -> renders cached '3m' synchronously with 0 new network calls
+  act(() => r1.unmount())
+  mountedRenderers.delete(r1)
+  const callsBeforeRemount = periodCalls.length
+
+  let r2
+  act(() => {
+    r2 = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/vendor/dashboard'] },
+            React.createElement(VendorDashboardPage)
+          )
+        )
+      )
+    )
+  })
+  const remountText = collectText(r2.root)
+  assert.match(remountText, /12\.500\.000 đ/)
+  assert.doesNotMatch(remountText, /Đang tải dữ liệu đối tác/)
+
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+  assert.equal(periodCalls.length, callsBeforeRemount)
+})
+
+test('VendorDashboardPage clears stale metrics when switching to a failing period', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  axiosMod.api.get = async (url, config) => {
+    if (url === '/vendors/dashboard/') {
+      if (config?.params?.period === '30d') {
+        throw new Error('Network error for 30d')
+      }
+      return { status: 200, data: { status: 'success', data: makeVendorDashboardPayload('3m') } }
+    }
+    return { status: 200, data: { status: 'success', data: {} } }
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/vendor/dashboard'] },
+            React.createElement(VendorDashboardPage)
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  })
+  assert.match(collectText(renderer.root), /12\.500\.000 đ/)
+
+  const btn30d = renderer.root.find((n) => n.type === 'button' && collectText(n).includes('30 ngày'))
+  await act(async () => {
+    btn30d.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 35))
+  })
+
+  const text = collectText(renderer.root)
+  assert.match(text, /Không tải được dữ liệu đối tác/)
+  assert.doesNotMatch(text, /12\.500\.000 đ/)
+})
+
+test('VendorCompanyProfile shares qk.vendorProfile() with VendorDashboardLayout with 0 duplicate calls', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  let profileCalls = 0
+  const profileData = {
+    id: 12,
+    brand_name: 'Sơn Trà Adventure',
+    business_license_code: '0401999888',
+    phone: '0905123456',
+    email: 'ops@sontra.vn',
+    status: 'approved',
+    guides_count: 4,
+    created_at: '2026-10-01T00:00:00Z',
+  }
+  axiosMod.api.get = async (url) => {
+    if (url === '/vendors/profile/') {
+      profileCalls += 1
+      return { status: 200, data: { status: 'success', data: profileData } }
+    }
+    if (url === '/accounts/me/') {
+      return { status: 200, data: { id: 77, email: 'ops@sontra.vn', must_change_password: false } }
+    }
+    if (url === '/cms-chatbot/community/notifications/') {
+      return { status: 200, data: { status: 'success', data: [] } }
+    }
+    return { status: 200, data: { status: 'success', data: {} } }
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/vendor/bookings'] },
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(
+                Route,
+                { element: React.createElement(VendorDashboardLayout) },
+                React.createElement(Route, {
+                  path: '/vendor/bookings',
+                  element: React.createElement('div', null, 'Bookings Stub'),
+                }),
+                React.createElement(Route, {
+                  path: '/vendor/profile',
+                  element: React.createElement(VendorCompanyProfile),
+                })
+              )
+            )
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 35))
+  })
+
+  assert.equal(profileCalls, 1)
+  assert.equal(client.getQueryData(queryKeys.qk.vendorProfile())?.brand_name, 'Sơn Trà Adventure')
+
+  // Click profile nav button to open /vendor/profile inside the same layout
+  const profileNavBtn = renderer.root.find(
+    (n) => n.type === 'button' && collectText(n).includes('Hồ sơ doanh nghiệp')
+  )
+  act(() => {
+    profileNavBtn.props.onClick()
+  })
+
+  const immediateText = collectText(renderer.root)
+  assert.match(immediateText, /0401999888/)
+  assert.doesNotMatch(immediateText, /Đang tải hồ sơ doanh nghiệp/)
+
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+  assert.equal(profileCalls, 1)
+})
+
+test('VendorReviewsPanel clears stale reviews when switching filter fails', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  axiosMod.api.get = async (url, config) => {
+    if (url === '/vendors/reviews/') {
+      if (config?.params?.rating === '1') {
+        throw new Error('Lỗi tải đánh giá 1 sao')
+      }
+      return {
+        status: 200,
+        data: {
+          status: 'success',
+          data: {
+            summary: {
+              avg_rating: 5,
+              total_reviews: 1,
+              unreplied_count: 1,
+              five_star_count: 1,
+              five_star_rate: 100,
+              rating_breakdown: { 5: 1, 4: 0, 3: 0, 2: 0, 1: 0 },
+            },
+            tours: [],
+            guides: [],
+            results: [
+              {
+                id: 901,
+                tour_title: 'Đỉnh Bàn Cờ',
+                customer_name: 'Khách Bộ Lọc Cũ',
+                rating: 5,
+                comment: 'Đánh giá chỉ ở bộ lọc mặc định',
+                vendor_reply: '',
+                created_at: '20/12/2026',
+              },
+            ],
+          },
+        },
+      }
+    }
+    return { status: 200, data: { status: 'success', data: {} } }
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/vendor/dashboard?tab=reviews'] },
+            React.createElement(VendorReviewsPanel)
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  })
+  assert.match(collectText(renderer.root), /Khách Bộ Lọc Cũ/)
+
+  // Trigger SaasSelect for "Số sao" -> choose "1" (invoke prop directly since react-test-renderer has no DOM portal target)
+  const starSelect = renderer.root.find(
+    (n) => n.props?.label === 'Số sao' && typeof n.props?.onChange === 'function'
+  )
+  await act(async () => {
+    starSelect.props.onChange('1')
+    await new Promise((resolve) => setTimeout(resolve, 35))
+  })
+
+  const text = collectText(renderer.root)
+  assert.match(text, /Lỗi tải đánh giá 1 sao|Không thể tải danh sách đánh giá/)
+  assert.doesNotMatch(text, /Khách Bộ Lọc Cũ/)
+})
+
+test('routePrefetch vendor specs use 3m period, unwrap payloads, and throw on invalid envelopes', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  const seenDashboardPeriods = []
+  axiosMod.api.get = async (url, config) => {
+    if (url === '/vendors/dashboard/') {
+      seenDashboardPeriods.push(config?.params?.period)
+      return { status: 200, data: { status: 'success', data: makeVendorDashboardPayload('3m') } }
+    }
+    if (url === '/vendors/bookings/') {
+      return { status: 200, data: { status: 'success', data: { bookings: [{ id: 1, order_code: 'VB-1' }] } } }
+    }
+    if (url === '/vendors/tours/') {
+      return { status: 200, data: { status: 'success', data: [{ id: 10, title: 'Tour V1' }] } }
+    }
+    if (url === '/vendors/guides/') {
+      return { status: 200, data: { status: 'success', data: [{ id: 20, name: 'HDV V1' }] } }
+    }
+    if (url === '/vendors/profile/') {
+      return { status: 200, data: { status: 'success', data: { id: 30, brand_name: 'Vendor V1' } } }
+    }
+    return { status: 200, data: {} }
+  }
+
+  routePrefetchMod.prefetchPortalRoute('/vendor/dashboard', client)
+  routePrefetchMod.prefetchPortalRoute('/partner/bookings', client)
+  routePrefetchMod.prefetchPortalRoute('/vendor/experiences', client)
+  routePrefetchMod.prefetchPortalRoute('/vendor/profile', client)
+  await new Promise((resolve) => setTimeout(resolve, 40))
+
+  assert.deepEqual(seenDashboardPeriods, ['3m'])
+  assert.equal(client.getQueryData(queryKeys.qk.vendorDashboard('3m'))?.metrics?.total_bookings, 19)
+  assert.equal(client.getQueryData(queryKeys.qk.vendorBookings())?.[0]?.order_code, 'VB-1')
+  assert.equal(client.getQueryData(queryKeys.qk.vendorTours())?.[0]?.title, 'Tour V1')
+  assert.equal(client.getQueryData(queryKeys.qk.vendorGuides())?.[0]?.name, 'HDV V1')
+  assert.equal(client.getQueryData(queryKeys.qk.vendorProfile())?.brand_name, 'Vendor V1')
+
+  // Now verify invalid envelopes throw instead of caching corrupt objects
+  const badClient = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  axiosMod.api.get = async () => ({ status: 200, data: { status: 'error', message: 'bad' } })
+
+  routePrefetchMod.prefetchPortalRoute('/vendor/dashboard', badClient)
+  routePrefetchMod.prefetchPortalRoute('/vendor/bookings', badClient)
+  routePrefetchMod.prefetchPortalRoute('/vendor/experiences', badClient)
+  routePrefetchMod.prefetchPortalRoute('/vendor/profile', badClient)
+  await new Promise((resolve) => setTimeout(resolve, 40))
+
+  assert.equal(badClient.getQueryData(queryKeys.qk.vendorDashboard('3m')), undefined)
+  assert.equal(badClient.getQueryData(queryKeys.qk.vendorBookings()), undefined)
+  assert.equal(badClient.getQueryData(queryKeys.qk.vendorTours()), undefined)
+  assert.equal(badClient.getQueryData(queryKeys.qk.vendorGuides()), undefined)
+  assert.equal(badClient.getQueryData(queryKeys.qk.vendorProfile()), undefined)
+  assert.equal(badClient.getQueryState(queryKeys.qk.vendorDashboard('3m'))?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.vendorBookings())?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.vendorTours())?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.vendorGuides())?.status, 'error')
+  assert.equal(badClient.getQueryState(queryKeys.qk.vendorProfile())?.status, 'error')
+})
+
+test('VendorDashboardLayout and VendorSidebar logout clear current_vendor_profile and appQueryClient cache', async () => {
+  globalThis.window.confirm = () => true
+  localStorage.setItem('current_vendor_profile', JSON.stringify({ id: 12, brand_name: 'Cached Brand' }))
+  localStorage.setItem('user_role', 'vendor_admin')
+  localStorage.setItem('user_name', 'Cached Brand')
+  queryClientMod.appQueryClient.setQueryData(queryKeys.qk.vendorProfile(), { id: 12, brand_name: 'Cached Brand' })
+
+  axiosMod.api.get = async (url) => {
+    if (url === '/accounts/me/') return { status: 200, data: { id: 77, email: 'ops@sontra.vn', must_change_password: false } }
+    return { status: 200, data: { status: 'success', data: [] } }
+  }
+
+  let r1
+  await act(async () => {
+    r1 = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client: queryClientMod.appQueryClient, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/vendor/dashboard'] },
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(Route, {
+                path: '/vendor/dashboard',
+                element: React.createElement(VendorDashboardLayout),
+              }),
+              React.createElement(Route, {
+                path: '/partner/login',
+                element: React.createElement('div', null, 'Partner Login'),
+              })
+            )
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+  const logoutBtn1 = r1.root.find((n) => n.type === 'button' && collectText(n).includes('Đăng xuất'))
+  await act(async () => {
+    logoutBtn1.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  })
+  assert.match(collectText(r1.root), /Partner Login/)
+  assert.equal(localStorage.getItem('current_vendor_profile'), null)
+  assert.equal(localStorage.getItem('access_token'), null)
+  assert.equal(queryClientMod.appQueryClient.getQueryData(queryKeys.qk.vendorProfile()), undefined)
+  assert.equal(queryClientMod.appQueryClient.getQueryCache().getAll().length, 0)
+
+  act(() => r1.unmount())
+  mountedRenderers.delete(r1)
+
+  // Repeat for VendorSidebar
+  localStorage.setItem('access_token', 'tok-test-vendor-2')
+  localStorage.setItem('user_info', JSON.stringify({ id: 77 }))
+  localStorage.setItem('current_vendor_profile', JSON.stringify({ id: 12, brand_name: 'Cached Brand 2' }))
+  queryClientMod.appQueryClient.setQueryData(queryKeys.qk.vendorProfile(), { id: 12, brand_name: 'Cached Brand 2' })
+
+  let r2
+  await act(async () => {
+    r2 = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client: queryClientMod.appQueryClient, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/vendor/bookings'] },
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(Route, {
+                path: '/vendor/bookings',
+                element: React.createElement(VendorSidebar, {
+                  open: false,
+                  onClose() {},
+                  vendorInfo: { brand_name: 'Cached Brand 2' },
+                }),
+              }),
+              React.createElement(Route, {
+                path: '/partner/login',
+                element: React.createElement('div', null, 'Partner Login 2'),
+              })
+            )
+          )
+        )
+      )
+    )
+  })
+  const logoutBtn2 = r2.root.find((n) => n.type === 'button' && collectText(n).includes('Đăng xuất'))
+  await act(async () => {
+    logoutBtn2.props.onClick()
+    await new Promise((resolve) => setTimeout(resolve, 15))
+  })
+  assert.match(collectText(r2.root), /Partner Login 2/)
+  assert.equal(localStorage.getItem('current_vendor_profile'), null)
+  assert.equal(localStorage.getItem('access_token'), null)
+  assert.equal(queryClientMod.appQueryClient.getQueryData(queryKeys.qk.vendorProfile()), undefined)
+  assert.equal(queryClientMod.appQueryClient.getQueryCache().getAll().length, 0)
 })

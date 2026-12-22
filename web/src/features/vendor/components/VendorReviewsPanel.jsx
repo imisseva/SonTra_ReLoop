@@ -1,6 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, MessageSquareReply, RefreshCw, Star, UserCheck } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { useSyncedQueryState } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
 import { extractErrorMessage } from "../../../utils/apiError";
 
@@ -191,22 +194,21 @@ export function VendorReviewCard({
   );
 }
 
+const EMPTY_REVIEWS_DATA = {
+  summary: {
+    avg_rating: 0,
+    total_reviews: 0,
+    unreplied_count: 0,
+    five_star_count: 0,
+    five_star_rate: 0,
+    rating_breakdown: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+  },
+  tours: [],
+  guides: [],
+  results: [],
+};
+
 export default function VendorReviewsPanel() {
-  const [data, setData] = useState({
-    summary: {
-      avg_rating: 0,
-      total_reviews: 0,
-      unreplied_count: 0,
-      five_star_count: 0,
-      five_star_rate: 0,
-      rating_breakdown: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
-    },
-    tours: [],
-    guides: [],
-    results: [],
-  });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [tourFilter, setTourFilter] = useState("all");
   const [guideFilter, setGuideFilter] = useState("all");
   const [starFilter, setStarFilter] = useState("all");
@@ -216,29 +218,50 @@ export default function VendorReviewsPanel() {
   const [submittingId, setSubmittingId] = useState(null);
   const [feedback, setFeedback] = useState("");
 
-  const loadReviews = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const params = {};
-      if (tourFilter !== "all") params.tour_id = tourFilter;
-      if (guideFilter !== "all") params.guide_id = guideFilter;
-      if (starFilter !== "all") params.rating = starFilter;
-      if (replyFilter !== "all") params.reply_status = replyFilter;
-      const res = await api.get("/vendors/reviews/", { params });
-      if (res.data?.data) {
-        setData(res.data.data);
-      }
-    } catch (err) {
-      setError(extractErrorMessage(err, "Không thể tải danh sách đánh giá khách hàng."));
-    } finally {
-      setLoading(false);
-    }
+  const params = useMemo(() => {
+    const next = {};
+    if (tourFilter !== "all") next.tour_id = tourFilter;
+    if (guideFilter !== "all") next.guide_id = guideFilter;
+    if (starFilter !== "all") next.rating = starFilter;
+    if (replyFilter !== "all") next.reply_status = replyFilter;
+    return next;
   }, [tourFilter, guideFilter, starFilter, replyFilter]);
 
+  const [localData, setData, reviewsQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.vendorReviews(params),
+      queryFn: async () => {
+        const res = await api.get("/vendors/reviews/", { params });
+        if (res.data?.status === "success" && res.data.data && typeof res.data.data === "object") {
+          return res.data.data;
+        }
+        throw new Error("Không thể tải danh sách đánh giá khách hàng.");
+      },
+      ...QUERY_TIERS.PORTAL,
+      placeholderData: keepPreviousData,
+    },
+    EMPTY_REVIEWS_DATA
+  );
+
   useEffect(() => {
-    loadReviews();
-  }, [loadReviews]);
+    if (reviewsQuery.isError && reviewsQuery.data === undefined) {
+      setData(EMPTY_REVIEWS_DATA);
+    }
+  }, [reviewsQuery.isError, reviewsQuery.data, setData]);
+
+  const data =
+    reviewsQuery.isError && reviewsQuery.data === undefined
+      ? EMPTY_REVIEWS_DATA
+      : reviewsQuery.data !== undefined
+        ? localData
+        : EMPTY_REVIEWS_DATA;
+  const loading = reviewsQuery.isPending && reviewsQuery.data === undefined;
+  const error =
+    reviewsQuery.isError && reviewsQuery.data === undefined
+      ? extractErrorMessage(reviewsQuery.error, "Không thể tải danh sách đánh giá khách hàng.")
+      : "";
+
+  const loadReviews = useCallback(() => reviewsQuery.refetch(), [reviewsQuery.refetch]);
 
   const handleOpenReply = (rev) => {
     setFeedback("");

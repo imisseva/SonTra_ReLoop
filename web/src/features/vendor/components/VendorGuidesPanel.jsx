@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, KeyRound, Plus, RefreshCw, ShieldCheck, Star, UserRound, Users } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { useSyncedQueryState } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { PageHeader } from "../../../components/ui/SaasPrimitives";
 
 const emptyForm = {
@@ -28,29 +30,34 @@ const errorMessage = (error) => {
 };
 
 export default function VendorGuidesPanel() {
-  const [guides, setGuides] = useState([]);
+  const [guides, setGuides, guidesQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.vendorGuides(),
+      queryFn: async () => {
+        const response = await api.get("/vendors/guides/");
+        if (response.data?.status === "success" && Array.isArray(response.data.data)) {
+          return response.data.data;
+        }
+        throw new Error("Không thể tải danh sách hướng dẫn viên.");
+      },
+      ...QUERY_TIERS.PORTAL,
+    },
+    []
+  );
   const [form, setForm] = useState(emptyForm);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [actionError, setError] = useState("");
   const [credential, setCredential] = useState(null);
 
-  const loadGuides = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const response = await api.get("/vendors/guides/");
-      setGuides(response.data?.data || []);
-    } catch (requestError) {
-      setError(errorMessage(requestError));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loading = guidesQuery.isPending && guidesQuery.data === undefined;
+  const error =
+    actionError ||
+    (guidesQuery.isError && guidesQuery.data === undefined ? errorMessage(guidesQuery.error) : "");
 
-  useEffect(() => {
-    loadGuides();
-  }, [loadGuides]);
+  const loadGuides = useCallback(() => {
+    setError("");
+    return guidesQuery.refetch();
+  }, [guidesQuery.refetch]);
 
   const update = (event) =>
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -158,11 +165,11 @@ export default function VendorGuidesPanel() {
             <button
               type="button"
               onClick={loadGuides}
-              disabled={loading}
+              disabled={guidesQuery.isFetching}
               aria-label="Tải lại danh sách hướng dẫn viên"
               className="sr-btn sr-btn-sm sr-btn-secondary"
             >
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+              <RefreshCw size={14} className={guidesQuery.isFetching ? "animate-spin" : ""} aria-hidden="true" />
               <span>Làm mới</span>
             </button>
           </div>

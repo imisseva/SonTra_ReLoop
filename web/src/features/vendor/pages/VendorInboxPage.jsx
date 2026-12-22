@@ -11,12 +11,27 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { useSyncedQueryState } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { usePageTitle } from "../../../context/PageTitleContext";
 
 export const VendorInboxPage = () => {
   const [rosterOpen, setRosterOpen] = useState(false);
-  const [trips, setTrips] = useState([]);
-  const [selectedTrip, setSelectedTrip] = useState(null);
+  const [trips, , tripsQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.inboxTrips("vendor"),
+      queryFn: async () => {
+        const res = await api.get("/vendors/inbox/trips/");
+        if (res.data?.status === "success" && Array.isArray(res.data.data)) {
+          return res.data.data;
+        }
+        throw new Error("Invalid vendor inbox trips payload");
+      },
+      ...QUERY_TIERS.VOLATILE,
+    },
+    []
+  );
+  const [selectedTrip, setSelectedTrip] = useState(() => trips[0] || null);
   const tripDateLabel = selectedTrip
     ? selectedTrip.scheduled_date_formatted ||
       selectedTrip.date_formatted ||
@@ -26,7 +41,7 @@ export const VendorInboxPage = () => {
   usePageTitle(selectedTrip ? `${selectedTrip.tour_title} · ${tripDateLabel}` : "Hộp thư đối tác");
   const [messages, setMessages] = useState([]);
   const [tripDetail, setTripDetail] = useState(null);
-  const [loadingTrips, setLoadingTrips] = useState(true);
+  const loadingTrips = tripsQuery.isPending && tripsQuery.data === undefined;
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
 
@@ -45,23 +60,13 @@ export const VendorInboxPage = () => {
     }
   };
 
-  const fetchTrips = async (isInitial = false) => {
-    if (isInitial) setLoadingTrips(true);
-    try {
-      const res = await api.get("/vendors/inbox/trips/");
-      if (res.data?.status === "success") {
-        const list = res.data.data || [];
-        setTrips(list);
-        if (list.length > 0 && (!selectedTrip || isInitial)) {
-          setSelectedTrip(list[0]);
-        }
-      }
-    } catch (err) {
-      console.error("Error fetching trip channels:", err);
-    } finally {
-      if (isInitial) setLoadingTrips(false);
+  const fetchTrips = () => tripsQuery.refetch();
+
+  useEffect(() => {
+    if (trips.length > 0 && !selectedTrip) {
+      setSelectedTrip(trips[0]);
     }
-  };
+  }, [trips, selectedTrip]);
 
   const fetchMessages = async (trip, showSpinner = false) => {
     if (!trip) return;
@@ -80,10 +85,6 @@ export const VendorInboxPage = () => {
       if (showSpinner) setLoadingMessages(false);
     }
   };
-
-  useEffect(() => {
-    fetchTrips(true);
-  }, []);
 
   useEffect(() => {
     if (selectedTrip) fetchMessages(selectedTrip, true);
@@ -142,7 +143,7 @@ export const VendorInboxPage = () => {
       });
       if (res.data?.status === "success") {
         fetchMessages(selectedTrip, false);
-        fetchTrips(false);
+        void fetchTrips();
         setMessageType("text");
       } else {
         setMessages((prev) => prev.filter((m) => m.id !== optimisticMsg.id));

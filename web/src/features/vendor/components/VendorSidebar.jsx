@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarDays, Compass, LayoutDashboard, LogOut, MessageSquare, Settings, Sparkles, Star, TrendingUp, Users, X } from 'lucide-react';
-import { api } from '../../../lib/axios';
+import { api, clearAuthSession } from '../../../lib/axios';
+import { AppQueryClientContext, useAppQuery } from '../../../lib/queryClient';
+import { QUERY_TIERS, qk } from '../../../lib/queryKeys';
+import { prefetchPortalRoute } from '../../../lib/routePrefetch';
 import VendorAvatar from './VendorAvatar';
 import BrandLogo from '../../../components/BrandLogo';
 
@@ -14,43 +17,49 @@ function cachedProfile() {
 }
 
 export default function VendorSidebar({ open, onClose, vendorInfo, activeMenu: selectedMenu }) {
+  const queryClient = useContext(AppQueryClientContext);
   const navigate = useNavigate();
   const location = useLocation();
-  const [loadedProfile, setLoadedProfile] = useState(cachedProfile);
   const params = new URLSearchParams(location.search);
   const page = location.pathname.split('/').pop();
   const activeMenu = selectedMenu || (page === 'dashboard'
     ? params.get('profile') === '1' ? 'profile' : params.get('tab') || 'dashboard'
     : page);
+
+  const profileQuery = useAppQuery({
+    queryKey: qk.vendorProfile(),
+    queryFn: async ({ signal }) => {
+      const response = await api.get('/vendors/profile/', { signal, timeout: 15000 });
+      if (response.data?.status === 'success' && response.data.data && typeof response.data.data === 'object') {
+        return response.data.data;
+      }
+      throw new Error('Invalid vendor profile payload');
+    },
+    ...QUERY_TIERS.PORTAL,
+    enabled: !vendorInfo,
+  });
+
+  const loadedProfile = useMemo(() => {
+    const p = profileQuery.data;
+    if (!p) return cachedProfile();
+    const brandName = p.brand_name || 'Đối tác Sơn Trà';
+    const avatarText = brandName.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'ST';
+    return {
+      id: p.id,
+      brand_name: brandName,
+      logo_url: p.logo_url || '',
+      status: p.status === 'approved' ? 'verified' : p.status,
+      status_label: p.status === 'approved' ? 'Đối tác đã xác minh' : 'Đối tác Sơn Trà',
+      avatar_text: avatarText,
+    };
+  }, [profileQuery.data]);
+
   const profile = {
     brand_name: 'Đối tác Sơn Trà',
     status_label: 'Cổng đối tác',
     avatar_text: 'ST',
     ...(vendorInfo || loadedProfile),
   };
-
-  useEffect(() => {
-    if (vendorInfo) return;
-    const controller = new AbortController();
-    api.get('/vendors/profile/', { signal: controller.signal, timeout: 15000 })
-      .then(response => {
-        const p = response.data?.data;
-        if (p) {
-          const brandName = p.brand_name || 'Đối tác Sơn Trà';
-          const avatarText = brandName.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'ST';
-          setLoadedProfile({
-            id: p.id,
-            brand_name: brandName,
-            logo_url: p.logo_url || '',
-            status: p.status === 'approved' ? 'verified' : p.status,
-            status_label: p.status === 'approved' ? 'Đối tác đã xác minh' : 'Đối tác Sơn Trà',
-            avatar_text: avatarText,
-          });
-        }
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [vendorInfo]);
 
   useEffect(() => {
     if (!open) return;
@@ -63,8 +72,8 @@ export default function VendorSidebar({ open, onClose, vendorInfo, activeMenu: s
 
   const handleLogout = () => {
     if (!window.confirm('Bạn có chắc chắn muốn đăng xuất khỏi Cổng đối tác?')) return;
-    ['access_token', 'refresh_token', 'user_info', 'user_role', 'user_name', 'current_vendor_profile']
-      .forEach(key => localStorage.removeItem(key));
+    localStorage.removeItem('current_vendor_profile');
+    void clearAuthSession();
     navigate('/partner/login', { replace: true });
   };
 
@@ -109,7 +118,13 @@ export default function VendorSidebar({ open, onClose, vendorInfo, activeMenu: s
         <div className="flex flex-col gap-6 min-h-0 overflow-y-auto pr-1">
           {/* Logo & Brand Title */}
           <div className="flex items-center justify-between">
-            <Link to="/vendor/dashboard" onClick={onClose} className="flex items-center gap-2.5 no-underline">
+            <Link
+              to="/vendor/dashboard"
+              onMouseEnter={() => prefetchPortalRoute('/vendor/dashboard', queryClient || undefined)}
+              onFocus={() => prefetchPortalRoute('/vendor/dashboard', queryClient || undefined)}
+              onClick={onClose}
+              className="flex items-center gap-2.5 no-underline"
+            >
               <BrandLogo
                 alt="Logo Sơn Trà REloop"
                 className="w-10 h-10 rounded-xl object-contain border border-[#C5CCC7] bg-white"
@@ -150,6 +165,8 @@ export default function VendorSidebar({ open, onClose, vendorInfo, activeMenu: s
                       key={item.id}
                       type="button"
                       aria-current={active ? 'page' : undefined}
+                      onMouseEnter={() => prefetchPortalRoute(item.path, queryClient || undefined)}
+                      onFocus={() => prefetchPortalRoute(item.path, queryClient || undefined)}
                       onClick={() => {
                         navigate(item.path);
                         onClose();
@@ -185,6 +202,8 @@ export default function VendorSidebar({ open, onClose, vendorInfo, activeMenu: s
         {/* User Profile Card at Bottom of Sidebar (Y chang UserDashboardLayout) */}
         <button
           type="button"
+          onMouseEnter={() => prefetchPortalRoute('/vendor/profile', queryClient || undefined)}
+          onFocus={() => prefetchPortalRoute('/vendor/profile', queryClient || undefined)}
           onClick={() => {
             navigate('/vendor/profile');
             onClose();

@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowRight, CalendarPlus, Plus, Star } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { AppQueryClientContext, useSyncedQueryState } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { VendorReconciliation, VendorRevenueChart, vendorMoney } from "../components/VendorFinance";
 import VendorGuidesPanel from "../components/VendorGuidesPanel";
 import VendorReviewsPanel, { RatingBreakdownList, VendorReviewCard } from "../components/VendorReviewsPanel";
@@ -39,7 +42,44 @@ const emptyDashboard = {
   review_overview: emptyReviewOverview,
 };
 
+function applyReplyToDashboard(prev, reviewId, updated) {
+  if (!prev) return prev;
+  const prevOverview = prev.review_overview || emptyReviewOverview;
+  const existingList = prevOverview.recent_reviews || [];
+  const target = existingList.find((r) => r.id === reviewId);
+  const wasUnreplied = target ? !target.vendor_reply : false;
+  const wasLowUnreplied = Boolean(target && target.is_low_rating && !target.vendor_reply);
+  return {
+    ...prev,
+    review_overview: {
+      ...prevOverview,
+      summary: {
+        ...emptyReviewOverview.summary,
+        ...(prevOverview.summary || {}),
+        unreplied_count: Math.max(
+          0,
+          Number(prevOverview.summary?.unreplied_count || 0) - (wasUnreplied ? 1 : 0)
+        ),
+        low_unreplied_count: Math.max(
+          0,
+          Number(prevOverview.summary?.low_unreplied_count || 0) - (wasLowUnreplied ? 1 : 0)
+        ),
+      },
+      recent_reviews: existingList.map((r) =>
+        r.id === reviewId
+          ? {
+              ...r,
+              vendor_reply: updated.vendor_reply,
+              replied_at: updated.replied_at,
+            }
+          : r
+      ),
+    },
+  };
+}
+
 export const VendorDashboardPage = () => {
+  const queryClient = useContext(AppQueryClientContext);
   const navigate = useNavigate();
   const outletContext = useOutletContext() || {};
   const setLayoutVendorInfo = outletContext.setVendorInfo;
@@ -49,9 +89,25 @@ export const VendorDashboardPage = () => {
   const isReviews = searchParams.get("tab") === "reviews";
 
   const [activePeriod, setActivePeriod] = useState("3m");
-  const [dashboardData, setDashboardData] = useState(null);
-  const [error, setError] = useState(null);
-  const [revision, setRevision] = useState(0);
+  const [dashboardData, setDashboardData, dashboardQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.vendorDashboard(activePeriod),
+      queryFn: async ({ signal }) => {
+        const response = await api.get("/vendors/dashboard/", {
+          params: { period: activePeriod },
+          signal,
+          timeout: 15000,
+        });
+        if (response.data?.status === "success" && response.data.data && typeof response.data.data === "object") {
+          return response.data.data;
+        }
+        throw new Error("Invalid vendor dashboard payload");
+      },
+      ...QUERY_TIERS.PORTAL,
+      placeholderData: keepPreviousData,
+    },
+    null
+  );
   const [activeReplyId, setActiveReplyId] = useState(null);
   const [replyDraft, setReplyDraft] = useState("");
   const [submittingReviewId, setSubmittingReviewId] = useState(null);
@@ -65,48 +121,36 @@ export const VendorDashboardPage = () => {
   }, [searchParams, setSearchParams]);
 
   useEffect(() => {
-    let controller;
-    let lastFetchedAt = 0;
-    const fetchDashboard = async () => {
-      controller?.abort();
-      const request = new AbortController();
-      controller = request;
-      setError(null);
-      try {
-        const response = await api.get("/vendors/dashboard/", {
-          params: { period: activePeriod },
-          signal: request.signal,
-          timeout: 15000,
-        });
-        if (!request.signal.aborted) {
-          lastFetchedAt = Date.now();
-          const payload = response.data.data;
-          setDashboardData(payload);
-          if (payload?.vendor_info && typeof setLayoutVendorInfo === "function") {
-            setLayoutVendorInfo((prev) => ({ ...prev, ...payload.vendor_info }));
-          }
-        }
-      } catch (err) {
-        if (request.signal.aborted) return;
-        setDashboardData(null);
-        setError([401, 403].includes(err.response?.status) ? "access" : "request");
-      }
-    };
+    if (dashboardQuery.isError && dashboardQuery.data === undefined) {
+      setDashboardData(null);
+    }
+  }, [dashboardQuery.isError, dashboardQuery.data, setDashboardData]);
 
-    fetchDashboard();
-    const onFocus = () => {
-      if (Date.now() - lastFetchedAt > 30000) fetchDashboard();
+  useEffect(() => {
+    const vendorInfo = dashboardQuery.data?.vendor_info;
+    if (vendorInfo && !dashboardQuery.isPlaceholderData && typeof setLayoutVendorInfo === "function") {
+      setLayoutVendorInfo((prev) => ({ ...prev, ...vendorInfo }));
+    }
+  }, [dashboardQuery.data, dashboardQuery.isPlaceholderData, setLayoutVendorInfo]);
+
+  useEffect(() => {
+    const onBookingsUpdated = () => {
+      void dashboardQuery.refetch();
     };
-    const onBookingsUpdated = () => fetchDashboard();
-    window.addEventListener("focus", onFocus);
     window.addEventListener("vendor-bookings-updated", onBookingsUpdated);
-
     return () => {
-      controller?.abort();
-      window.removeEventListener("focus", onFocus);
       window.removeEventListener("vendor-bookings-updated", onBookingsUpdated);
     };
-  }, [activePeriod, revision, setLayoutVendorInfo]);
+  }, [dashboardQuery.refetch]);
+
+  const error =
+    dashboardQuery.isError && dashboardQuery.data === undefined
+      ? [401, 403].includes(dashboardQuery.error?.response?.status)
+        ? "access"
+        : "request"
+      : null;
+  const visibleDashboardData =
+    dashboardQuery.data !== undefined ? (dashboardData ?? dashboardQuery.data) : null;
 
   if (isGuides) {
     return <VendorGuidesPanel />;
@@ -133,7 +177,7 @@ export const VendorDashboardPage = () => {
               <button
                 type="button"
                 className="sr-btn sr-btn-sm sr-btn-secondary"
-                onClick={() => setRevision((value) => value + 1)}
+                onClick={() => void dashboardQuery.refetch()}
               >
                 Thử lại
               </button>
@@ -144,7 +188,7 @@ export const VendorDashboardPage = () => {
     );
   }
 
-  if (!dashboardData) {
+  if (!visibleDashboardData) {
     return (
       <div className="sr-page">
         <p role="status" className="py-12 text-center text-sm text-[var(--sr-text-muted)]">
@@ -154,7 +198,7 @@ export const VendorDashboardPage = () => {
     );
   }
 
-  const data = { ...emptyDashboard, ...dashboardData };
+  const data = { ...emptyDashboard, ...visibleDashboardData };
   const overview = data.booking_overview || { confirmed: 0, completed: 0, cancelled: 0 };
   const totalOverview = Math.max(1, overview.confirmed + overview.completed + overview.cancelled);
   const netAmount = data.reconciliation?.summary?.vendor_net_amount ?? 0;
@@ -194,41 +238,12 @@ export const VendorDashboardPage = () => {
       });
       const updated = res.data?.data;
       if (updated) {
-        setDashboardData((prev) => {
-          if (!prev) return prev;
-          const prevOverview = prev.review_overview || emptyReviewOverview;
-          const existingList = prevOverview.recent_reviews || [];
-          const target = existingList.find((r) => r.id === reviewId);
-          const wasUnreplied = target ? !target.vendor_reply : false;
-          const wasLowUnreplied = Boolean(target && target.is_low_rating && !target.vendor_reply);
-          return {
-            ...prev,
-            review_overview: {
-              ...prevOverview,
-              summary: {
-                ...emptyReviewOverview.summary,
-                ...(prevOverview.summary || {}),
-                unreplied_count: Math.max(
-                  0,
-                  Number(prevOverview.summary?.unreplied_count || 0) - (wasUnreplied ? 1 : 0)
-                ),
-                low_unreplied_count: Math.max(
-                  0,
-                  Number(prevOverview.summary?.low_unreplied_count || 0) - (wasLowUnreplied ? 1 : 0)
-                ),
-              },
-              recent_reviews: existingList.map((r) =>
-                r.id === reviewId
-                  ? {
-                      ...r,
-                      vendor_reply: updated.vendor_reply,
-                      replied_at: updated.replied_at,
-                    }
-                  : r
-              ),
-            },
-          };
-        });
+        setDashboardData((prev) => applyReplyToDashboard(prev, reviewId, updated));
+        if (queryClient) {
+          queryClient.setQueryData(qk.vendorDashboard(activePeriod), (prev) =>
+            applyReplyToDashboard(prev, reviewId, updated)
+          );
+        }
       }
       setReviewFeedback(res.data?.message || "Đã gửi phản hồi đánh giá cho du khách.");
       setActiveReplyId(null);
