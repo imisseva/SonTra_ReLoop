@@ -23,6 +23,9 @@ import BrandLogo from "../components/BrandLogo";
 import { UserToast } from "../components/ui/UserPrimitives";
 import flashSaleService from "../services/flashSaleService";
 import weatherService from "../services/weatherService";
+import "../styles/user-figma.css";
+import "../styles/user-dashboard.css";
+import "../styles/user-saas.css";
 import { PageTitleProvider, usePageTitleValue } from "../context/PageTitleContext";
 
 export default function UserDashboardLayout() {

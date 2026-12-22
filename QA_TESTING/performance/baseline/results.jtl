@@ -1,0 +1,1441 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1797843650180,57,Landing page,200,OK,Frontend pages 1-1,text,true,,2789,116,1,2,http://localhost:4173/,52,0,36
+1797843650495,4,Main JS asset,200,OK,Frontend pages 1-1,text,true,,174260,140,2,3,http://localhost:4173/assets/index-BL5TwI8p.js,4,0,0
+1797843650630,6,Landing page,200,OK,Frontend pages 1-2,text,true,,2789,116,2,4,http://localhost:4173/,6,0,2
+1797843650676,6,Main CSS asset,200,OK,Frontend pages 1-1,text,true,,385588,141,2,4,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843650854,4,Tour list,200,OK,Frontend pages 1-1,text,true,,2789,120,3,5,http://localhost:4173/tour,4,0,0
+1797843650852,5,Landing page,200,OK,Frontend pages 1-3,text,true,,2789,116,3,5,http://localhost:4173/,5,0,1
+1797843650876,3,Main JS asset,200,OK,Frontend pages 1-2,text,true,,174260,140,3,5,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843650284,566,GET tours,200,OK,Public API 2-1,text,true,,5351,129,2,5,http://localhost:8000/api/v1/tours/,566,0,2
+1797843651047,4,Tour detail,200,OK,Frontend pages 1-1,text,true,,2789,141,3,5,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843651051,5,Main CSS asset,200,OK,Frontend pages 1-2,text,true,,385588,141,3,5,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843651192,4,Main JS asset,200,OK,Frontend pages 1-3,text,true,,174260,140,4,6,http://localhost:4173/assets/index-BL5TwI8p.js,4,0,0
+1797843651019,226,GET tour detail,200,OK,Public API 2-1,text,true,,2901,132,2,6,http://localhost:8000/api/v1/tours/33/,225,0,0
+1797843651268,3,Tour list,200,OK,Frontend pages 1-2,text,true,,2789,120,4,6,http://localhost:4173/tour,3,0,0
+1797843651300,4,Landing page,200,OK,Frontend pages 1-4,text,true,,2789,116,4,7,http://localhost:4173/,4,0,1
+1797843651334,4,Partner landing,200,OK,Frontend pages 1-1,text,true,,2789,123,4,7,http://localhost:4173/partner,4,0,0
+1797843650836,502,GET tours,200,OK,Public API 2-2,text,true,,5351,129,3,7,http://localhost:8000/api/v1/tours/,502,0,1
+1797843651414,5,Main CSS asset,200,OK,Frontend pages 1-3,text,true,,385588,141,4,7,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843651451,3,Landing page,200,OK,Frontend pages 1-1,text,true,,2789,116,4,7,http://localhost:4173/,3,0,0
+1797843651467,3,Main JS asset,200,OK,Frontend pages 1-4,text,true,,174260,140,4,7,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843651514,3,Tour detail,200,OK,Frontend pages 1-2,text,true,,2789,141,4,7,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843651502,235,GET tours,200,OK,Public API 2-1,text,true,,5351,129,3,8,http://localhost:8000/api/v1/tours/,235,0,0
+1797843651746,3,Tour list,200,OK,Frontend pages 1-3,text,true,,2789,120,5,8,http://localhost:4173/tour,3,0,0
+1797843651753,4,Main JS asset,200,OK,Frontend pages 1-1,text,true,,174260,140,5,8,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843651762,3,Partner landing,200,OK,Frontend pages 1-2,text,true,,2789,123,5,8,http://localhost:4173/partner,3,0,0
+1797843651812,5,Main CSS asset,200,OK,Frontend pages 1-4,text,true,,385588,141,5,8,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843651594,234,GET tour detail,200,OK,Public API 2-2,text,true,,2901,132,3,8,http://localhost:8000/api/v1/tours/33/,234,0,0
+1797843651841,3,Landing page,200,OK,Frontend pages 1-5,text,true,,2789,116,5,8,http://localhost:4173/,3,0,1
+1797843652037,4,Landing page,200,OK,Frontend pages 1-6,text,true,,2789,116,6,10,http://localhost:4173/,4,0,2
+1797843652057,5,Main CSS asset,200,OK,Frontend pages 1-1,text,true,,385588,141,6,10,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843652071,3,Tour detail,200,OK,Frontend pages 1-3,text,true,,2789,141,6,10,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843652115,4,Landing page,200,OK,Frontend pages 1-2,text,true,,2789,116,6,10,http://localhost:4173/,4,0,0
+1797843651643,506,GET tours,200,OK,Public API 2-3,text,true,,5351,129,4,10,http://localhost:8000/api/v1/tours/,506,0,1
+1797843652154,4,Tour list,200,OK,Frontend pages 1-4,text,true,,2789,120,6,10,http://localhost:4173/tour,4,0,0
+1797843651961,224,GET tours,200,OK,Public API 2-2,text,true,,5351,129,4,10,http://localhost:8000/api/v1/tours/,224,0,0
+1797843652188,3,Main JS asset,200,OK,Frontend pages 1-5,text,true,,174260,140,6,10,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843651993,219,GET tour detail,200,OK,Public API 2-1,text,true,,2901,132,4,10,http://localhost:8000/api/v1/tours/33/,219,0,0
+1797843652211,3,Partner landing,200,OK,Frontend pages 1-3,text,true,,2789,123,6,10,http://localhost:4173/partner,3,0,0
+1797843652273,3,Main JS asset,200,OK,Frontend pages 1-6,text,true,,174260,140,6,10,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843652281,3,Tour detail,200,OK,Frontend pages 1-4,text,true,,2789,141,6,10,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843652302,4,Main CSS asset,200,OK,Frontend pages 1-5,text,true,,385588,141,6,10,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843652318,4,Tour list,200,OK,Frontend pages 1-1,text,true,,2789,120,6,10,http://localhost:4173/tour,4,0,0
+1797843652400,5,Main CSS asset,200,OK,Frontend pages 1-6,text,true,,385588,141,7,11,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843652434,3,Tour list,200,OK,Frontend pages 1-5,text,true,,2789,120,7,11,http://localhost:4173/tour,2,0,0
+1797843652452,3,Main JS asset,200,OK,Frontend pages 1-2,text,true,,174260,140,7,11,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843652484,3,Landing page,200,OK,Frontend pages 1-3,text,true,,2789,116,7,11,http://localhost:4173/,3,0,0
+1797843652559,3,Tour detail,200,OK,Frontend pages 1-5,text,true,,2789,141,7,11,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843652353,226,GET tours,200,OK,Public API 2-1,text,true,,5351,129,4,11,http://localhost:8000/api/v1/tours/,226,0,0
+1797843652371,220,GET tour detail,200,OK,Public API 2-2,text,true,,2901,132,4,11,http://localhost:8000/api/v1/tours/33/,220,0,0
+1797843652601,4,Tour list,200,OK,Frontend pages 1-6,text,true,,2789,120,7,11,http://localhost:4173/tour,4,0,0
+1797843652396,220,GET tour detail,200,OK,Public API 2-3,text,true,,2901,132,4,11,http://localhost:8000/api/v1/tours/33/,220,0,0
+1797843652625,4,Partner landing,200,OK,Frontend pages 1-4,text,true,,2789,123,7,11,http://localhost:4173/partner,4,0,0
+1797843652639,6,Tour detail,200,OK,Frontend pages 1-1,text,true,,2789,141,7,12,http://localhost:4173/tour/trekking-dinh-ban-co,6,0,0
+1797843652642,12,Landing page,200,OK,Frontend pages 1-7,text,true,,2789,116,7,12,http://localhost:4173/,12,0,4
+1797843652655,5,Main CSS asset,200,OK,Frontend pages 1-2,text,true,,385588,141,7,12,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843652162,522,GET tours,200,OK,Public API 2-4,text,true,,5351,129,5,12,http://localhost:8000/api/v1/tours/,522,0,1
+1797843652737,3,Partner landing,200,OK,Frontend pages 1-5,text,true,,2789,123,8,13,http://localhost:4173/partner,3,0,0
+1797843652753,3,Tour detail,200,OK,Frontend pages 1-6,text,true,,2789,141,8,13,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843652768,3,Main JS asset,200,OK,Frontend pages 1-3,text,true,,174260,140,8,13,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843652782,3,Tour list,200,OK,Frontend pages 1-2,text,true,,2789,120,8,13,http://localhost:4173/tour,3,0,0
+1797843652791,3,Main JS asset,200,OK,Frontend pages 1-7,text,true,,174260,140,8,13,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843652891,3,Partner landing,200,OK,Frontend pages 1-6,text,true,,2789,123,8,13,http://localhost:4173/partner,3,0,0
+1797843652900,3,Landing page,200,OK,Frontend pages 1-4,text,true,,2789,116,8,13,http://localhost:4173/,3,0,0
+1797843652906,4,Partner landing,200,OK,Frontend pages 1-1,text,true,,2789,123,8,13,http://localhost:4173/partner,4,0,0
+1797843652930,5,Main CSS asset,200,OK,Frontend pages 1-3,text,true,,385588,141,8,13,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843653008,3,Tour detail,200,OK,Frontend pages 1-2,text,true,,2789,141,8,13,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843653046,4,Landing page,200,OK,Frontend pages 1-5,text,true,,2789,116,8,13,http://localhost:4173/,4,0,0
+1797843653059,5,Landing page,200,OK,Frontend pages 1-8,text,true,,2789,116,8,13,http://localhost:4173/,5,0,2
+1797843653069,5,Main CSS asset,200,OK,Frontend pages 1-7,text,true,,385588,141,8,13,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843653114,3,Main JS asset,200,OK,Frontend pages 1-4,text,true,,174260,140,8,13,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843652884,237,GET tour detail,200,OK,Public API 2-4,text,true,,2901,132,5,13,http://localhost:8000/api/v1/tours/33/,237,0,0
+1797843652903,228,GET tour detail,200,OK,Public API 2-1,text,true,,2901,132,5,14,http://localhost:8000/api/v1/tours/33/,228,0,0
+1797843652905,233,GET tours,200,OK,Public API 2-2,text,true,,5351,129,5,14,http://localhost:8000/api/v1/tours/,233,0,0
+1797843653143,3,Partner landing,200,OK,Frontend pages 1-2,text,true,,2789,123,9,14,http://localhost:4173/partner,3,0,0
+1797843653158,3,Landing page,200,OK,Frontend pages 1-6,text,true,,2789,116,9,14,http://localhost:4173/,3,0,0
+1797843652954,228,GET tours,200,OK,Public API 2-3,text,true,,5351,129,5,14,http://localhost:8000/api/v1/tours/,228,0,0
+1797843653195,3,Tour list,200,OK,Frontend pages 1-3,text,true,,2789,120,9,14,http://localhost:4173/tour,3,0,0
+1797843652807,428,GET tours,200,OK,Public API 2-5,text,true,,5351,129,5,14,http://localhost:8000/api/v1/tours/,427,0,1
+1797843653238,2,Main JS asset,200,OK,Frontend pages 1-8,text,true,,174260,140,9,14,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843653244,3,Landing page,200,OK,Frontend pages 1-1,text,true,,2789,116,9,14,http://localhost:4173/,3,0,0
+1797843653257,4,Landing page,200,OK,Frontend pages 1-9,text,true,,2789,116,9,14,http://localhost:4173/,4,0,1
+1797843653364,4,Tour list,200,OK,Frontend pages 1-7,text,true,,2789,120,9,15,http://localhost:4173/tour,4,0,0
+1797843653384,3,Landing page,200,OK,Frontend pages 1-2,text,true,,2789,116,9,15,http://localhost:4173/,3,0,0
+1797843653400,3,Main JS asset,200,OK,Frontend pages 1-5,text,true,,174260,140,9,15,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843653413,4,Main JS asset,200,OK,Frontend pages 1-6,text,true,,174260,140,9,15,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843653413,6,Main CSS asset,200,OK,Frontend pages 1-8,text,true,,385588,141,9,15,http://localhost:4173/assets/index-vcsjgkYl.css,5,0,0
+1797843653419,4,Main CSS asset,200,OK,Frontend pages 1-4,text,true,,385588,141,9,15,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843653431,3,Main JS asset,200,OK,Frontend pages 1-1,text,true,,174260,140,9,15,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843653451,3,Tour detail,200,OK,Frontend pages 1-3,text,true,,2789,141,9,15,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843653520,4,Tour detail,200,OK,Frontend pages 1-7,text,true,,2789,141,9,15,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843653541,4,Main JS asset,200,OK,Frontend pages 1-9,text,true,,174260,140,10,16,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843653358,231,GET tour detail,200,OK,Public API 2-2,text,true,,2901,132,6,16,http://localhost:8000/api/v1/tours/33/,231,0,0
+1797843653609,5,Main CSS asset,200,OK,Frontend pages 1-5,text,true,,385588,141,10,16,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843653633,3,Partner landing,200,OK,Frontend pages 1-3,text,true,,2789,123,10,16,http://localhost:4173/partner,3,0,0
+1797843653663,3,Main JS asset,200,OK,Frontend pages 1-2,text,true,,174260,140,10,16,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843653673,5,Main CSS asset,200,OK,Frontend pages 1-6,text,true,,385588,141,10,16,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843653461,220,GET tours,200,OK,Public API 2-4,text,true,,5351,129,6,16,http://localhost:8000/api/v1/tours/,220,0,0
+1797843653465,231,GET tours,200,OK,Public API 2-1,text,true,,5351,129,6,16,http://localhost:8000/api/v1/tours/,230,0,0
+1797843653712,5,Main CSS asset,200,OK,Frontend pages 1-1,text,true,,385588,141,10,16,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843653511,210,GET tour detail,200,OK,Public API 2-3,text,true,,2901,132,6,16,http://localhost:8000/api/v1/tours/33/,210,0,0
+1797843653553,178,GET tour detail,200,OK,Public API 2-5,text,true,,2901,132,6,16,http://localhost:8000/api/v1/tours/33/,178,0,0
+1797843653729,4,Tour list,200,OK,Frontend pages 1-5,text,true,,2789,120,10,16,http://localhost:4173/tour,4,0,0
+1797843653728,6,Main CSS asset,200,OK,Frontend pages 1-9,text,true,,385588,141,10,16,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843653732,4,Tour list,200,OK,Frontend pages 1-8,text,true,,2789,120,10,16,http://localhost:4173/tour,4,0,0
+1797843653756,3,Partner landing,200,OK,Frontend pages 1-7,text,true,,2789,123,10,16,http://localhost:4173/partner,3,0,0
+1797843653773,3,Tour list,200,OK,Frontend pages 1-4,text,true,,2789,120,10,16,http://localhost:4173/tour,3,0,0
+1797843653785,3,Landing page,200,OK,Frontend pages 1-3,text,true,,2789,116,10,16,http://localhost:4173/,3,0,0
+1797843653840,4,Landing page,200,OK,Frontend pages 1-10,text,true,,2789,116,10,16,http://localhost:4173/,4,0,2
+1797843653911,3,Tour detail,200,OK,Frontend pages 1-8,text,true,,2789,141,10,16,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843653940,3,Tour list,200,OK,Frontend pages 1-1,text,true,,2789,120,11,17,http://localhost:4173/tour,3,0,0
+1797843653940,4,Tour list,200,OK,Frontend pages 1-6,text,true,,2789,120,11,17,http://localhost:4173/tour,4,0,0
+1797843653961,4,Tour detail,200,OK,Frontend pages 1-5,text,true,,2789,141,11,17,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843653970,5,Main CSS asset,200,OK,Frontend pages 1-2,text,true,,385588,141,11,18,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843653520,458,GET tours,200,OK,Public API 2-6,text,true,,5351,129,7,18,http://localhost:8000/api/v1/tours/,458,0,2
+1797843654024,2,Tour list,200,OK,Frontend pages 1-9,text,true,,2789,120,11,18,http://localhost:4173/tour,2,0,0
+1797843653850,190,GET tours,200,OK,Public API 2-5,text,true,,5351,129,7,18,http://localhost:8000/api/v1/tours/,190,0,0
+1797843653831,223,GET tour detail,200,OK,Public API 2-4,text,true,,2901,132,7,18,http://localhost:8000/api/v1/tours/33/,223,0,0
+1797843654052,3,Landing page,200,OK,Frontend pages 1-7,text,true,,2789,116,11,18,http://localhost:4173/,3,0,0
+1797843654088,4,Main JS asset,200,OK,Frontend pages 1-3,text,true,,174260,140,11,18,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843654089,3,Main JS asset,200,OK,Frontend pages 1-10,text,true,,174260,140,11,18,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843654097,3,Tour detail,200,OK,Frontend pages 1-4,text,true,,2789,141,11,18,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843653898,219,GET tour detail,200,OK,Public API 2-1,text,true,,2901,132,7,18,http://localhost:8000/api/v1/tours/33/,219,0,0
+1797843654117,4,Tour detail,200,OK,Frontend pages 1-6,text,true,,2789,141,11,18,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843654117,4,Tour detail,200,OK,Frontend pages 1-1,text,true,,2789,141,11,18,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843653904,228,GET tours,200,OK,Public API 2-2,text,true,,5351,129,7,18,http://localhost:8000/api/v1/tours/,228,0,0
+1797843654166,3,Partner landing,200,OK,Frontend pages 1-5,text,true,,2789,123,11,18,http://localhost:4173/partner,3,0,0
+1797843654177,4,Landing page,200,OK,Frontend pages 1-11,text,true,,2789,116,11,18,http://localhost:4173/,4,0,1
+1797843654199,6,Partner landing,200,OK,Frontend pages 1-8,text,true,,2789,123,11,18,http://localhost:4173/partner,6,0,0
+1797843654206,6,Partner landing,200,OK,Frontend pages 1-4,text,true,,2789,123,11,18,http://localhost:4173/partner,6,0,0
+1797843654019,216,GET tours,200,OK,Public API 2-3,text,true,,5351,129,7,18,http://localhost:8000/api/v1/tours/,216,0,0
+1797843654241,4,Tour detail,200,OK,Frontend pages 1-9,text,true,,2789,141,11,18,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843654247,4,Tour list,200,OK,Frontend pages 1-2,text,true,,2789,120,11,18,http://localhost:4173/tour,4,0,0
+1797843654284,3,Main JS asset,200,OK,Frontend pages 1-7,text,true,,174260,140,11,18,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843654291,4,Partner landing,200,OK,Frontend pages 1-1,text,true,,2789,123,11,18,http://localhost:4173/partner,4,0,0
+1797843654317,9,Main CSS asset,200,OK,Frontend pages 1-10,text,true,,385588,141,11,18,http://localhost:4173/assets/index-vcsjgkYl.css,6,0,0
+1797843654160,191,GET tour detail,200,OK,Public API 2-6,text,true,,2901,132,7,19,http://localhost:8000/api/v1/tours/33/,191,0,0
+1797843654350,5,Main CSS asset,200,OK,Frontend pages 1-3,text,true,,385588,141,12,19,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843654355,3,Main JS asset,200,OK,Frontend pages 1-11,text,true,,174260,140,12,19,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843654356,3,Landing page,200,OK,Frontend pages 1-8,text,true,,2789,116,12,19,http://localhost:4173/,3,0,0
+1797843654366,3,Partner landing,200,OK,Frontend pages 1-6,text,true,,2789,123,12,19,http://localhost:4173/partner,3,0,0
+1797843654391,5,Main CSS asset,200,OK,Frontend pages 1-7,text,true,,385588,141,12,19,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843654445,3,Landing page,200,OK,Frontend pages 1-4,text,true,,2789,116,12,19,http://localhost:4173/,3,0,0
+1797843654474,3,Tour list,200,OK,Frontend pages 1-3,text,true,,2789,120,12,19,http://localhost:4173/tour,3,0,0
+1797843654480,3,Landing page,200,OK,Frontend pages 1-6,text,true,,2789,116,12,19,http://localhost:4173/,3,0,0
+1797843654488,3,Landing page,200,OK,Frontend pages 1-5,text,true,,2789,116,12,19,http://localhost:4173/,3,0,0
+1797843654258,236,GET tours,200,OK,Public API 2-4,text,true,,5351,129,7,19,http://localhost:8000/api/v1/tours/,236,0,0
+1797843654304,196,GET tour detail,200,OK,Public API 2-5,text,true,,2901,132,7,19,http://localhost:8000/api/v1/tours/33/,196,0,0
+1797843654520,3,Tour list,200,OK,Frontend pages 1-7,text,true,,2789,120,12,19,http://localhost:4173/tour,3,0,0
+1797843654301,241,GET tours,200,OK,Public API 2-1,text,true,,5351,129,7,19,http://localhost:8000/api/v1/tours/,241,0,0
+1797843654540,3,Partner landing,200,OK,Frontend pages 1-9,text,true,,2789,123,12,19,http://localhost:4173/partner,3,0,0
+1797843654561,2,Tour list,200,OK,Frontend pages 1-10,text,true,,2789,120,12,19,http://localhost:4173/tour,2,0,0
+1797843654558,5,Landing page,200,OK,Frontend pages 1-12,text,true,,2789,116,12,19,http://localhost:4173/,5,0,2
+1797843654574,3,Tour detail,200,OK,Frontend pages 1-2,text,true,,2789,141,12,19,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843654598,5,Main CSS asset,200,OK,Frontend pages 1-11,text,true,,385588,141,12,19,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843654609,4,Main JS asset,200,OK,Frontend pages 1-4,text,true,,174260,140,12,19,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843654622,5,Landing page,200,OK,Frontend pages 1-1,text,true,,2789,116,12,19,http://localhost:4173/,5,0,0
+1797843654625,3,Tour detail,200,OK,Frontend pages 1-3,text,true,,2789,141,12,19,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843654667,2,Main JS asset,200,OK,Frontend pages 1-8,text,true,,174260,140,12,20,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843654461,218,GET tour detail,200,OK,Public API 2-2,text,true,,2901,132,8,20,http://localhost:8000/api/v1/tours/33/,218,0,0
+1797843654269,413,GET tours,200,OK,Public API 2-7,text,true,,5351,129,8,20,http://localhost:8000/api/v1/tours/,413,0,1
+1797843654696,2,Main JS asset,200,OK,Frontend pages 1-5,text,true,,174260,140,12,20,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843654483,218,GET tour detail,200,OK,Public API 2-3,text,true,,2901,132,8,20,http://localhost:8000/api/v1/tours/33/,218,0,0
+1797843654724,3,Tour detail,200,OK,Frontend pages 1-10,text,true,,2789,141,12,20,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843654530,199,GET tours,200,OK,Public API 2-6,text,true,,5351,129,8,20,http://localhost:8000/api/v1/tours/,199,0,0
+1797843654740,2,Landing page,200,OK,Frontend pages 1-9,text,true,,2789,116,13,21,http://localhost:4173/,2,0,0
+1797843654745,2,Tour detail,200,OK,Frontend pages 1-7,text,true,,2789,141,13,21,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843654778,5,Main CSS asset,200,OK,Frontend pages 1-8,text,true,,385588,141,13,21,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843654797,3,Main JS asset,200,OK,Frontend pages 1-6,text,true,,174260,140,13,21,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843654867,3,Partner landing,200,OK,Frontend pages 1-2,text,true,,2789,123,13,21,http://localhost:4173/partner,3,0,0
+1797843654870,3,Main JS asset,200,OK,Frontend pages 1-12,text,true,,174260,140,13,21,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843654872,5,Main CSS asset,200,OK,Frontend pages 1-4,text,true,,385588,141,13,21,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843654638,243,GET tour detail,200,OK,Public API 2-4,text,true,,2901,132,8,21,http://localhost:8000/api/v1/tours/33/,243,0,0
+1797843654884,2,Tour list,200,OK,Frontend pages 1-11,text,true,,2789,120,13,21,http://localhost:4173/tour,2,0,0
+1797843654910,5,Main CSS asset,200,OK,Frontend pages 1-5,text,true,,385588,141,13,21,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843654732,204,GET tours,200,OK,Public API 2-5,text,true,,5351,129,8,21,http://localhost:8000/api/v1/tours/,204,0,0
+1797843654944,3,Main JS asset,200,OK,Frontend pages 1-1,text,true,,174260,140,13,21,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843654962,3,Partner landing,200,OK,Frontend pages 1-3,text,true,,2789,123,13,21,http://localhost:4173/partner,3,0,0
+1797843654774,217,GET tour detail,200,OK,Public API 2-1,text,true,,2901,132,8,21,http://localhost:8000/api/v1/tours/33/,217,0,0
+1797843654990,4,Landing page,200,OK,Frontend pages 1-13,text,true,,2789,116,13,21,http://localhost:4173/,3,0,1
+1797843655006,5,Main CSS asset,200,OK,Frontend pages 1-6,text,true,,385588,141,13,21,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843655011,3,Main JS asset,200,OK,Frontend pages 1-9,text,true,,174260,140,13,21,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843654800,224,GET tours,200,OK,Public API 2-2,text,true,,5351,129,8,21,http://localhost:8000/api/v1/tours/,224,0,0
+1797843655023,3,Partner landing,200,OK,Frontend pages 1-10,text,true,,2789,123,13,21,http://localhost:4173/partner,3,0,0
+1797843655026,2,Landing page,200,OK,Frontend pages 1-2,text,true,,2789,116,13,21,http://localhost:4173/,2,0,0
+1797843654839,190,GET tour detail,200,OK,Public API 2-6,text,true,,2901,132,8,21,http://localhost:8000/api/v1/tours/33/,190,0,0
+1797843655036,3,Partner landing,200,OK,Frontend pages 1-7,text,true,,2789,123,13,21,http://localhost:4173/partner,3,0,0
+1797843655069,2,Tour list,200,OK,Frontend pages 1-8,text,true,,2789,120,13,21,http://localhost:4173/tour,2,0,0
+1797843655075,5,Main CSS asset,200,OK,Frontend pages 1-12,text,true,,385588,141,13,21,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843654911,187,GET tour detail,200,OK,Public API 2-7,text,true,,2901,132,8,21,http://localhost:8000/api/v1/tours/33/,187,0,0
+1797843655101,3,Tour detail,200,OK,Frontend pages 1-11,text,true,,2789,141,13,21,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843655104,2,Tour list,200,OK,Frontend pages 1-5,text,true,,2789,120,13,21,http://localhost:4173/tour,2,0,0
+1797843655130,4,Main JS asset,200,OK,Frontend pages 1-13,text,true,,174260,140,14,22,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843655132,3,Tour list,200,OK,Frontend pages 1-4,text,true,,2789,120,14,22,http://localhost:4173/tour,3,0,0
+1797843654941,215,GET tours,200,OK,Public API 2-3,text,true,,5351,129,8,22,http://localhost:8000/api/v1/tours/,215,0,0
+1797843655190,3,Landing page,200,OK,Frontend pages 1-3,text,true,,2789,116,14,22,http://localhost:4173/,3,0,0
+1797843655193,4,Main CSS asset,200,OK,Frontend pages 1-9,text,true,,385588,141,14,22,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843655196,3,Landing page,200,OK,Frontend pages 1-7,text,true,,2789,116,14,22,http://localhost:4173/,3,0,0
+1797843655214,5,Main CSS asset,200,OK,Frontend pages 1-1,text,true,,385588,141,14,22,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843655067,184,GET tour detail,200,OK,Public API 2-5,text,true,,2901,132,8,22,http://localhost:8000/api/v1/tours/33/,184,0,0
+1797843655277,3,Landing page,200,OK,Frontend pages 1-10,text,true,,2789,116,14,22,http://localhost:4173/,3,0,0
+1797843654868,428,GET tours,200,OK,Public API 2-8,text,true,,5351,129,8,22,http://localhost:8000/api/v1/tours/,428,0,1
+1797843655309,4,Landing page,200,OK,Frontend pages 1-14,text,true,,2789,116,14,23,http://localhost:4173/,4,0,1
+1797843655313,2,Tour list,200,OK,Frontend pages 1-9,text,true,,2789,120,14,23,http://localhost:4173/tour,2,0,0
+1797843655124,223,GET tours,200,OK,Public API 2-4,text,true,,5351,129,9,23,http://localhost:8000/api/v1/tours/,223,0,0
+1797843655351,3,Tour list,200,OK,Frontend pages 1-12,text,true,,2789,120,14,23,http://localhost:4173/tour,2,0,0
+1797843655353,3,Main JS asset,200,OK,Frontend pages 1-2,text,true,,174260,140,14,23,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843655353,3,Tour list,200,OK,Frontend pages 1-6,text,true,,2789,120,14,23,http://localhost:4173/tour,3,0,0
+1797843655395,2,Main JS asset,200,OK,Frontend pages 1-7,text,true,,174260,140,14,23,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843655397,3,Tour list,200,OK,Frontend pages 1-1,text,true,,2789,120,14,23,http://localhost:4173/tour,3,0,0
+1797843655407,2,Partner landing,200,OK,Frontend pages 1-11,text,true,,2789,123,14,23,http://localhost:4173/partner,2,0,0
+1797843655190,221,GET tour detail,200,OK,Public API 2-2,text,true,,2901,132,9,23,http://localhost:8000/api/v1/tours/33/,221,0,0
+1797843655417,2,Tour detail,200,OK,Frontend pages 1-5,text,true,,2789,141,14,23,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843655419,3,Tour detail,200,OK,Frontend pages 1-8,text,true,,2789,141,14,23,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843655420,4,Main CSS asset,200,OK,Frontend pages 1-13,text,true,,385588,141,14,23,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843655456,3,Tour detail,200,OK,Frontend pages 1-4,text,true,,2789,141,14,23,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843655467,2,Tour detail,200,OK,Frontend pages 1-6,text,true,,2789,141,14,23,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843655488,2,Main JS asset,200,OK,Frontend pages 1-10,text,true,,174260,140,14,23,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843655516,2,Main JS asset,200,OK,Frontend pages 1-3,text,true,,174260,140,14,23,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843655311,216,GET tours,200,OK,Public API 2-1,text,true,,5351,129,9,23,http://localhost:8000/api/v1/tours/,216,0,0
+1797843655529,2,Partner landing,200,OK,Frontend pages 1-8,text,true,,2789,123,14,23,http://localhost:4173/partner,2,0,0
+1797843655359,201,GET tours,200,OK,Public API 2-6,text,true,,5351,129,9,24,http://localhost:8000/api/v1/tours/,201,0,0
+1797843655563,3,Main JS asset,200,OK,Frontend pages 1-14,text,true,,174260,140,15,24,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843655566,3,Partner landing,200,OK,Frontend pages 1-5,text,true,,2789,123,15,24,http://localhost:4173/partner,3,0,0
+1797843655374,222,GET tour detail,200,OK,Public API 2-3,text,true,,2901,132,9,24,http://localhost:8000/api/v1/tours/33/,222,0,0
+1797843655403,193,GET tour detail,200,OK,Public API 2-8,text,true,,2901,132,9,24,http://localhost:8000/api/v1/tours/33/,193,0,0
+1797843655623,2,Tour detail,200,OK,Frontend pages 1-9,text,true,,2789,141,15,24,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843655444,195,GET tours,200,OK,Public API 2-7,text,true,,5351,129,9,24,http://localhost:8000/api/v1/tours/,195,0,0
+1797843655653,3,Tour detail,200,OK,Frontend pages 1-12,text,true,,2789,141,15,24,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843655673,5,Main CSS asset,200,OK,Frontend pages 1-3,text,true,,385588,141,15,24,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843655675,4,Tour list,200,OK,Frontend pages 1-13,text,true,,2789,120,15,24,http://localhost:4173/tour,4,0,0
+1797843655683,4,Main CSS asset,200,OK,Frontend pages 1-2,text,true,,385588,141,15,24,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843655702,5,Main CSS asset,200,OK,Frontend pages 1-7,text,true,,385588,141,15,24,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843655722,4,Tour detail,200,OK,Frontend pages 1-1,text,true,,2789,141,15,24,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843655536,192,GET tours,200,OK,Public API 2-5,text,true,,5351,129,9,24,http://localhost:8000/api/v1/tours/,192,0,0
+1797843655748,12,Landing page,200,OK,Frontend pages 1-11,text,true,,2789,116,15,24,http://localhost:4173/,12,0,0
+1797843655757,4,Landing page,200,OK,Frontend pages 1-5,text,true,,2789,116,15,24,http://localhost:4173/,4,0,0
+1797843655762,4,Partner landing,200,OK,Frontend pages 1-4,text,true,,2789,123,15,24,http://localhost:4173/partner,3,0,0
+1797843655766,6,Partner landing,200,OK,Frontend pages 1-9,text,true,,2789,123,15,24,http://localhost:4173/partner,6,0,0
+1797843655768,13,Landing page,200,OK,Frontend pages 1-8,text,true,,2789,116,15,24,http://localhost:4173/,13,0,0
+1797843655779,4,Partner landing,200,OK,Frontend pages 1-6,text,true,,2789,123,15,24,http://localhost:4173/partner,4,0,0
+1797843655784,6,Main CSS asset,200,OK,Frontend pages 1-10,text,true,,385588,141,15,24,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843655582,224,GET tours,200,OK,Public API 2-2,text,true,,5351,129,9,24,http://localhost:8000/api/v1/tours/,224,0,0
+1797843655799,8,Main CSS asset,200,OK,Frontend pages 1-14,text,true,,385588,141,15,24,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843655822,6,Landing page,200,OK,Frontend pages 1-15,text,true,,2789,116,15,24,http://localhost:4173/,6,0,2
+1797843655858,4,Partner landing,200,OK,Frontend pages 1-1,text,true,,2789,123,15,24,http://localhost:4173/partner,3,0,0
+1797843655862,2,Tour list,200,OK,Frontend pages 1-3,text,true,,2789,120,15,24,http://localhost:4173/tour,2,0,0
+1797843655644,237,GET tour detail,200,OK,Public API 2-4,text,true,,2901,132,9,24,http://localhost:8000/api/v1/tours/33/,237,0,0
+1797843655896,2,Partner landing,200,OK,Frontend pages 1-12,text,true,,2789,123,15,24,http://localhost:4173/partner,2,0,0
+1797843655700,212,GET tours,200,OK,Public API 2-8,text,true,,5351,129,9,24,http://localhost:8000/api/v1/tours/,212,0,0
+1797843655917,3,Main JS asset,200,OK,Frontend pages 1-8,text,true,,174260,140,15,24,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843655926,3,Landing page,200,OK,Frontend pages 1-9,text,true,,2789,116,15,24,http://localhost:4173/,3,0,0
+1797843655944,3,Landing page,200,OK,Frontend pages 1-4,text,true,,2789,116,16,25,http://localhost:4173/,3,0,0
+1797843655954,2,Main JS asset,200,OK,Frontend pages 1-15,text,true,,174260,140,16,25,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843655958,3,Tour list,200,OK,Frontend pages 1-2,text,true,,2789,120,16,25,http://localhost:4173/tour,3,0,0
+1797843655962,3,Landing page,200,OK,Frontend pages 1-6,text,true,,2789,116,16,25,http://localhost:4173/,3,0,0
+1797843655962,5,Tour detail,200,OK,Frontend pages 1-13,text,true,,2789,141,16,25,http://localhost:4173/tour/trekking-dinh-ban-co,5,0,0
+1797843655965,3,Main JS asset,200,OK,Frontend pages 1-5,text,true,,174260,140,16,25,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843655770,200,GET tour detail,200,OK,Public API 2-6,text,true,,2901,132,10,26,http://localhost:8000/api/v1/tours/33/,200,0,0
+1797843655967,3,Tour list,200,OK,Frontend pages 1-10,text,true,,2789,120,16,26,http://localhost:4173/tour,3,0,0
+1797843655543,432,GET tours,200,OK,Public API 2-9,text,true,,5351,129,10,26,http://localhost:8000/api/v1/tours/,432,0,1
+1797843655767,215,GET tour detail,200,OK,Public API 2-1,text,true,,2901,132,10,26,http://localhost:8000/api/v1/tours/33/,215,0,0
+1797843655993,3,Tour list,200,OK,Frontend pages 1-7,text,true,,2789,120,16,26,http://localhost:4173/tour,3,0,0
+1797843656066,3,Tour list,200,OK,Frontend pages 1-14,text,true,,2789,120,16,26,http://localhost:4173/tour,3,0,0
+1797843656072,3,Main JS asset,200,OK,Frontend pages 1-11,text,true,,174260,140,16,26,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843655864,218,GET tours,200,OK,Public API 2-3,text,true,,5351,129,10,26,http://localhost:8000/api/v1/tours/,218,0,0
+1797843656094,4,Main CSS asset,200,OK,Frontend pages 1-5,text,true,,385588,141,16,26,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843656118,4,Main CSS asset,200,OK,Frontend pages 1-8,text,true,,385588,141,16,26,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843655949,175,GET tour detail,200,OK,Public API 2-7,text,true,,2901,132,10,26,http://localhost:8000/api/v1/tours/33/,175,0,0
+1797843656140,3,Main JS asset,200,OK,Frontend pages 1-6,text,true,,174260,140,16,26,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843656140,3,Tour detail,200,OK,Frontend pages 1-3,text,true,,2789,141,16,26,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843656163,4,Landing page,200,OK,Frontend pages 1-12,text,true,,2789,116,16,26,http://localhost:4173/,4,0,0
+1797843656165,3,Main JS asset,200,OK,Frontend pages 1-9,text,true,,174260,140,16,26,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843656180,2,Main JS asset,200,OK,Frontend pages 1-4,text,true,,174260,140,16,26,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843656190,3,Landing page,200,OK,Frontend pages 1-1,text,true,,2789,116,16,26,http://localhost:4173/,3,0,0
+1797843656020,187,GET tour detail,200,OK,Public API 2-5,text,true,,2901,132,10,26,http://localhost:8000/api/v1/tours/33/,187,0,0
+1797843656000,216,GET tour detail,200,OK,Public API 2-2,text,true,,2901,132,10,26,http://localhost:8000/api/v1/tours/33/,216,0,0
+1797843656223,3,Tour detail,200,OK,Frontend pages 1-14,text,true,,2789,141,16,26,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843656010,218,GET tours,200,OK,Public API 2-4,text,true,,5351,129,10,26,http://localhost:8000/api/v1/tours/,218,0,0
+1797843656229,3,Tour detail,200,OK,Frontend pages 1-2,text,true,,2789,141,16,26,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843656241,2,Tour detail,200,OK,Frontend pages 1-10,text,true,,2789,141,16,26,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843656247,4,Main CSS asset,200,OK,Frontend pages 1-11,text,true,,385588,141,16,26,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843656262,3,Tour list,200,OK,Frontend pages 1-5,text,true,,2789,120,16,26,http://localhost:4173/tour,3,0,0
+1797843656264,4,Main CSS asset,200,OK,Frontend pages 1-15,text,true,,385588,141,16,26,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843656273,5,Landing page,200,OK,Frontend pages 1-16,text,true,,2789,116,16,26,http://localhost:4173/,5,0,2
+1797843656295,3,Tour detail,200,OK,Frontend pages 1-7,text,true,,2789,141,16,26,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843656295,3,Tour list,200,OK,Frontend pages 1-8,text,true,,2789,120,16,26,http://localhost:4173/tour,3,0,0
+1797843656299,3,Partner landing,200,OK,Frontend pages 1-13,text,true,,2789,123,16,26,http://localhost:4173/partner,3,0,0
+1797843656300,4,Main CSS asset,200,OK,Frontend pages 1-9,text,true,,385588,141,16,26,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843656318,3,Partner landing,200,OK,Frontend pages 1-3,text,true,,2789,123,16,26,http://localhost:4173/partner,3,0,0
+1797843656317,5,Main CSS asset,200,OK,Frontend pages 1-6,text,true,,385588,141,16,26,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843656147,204,GET tour detail,200,OK,Public API 2-9,text,true,,2901,132,10,27,http://localhost:8000/api/v1/tours/33/,204,0,0
+1797843656182,195,GET tour detail,200,OK,Public API 2-8,text,true,,2901,132,10,27,http://localhost:8000/api/v1/tours/33/,195,0,0
+1797843656417,5,Main CSS asset,200,OK,Frontend pages 1-4,text,true,,385588,141,17,27,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843656426,3,Partner landing,200,OK,Frontend pages 1-7,text,true,,2789,123,17,27,http://localhost:4173/partner,3,0,0
+1797843656437,4,Landing page,200,OK,Frontend pages 1-17,text,true,,2789,116,17,27,http://localhost:4173/,4,0,1
+1797843656448,3,Landing page,200,OK,Frontend pages 1-13,text,true,,2789,116,17,27,http://localhost:4173/,3,0,0
+1797843656259,197,GET tours,200,OK,Public API 2-6,text,true,,5351,129,10,27,http://localhost:8000/api/v1/tours/,197,0,0
+1797843656464,3,Tour list,200,OK,Frontend pages 1-11,text,true,,2789,120,17,27,http://localhost:4173/tour,3,0,0
+1797843656465,3,Tour list,200,OK,Frontend pages 1-15,text,true,,2789,120,17,27,http://localhost:4173/tour,3,0,0
+1797843656471,3,Tour detail,200,OK,Frontend pages 1-8,text,true,,2789,141,17,27,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843656256,220,GET tours,200,OK,Public API 2-1,text,true,,5351,129,10,27,http://localhost:8000/api/v1/tours/,219,0,0
+1797843656320,184,GET tours,200,OK,Public API 2-7,text,true,,5351,129,10,27,http://localhost:8000/api/v1/tours/,184,0,0
+1797843656511,2,Main JS asset,200,OK,Frontend pages 1-1,text,true,,174260,140,17,27,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843656517,4,Main JS asset,200,OK,Frontend pages 1-12,text,true,,174260,140,17,27,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843656539,3,Tour list,200,OK,Frontend pages 1-9,text,true,,2789,120,17,27,http://localhost:4173/tour,3,0,0
+1797843656546,2,Landing page,200,OK,Frontend pages 1-3,text,true,,2789,116,17,27,http://localhost:4173/,2,0,0
+1797843656547,2,Partner landing,200,OK,Frontend pages 1-10,text,true,,2789,123,17,27,http://localhost:4173/partner,2,0,0
+1797843656337,221,GET tours,200,OK,Public API 2-2,text,true,,5351,129,10,27,http://localhost:8000/api/v1/tours/,221,0,0
+1797843656342,219,GET tour detail,200,OK,Public API 2-3,text,true,,2901,132,10,27,http://localhost:8000/api/v1/tours/33/,219,0,0
+1797843656563,3,Partner landing,200,OK,Frontend pages 1-2,text,true,,2789,123,17,27,http://localhost:4173/partner,3,0,0
+1797843656576,3,Partner landing,200,OK,Frontend pages 1-14,text,true,,2789,123,17,27,http://localhost:4173/partner,3,0,0
+1797843656607,3,Tour detail,200,OK,Frontend pages 1-5,text,true,,2789,141,17,27,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843656608,2,Landing page,200,OK,Frontend pages 1-7,text,true,,2789,116,17,27,http://localhost:4173/,2,0,0
+1797843656613,3,Main JS asset,200,OK,Frontend pages 1-16,text,true,,174260,140,17,27,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843656626,2,Tour list,200,OK,Frontend pages 1-4,text,true,,2789,120,17,27,http://localhost:4173/tour,2,0,0
+1797843656626,3,Tour detail,200,OK,Frontend pages 1-15,text,true,,2789,141,17,27,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843656637,5,Main CSS asset,200,OK,Frontend pages 1-1,text,true,,385588,141,17,28,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843656643,3,Main JS asset,200,OK,Frontend pages 1-17,text,true,,174260,140,17,28,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843656658,3,Tour list,200,OK,Frontend pages 1-6,text,true,,2789,120,17,28,http://localhost:4173/tour,3,0,0
+1797843656675,3,Main JS asset,200,OK,Frontend pages 1-3,text,true,,174260,140,17,28,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843656692,3,Partner landing,200,OK,Frontend pages 1-8,text,true,,2789,123,17,28,http://localhost:4173/partner,3,0,0
+1797843656695,2,Main JS asset,200,OK,Frontend pages 1-13,text,true,,174260,140,17,28,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843656523,184,GET tours,200,OK,Public API 2-5,text,true,,5351,129,11,28,http://localhost:8000/api/v1/tours/,184,0,0
+1797843656496,233,GET tour detail,200,OK,Public API 2-4,text,true,,2901,132,11,28,http://localhost:8000/api/v1/tours/33/,233,0,0
+1797843656735,4,Main CSS asset,200,OK,Frontend pages 1-16,text,true,,385588,141,18,29,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843656745,3,Partner landing,200,OK,Frontend pages 1-15,text,true,,2789,123,18,29,http://localhost:4173/partner,3,0,0
+1797843656751,3,Landing page,200,OK,Frontend pages 1-10,text,true,,2789,116,18,29,http://localhost:4173/,3,0,0
+1797843656770,3,Partner landing,200,OK,Frontend pages 1-5,text,true,,2789,123,18,29,http://localhost:4173/partner,3,0,0
+1797843656273,514,GET tours,200,OK,Public API 2-10,text,true,,5351,129,11,29,http://localhost:8000/api/v1/tours/,514,0,2
+1797843656581,219,GET tour detail,200,OK,Public API 2-1,text,true,,2901,132,11,29,http://localhost:8000/api/v1/tours/33/,219,0,0
+1797843656803,3,Tour detail,200,OK,Frontend pages 1-11,text,true,,2789,141,18,29,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843656809,5,Main CSS asset,200,OK,Frontend pages 1-12,text,true,,385588,141,18,29,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843656815,3,Main JS asset,200,OK,Frontend pages 1-7,text,true,,174260,140,18,29,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843656818,5,Main CSS asset,200,OK,Frontend pages 1-13,text,true,,385588,141,18,29,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843656828,3,Tour detail,200,OK,Frontend pages 1-4,text,true,,2789,141,18,29,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843656831,3,Landing page,200,OK,Frontend pages 1-2,text,true,,2789,116,18,29,http://localhost:4173/,3,0,0
+1797843656856,3,Tour list,200,OK,Frontend pages 1-16,text,true,,2789,120,18,29,http://localhost:4173/tour,3,0,0
+1797843656865,3,Tour detail,200,OK,Frontend pages 1-9,text,true,,2789,141,18,29,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843656869,3,Tour list,200,OK,Frontend pages 1-1,text,true,,2789,120,18,29,http://localhost:4173/tour,3,0,0
+1797843656871,2,Landing page,200,OK,Frontend pages 1-14,text,true,,2789,116,18,29,http://localhost:4173/,2,0,0
+1797843656692,190,GET tours,200,OK,Public API 2-9,text,true,,5351,129,11,29,http://localhost:8000/api/v1/tours/,190,0,0
+1797843656898,3,Main JS asset,200,OK,Frontend pages 1-10,text,true,,174260,140,18,29,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843656713,204,GET tours,200,OK,Public API 2-8,text,true,,5351,129,11,29,http://localhost:8000/api/v1/tours/,204,0,0
+1797843656710,223,GET tour detail,200,OK,Public API 2-2,text,true,,2901,132,11,29,http://localhost:8000/api/v1/tours/33/,223,0,0
+1797843656761,176,GET tour detail,200,OK,Public API 2-7,text,true,,2901,132,11,29,http://localhost:8000/api/v1/tours/33/,176,0,0
+1797843656940,3,Landing page,200,OK,Frontend pages 1-8,text,true,,2789,116,18,29,http://localhost:4173/,3,0,0
+1797843656946,2,Partner landing,200,OK,Frontend pages 1-4,text,true,,2789,123,18,29,http://localhost:4173/partner,2,0,0
+1797843656953,3,Landing page,200,OK,Frontend pages 1-5,text,true,,2789,116,18,29,http://localhost:4173/,3,0,0
+1797843656956,2,Tour list,200,OK,Frontend pages 1-12,text,true,,2789,120,18,29,http://localhost:4173/tour,2,0,0
+1797843656957,2,Landing page,200,OK,Frontend pages 1-15,text,true,,2789,116,18,29,http://localhost:4173/,2,0,0
+1797843656958,3,Tour detail,200,OK,Frontend pages 1-6,text,true,,2789,141,18,29,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843656793,181,GET tour detail,200,OK,Public API 2-6,text,true,,2901,132,11,29,http://localhost:8000/api/v1/tours/33/,181,0,0
+1797843656994,5,Main CSS asset,200,OK,Frontend pages 1-17,text,true,,385588,141,18,29,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843656996,3,Tour detail,200,OK,Frontend pages 1-1,text,true,,2789,141,18,29,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843657016,2,Main JS asset,200,OK,Frontend pages 1-2,text,true,,174260,140,18,29,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843657025,2,Tour detail,200,OK,Frontend pages 1-16,text,true,,2789,141,18,29,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843657024,4,Main CSS asset,200,OK,Frontend pages 1-3,text,true,,385588,141,18,29,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843657053,3,Tour list,200,OK,Frontend pages 1-13,text,true,,2789,120,18,29,http://localhost:4173/tour,3,0,0
+1797843657060,2,Partner landing,200,OK,Frontend pages 1-11,text,true,,2789,123,18,29,http://localhost:4173/partner,2,0,0
+1797843657072,3,Landing page,200,OK,Frontend pages 1-4,text,true,,2789,116,18,29,http://localhost:4173/,3,0,0
+1797843657072,4,Landing page,200,OK,Frontend pages 1-18,text,true,,2789,116,18,29,http://localhost:4173/,4,0,1
+1797843656862,222,GET tours,200,OK,Public API 2-3,text,true,,5351,129,11,29,http://localhost:8000/api/v1/tours/,222,0,0
+1797843657085,3,Main JS asset,200,OK,Frontend pages 1-8,text,true,,174260,140,18,29,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843657085,5,Main CSS asset,200,OK,Frontend pages 1-7,text,true,,385588,141,18,29,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843657094,2,Main JS asset,200,OK,Frontend pages 1-5,text,true,,174260,140,18,29,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843656900,201,GET tour detail,200,OK,Public API 2-5,text,true,,2901,132,11,29,http://localhost:8000/api/v1/tours/33/,201,0,0
+1797843657103,3,Partner landing,200,OK,Frontend pages 1-9,text,true,,2789,123,18,29,http://localhost:4173/partner,3,0,0
+1797843657130,3,Partner landing,200,OK,Frontend pages 1-6,text,true,,2789,123,19,30,http://localhost:4173/partner,3,0,0
+1797843657145,3,Main JS asset,200,OK,Frontend pages 1-14,text,true,,174260,140,19,30,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843657174,3,Tour list,200,OK,Frontend pages 1-3,text,true,,2789,120,19,30,http://localhost:4173/tour,3,0,0
+1797843656939,240,GET tour detail,200,OK,Public API 2-10,text,true,,2901,132,11,30,http://localhost:8000/api/v1/tours/33/,240,0,0
+1797843657180,3,Main JS asset,200,OK,Frontend pages 1-15,text,true,,174260,140,19,30,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843657195,4,Partner landing,200,OK,Frontend pages 1-16,text,true,,2789,123,19,30,http://localhost:4173/partner,4,0,0
+1797843657197,5,Main CSS asset,200,OK,Frontend pages 1-2,text,true,,385588,141,19,30,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843657202,2,Main JS asset,200,OK,Frontend pages 1-18,text,true,,174260,140,19,30,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843656995,230,GET tours,200,OK,Public API 2-4,text,true,,5351,129,11,30,http://localhost:8000/api/v1/tours/,230,0,0
+1797843657026,209,GET tour detail,200,OK,Public API 2-8,text,true,,2901,132,11,30,http://localhost:8000/api/v1/tours/33/,209,0,0
+1797843657237,6,Main CSS asset,200,OK,Frontend pages 1-10,text,true,,385588,141,19,30,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843656826,434,GET tours,200,OK,Public API 2-11,text,true,,5351,129,11,30,http://localhost:8000/api/v1/tours/,433,0,2
+1797843657264,15,Partner landing,200,OK,Frontend pages 1-1,text,true,,2789,123,19,30,http://localhost:4173/partner,15,0,0
+1797843657276,13,Tour list,200,OK,Frontend pages 1-7,text,true,,2789,120,19,30,http://localhost:4173/tour,13,0,0
+1797843657287,4,Main JS asset,200,OK,Frontend pages 1-4,text,true,,174260,140,19,30,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843657306,2,Landing page,200,OK,Frontend pages 1-6,text,true,,2789,116,19,31,http://localhost:4173/,2,0,0
+1797843657305,4,Tour detail,200,OK,Frontend pages 1-12,text,true,,2789,141,19,31,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843657309,2,Landing page,200,OK,Frontend pages 1-9,text,true,,2789,116,19,31,http://localhost:4173/,2,0,0
+1797843657114,217,GET tour detail,200,OK,Public API 2-9,text,true,,2901,132,12,31,http://localhost:8000/api/v1/tours/33/,217,0,0
+1797843657328,3,Tour detail,200,OK,Frontend pages 1-3,text,true,,2789,141,19,31,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843657091,240,GET tours,200,OK,Public API 2-1,text,true,,5351,129,12,31,http://localhost:8000/api/v1/tours/,240,0,0
+1797843657331,3,Tour list,200,OK,Frontend pages 1-17,text,true,,2789,120,19,31,http://localhost:4173/tour,3,0,0
+1797843657342,5,Main CSS asset,200,OK,Frontend pages 1-8,text,true,,385588,141,19,31,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843657161,190,GET tours,200,OK,Public API 2-7,text,true,,5351,129,12,31,http://localhost:8000/api/v1/tours/,190,0,0
+1797843657360,3,Landing page,200,OK,Frontend pages 1-16,text,true,,2789,116,19,31,http://localhost:4173/,3,0,0
+1797843657361,2,Landing page,200,OK,Frontend pages 1-11,text,true,,2789,116,19,31,http://localhost:4173/,2,0,0
+1797843657368,4,Tour detail,200,OK,Frontend pages 1-13,text,true,,2789,141,19,31,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843657381,6,Main CSS asset,200,OK,Frontend pages 1-5,text,true,,385588,141,19,31,http://localhost:4173/assets/index-vcsjgkYl.css,5,0,0
+1797843657397,4,Main CSS asset,200,OK,Frontend pages 1-14,text,true,,385588,141,19,31,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843657408,5,Main CSS asset,200,OK,Frontend pages 1-15,text,true,,385588,141,19,31,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843657411,3,Partner landing,200,OK,Frontend pages 1-12,text,true,,2789,123,19,31,http://localhost:4173/partner,3,0,0
+1797843657214,200,GET tours,200,OK,Public API 2-6,text,true,,5351,129,12,31,http://localhost:8000/api/v1/tours/,200,0,0
+1797843657190,230,GET tour detail,200,OK,Public API 2-3,text,true,,2901,132,12,31,http://localhost:8000/api/v1/tours/33/,230,0,0
+1797843657423,3,Landing page,200,OK,Frontend pages 1-19,text,true,,2789,116,19,31,http://localhost:4173/,3,0,1
+1797843657445,3,Landing page,200,OK,Frontend pages 1-1,text,true,,2789,116,19,31,http://localhost:4173/,3,0,0
+1797843657445,4,Main CSS asset,200,OK,Frontend pages 1-18,text,true,,385588,141,19,31,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843657226,232,GET tours,200,OK,Public API 2-2,text,true,,5351,129,12,31,http://localhost:8000/api/v1/tours/,232,0,0
+1797843657463,3,Tour list,200,OK,Frontend pages 1-2,text,true,,2789,120,19,31,http://localhost:4173/tour,3,0,0
+1797843657475,2,Partner landing,200,OK,Frontend pages 1-3,text,true,,2789,123,19,31,http://localhost:4173/partner,2,0,0
+1797843657484,4,Main CSS asset,200,OK,Frontend pages 1-4,text,true,,385588,141,19,31,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843657316,185,GET tours,200,OK,Public API 2-5,text,true,,5351,129,12,31,http://localhost:8000/api/v1/tours/,185,0,0
+1797843657514,2,Partner landing,200,OK,Frontend pages 1-13,text,true,,2789,123,19,31,http://localhost:4173/partner,2,0,0
+1797843657519,2,Landing page,200,OK,Frontend pages 1-12,text,true,,2789,116,19,31,http://localhost:4173/,2,0,0
+1797843657522,2,Tour list,200,OK,Frontend pages 1-10,text,true,,2789,120,19,31,http://localhost:4173/tour,2,0,0
+1797843657526,2,Tour list,200,OK,Frontend pages 1-5,text,true,,2789,120,19,31,http://localhost:4173/tour,2,0,0
+1797843657564,3,Tour detail,200,OK,Frontend pages 1-17,text,true,,2789,141,20,32,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843657595,3,Main JS asset,200,OK,Frontend pages 1-1,text,true,,174260,140,20,32,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843657625,3,Main JS asset,200,OK,Frontend pages 1-16,text,true,,174260,140,20,32,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843657626,3,Tour detail,200,OK,Frontend pages 1-7,text,true,,2789,141,20,32,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843657629,3,Landing page,200,OK,Frontend pages 1-3,text,true,,2789,116,20,32,http://localhost:4173/,3,0,0
+1797843657635,5,Main JS asset,200,OK,Frontend pages 1-9,text,true,,174260,140,20,32,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843657635,6,Tour list,200,OK,Frontend pages 1-18,text,true,,2789,120,20,32,http://localhost:4173/tour,6,0,0
+1797843657637,4,Main JS asset,200,OK,Frontend pages 1-6,text,true,,174260,140,20,32,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843657464,186,GET tour detail,200,OK,Public API 2-11,text,true,,2901,132,12,32,http://localhost:8000/api/v1/tours/33/,186,0,0
+1797843657650,2,Tour list,200,OK,Frontend pages 1-8,text,true,,2789,120,20,32,http://localhost:4173/tour,2,0,0
+1797843657663,3,Main JS asset,200,OK,Frontend pages 1-19,text,true,,174260,140,20,32,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843657673,2,Tour detail,200,OK,Frontend pages 1-5,text,true,,2789,141,20,32,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843657678,3,Tour list,200,OK,Frontend pages 1-15,text,true,,2789,120,20,32,http://localhost:4173/tour,3,0,0
+1797843657469,233,GET tours,200,OK,Public API 2-10,text,true,,5351,129,12,32,http://localhost:8000/api/v1/tours/,233,0,0
+1797843657710,2,Main JS asset,200,OK,Frontend pages 1-11,text,true,,174260,140,20,32,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843657708,5,Landing page,200,OK,Frontend pages 1-20,text,true,,2789,116,20,32,http://localhost:4173/,5,0,2
+1797843657714,3,Tour detail,200,OK,Frontend pages 1-10,text,true,,2789,141,20,32,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843657541,178,GET tour detail,200,OK,Public API 2-7,text,true,,2901,132,12,32,http://localhost:8000/api/v1/tours/33/,178,0,0
+1797843657512,214,GET tour detail,200,OK,Public API 2-4,text,true,,2901,132,12,32,http://localhost:8000/api/v1/tours/33/,214,0,0
+1797843657545,181,GET tours,200,OK,Public API 2-9,text,true,,5351,129,12,32,http://localhost:8000/api/v1/tours/,181,0,0
+1797843657727,3,Tour list,200,OK,Frontend pages 1-14,text,true,,2789,120,20,32,http://localhost:4173/tour,3,0,0
+1797843657738,3,Tour detail,200,OK,Frontend pages 1-2,text,true,,2789,141,20,32,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843657574,178,GET tours,200,OK,Public API 2-8,text,true,,5351,129,12,32,http://localhost:8000/api/v1/tours/,178,0,0
+1797843657749,4,Main CSS asset,200,OK,Frontend pages 1-1,text,true,,385588,141,20,32,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843657528,226,GET tour detail,200,OK,Public API 2-1,text,true,,2901,132,12,32,http://localhost:8000/api/v1/tours/33/,226,0,0
+1797843657581,186,GET tour detail,200,OK,Public API 2-6,text,true,,2901,132,11,31,http://localhost:8000/api/v1/tours/33/,186,0,0
+1797843657795,3,Partner landing,200,OK,Frontend pages 1-5,text,true,,2789,123,20,31,http://localhost:4173/partner,3,0,0
+1797843657801,4,Main CSS asset,200,OK,Frontend pages 1-19,text,true,,385588,141,20,31,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843657600,215,GET tours,200,OK,Public API 2-3,text,true,,5351,129,11,31,http://localhost:8000/api/v1/tours/,215,0,0
+1797843657818,2,Main JS asset,200,OK,Frontend pages 1-12,text,true,,174260,140,20,31,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843657817,4,Tour detail,200,OK,Frontend pages 1-18,text,true,,2789,141,20,31,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843657828,3,Partner landing,200,OK,Frontend pages 1-10,text,true,,2789,123,20,31,http://localhost:4173/partner,3,0,0
+1797843657835,3,Tour list,200,OK,Frontend pages 1-4,text,true,,2789,120,20,31,http://localhost:4173/tour,3,0,0
+1797843657848,3,Partner landing,200,OK,Frontend pages 1-17,text,true,,2789,123,20,31,http://localhost:4173/partner,3,0,0
+1797843657859,2,Landing page,200,OK,Frontend pages 1-13,text,true,,2789,116,20,31,http://localhost:4173/,2,0,0
+1797843657862,2,Main JS asset,200,OK,Frontend pages 1-20,text,true,,174260,140,20,31,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843657893,4,Main CSS asset,200,OK,Frontend pages 1-6,text,true,,385588,141,20,31,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843657683,223,GET tour detail,200,OK,Public API 2-2,text,true,,2901,132,11,31,http://localhost:8000/api/v1/tours/33/,223,0,0
+1797843657903,4,Main CSS asset,200,OK,Frontend pages 1-16,text,true,,385588,141,20,30,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843657905,3,Tour list,200,OK,Frontend pages 1-1,text,true,,2789,120,20,30,http://localhost:4173/tour,3,0,0
+1797843657912,3,Tour detail,200,OK,Frontend pages 1-8,text,true,,2789,141,20,30,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843657922,3,Tour detail,200,OK,Frontend pages 1-15,text,true,,2789,141,20,30,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843657930,3,Landing page,200,OK,Frontend pages 1-5,text,true,,2789,116,21,31,http://localhost:4173/,3,0,0
+1797843657945,3,Main CSS asset,200,OK,Frontend pages 1-9,text,true,,385588,141,21,31,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843657950,3,Partner landing,200,OK,Frontend pages 1-7,text,true,,2789,123,21,31,http://localhost:4173/partner,3,0,0
+1797843657956,3,Tour detail,200,OK,Frontend pages 1-14,text,true,,2789,141,21,31,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843657957,2,Tour detail,200,OK,Frontend pages 1-4,text,true,,2789,141,21,31,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843657780,179,GET tour detail,200,OK,Public API 2-5,text,true,,2901,132,10,31,http://localhost:8000/api/v1/tours/33/,179,0,0
+1797843657964,3,Main JS asset,200,OK,Frontend pages 1-13,text,true,,174260,140,21,31,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843657976,2,Main JS asset,200,OK,Frontend pages 1-3,text,true,,174260,140,21,32,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658004,3,Tour list,200,OK,Frontend pages 1-6,text,true,,2789,120,21,32,http://localhost:4173/tour,3,0,0
+1797843658004,4,Main CSS asset,200,OK,Frontend pages 1-11,text,true,,385588,141,21,32,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843658013,3,Landing page,200,OK,Frontend pages 1-10,text,true,,2789,116,21,32,http://localhost:4173/,3,0,0
+1797843658014,3,Partner landing,200,OK,Frontend pages 1-2,text,true,,2789,123,21,32,http://localhost:4173/partner,3,0,0
+1797843658031,3,Partner landing,200,OK,Frontend pages 1-18,text,true,,2789,123,21,32,http://localhost:4173/partner,3,0,0
+1797843658037,3,Tour list,200,OK,Frontend pages 1-19,text,true,,2789,120,21,32,http://localhost:4173/tour,2,0,0
+1797843657632,413,GET tours,200,OK,Public API 2-12,text,true,,5351,129,11,32,http://localhost:8000/api/v1/tours/,413,0,1
+1797843658044,4,Main CSS asset,200,OK,Frontend pages 1-20,text,true,,385588,141,21,32,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843658053,3,Main JS asset,200,OK,Frontend pages 1-5,text,true,,174260,140,21,32,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658063,2,Partner landing,200,OK,Frontend pages 1-8,text,true,,2789,123,21,32,http://localhost:4173/partner,2,0,0
+1797843657890,179,GET tour detail,200,OK,Public API 2-9,text,true,,2901,132,11,32,http://localhost:8000/api/v1/tours/33/,179,0,0
+1797843657894,185,GET tours,200,OK,Public API 2-11,text,true,,5351,129,11,32,http://localhost:8000/api/v1/tours/,185,0,0
+1797843658100,3,Tour list,200,OK,Frontend pages 1-16,text,true,,2789,120,21,32,http://localhost:4173/tour,3,0,0
+1797843658128,3,Partner landing,200,OK,Frontend pages 1-14,text,true,,2789,123,21,32,http://localhost:4173/partner,3,0,0
+1797843658129,3,Landing page,200,OK,Frontend pages 1-17,text,true,,2789,116,21,32,http://localhost:4173/,3,0,0
+1797843658133,4,Main CSS asset,200,OK,Frontend pages 1-12,text,true,,385588,141,21,32,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843658136,4,Main CSS asset,200,OK,Frontend pages 1-13,text,true,,385588,141,21,32,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843657925,224,GET tour detail,200,OK,Public API 2-3,text,true,,2901,132,11,32,http://localhost:8000/api/v1/tours/33/,224,0,0
+1797843658151,2,Main JS asset,200,OK,Frontend pages 1-10,text,true,,174260,140,21,32,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843657970,183,GET tours,200,OK,Public API 2-7,text,true,,5351,129,11,32,http://localhost:8000/api/v1/tours/,183,0,0
+1797843658158,4,Main CSS asset,200,OK,Frontend pages 1-3,text,true,,385588,141,21,32,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843658180,3,Tour detail,200,OK,Frontend pages 1-1,text,true,,2789,141,21,32,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843658189,3,Tour detail,200,OK,Frontend pages 1-6,text,true,,2789,141,21,32,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843657998,214,GET tour detail,200,OK,Public API 2-10,text,true,,2901,132,11,32,http://localhost:8000/api/v1/tours/33/,214,0,0
+1797843658213,3,Landing page,200,OK,Frontend pages 1-8,text,true,,2789,116,21,32,http://localhost:4173/,3,0,0
+1797843658214,3,Partner landing,200,OK,Frontend pages 1-15,text,true,,2789,123,21,32,http://localhost:4173/partner,3,0,0
+1797843658218,3,Landing page,200,OK,Frontend pages 1-18,text,true,,2789,116,21,32,http://localhost:4173/,3,0,0
+1797843658013,216,GET tours,200,OK,Public API 2-4,text,true,,5351,129,11,32,http://localhost:8000/api/v1/tours/,216,0,0
+1797843658046,188,GET tours,200,OK,Public API 2-6,text,true,,5351,129,11,32,http://localhost:8000/api/v1/tours/,188,0,0
+1797843658236,4,Landing page,200,OK,Frontend pages 1-21,text,true,,2789,116,21,32,http://localhost:4173/,4,0,2
+1797843658243,2,Tour list,200,OK,Frontend pages 1-12,text,true,,2789,120,21,32,http://localhost:4173/tour,2,0,0
+1797843658253,3,Landing page,200,OK,Frontend pages 1-14,text,true,,2789,116,21,32,http://localhost:4173/,3,0,0
+1797843658268,3,Tour detail,200,OK,Frontend pages 1-16,text,true,,2789,141,21,32,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843658277,2,Partner landing,200,OK,Frontend pages 1-4,text,true,,2789,123,21,32,http://localhost:4173/partner,2,0,0
+1797843658282,2,Tour detail,200,OK,Frontend pages 1-19,text,true,,2789,141,21,32,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843658284,3,Tour list,200,OK,Frontend pages 1-9,text,true,,2789,120,21,32,http://localhost:4173/tour,3,0,0
+1797843658289,2,Tour list,200,OK,Frontend pages 1-3,text,true,,2789,120,21,32,http://localhost:4173/tour,2,0,0
+1797843658100,196,GET tour detail,200,OK,Public API 2-8,text,true,,2901,132,11,32,http://localhost:8000/api/v1/tours/33/,196,0,0
+1797843658294,3,Tour list,200,OK,Frontend pages 1-20,text,true,,2789,120,21,32,http://localhost:4173/tour,3,0,0
+1797843658297,3,Landing page,200,OK,Frontend pages 1-7,text,true,,2789,116,21,32,http://localhost:4173/,3,0,0
+1797843658315,3,Tour list,200,OK,Frontend pages 1-11,text,true,,2789,120,21,32,http://localhost:4173/tour,3,0,0
+1797843658333,4,Main CSS asset,200,OK,Frontend pages 1-10,text,true,,385588,141,22,33,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843658362,3,Main JS asset,200,OK,Frontend pages 1-18,text,true,,174260,140,22,33,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658363,3,Partner landing,200,OK,Frontend pages 1-1,text,true,,2789,123,22,33,http://localhost:4173/partner,3,0,0
+1797843658364,4,Main CSS asset,200,OK,Frontend pages 1-5,text,true,,385588,141,22,33,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843658366,3,Landing page,200,OK,Frontend pages 1-2,text,true,,2789,116,22,33,http://localhost:4173/,3,0,0
+1797843658187,190,GET tour detail,200,OK,Public API 2-12,text,true,,2901,132,11,33,http://localhost:8000/api/v1/tours/33/,190,0,0
+1797843658192,191,GET tours,200,OK,Public API 2-9,text,true,,5351,129,11,33,http://localhost:8000/api/v1/tours/,191,0,0
+1797843658387,3,Partner landing,200,OK,Frontend pages 1-19,text,true,,2789,123,22,33,http://localhost:4173/partner,3,0,0
+1797843658413,2,Tour detail,200,OK,Frontend pages 1-3,text,true,,2789,141,22,33,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843658419,3,Main JS asset,200,OK,Frontend pages 1-8,text,true,,174260,140,22,33,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658430,3,Tour detail,200,OK,Frontend pages 1-9,text,true,,2789,141,22,33,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843658433,3,Landing page,200,OK,Frontend pages 1-15,text,true,,2789,116,22,33,http://localhost:4173/,3,0,0
+1797843658437,3,Main JS asset,200,OK,Frontend pages 1-14,text,true,,174260,140,22,33,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658445,2,Main JS asset,200,OK,Frontend pages 1-7,text,true,,174260,140,22,33,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658256,195,GET tour detail,200,OK,Public API 2-11,text,true,,2901,132,11,33,http://localhost:8000/api/v1/tours/33/,195,0,0
+1797843658467,3,Partner landing,200,OK,Frontend pages 1-6,text,true,,2789,123,22,33,http://localhost:4173/partner,3,0,0
+1797843658473,2,Main JS asset,200,OK,Frontend pages 1-17,text,true,,174260,140,22,33,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658489,3,Tour list,200,OK,Frontend pages 1-13,text,true,,2789,120,22,33,http://localhost:4173/tour,3,0,0
+1797843658492,3,Partner landing,200,OK,Frontend pages 1-16,text,true,,2789,123,22,33,http://localhost:4173/partner,3,0,0
+1797843658283,219,GET tours,200,OK,Public API 2-5,text,true,,5351,129,11,33,http://localhost:8000/api/v1/tours/,219,0,0
+1797843658515,4,Main JS asset,200,OK,Frontend pages 1-2,text,true,,174260,140,22,33,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658515,4,Tour detail,200,OK,Frontend pages 1-12,text,true,,2789,141,22,33,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843658517,3,Landing page,200,OK,Frontend pages 1-1,text,true,,2789,116,22,33,http://localhost:4173/,3,0,0
+1797843658517,4,Main CSS asset,200,OK,Frontend pages 1-18,text,true,,385588,141,22,33,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843658534,3,Tour detail,200,OK,Frontend pages 1-11,text,true,,2789,141,22,33,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843658550,3,Landing page,200,OK,Frontend pages 1-4,text,true,,2789,116,22,33,http://localhost:4173/,3,0,0
+1797843658368,186,GET tour detail,200,OK,Public API 2-7,text,true,,2901,132,11,33,http://localhost:8000/api/v1/tours/33/,186,0,0
+1797843658561,3,Tour list,200,OK,Frontend pages 1-5,text,true,,2789,120,22,33,http://localhost:4173/tour,3,0,0
+1797843658563,2,Main JS asset,200,OK,Frontend pages 1-21,text,true,,174260,140,22,33,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843658568,2,Main JS asset,200,OK,Frontend pages 1-15,text,true,,174260,140,22,33,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658578,3,Tour list,200,OK,Frontend pages 1-10,text,true,,2789,120,22,33,http://localhost:4173/tour,3,0,0
+1797843658174,417,GET tours,200,OK,Public API 2-13,text,true,,5351,129,11,33,http://localhost:8000/api/v1/tours/,417,0,1
+1797843658591,3,Partner landing,200,OK,Frontend pages 1-3,text,true,,2789,123,22,33,http://localhost:4173/partner,3,0,0
+1797843658604,3,Tour detail,200,OK,Frontend pages 1-20,text,true,,2789,141,22,33,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843658603,5,Main CSS asset,200,OK,Frontend pages 1-17,text,true,,385588,141,22,33,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843658609,4,Main CSS asset,200,OK,Frontend pages 1-7,text,true,,385588,141,22,33,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843658423,192,GET tour detail,200,OK,Public API 2-6,text,true,,2901,132,11,33,http://localhost:8000/api/v1/tours/33/,192,0,0
+1797843658623,4,Main CSS asset,200,OK,Frontend pages 1-14,text,true,,385588,141,22,33,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843658630,4,Landing page,200,OK,Frontend pages 1-22,text,true,,2789,116,22,33,http://localhost:4173/,4,0,1
+1797843658412,226,GET tours,200,OK,Public API 2-10,text,true,,5351,129,12,34,http://localhost:8000/api/v1/tours/,226,0,0
+1797843658639,3,Landing page,200,OK,Frontend pages 1-6,text,true,,2789,116,22,34,http://localhost:4173/,3,0,0
+1797843658417,226,GET tour detail,200,OK,Public API 2-4,text,true,,2901,132,12,34,http://localhost:8000/api/v1/tours/33/,226,0,0
+1797843658423,232,GET tours,200,OK,Public API 2-3,text,true,,5351,129,12,34,http://localhost:8000/api/v1/tours/,232,0,0
+1797843658663,2,Landing page,200,OK,Frontend pages 1-16,text,true,,2789,116,22,34,http://localhost:4173/,2,0,0
+1797843658669,3,Partner landing,200,OK,Frontend pages 1-11,text,true,,2789,123,22,34,http://localhost:4173/partner,3,0,0
+1797843658673,2,Main JS asset,200,OK,Frontend pages 1-4,text,true,,174260,140,22,34,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658489,191,GET tour detail,200,OK,Public API 2-9,text,true,,2901,132,12,34,http://localhost:8000/api/v1/tours/33/,191,0,0
+1797843658683,3,Main JS asset,200,OK,Frontend pages 1-1,text,true,,174260,140,22,34,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658700,4,Main CSS asset,200,OK,Frontend pages 1-21,text,true,,385588,141,22,34,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843658714,3,Partner landing,200,OK,Frontend pages 1-9,text,true,,2789,123,22,34,http://localhost:4173/partner,3,0,0
+1797843658714,4,Landing page,200,OK,Frontend pages 1-19,text,true,,2789,116,22,34,http://localhost:4173/,4,0,0
+1797843658718,4,Main CSS asset,200,OK,Frontend pages 1-8,text,true,,385588,141,22,34,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843658739,3,Main CSS asset,200,OK,Frontend pages 1-15,text,true,,385588,141,23,35,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843658743,2,Tour list,200,OK,Frontend pages 1-18,text,true,,2789,120,23,35,http://localhost:4173/tour,2,0,0
+1797843658753,3,Partner landing,200,OK,Frontend pages 1-20,text,true,,2789,123,23,35,http://localhost:4173/partner,3,0,0
+1797843658755,2,Tour detail,200,OK,Frontend pages 1-13,text,true,,2789,141,23,35,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843658577,191,GET tours,200,OK,Public API 2-12,text,true,,5351,129,12,35,http://localhost:8000/api/v1/tours/,191,0,0
+1797843658769,3,Partner landing,200,OK,Frontend pages 1-12,text,true,,2789,123,23,35,http://localhost:4173/partner,3,0,0
+1797843658783,3,Tour list,200,OK,Frontend pages 1-14,text,true,,2789,120,23,35,http://localhost:4173/tour,2,0,0
+1797843658790,2,Tour detail,200,OK,Frontend pages 1-5,text,true,,2789,141,23,35,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843658804,3,Tour list,200,OK,Frontend pages 1-17,text,true,,2789,120,23,35,http://localhost:4173/tour,3,0,0
+1797843658624,187,GET tours,200,OK,Public API 2-8,text,true,,5351,129,12,35,http://localhost:8000/api/v1/tours/,187,0,0
+1797843658803,5,Main CSS asset,200,OK,Frontend pages 1-2,text,true,,385588,141,23,35,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843658837,3,Landing page,200,OK,Frontend pages 1-3,text,true,,2789,116,23,35,http://localhost:4173/,3,0,0
+1797843658844,2,Main JS asset,200,OK,Frontend pages 1-16,text,true,,174260,140,23,35,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843658848,2,Main JS asset,200,OK,Frontend pages 1-19,text,true,,174260,140,23,35,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658861,4,Landing page,200,OK,Frontend pages 1-23,text,true,,2789,116,23,35,http://localhost:4173/,4,0,1
+1797843658864,3,Tour detail,200,OK,Frontend pages 1-10,text,true,,2789,141,23,35,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843658890,6,Landing page,200,OK,Frontend pages 1-20,text,true,,2789,116,23,35,http://localhost:4173/,6,0,0
+1797843658884,13,Main CSS asset,200,OK,Frontend pages 1-1,text,true,,385588,141,23,35,http://localhost:4173/assets/index-vcsjgkYl.css,9,0,0
+1797843658905,5,Landing page,200,OK,Frontend pages 1-12,text,true,,2789,116,23,35,http://localhost:4173/,5,0,0
+1797843658905,8,Tour list,200,OK,Frontend pages 1-7,text,true,,2789,120,23,35,http://localhost:4173/tour,8,0,0
+1797843658961,4,Main JS asset,200,OK,Frontend pages 1-6,text,true,,174260,140,23,35,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843658961,4,Landing page,200,OK,Frontend pages 1-11,text,true,,2789,116,23,35,http://localhost:4173/,4,0,0
+1797843658969,3,Landing page,200,OK,Frontend pages 1-9,text,true,,2789,116,23,35,http://localhost:4173/,3,0,0
+1797843658972,3,Main JS asset,200,OK,Frontend pages 1-22,text,true,,174260,140,23,35,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843658981,11,Main CSS asset,200,OK,Frontend pages 1-4,text,true,,385588,141,23,35,http://localhost:4173/assets/index-vcsjgkYl.css,5,0,0
+1797843658987,5,Tour detail,200,OK,Frontend pages 1-18,text,true,,2789,141,23,35,http://localhost:4173/tour/trekking-dinh-ban-co,5,0,0
+1797843658989,7,Main CSS asset,200,OK,Frontend pages 1-19,text,true,,385588,141,23,35,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843658791,216,GET tours,200,OK,Public API 2-11,text,true,,5351,129,12,35,http://localhost:8000/api/v1/tours/,216,0,0
+1797843658774,233,GET tour detail,200,OK,Public API 2-3,text,true,,2901,132,12,35,http://localhost:8000/api/v1/tours/33/,233,0,0
+1797843659010,3,Partner landing,200,OK,Frontend pages 1-13,text,true,,2789,123,23,34,http://localhost:4173/partner,3,0,0
+1797843659010,4,Tour list,200,OK,Frontend pages 1-1,text,true,,2789,120,23,34,http://localhost:4173/tour,4,0,0
+1797843659024,3,Tour detail,200,OK,Frontend pages 1-17,text,true,,2789,141,23,34,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843659033,3,Tour list,200,OK,Frontend pages 1-21,text,true,,2789,120,23,34,http://localhost:4173/tour,3,0,0
+1797843659041,3,Tour list,200,OK,Frontend pages 1-8,text,true,,2789,120,23,34,http://localhost:4173/tour,3,0,0
+1797843659051,3,Main JS asset,200,OK,Frontend pages 1-12,text,true,,174260,140,23,34,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843659054,3,Tour list,200,OK,Frontend pages 1-15,text,true,,2789,120,23,34,http://localhost:4173/tour,3,0,0
+1797843658813,259,GET tour detail,200,OK,Public API 2-10,text,true,,2901,132,11,34,http://localhost:8000/api/v1/tours/33/,259,0,0
+1797843658827,245,GET tour detail,200,OK,Public API 2-5,text,true,,2901,132,11,34,http://localhost:8000/api/v1/tours/33/,245,0,0
+1797843658851,221,GET tours,200,OK,Public API 2-9,text,true,,5351,129,11,34,http://localhost:8000/api/v1/tours/,221,0,0
+1797843659087,2,Main JS asset,200,OK,Frontend pages 1-3,text,true,,174260,140,23,34,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843658870,226,GET tour detail,200,OK,Public API 2-12,text,true,,2901,132,11,34,http://localhost:8000/api/v1/tours/33/,226,0,0
+1797843658875,226,GET tours,200,OK,Public API 2-7,text,true,,5351,129,11,34,http://localhost:8000/api/v1/tours/,226,0,0
+1797843658912,205,GET tours,200,OK,Public API 2-6,text,true,,5351,129,11,34,http://localhost:8000/api/v1/tours/,205,0,0
+1797843659117,2,Main JS asset,200,OK,Frontend pages 1-20,text,true,,174260,140,23,34,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843659121,4,Partner landing,200,OK,Frontend pages 1-5,text,true,,2789,123,23,34,http://localhost:4173/partner,4,0,0
+1797843659129,3,Tour list,200,OK,Frontend pages 1-19,text,true,,2789,120,24,35,http://localhost:4173/tour,3,0,0
+1797843659130,3,Tour detail,200,OK,Frontend pages 1-14,text,true,,2789,141,24,35,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843658937,204,GET tour detail,200,OK,Public API 2-13,text,true,,2901,132,11,35,http://localhost:8000/api/v1/tours/33/,204,0,0
+1797843659140,2,Main JS asset,200,OK,Frontend pages 1-9,text,true,,174260,140,24,35,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843659150,3,Partner landing,200,OK,Frontend pages 1-10,text,true,,2789,123,24,35,http://localhost:4173/partner,3,0,0
+1797843659151,3,Tour list,200,OK,Frontend pages 1-2,text,true,,2789,120,24,35,http://localhost:4173/tour,3,0,0
+1797843659154,2,Partner landing,200,OK,Frontend pages 1-17,text,true,,2789,123,24,35,http://localhost:4173/partner,2,0,0
+1797843658979,179,GET tour detail,200,OK,Public API 2-8,text,true,,2901,132,11,35,http://localhost:8000/api/v1/tours/33/,179,0,0
+1797843658910,258,GET tours,200,OK,Public API 2-4,text,true,,5351,129,11,35,http://localhost:8000/api/v1/tours/,258,0,0
+1797843659169,3,Partner landing,200,OK,Frontend pages 1-18,text,true,,2789,123,24,35,http://localhost:4173/partner,3,0,0
+1797843659172,2,Tour detail,200,OK,Frontend pages 1-15,text,true,,2789,141,24,35,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843659181,3,Main JS asset,200,OK,Frontend pages 1-23,text,true,,174260,140,24,35,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843659182,6,Main JS asset,200,OK,Frontend pages 1-11,text,true,,174260,140,24,35,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843659194,4,Main CSS asset,200,OK,Frontend pages 1-16,text,true,,385588,141,24,35,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843659201,3,Landing page,200,OK,Frontend pages 1-13,text,true,,2789,116,24,35,http://localhost:4173/,3,0,0
+1797843659206,3,Tour detail,200,OK,Frontend pages 1-7,text,true,,2789,141,24,35,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843658800,410,GET tours,200,OK,Public API 2-14,text,true,,5351,129,11,35,http://localhost:8000/api/v1/tours/,410,0,1
+1797843659219,3,Tour list,200,OK,Frontend pages 1-4,text,true,,2789,120,24,35,http://localhost:4173/tour,3,0,0
+1797843659242,4,Main CSS asset,200,OK,Frontend pages 1-20,text,true,,385588,141,24,35,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843659247,4,Main CSS asset,200,OK,Frontend pages 1-6,text,true,,385588,141,24,35,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843659258,4,Main CSS asset,200,OK,Frontend pages 1-22,text,true,,385588,141,24,35,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843659263,2,Landing page,200,OK,Frontend pages 1-17,text,true,,2789,116,24,35,http://localhost:4173/,2,0,0
+1797843659274,3,Tour detail,200,OK,Frontend pages 1-19,text,true,,2789,141,24,35,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843659275,2,Tour detail,200,OK,Frontend pages 1-1,text,true,,2789,141,24,35,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843659286,4,Main CSS asset,200,OK,Frontend pages 1-12,text,true,,385588,141,24,35,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843659289,4,Main CSS asset,200,OK,Frontend pages 1-9,text,true,,385588,141,24,35,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843659291,2,Partner landing,200,OK,Frontend pages 1-14,text,true,,2789,123,24,35,http://localhost:4173/partner,2,0,0
+1797843659321,3,Landing page,200,OK,Frontend pages 1-5,text,true,,2789,116,24,36,http://localhost:4173/,3,0,0
+1797843659321,3,Tour detail,200,OK,Frontend pages 1-8,text,true,,2789,141,24,36,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843659330,3,Tour detail,200,OK,Frontend pages 1-4,text,true,,2789,141,24,36,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843659355,3,Tour detail,200,OK,Frontend pages 1-21,text,true,,2789,141,24,36,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843659364,6,Main CSS asset,200,OK,Frontend pages 1-23,text,true,,385588,141,24,36,http://localhost:4173/assets/index-vcsjgkYl.css,6,0,0
+1797843659380,3,Partner landing,200,OK,Frontend pages 1-15,text,true,,2789,123,24,36,http://localhost:4173/partner,3,0,0
+1797843659381,3,Main JS asset,200,OK,Frontend pages 1-17,text,true,,174260,140,24,36,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843659401,3,Landing page,200,OK,Frontend pages 1-18,text,true,,2789,116,24,36,http://localhost:4173/,3,0,0
+1797843659415,4,Tour list,200,OK,Frontend pages 1-6,text,true,,2789,120,24,36,http://localhost:4173/tour,4,0,0
+1797843659233,187,GET tours,200,OK,Public API 2-12,text,true,,5351,129,12,36,http://localhost:8000/api/v1/tours/,187,0,0
+1797843659225,195,GET tours,200,OK,Public API 2-5,text,true,,5351,129,12,36,http://localhost:8000/api/v1/tours/,195,0,0
+1797843659418,5,Main CSS asset,200,OK,Frontend pages 1-3,text,true,,385588,141,24,36,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843659419,4,Landing page,200,OK,Frontend pages 1-24,text,true,,2789,116,24,36,http://localhost:4173/,4,0,1
+1797843659247,183,GET tour detail,200,OK,Public API 2-6,text,true,,2901,132,12,36,http://localhost:8000/api/v1/tours/33/,183,0,0
+1797843659432,2,Tour list,200,OK,Frontend pages 1-20,text,true,,2789,120,24,36,http://localhost:4173/tour,2,0,0
+1797843659440,3,Partner landing,200,OK,Frontend pages 1-1,text,true,,2789,123,24,36,http://localhost:4173/partner,3,0,0
+1797843659442,3,Landing page,200,OK,Frontend pages 1-10,text,true,,2789,116,24,36,http://localhost:4173/,2,0,0
+1797843659259,194,GET tour detail,200,OK,Public API 2-9,text,true,,2901,132,12,36,http://localhost:8000/api/v1/tours/33/,194,0,0
+1797843659453,4,Main JS asset,200,OK,Frontend pages 1-13,text,true,,174260,140,24,36,http://localhost:4173/assets/index-BL5TwI8p.js,4,0,0
+1797843659454,4,Partner landing,200,OK,Frontend pages 1-19,text,true,,2789,123,24,36,http://localhost:4173/partner,4,0,0
+1797843659218,240,GET tours,200,OK,Public API 2-10,text,true,,5351,129,12,36,http://localhost:8000/api/v1/tours/,240,0,0
+1797843659459,5,Main CSS asset,200,OK,Frontend pages 1-11,text,true,,385588,141,24,36,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843659462,2,Partner landing,200,OK,Frontend pages 1-7,text,true,,2789,123,24,36,http://localhost:4173/partner,2,0,0
+1797843659473,3,Tour list,200,OK,Frontend pages 1-16,text,true,,2789,120,24,36,http://localhost:4173/tour,3,0,0
+1797843659482,3,Partner landing,200,OK,Frontend pages 1-21,text,true,,2789,123,24,36,http://localhost:4173/partner,3,0,0
+1797843659486,2,Tour list,200,OK,Frontend pages 1-9,text,true,,2789,120,24,36,http://localhost:4173/tour,2,0,0
+1797843659498,2,Tour detail,200,OK,Frontend pages 1-2,text,true,,2789,141,24,36,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843659334,181,GET tours,200,OK,Public API 2-8,text,true,,5351,129,12,36,http://localhost:8000/api/v1/tours/,181,0,0
+1797843659524,3,Tour list,200,OK,Frontend pages 1-12,text,true,,2789,120,24,36,http://localhost:4173/tour,3,0,0
+1797843659535,2,Tour list,200,OK,Frontend pages 1-3,text,true,,2789,120,25,37,http://localhost:4173/tour,2,0,0
+1797843659537,2,Tour list,200,OK,Frontend pages 1-22,text,true,,2789,120,25,37,http://localhost:4173/tour,2,0,0
+1797843659350,190,GET tour detail,200,OK,Public API 2-11,text,true,,2901,132,12,37,http://localhost:8000/api/v1/tours/33/,190,0,0
+1797843659548,3,Partner landing,200,OK,Frontend pages 1-8,text,true,,2789,123,25,37,http://localhost:4173/partner,3,0,0
+1797843659558,2,Main JS asset,200,OK,Frontend pages 1-18,text,true,,174260,140,25,37,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843659394,176,GET tour detail,200,OK,Public API 2-7,text,true,,2901,132,12,37,http://localhost:8000/api/v1/tours/33/,176,0,0
+1797843659388,186,GET tours,200,OK,Public API 2-13,text,true,,5351,129,12,37,http://localhost:8000/api/v1/tours/,186,0,0
+1797843659587,2,Landing page,200,OK,Frontend pages 1-14,text,true,,2789,116,25,37,http://localhost:4173/,2,0,0
+1797843659621,3,Tour list,200,OK,Frontend pages 1-23,text,true,,2789,120,25,37,http://localhost:4173/tour,3,0,0
+1797843659627,2,Landing page,200,OK,Frontend pages 1-7,text,true,,2789,116,25,37,http://localhost:4173/,2,0,0
+1797843659629,3,Main JS asset,200,OK,Frontend pages 1-24,text,true,,174260,140,25,37,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843659641,2,Landing page,200,OK,Frontend pages 1-1,text,true,,2789,116,25,37,http://localhost:4173/,2,0,0
+1797843659459,190,GET tour detail,200,OK,Public API 2-14,text,true,,2901,132,12,37,http://localhost:8000/api/v1/tours/33/,190,0,0
+1797843659650,3,Tour detail,200,OK,Frontend pages 1-20,text,true,,2789,141,25,37,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843659664,2,Partner landing,200,OK,Frontend pages 1-4,text,true,,2789,123,25,37,http://localhost:4173/partner,2,0,0
+1797843659666,3,Tour detail,200,OK,Frontend pages 1-6,text,true,,2789,141,25,37,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843659669,3,Tour detail,200,OK,Frontend pages 1-3,text,true,,2789,141,25,37,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843659672,3,Main JS asset,200,OK,Frontend pages 1-5,text,true,,174260,140,25,37,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843659440,238,GET tour detail,200,OK,Public API 2-4,text,true,,2901,132,12,37,http://localhost:8000/api/v1/tours/33/,238,0,0
+1797843659681,3,Tour detail,200,OK,Frontend pages 1-9,text,true,,2789,141,25,36,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843659685,3,Landing page,200,OK,Frontend pages 1-15,text,true,,2789,116,25,36,http://localhost:4173/,3,0,0
+1797843659699,2,Tour detail,200,OK,Frontend pages 1-16,text,true,,2789,141,25,36,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843659701,2,Landing page,200,OK,Frontend pages 1-21,text,true,,2789,116,25,36,http://localhost:4173/,2,0,0
+1797843659701,3,Landing page,200,OK,Frontend pages 1-8,text,true,,2789,116,25,36,http://localhost:4173/,3,0,0
+1797843659709,2,Landing page,200,OK,Frontend pages 1-19,text,true,,2789,116,25,36,http://localhost:4173/,2,0,0
+1797843659727,4,Main CSS asset,200,OK,Frontend pages 1-17,text,true,,385588,141,25,36,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843659739,3,Main JS asset,200,OK,Frontend pages 1-10,text,true,,174260,140,25,36,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843659740,4,Main CSS asset,200,OK,Frontend pages 1-13,text,true,,385588,141,25,36,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843659747,3,Tour detail,200,OK,Frontend pages 1-12,text,true,,2789,141,25,36,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843659752,2,Tour list,200,OK,Frontend pages 1-11,text,true,,2789,120,25,36,http://localhost:4173/tour,2,0,0
+1797843659585,181,GET tour detail,200,OK,Public API 2-5,text,true,,2901,132,11,36,http://localhost:8000/api/v1/tours/33/,181,0,0
+1797843659768,5,Main CSS asset,200,OK,Frontend pages 1-18,text,true,,385588,141,25,35,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843659771,3,Partner landing,200,OK,Frontend pages 1-2,text,true,,2789,123,25,35,http://localhost:4173/partner,3,0,0
+1797843659586,190,GET tour detail,200,OK,Public API 2-12,text,true,,2901,132,10,35,http://localhost:8000/api/v1/tours/33/,190,0,0
+1797843659784,3,Tour detail,200,OK,Frontend pages 1-22,text,true,,2789,141,25,35,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843659788,3,Landing page,200,OK,Frontend pages 1-4,text,true,,2789,116,25,35,http://localhost:4173/,3,0,0
+1797843659822,3,Main JS asset,200,OK,Frontend pages 1-1,text,true,,174260,140,25,35,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843659832,3,Main JS asset,200,OK,Frontend pages 1-8,text,true,,174260,140,25,35,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843659638,209,GET tours,200,OK,Public API 2-6,text,true,,5351,129,10,35,http://localhost:8000/api/v1/tours/,209,0,0
+1797843659856,3,Partner landing,200,OK,Frontend pages 1-9,text,true,,2789,123,25,35,http://localhost:4173/partner,3,0,0
+1797843659855,4,Landing page,200,OK,Frontend pages 1-25,text,true,,2789,116,25,35,http://localhost:4173/,4,0,2
+1797843659680,185,GET tour detail,200,OK,Public API 2-13,text,true,,2901,132,10,35,http://localhost:8000/api/v1/tours/33/,185,0,0
+1797843659873,2,Main JS asset,200,OK,Frontend pages 1-14,text,true,,174260,140,25,35,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843659876,2,Tour list,200,OK,Frontend pages 1-17,text,true,,2789,120,25,35,http://localhost:4173/tour,2,0,0
+1797843659893,3,Partner landing,200,OK,Frontend pages 1-3,text,true,,2789,123,25,35,http://localhost:4173/partner,3,0,0
+1797843659896,2,Landing page,200,OK,Frontend pages 1-2,text,true,,2789,116,25,35,http://localhost:4173/,2,0,0
+1797843659898,2,Partner landing,200,OK,Frontend pages 1-22,text,true,,2789,123,25,35,http://localhost:4173/partner,2,0,0
+1797843659914,2,Main JS asset,200,OK,Frontend pages 1-7,text,true,,174260,140,25,35,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843659923,2,Partner landing,200,OK,Frontend pages 1-12,text,true,,2789,123,25,35,http://localhost:4173/partner,2,0,0
+1797843659923,4,Main CSS asset,200,OK,Frontend pages 1-5,text,true,,385588,141,25,35,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843659756,182,GET tours,200,OK,Public API 2-9,text,true,,5351,129,10,35,http://localhost:8000/api/v1/tours/,182,0,0
+1797843659937,2,Partner landing,200,OK,Frontend pages 1-20,text,true,,2789,123,25,35,http://localhost:4173/partner,2,0,0
+1797843659944,3,Partner landing,200,OK,Frontend pages 1-16,text,true,,2789,123,25,35,http://localhost:4173/partner,3,0,0
+1797843659731,222,GET tour detail,200,OK,Public API 2-10,text,true,,2901,132,10,35,http://localhost:8000/api/v1/tours/33/,222,0,0
+1797843659955,3,Main JS asset,200,OK,Frontend pages 1-19,text,true,,174260,140,25,35,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843659780,181,GET tours,200,OK,Public API 2-7,text,true,,5351,129,10,35,http://localhost:8000/api/v1/tours/,181,0,0
+1797843659963,4,Main CSS asset,200,OK,Frontend pages 1-24,text,true,,385588,141,25,35,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843659968,2,Main JS asset,200,OK,Frontend pages 1-25,text,true,,174260,140,25,35,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843659974,2,Tour detail,200,OK,Frontend pages 1-23,text,true,,2789,141,25,35,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843659997,2,Partner landing,200,OK,Frontend pages 1-6,text,true,,2789,123,25,35,http://localhost:4173/partner,2,0,0
+1797843659818,187,GET tour detail,200,OK,Public API 2-8,text,true,,2901,132,10,35,http://localhost:8000/api/v1/tours/33/,187,0,0
+1797843660009,4,Main JS asset,200,OK,Frontend pages 1-21,text,true,,174260,140,25,35,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843660011,3,Main JS asset,200,OK,Frontend pages 1-15,text,true,,174260,140,25,35,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843660031,2,Main JS asset,200,OK,Frontend pages 1-2,text,true,,174260,140,25,35,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843659837,203,GET tours,200,OK,Public API 2-11,text,true,,5351,129,10,35,http://localhost:8000/api/v1/tours/,203,0,0
+1797843660052,3,Tour detail,200,OK,Frontend pages 1-11,text,true,,2789,141,25,35,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660053,3,Tour list,200,OK,Frontend pages 1-13,text,true,,2789,120,25,35,http://localhost:4173/tour,3,0,0
+1797843660052,4,Main CSS asset,200,OK,Frontend pages 1-10,text,true,,385588,141,25,35,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843660070,3,Landing page,200,OK,Frontend pages 1-9,text,true,,2789,116,25,35,http://localhost:4173/,3,0,0
+1797843660071,4,Landing page,200,OK,Frontend pages 1-3,text,true,,2789,116,25,35,http://localhost:4173/,4,0,0
+1797843660073,2,Tour list,200,OK,Frontend pages 1-24,text,true,,2789,120,25,35,http://localhost:4173/tour,2,0,0
+1797843660088,2,Tour detail,200,OK,Frontend pages 1-17,text,true,,2789,141,25,35,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843660092,2,Tour list,200,OK,Frontend pages 1-5,text,true,,2789,120,25,35,http://localhost:4173/tour,2,0,0
+1797843659613,485,GET tours,200,OK,Public API 2-15,text,true,,5351,129,10,35,http://localhost:8000/api/v1/tours/,485,0,2
+1797843660104,2,Main JS asset,200,OK,Frontend pages 1-4,text,true,,174260,140,25,35,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843660108,3,Tour list,200,OK,Frontend pages 1-18,text,true,,2789,120,25,35,http://localhost:4173/tour,3,0,0
+1797843660122,3,Landing page,200,OK,Frontend pages 1-20,text,true,,2789,116,25,35,http://localhost:4173/,3,0,0
+1797843659917,212,GET tours,200,OK,Public API 2-14,text,true,,5351,129,10,35,http://localhost:8000/api/v1/tours/,212,0,0
+1797843660135,5,Main CSS asset,200,OK,Frontend pages 1-8,text,true,,385588,141,25,35,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843660144,4,Main CSS asset,200,OK,Frontend pages 1-1,text,true,,385588,141,25,35,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843660159,3,Tour detail,200,OK,Frontend pages 1-13,text,true,,2789,141,25,35,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660161,5,Main CSS asset,200,OK,Frontend pages 1-14,text,true,,385588,141,25,35,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843660164,3,Landing page,200,OK,Frontend pages 1-22,text,true,,2789,116,25,35,http://localhost:4173/,3,0,0
+1797843660172,3,Landing page,200,OK,Frontend pages 1-16,text,true,,2789,116,25,35,http://localhost:4173/,3,0,0
+1797843660182,4,Main CSS asset,200,OK,Frontend pages 1-19,text,true,,385588,141,25,35,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843660009,191,GET tour detail,200,OK,Public API 2-6,text,true,,2901,132,10,35,http://localhost:8000/api/v1/tours/33/,191,0,0
+1797843660017,183,GET tours,200,OK,Public API 2-13,text,true,,5351,129,10,35,http://localhost:8000/api/v1/tours/,183,0,0
+1797843660200,3,Landing page,200,OK,Frontend pages 1-12,text,true,,2789,116,25,34,http://localhost:4173/,3,0,0
+1797843660022,200,GET tours,200,OK,Public API 2-12,text,true,,5351,129,9,34,http://localhost:8000/api/v1/tours/,200,0,0
+1797843660224,6,Main CSS asset,200,OK,Frontend pages 1-21,text,true,,385588,141,25,34,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843660227,3,Main JS asset,200,OK,Frontend pages 1-9,text,true,,174260,140,25,34,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843660238,4,Main CSS asset,200,OK,Frontend pages 1-25,text,true,,385588,141,25,34,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843660242,6,Main CSS asset,200,OK,Frontend pages 1-7,text,true,,385588,141,25,34,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843660252,3,Partner landing,200,OK,Frontend pages 1-17,text,true,,2789,123,25,34,http://localhost:4173/partner,3,0,0
+1797843660263,3,Partner landing,200,OK,Frontend pages 1-23,text,true,,2789,123,25,34,http://localhost:4173/partner,3,0,0
+1797843660271,3,Tour detail,200,OK,Frontend pages 1-24,text,true,,2789,141,25,34,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660288,3,Main JS asset,200,OK,Frontend pages 1-16,text,true,,174260,140,25,34,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843660301,3,Tour detail,200,OK,Frontend pages 1-18,text,true,,2789,141,25,34,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660304,3,Partner landing,200,OK,Frontend pages 1-11,text,true,,2789,123,25,34,http://localhost:4173/partner,3,0,0
+1797843660323,3,Landing page,200,OK,Frontend pages 1-6,text,true,,2789,116,25,34,http://localhost:4173/,3,0,0
+1797843660322,5,Main CSS asset,200,OK,Frontend pages 1-15,text,true,,385588,141,25,34,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843660336,5,Main CSS asset,200,OK,Frontend pages 1-2,text,true,,385588,141,25,34,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843660164,196,GET tour detail,200,OK,Public API 2-11,text,true,,2901,132,9,34,http://localhost:8000/api/v1/tours/33/,196,0,0
+1797843660113,246,GET tours,200,OK,Public API 2-10,text,true,,5351,129,9,34,http://localhost:8000/api/v1/tours/,246,0,0
+1797843660364,3,Main JS asset,200,OK,Frontend pages 1-3,text,true,,174260,140,25,34,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843660384,4,Landing page,200,OK,Frontend pages 1-17,text,true,,2789,116,25,34,http://localhost:4173/,4,0,0
+1797843660389,4,Tour list,200,OK,Frontend pages 1-10,text,true,,2789,120,25,34,http://localhost:4173/tour,4,0,0
+1797843660394,3,Tour detail,200,OK,Frontend pages 1-5,text,true,,2789,141,25,34,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660395,3,Tour list,200,OK,Frontend pages 1-8,text,true,,2789,120,25,34,http://localhost:4173/tour,3,0,0
+1797843660400,3,Main JS asset,200,OK,Frontend pages 1-12,text,true,,174260,140,25,34,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843660401,3,Tour list,200,OK,Frontend pages 1-21,text,true,,2789,120,25,34,http://localhost:4173/tour,3,0,0
+1797843660424,5,Main JS asset,200,OK,Frontend pages 1-22,text,true,,174260,140,25,34,http://localhost:4173/assets/index-BL5TwI8p.js,4,0,0
+1797843660424,6,Main CSS asset,200,OK,Frontend pages 1-16,text,true,,385588,141,25,34,http://localhost:4173/assets/index-vcsjgkYl.css,5,0,0
+1797843660430,5,Main CSS asset,200,OK,Frontend pages 1-4,text,true,,385588,141,25,34,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843660250,195,GET tour detail,200,OK,Public API 2-7,text,true,,2901,132,9,34,http://localhost:8000/api/v1/tours/33/,195,0,0
+1797843660260,185,GET tour detail,200,OK,Public API 2-9,text,true,,2901,132,9,34,http://localhost:8000/api/v1/tours/33/,185,0,0
+1797843660440,5,Tour list,200,OK,Frontend pages 1-1,text,true,,2789,120,25,34,http://localhost:4173/tour,5,0,0
+1797843660451,4,Main JS asset,200,OK,Frontend pages 1-20,text,true,,174260,140,25,34,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843660453,3,Tour list,200,OK,Frontend pages 1-19,text,true,,2789,120,25,34,http://localhost:4173/tour,3,0,0
+1797843660461,3,Partner landing,200,OK,Frontend pages 1-13,text,true,,2789,123,25,34,http://localhost:4173/partner,3,0,0
+1797843660468,4,Partner landing,200,OK,Frontend pages 1-24,text,true,,2789,123,25,34,http://localhost:4173/partner,4,0,0
+1797843660470,3,Tour list,200,OK,Frontend pages 1-7,text,true,,2789,120,25,34,http://localhost:4173/tour,3,0,0
+1797843660280,204,GET tours,200,OK,Public API 2-8,text,true,,5351,129,9,34,http://localhost:8000/api/v1/tours/,204,0,0
+1797843660278,213,GET tour detail,200,OK,Public API 2-15,text,true,,2901,132,9,34,http://localhost:8000/api/v1/tours/33/,213,0,0
+1797843660492,3,Tour list,200,OK,Frontend pages 1-14,text,true,,2789,120,25,34,http://localhost:4173/tour,3,0,0
+1797843660493,2,Tour list,200,OK,Frontend pages 1-25,text,true,,2789,120,25,34,http://localhost:4173/tour,2,0,0
+1797843660509,3,Landing page,200,OK,Frontend pages 1-23,text,true,,2789,116,25,34,http://localhost:4173/,3,0,0
+1797843660511,2,Partner landing,200,OK,Frontend pages 1-5,text,true,,2789,123,25,34,http://localhost:4173/partner,2,0,0
+1797843660520,3,Tour list,200,OK,Frontend pages 1-15,text,true,,2789,120,25,34,http://localhost:4173/tour,3,0,0
+1797843660531,3,Tour detail,200,OK,Frontend pages 1-10,text,true,,2789,141,25,34,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660542,4,Main CSS asset,200,OK,Frontend pages 1-9,text,true,,385588,141,25,34,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843660545,4,Tour list,200,OK,Frontend pages 1-2,text,true,,2789,120,25,34,http://localhost:4173/tour,4,0,0
+1797843660545,5,Main CSS asset,200,OK,Frontend pages 1-3,text,true,,385588,141,25,34,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843660558,2,Main JS asset,200,OK,Frontend pages 1-6,text,true,,174260,140,25,34,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843660379,187,GET tour detail,200,OK,Public API 2-14,text,true,,2901,132,9,34,http://localhost:8000/api/v1/tours/33/,187,0,0
+1797843660566,2,Tour detail,200,OK,Frontend pages 1-8,text,true,,2789,141,25,34,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843660579,2,Landing page,200,OK,Frontend pages 1-24,text,true,,2789,116,25,34,http://localhost:4173/,2,0,0
+1797843660579,3,Tour detail,200,OK,Frontend pages 1-19,text,true,,2789,141,25,34,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660599,3,Tour detail,200,OK,Frontend pages 1-7,text,true,,2789,141,25,34,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660600,4,Main CSS asset,200,OK,Frontend pages 1-22,text,true,,385588,141,25,34,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843660614,2,Landing page,200,OK,Frontend pages 1-5,text,true,,2789,116,25,34,http://localhost:4173/,2,0,0
+1797843660625,2,Landing page,200,OK,Frontend pages 1-11,text,true,,2789,116,25,34,http://localhost:4173/,2,0,0
+1797843660626,2,Partner landing,200,OK,Frontend pages 1-18,text,true,,2789,123,25,34,http://localhost:4173/partner,2,0,0
+1797843660655,5,Main CSS asset,200,OK,Frontend pages 1-20,text,true,,385588,141,25,34,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843660468,198,GET tour detail,200,OK,Public API 2-12,text,true,,2901,132,9,34,http://localhost:8000/api/v1/tours/33/,198,0,0
+1797843660674,3,Tour detail,200,OK,Frontend pages 1-14,text,true,,2789,141,25,34,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660685,3,Tour list,200,OK,Frontend pages 1-16,text,true,,2789,120,25,34,http://localhost:4173/tour,3,0,0
+1797843660692,2,Main JS asset,200,OK,Frontend pages 1-17,text,true,,174260,140,25,34,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843660694,3,Tour detail,200,OK,Frontend pages 1-1,text,true,,2789,141,25,34,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660700,4,Tour detail,200,OK,Frontend pages 1-15,text,true,,2789,141,25,34,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843660702,2,Main JS asset,200,OK,Frontend pages 1-23,text,true,,174260,140,25,34,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843660706,2,Landing page,200,OK,Frontend pages 1-13,text,true,,2789,116,25,34,http://localhost:4173/,2,0,0
+1797843660534,179,GET tour detail,200,OK,Public API 2-13,text,true,,2901,132,9,34,http://localhost:8000/api/v1/tours/33/,179,0,0
+1797843660712,4,Main CSS asset,200,OK,Frontend pages 1-12,text,true,,385588,141,25,34,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843660718,3,Tour list,200,OK,Frontend pages 1-9,text,true,,2789,120,25,34,http://localhost:4173/tour,3,0,0
+1797843660719,2,Tour list,200,OK,Frontend pages 1-22,text,true,,2789,120,25,34,http://localhost:4173/tour,2,0,0
+1797843660728,2,Tour list,200,OK,Frontend pages 1-4,text,true,,2789,120,25,34,http://localhost:4173/tour,2,0,0
+1797843660742,2,Partner landing,200,OK,Frontend pages 1-7,text,true,,2789,123,25,34,http://localhost:4173/partner,2,0,0
+1797843660745,3,Tour detail,200,OK,Frontend pages 1-21,text,true,,2789,141,25,34,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660582,183,GET tours,200,OK,Public API 2-11,text,true,,5351,129,9,34,http://localhost:8000/api/v1/tours/,183,0,0
+1797843660548,224,GET tour detail,200,OK,Public API 2-10,text,true,,2901,132,9,34,http://localhost:8000/api/v1/tours/33/,224,0,0
+1797843660596,182,GET tours,200,OK,Public API 2-9,text,true,,5351,129,9,34,http://localhost:8000/api/v1/tours/,182,0,0
+1797843660608,186,GET tours,200,OK,Public API 2-7,text,true,,5351,129,9,34,http://localhost:8000/api/v1/tours/,186,0,0
+1797843660796,3,Tour detail,200,OK,Frontend pages 1-2,text,true,,2789,141,25,34,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660804,3,Partner landing,200,OK,Frontend pages 1-1,text,true,,2789,123,25,34,http://localhost:4173/partner,3,0,0
+1797843660812,3,Tour list,200,OK,Frontend pages 1-20,text,true,,2789,120,24,33,http://localhost:4173/tour,3,0,0
+1797843660818,5,Main CSS asset,200,OK,Frontend pages 1-23,text,true,,385588,141,24,33,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843660821,3,Main JS asset,200,OK,Frontend pages 1-11,text,true,,174260,140,24,33,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843660823,3,Partner landing,200,OK,Frontend pages 1-10,text,true,,2789,123,24,33,http://localhost:4173/partner,3,0,0
+1797843660830,3,Tour list,200,OK,Frontend pages 1-3,text,true,,2789,120,24,33,http://localhost:4173/tour,3,0,0
+1797843660657,180,GET tour detail,200,OK,Public API 2-8,text,true,,2901,132,9,33,http://localhost:8000/api/v1/tours/33/,180,0,0
+1797843660838,3,Tour detail,200,OK,Frontend pages 1-25,text,true,,2789,141,24,33,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843660839,2,Partner landing,200,OK,Frontend pages 1-8,text,true,,2789,123,24,33,http://localhost:4173/partner,2,0,0
+1797843660846,4,Main CSS asset,200,OK,Frontend pages 1-6,text,true,,385588,141,24,33,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843660850,3,Partner landing,200,OK,Frontend pages 1-14,text,true,,2789,123,24,33,http://localhost:4173/partner,3,0,0
+1797843660858,2,Main JS asset,200,OK,Frontend pages 1-5,text,true,,174260,140,24,33,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843660650,214,GET tours,200,OK,Public API 2-15,text,true,,5351,129,9,33,http://localhost:8000/api/v1/tours/,214,0,0
+1797843660878,3,Partner landing,200,OK,Frontend pages 1-19,text,true,,2789,123,24,33,http://localhost:4173/partner,3,0,0
+1797843660735,178,GET tours,200,OK,Public API 2-14,text,true,,5351,129,9,33,http://localhost:8000/api/v1/tours/,178,0,0
+1797843660927,3,Main JS asset,200,OK,Frontend pages 1-24,text,true,,174260,140,24,33,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843660939,3,Landing page,200,OK,Frontend pages 1-10,text,true,,2789,116,24,33,http://localhost:4173/,3,0,0
+1797843660944,2,Tour detail,200,OK,Frontend pages 1-16,text,true,,2789,141,24,33,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843660956,3,Partner landing,200,OK,Frontend pages 1-15,text,true,,2789,123,24,33,http://localhost:4173/partner,3,0,0
+1797843660972,2,Landing page,200,OK,Frontend pages 1-7,text,true,,2789,116,24,33,http://localhost:4173/,2,0,0
+1797843660976,2,Landing page,200,OK,Frontend pages 1-18,text,true,,2789,116,24,33,http://localhost:4173/,2,0,0
+1797843660982,2,Partner landing,200,OK,Frontend pages 1-25,text,true,,2789,123,24,33,http://localhost:4173/partner,2,0,0
+1797843660984,4,Landing page,200,OK,Frontend pages 1-8,text,true,,2789,116,24,33,http://localhost:4173/,4,0,0
+1797843660984,4,Main CSS asset,200,OK,Frontend pages 1-11,text,true,,385588,141,24,33,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843660815,178,GET tours,200,OK,Public API 2-12,text,true,,5351,129,9,33,http://localhost:8000/api/v1/tours/,178,0,0
+1797843660994,2,Partner landing,200,OK,Frontend pages 1-2,text,true,,2789,123,24,33,http://localhost:4173/partner,2,0,0
+1797843661002,2,Tour detail,200,OK,Frontend pages 1-3,text,true,,2789,141,24,33,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843661004,2,Tour list,200,OK,Frontend pages 1-12,text,true,,2789,120,24,33,http://localhost:4173/tour,2,0,0
+1797843661006,4,Main CSS asset,200,OK,Frontend pages 1-17,text,true,,385588,141,24,33,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843661013,3,Tour detail,200,OK,Frontend pages 1-4,text,true,,2789,141,24,33,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843661035,3,Main JS asset,200,OK,Frontend pages 1-13,text,true,,174260,140,24,33,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843661037,2,Partner landing,200,OK,Frontend pages 1-21,text,true,,2789,123,24,33,http://localhost:4173/partner,2,0,0
+1797843661049,2,Partner landing,200,OK,Frontend pages 1-16,text,true,,2789,123,24,33,http://localhost:4173/partner,2,0,0
+1797843661052,2,Tour detail,200,OK,Frontend pages 1-9,text,true,,2789,141,24,33,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843661066,2,Tour detail,200,OK,Frontend pages 1-22,text,true,,2789,141,24,33,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843661096,4,Tour detail,200,OK,Frontend pages 1-20,text,true,,2789,141,24,33,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843661098,2,Main JS asset,200,OK,Frontend pages 1-18,text,true,,174260,140,24,33,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843661113,3,Main CSS asset,200,OK,Frontend pages 1-5,text,true,,385588,141,24,33,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843661128,2,Main JS asset,200,OK,Frontend pages 1-8,text,true,,174260,140,24,33,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843661130,2,Landing page,200,OK,Frontend pages 1-14,text,true,,2789,116,24,33,http://localhost:4173/,2,0,0
+1797843661134,3,Tour list,200,OK,Frontend pages 1-6,text,true,,2789,120,24,33,http://localhost:4173/tour,3,0,0
+1797843660956,184,GET tour detail,200,OK,Public API 2-9,text,true,,2901,132,9,33,http://localhost:8000/api/v1/tours/33/,184,0,0
+1797843661143,2,Main JS asset,200,OK,Frontend pages 1-7,text,true,,174260,140,24,33,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843661146,2,Partner landing,200,OK,Frontend pages 1-3,text,true,,2789,123,24,33,http://localhost:4173/partner,2,0,0
+1797843661147,3,Landing page,200,OK,Frontend pages 1-2,text,true,,2789,116,23,32,http://localhost:4173/,3,0,0
+1797843661162,2,Partner landing,200,OK,Frontend pages 1-4,text,true,,2789,123,23,32,http://localhost:4173/partner,2,0,0
+1797843661168,2,Landing page,200,OK,Frontend pages 1-21,text,true,,2789,116,23,32,http://localhost:4173/,2,0,0
+1797843661171,2,Tour list,200,OK,Frontend pages 1-23,text,true,,2789,120,23,32,http://localhost:4173/tour,2,0,0
+1797843661003,178,GET tour detail,200,OK,Public API 2-7,text,true,,2901,132,9,32,http://localhost:8000/api/v1/tours/33/,178,0,0
+1797843661211,2,Partner landing,200,OK,Frontend pages 1-22,text,true,,2789,123,23,31,http://localhost:4173/partner,2,0,0
+1797843661006,208,GET tours,200,OK,Public API 2-8,text,true,,5351,129,8,31,http://localhost:8000/api/v1/tours/,208,0,0
+1797843661214,3,Landing page,200,OK,Frontend pages 1-19,text,true,,2789,116,23,31,http://localhost:4173/,3,0,0
+1797843661223,3,Tour list,200,OK,Frontend pages 1-17,text,true,,2789,120,23,31,http://localhost:4173/tour,3,0,0
+1797843661224,3,Partner landing,200,OK,Frontend pages 1-9,text,true,,2789,123,23,31,http://localhost:4173/partner,3,0,0
+1797843661227,3,Landing page,200,OK,Frontend pages 1-16,text,true,,2789,116,23,31,http://localhost:4173/,3,0,0
+1797843661235,2,Main JS asset,200,OK,Frontend pages 1-10,text,true,,174260,140,23,31,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843660995,248,GET tours,200,OK,Public API 2-10,text,true,,5351,129,8,31,http://localhost:8000/api/v1/tours/,248,0,0
+1797843661051,192,GET tours,200,OK,Public API 2-13,text,true,,5351,129,8,31,http://localhost:8000/api/v1/tours/,192,0,0
+1797843661247,3,Main JS asset,200,OK,Frontend pages 1-14,text,true,,174260,140,23,31,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843661247,5,Main CSS asset,200,OK,Frontend pages 1-13,text,true,,385588,141,23,31,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843661053,202,GET tour detail,200,OK,Public API 2-14,text,true,,2901,132,8,31,http://localhost:8000/api/v1/tours/33/,202,0,0
+1797843661273,3,Landing page,200,OK,Frontend pages 1-15,text,true,,2789,116,23,31,http://localhost:4173/,3,0,0
+1797843661272,5,Main CSS asset,200,OK,Frontend pages 1-24,text,true,,385588,141,23,31,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843661288,3,Landing page,200,OK,Frontend pages 1-25,text,true,,2789,116,23,31,http://localhost:4173/,3,0,0
+1797843661050,242,GET tour detail,200,OK,Public API 2-15,text,true,,2901,132,8,31,http://localhost:8000/api/v1/tours/33/,242,0,0
+1797843661098,194,GET tour detail,200,OK,Public API 2-11,text,true,,2901,132,8,31,http://localhost:8000/api/v1/tours/33/,194,0,0
+1797843661295,4,Tour detail,200,OK,Frontend pages 1-12,text,true,,2789,141,23,31,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843661295,4,Tour detail,200,OK,Frontend pages 1-23,text,true,,2789,141,23,31,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843661297,4,Main CSS asset,200,OK,Frontend pages 1-8,text,true,,385588,141,23,31,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843661307,3,Tour detail,200,OK,Frontend pages 1-6,text,true,,2789,141,23,31,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843661328,2,Tour list,200,OK,Frontend pages 1-11,text,true,,2789,120,23,31,http://localhost:4173/tour,2,0,0
+1797843661331,4,Main CSS asset,200,OK,Frontend pages 1-18,text,true,,385588,141,23,31,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843661358,3,Tour detail,200,OK,Frontend pages 1-17,text,true,,2789,141,23,31,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843661394,3,Partner landing,200,OK,Frontend pages 1-20,text,true,,2789,123,23,31,http://localhost:4173/partner,3,0,0
+1797843661397,3,Tour list,200,OK,Frontend pages 1-5,text,true,,2789,120,23,31,http://localhost:4173/tour,3,0,0
+1797843661411,3,Main JS asset,200,OK,Frontend pages 1-2,text,true,,174260,140,23,31,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843661420,3,Landing page,200,OK,Frontend pages 1-22,text,true,,2789,116,23,31,http://localhost:4173/,3,0,0
+1797843661423,4,Main CSS asset,200,OK,Frontend pages 1-14,text,true,,385588,141,23,31,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843661450,5,Main CSS asset,200,OK,Frontend pages 1-7,text,true,,385588,141,23,31,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843661453,2,Landing page,200,OK,Frontend pages 1-9,text,true,,2789,116,23,31,http://localhost:4173/,2,0,0
+1797843661457,3,Landing page,200,OK,Frontend pages 1-4,text,true,,2789,116,23,31,http://localhost:4173/,3,0,0
+1797843661466,2,Partner landing,200,OK,Frontend pages 1-12,text,true,,2789,123,23,31,http://localhost:4173/partner,2,0,0
+1797843661467,4,Main CSS asset,200,OK,Frontend pages 1-10,text,true,,385588,141,23,31,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843661472,3,Tour list,200,OK,Frontend pages 1-24,text,true,,2789,120,23,31,http://localhost:4173/tour,3,0,0
+1797843661473,2,Tour detail,200,OK,Frontend pages 1-11,text,true,,2789,141,23,31,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843661280,199,GET tours,200,OK,Public API 2-9,text,true,,5351,129,8,31,http://localhost:8000/api/v1/tours/,199,0,0
+1797843661495,1,Main JS asset,200,OK,Frontend pages 1-21,text,true,,174260,140,23,31,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843661502,2,Partner landing,200,OK,Frontend pages 1-6,text,true,,2789,123,23,31,http://localhost:4173/partner,2,0,0
+1797843661328,181,GET tour detail,200,OK,Public API 2-12,text,true,,2901,132,8,31,http://localhost:8000/api/v1/tours/33/,181,0,0
+1797843661515,2,Tour list,200,OK,Frontend pages 1-13,text,true,,2789,120,23,31,http://localhost:4173/tour,2,0,0
+1797843661522,3,Main JS asset,200,OK,Frontend pages 1-16,text,true,,174260,140,23,31,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843661524,3,Main JS asset,200,OK,Frontend pages 1-19,text,true,,174260,140,23,31,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843661529,2,Main JS asset,200,OK,Frontend pages 1-15,text,true,,174260,140,23,31,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843661530,2,Main JS asset,200,OK,Frontend pages 1-25,text,true,,174260,140,23,31,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843661534,2,Tour list,200,OK,Frontend pages 1-18,text,true,,2789,120,23,31,http://localhost:4173/tour,2,0,0
+1797843661539,3,Partner landing,200,OK,Frontend pages 1-17,text,true,,2789,123,23,31,http://localhost:4173/partner,3,0,0
+1797843661362,188,GET tour detail,200,OK,Public API 2-8,text,true,,2901,132,8,31,http://localhost:8000/api/v1/tours/33/,188,0,0
+1797843661569,3,Partner landing,200,OK,Frontend pages 1-23,text,true,,2789,123,23,30,http://localhost:4173/partner,3,0,0
+1797843661382,191,GET tour detail,200,OK,Public API 2-13,text,true,,2901,132,7,30,http://localhost:8000/api/v1/tours/33/,191,0,0
+1797843661608,3,Main JS asset,200,OK,Frontend pages 1-22,text,true,,174260,140,23,30,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843661617,5,Main CSS asset,200,OK,Frontend pages 1-21,text,true,,385588,141,23,30,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843661619,3,Tour list,200,OK,Frontend pages 1-7,text,true,,2789,120,23,30,http://localhost:4173/tour,3,0,0
+1797843661407,216,GET tour detail,200,OK,Public API 2-10,text,true,,2901,132,7,30,http://localhost:8000/api/v1/tours/33/,216,0,0
+1797843661618,6,Main CSS asset,200,OK,Frontend pages 1-2,text,true,,385588,141,23,30,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843661622,3,Main JS asset,200,OK,Frontend pages 1-9,text,true,,174260,140,23,30,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843661633,3,Tour list,200,OK,Frontend pages 1-10,text,true,,2789,120,23,30,http://localhost:4173/tour,3,0,0
+1797843661633,3,Landing page,200,OK,Frontend pages 1-20,text,true,,2789,116,23,30,http://localhost:4173/,3,0,0
+1797843661467,178,GET tours,200,OK,Public API 2-14,text,true,,5351,129,7,30,http://localhost:8000/api/v1/tours/,178,0,0
+1797843661646,2,Tour list,200,OK,Frontend pages 1-8,text,true,,2789,120,23,30,http://localhost:4173/tour,2,0,0
+1797843661491,188,GET tours,200,OK,Public API 2-11,text,true,,5351,129,7,30,http://localhost:8000/api/v1/tours/,188,0,0
+1797843661690,2,Landing page,200,OK,Frontend pages 1-17,text,true,,2789,116,23,30,http://localhost:4173/,2,0,0
+1797843661695,2,Tour detail,200,OK,Frontend pages 1-5,text,true,,2789,141,23,30,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843661720,2,Main JS asset,200,OK,Frontend pages 1-4,text,true,,174260,140,23,30,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843661517,209,GET tours,200,OK,Public API 2-15,text,true,,5351,129,7,30,http://localhost:8000/api/v1/tours/,209,0,0
+1797843661725,2,Partner landing,200,OK,Frontend pages 1-11,text,true,,2789,123,23,30,http://localhost:4173/partner,2,0,0
+1797843661727,4,Main CSS asset,200,OK,Frontend pages 1-15,text,true,,385588,141,23,30,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843661740,2,Tour detail,200,OK,Frontend pages 1-24,text,true,,2789,141,23,30,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843661746,2,Tour list,200,OK,Frontend pages 1-14,text,true,,2789,120,23,30,http://localhost:4173/tour,2,0,0
+1797843661762,2,Tour detail,200,OK,Frontend pages 1-8,text,true,,2789,141,23,30,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843661763,2,Landing page,200,OK,Frontend pages 1-6,text,true,,2789,116,23,30,http://localhost:4173/,2,0,0
+1797843661783,3,Tour detail,200,OK,Frontend pages 1-13,text,true,,2789,141,23,30,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843661612,189,GET tours,200,OK,Public API 2-12,text,true,,5351,129,7,30,http://localhost:8000/api/v1/tours/,189,0,0
+1797843661806,3,Landing page,200,OK,Frontend pages 1-23,text,true,,2789,116,23,30,http://localhost:4173/,3,0,0
+1797843661811,5,Main CSS asset,200,OK,Frontend pages 1-22,text,true,,385588,141,23,30,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843661818,3,Landing page,200,OK,Frontend pages 1-12,text,true,,2789,116,23,30,http://localhost:4173/,3,0,0
+1797843661834,5,Main CSS asset,200,OK,Frontend pages 1-16,text,true,,385588,141,23,30,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843661835,5,Main CSS asset,200,OK,Frontend pages 1-9,text,true,,385588,141,23,30,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843661840,5,Main CSS asset,200,OK,Frontend pages 1-25,text,true,,385588,141,23,30,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843661848,5,Main CSS asset,200,OK,Frontend pages 1-19,text,true,,385588,141,23,30,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843661851,2,Tour detail,200,OK,Frontend pages 1-18,text,true,,2789,141,23,30,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843661867,3,Main JS asset,200,OK,Frontend pages 1-6,text,true,,174260,140,23,30,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843661893,3,Tour list,200,OK,Frontend pages 1-15,text,true,,2789,120,23,30,http://localhost:4173/tour,3,0,0
+1797843661895,2,Partner landing,200,OK,Frontend pages 1-5,text,true,,2789,123,23,30,http://localhost:4173/partner,2,0,0
+1797843661904,2,Tour detail,200,OK,Frontend pages 1-14,text,true,,2789,141,22,29,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843661904,3,Tour detail,200,OK,Frontend pages 1-7,text,true,,2789,141,22,29,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843661909,2,Main JS asset,200,OK,Frontend pages 1-17,text,true,,174260,140,22,29,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843661913,3,Tour list,200,OK,Frontend pages 1-2,text,true,,2789,120,22,29,http://localhost:4173/tour,3,0,0
+1797843661923,3,Partner landing,200,OK,Frontend pages 1-24,text,true,,2789,123,22,29,http://localhost:4173/partner,3,0,0
+1797843661933,2,Main JS asset,200,OK,Frontend pages 1-20,text,true,,174260,140,22,29,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843661944,3,Tour list,200,OK,Frontend pages 1-21,text,true,,2789,120,22,29,http://localhost:4173/tour,3,0,0
+1797843661785,178,GET tour detail,200,OK,Public API 2-14,text,true,,2901,132,7,29,http://localhost:8000/api/v1/tours/33/,178,0,0
+1797843661980,4,Main CSS asset,200,OK,Frontend pages 1-4,text,true,,385588,141,22,29,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843661787,198,GET tour detail,200,OK,Public API 2-9,text,true,,2901,132,7,29,http://localhost:8000/api/v1/tours/33/,198,0,0
+1797843661983,3,Tour detail,200,OK,Frontend pages 1-10,text,true,,2789,141,22,28,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843661999,2,Tour list,200,OK,Frontend pages 1-25,text,true,,2789,120,22,28,http://localhost:4173/tour,2,0,0
+1797843661824,185,GET tours,200,OK,Public API 2-13,text,true,,5351,129,6,28,http://localhost:8000/api/v1/tours/,185,0,0
+1797843662009,2,Landing page,200,OK,Frontend pages 1-11,text,true,,2789,116,22,28,http://localhost:4173/,2,0,0
+1797843662011,2,Partner landing,200,OK,Frontend pages 1-8,text,true,,2789,123,22,28,http://localhost:4173/partner,2,0,0
+1797843662023,2,Main JS asset,200,OK,Frontend pages 1-12,text,true,,174260,140,22,28,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843662025,2,Partner landing,200,OK,Frontend pages 1-18,text,true,,2789,123,22,28,http://localhost:4173/partner,2,0,0
+1797843662060,4,Main CSS asset,200,OK,Frontend pages 1-6,text,true,,385588,141,22,28,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843661839,230,GET tours,200,OK,Public API 2-10,text,true,,5351,129,6,28,http://localhost:8000/api/v1/tours/,230,0,0
+1797843662070,2,Tour list,200,OK,Frontend pages 1-9,text,true,,2789,120,22,28,http://localhost:4173/tour,2,0,0
+1797843662078,2,Main JS asset,200,OK,Frontend pages 1-23,text,true,,174260,140,22,28,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843662103,3,Tour list,200,OK,Frontend pages 1-19,text,true,,2789,120,22,28,http://localhost:4173/tour,3,0,0
+1797843662105,2,Tour detail,200,OK,Frontend pages 1-15,text,true,,2789,141,22,28,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843662108,2,Tour list,200,OK,Frontend pages 1-16,text,true,,2789,120,22,28,http://localhost:4173/tour,2,0,0
+1797843661923,189,GET tour detail,200,OK,Public API 2-12,text,true,,2901,132,6,28,http://localhost:8000/api/v1/tours/33/,189,0,0
+1797843662124,2,Partner landing,200,OK,Frontend pages 1-13,text,true,,2789,123,22,28,http://localhost:4173/partner,2,0,0
+1797843662125,3,Main CSS asset,200,OK,Frontend pages 1-17,text,true,,385588,141,22,28,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843662129,2,Tour list,200,OK,Frontend pages 1-22,text,true,,2789,120,22,28,http://localhost:4173/tour,2,0,0
+1797843662156,3,Tour detail,200,OK,Frontend pages 1-21,text,true,,2789,141,22,28,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843661963,205,GET tour detail,200,OK,Public API 2-15,text,true,,2901,132,6,28,http://localhost:8000/api/v1/tours/33/,205,0,0
+1797843662176,2,Tour detail,200,OK,Frontend pages 1-2,text,true,,2789,141,22,28,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843662181,2,Partner landing,200,OK,Frontend pages 1-10,text,true,,2789,123,22,28,http://localhost:4173/partner,2,0,0
+1797843662194,3,Partner landing,200,OK,Frontend pages 1-14,text,true,,2789,123,22,28,http://localhost:4173/partner,3,0,0
+1797843662196,2,Tour detail,200,OK,Frontend pages 1-25,text,true,,2789,141,22,28,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843662019,188,GET tour detail,200,OK,Public API 2-11,text,true,,2901,132,6,28,http://localhost:8000/api/v1/tours/33/,188,0,0
+1797843662234,3,Landing page,200,OK,Frontend pages 1-24,text,true,,2789,116,22,28,http://localhost:4173/,3,0,0
+1797843662242,3,Partner landing,200,OK,Frontend pages 1-7,text,true,,2789,123,22,28,http://localhost:4173/partner,3,0,0
+1797843662243,2,Main JS asset,200,OK,Frontend pages 1-11,text,true,,174260,140,22,28,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843662249,4,Main CSS asset,200,OK,Frontend pages 1-20,text,true,,385588,141,22,28,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843662266,3,Main CSS asset,200,OK,Frontend pages 1-12,text,true,,385588,141,22,28,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843662280,2,Landing page,200,OK,Frontend pages 1-18,text,true,,2789,116,22,28,http://localhost:4173/,2,0,0
+1797843662291,3,Tour list,200,OK,Frontend pages 1-4,text,true,,2789,120,22,28,http://localhost:4173/tour,3,0,0
+1797843662305,3,Landing page,200,OK,Frontend pages 1-8,text,true,,2789,116,22,28,http://localhost:4173/,3,0,0
+1797843662305,3,Tour detail,200,OK,Frontend pages 1-19,text,true,,2789,141,22,28,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843662308,2,Partner landing,200,OK,Frontend pages 1-25,text,true,,2789,123,22,28,http://localhost:4173/partner,2,0,0
+1797843662313,4,Main CSS asset,200,OK,Frontend pages 1-23,text,true,,385588,141,22,28,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843662315,3,Landing page,200,OK,Frontend pages 1-10,text,true,,2789,116,22,28,http://localhost:4173/,3,0,0
+1797843662136,212,GET tour detail,200,OK,Public API 2-13,text,true,,2901,132,6,28,http://localhost:8000/api/v1/tours/33/,212,0,0
+1797843662370,2,Tour list,200,OK,Frontend pages 1-6,text,true,,2789,120,22,28,http://localhost:4173/tour,2,0,0
+1797843662370,2,Landing page,200,OK,Frontend pages 1-13,text,true,,2789,116,22,28,http://localhost:4173/,2,0,0
+1797843662379,2,Main JS asset,200,OK,Frontend pages 1-24,text,true,,174260,140,22,28,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843662403,3,Tour detail,200,OK,Frontend pages 1-9,text,true,,2789,141,22,28,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843662410,3,Tour detail,200,OK,Frontend pages 1-16,text,true,,2789,141,22,28,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843662191,224,GET tour detail,200,OK,Public API 2-10,text,true,,2901,132,6,28,http://localhost:8000/api/v1/tours/33/,224,0,0
+1797843662415,2,Partner landing,200,OK,Frontend pages 1-21,text,true,,2789,123,22,28,http://localhost:4173/partner,2,0,0
+1797843662242,182,GET tours,200,OK,Public API 2-14,text,true,,5351,129,6,28,http://localhost:8000/api/v1/tours/,182,0,0
+1797843662439,2,Partner landing,200,OK,Frontend pages 1-15,text,true,,2789,123,22,28,http://localhost:4173/partner,2,0,0
+1797843662264,182,GET tours,200,OK,Public API 2-12,text,true,,5351,129,6,28,http://localhost:8000/api/v1/tours/,182,0,0
+1797843662447,3,Tour list,200,OK,Frontend pages 1-17,text,true,,2789,120,22,28,http://localhost:4173/tour,3,0,0
+1797843662448,2,Landing page,200,OK,Frontend pages 1-7,text,true,,2789,116,22,28,http://localhost:4173/,2,0,0
+1797843662454,2,Main JS asset,200,OK,Frontend pages 1-8,text,true,,174260,140,22,28,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843662456,2,Tour detail,200,OK,Frontend pages 1-22,text,true,,2789,141,22,28,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843662461,2,Tour list,200,OK,Frontend pages 1-23,text,true,,2789,120,22,28,http://localhost:4173/tour,2,0,0
+1797843662471,3,Landing page,200,OK,Frontend pages 1-14,text,true,,2789,116,22,28,http://localhost:4173/,2,0,0
+1797843662479,2,Main JS asset,200,OK,Frontend pages 1-18,text,true,,174260,140,22,28,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843662497,3,Tour detail,200,OK,Frontend pages 1-6,text,true,,2789,141,22,28,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843662503,4,Main CSS asset,200,OK,Frontend pages 1-11,text,true,,385588,141,22,28,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843662511,3,Landing page,200,OK,Frontend pages 1-25,text,true,,2789,116,22,28,http://localhost:4173/,3,0,0
+1797843662521,3,Main JS asset,200,OK,Frontend pages 1-10,text,true,,174260,140,22,28,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843662525,3,Partner landing,200,OK,Frontend pages 1-2,text,true,,2789,123,22,28,http://localhost:4173/partner,3,0,0
+1797843662529,4,Main CSS asset,200,OK,Frontend pages 1-24,text,true,,385588,141,21,27,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843662555,4,Tour list,200,OK,Frontend pages 1-20,text,true,,2789,120,21,27,http://localhost:4173/tour,4,0,0
+1797843662591,4,Tour detail,200,OK,Frontend pages 1-23,text,true,,2789,141,21,27,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843662593,2,Main JS asset,200,OK,Frontend pages 1-7,text,true,,174260,140,21,27,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843662602,2,Partner landing,200,OK,Frontend pages 1-19,text,true,,2789,123,21,27,http://localhost:4173/partner,2,0,0
+1797843662605,4,Tour detail,200,OK,Frontend pages 1-4,text,true,,2789,141,21,27,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843662604,5,Main CSS asset,200,OK,Frontend pages 1-8,text,true,,385588,141,21,27,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843662609,3,Tour list,200,OK,Frontend pages 1-12,text,true,,2789,120,21,27,http://localhost:4173/tour,3,0,0
+1797843662609,4,Partner landing,200,OK,Frontend pages 1-22,text,true,,2789,123,21,27,http://localhost:4173/partner,4,0,0
+1797843662626,2,Partner landing,200,OK,Frontend pages 1-9,text,true,,2789,123,21,27,http://localhost:4173/partner,2,0,0
+1797843662632,3,Partner landing,200,OK,Frontend pages 1-16,text,true,,2789,123,21,27,http://localhost:4173/partner,3,0,0
+1797843662640,3,Landing page,200,OK,Frontend pages 1-21,text,true,,2789,116,21,27,http://localhost:4173/,3,0,0
+1797843662649,2,Main JS asset,200,OK,Frontend pages 1-25,text,true,,174260,140,21,27,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843662475,187,GET tours,200,OK,Public API 2-13,text,true,,5351,129,6,27,http://localhost:8000/api/v1/tours/,187,0,0
+1797843662669,3,Partner landing,200,OK,Frontend pages 1-6,text,true,,2789,123,21,27,http://localhost:4173/partner,3,0,0
+1797843662674,2,Main JS asset,200,OK,Frontend pages 1-13,text,true,,174260,140,20,26,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843662485,197,GET tours,200,OK,Public API 2-11,text,true,,5351,129,6,26,http://localhost:8000/api/v1/tours/,197,0,0
+1797843662682,3,Main JS asset,200,OK,Frontend pages 1-14,text,true,,174260,140,20,26,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843662682,3,Tour detail,200,OK,Frontend pages 1-20,text,true,,2789,141,20,26,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843662701,3,Landing page,200,OK,Frontend pages 1-15,text,true,,2789,116,20,26,http://localhost:4173/,2,0,0
+1797843662703,4,Main CSS asset,200,OK,Frontend pages 1-10,text,true,,385588,141,20,26,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843662508,212,GET tours,200,OK,Public API 2-15,text,true,,5351,129,6,26,http://localhost:8000/api/v1/tours/,212,0,0
+1797843662724,3,Tour list,200,OK,Frontend pages 1-11,text,true,,2789,120,20,26,http://localhost:4173/tour,3,0,0
+1797843662748,3,Partner landing,200,OK,Frontend pages 1-23,text,true,,2789,123,20,26,http://localhost:4173/partner,3,0,0
+1797843662749,3,Tour list,200,OK,Frontend pages 1-24,text,true,,2789,120,20,26,http://localhost:4173/tour,3,0,0
+1797843662766,3,Tour detail,200,OK,Frontend pages 1-17,text,true,,2789,141,20,26,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843662599,178,GET tour detail,200,OK,Public API 2-14,text,true,,2901,132,6,26,http://localhost:8000/api/v1/tours/33/,178,0,0
+1797843662783,5,Main CSS asset,200,OK,Frontend pages 1-25,text,true,,385588,141,20,26,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843662791,3,Landing page,200,OK,Frontend pages 1-19,text,true,,2789,116,20,26,http://localhost:4173/,3,0,0
+1797843662797,3,Tour detail,200,OK,Frontend pages 1-12,text,true,,2789,141,20,26,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843662801,2,Tour list,200,OK,Frontend pages 1-8,text,true,,2789,120,20,26,http://localhost:4173/tour,2,0,0
+1797843662627,177,GET tour detail,200,OK,Public API 2-12,text,true,,2901,132,6,26,http://localhost:8000/api/v1/tours/33/,177,0,0
+1797843662808,3,Main JS asset,200,OK,Frontend pages 1-21,text,true,,174260,140,20,26,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843662811,4,Main CSS asset,200,OK,Frontend pages 1-18,text,true,,385588,141,20,26,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843662590,226,GET tours,200,OK,Public API 2-10,text,true,,5351,129,6,26,http://localhost:8000/api/v1/tours/,226,0,0
+1797843662834,4,Main CSS asset,200,OK,Frontend pages 1-7,text,true,,385588,141,20,26,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843662869,3,Partner landing,200,OK,Frontend pages 1-4,text,true,,2789,123,20,26,http://localhost:4173/partner,3,0,0
+1797843662870,3,Landing page,200,OK,Frontend pages 1-16,text,true,,2789,116,20,26,http://localhost:4173/,3,0,0
+1797843662892,2,Landing page,200,OK,Frontend pages 1-9,text,true,,2789,116,19,25,http://localhost:4173/,2,0,0
+1797843662921,2,Tour detail,200,OK,Frontend pages 1-11,text,true,,2789,141,19,25,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843662926,3,Partner landing,200,OK,Frontend pages 1-12,text,true,,2789,123,19,25,http://localhost:4173/partner,3,0,0
+1797843662929,2,Partner landing,200,OK,Frontend pages 1-20,text,true,,2789,123,19,25,http://localhost:4173/partner,2,0,0
+1797843662931,2,Tour detail,200,OK,Frontend pages 1-24,text,true,,2789,141,19,25,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843662944,2,Landing page,200,OK,Frontend pages 1-23,text,true,,2789,116,19,25,http://localhost:4173/,2,0,0
+1797843662944,5,Main CSS asset,200,OK,Frontend pages 1-14,text,true,,385588,141,19,25,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843662946,3,Landing page,200,OK,Frontend pages 1-22,text,true,,2789,116,19,25,http://localhost:4173/,3,0,0
+1797843662764,188,GET tour detail,200,OK,Public API 2-13,text,true,,2901,132,6,25,http://localhost:8000/api/v1/tours/33/,188,0,0
+1797843662953,4,Main CSS asset,200,OK,Frontend pages 1-13,text,true,,385588,141,19,25,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843662961,3,Tour detail,200,OK,Frontend pages 1-8,text,true,,2789,141,19,25,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843663001,2,Partner landing,200,OK,Frontend pages 1-17,text,true,,2789,123,19,25,http://localhost:4173/partner,2,0,0
+1797843663013,2,Tour list,200,OK,Frontend pages 1-18,text,true,,2789,120,19,25,http://localhost:4173/tour,2,0,0
+1797843663019,2,Main JS asset,200,OK,Frontend pages 1-16,text,true,,174260,140,19,25,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843663024,2,Main JS asset,200,OK,Frontend pages 1-19,text,true,,174260,140,19,25,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843663031,2,Main JS asset,200,OK,Frontend pages 1-15,text,true,,174260,140,19,25,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843663037,2,Tour list,200,OK,Frontend pages 1-10,text,true,,2789,120,19,25,http://localhost:4173/tour,2,0,0
+1797843662873,190,GET tour detail,200,OK,Public API 2-11,text,true,,2901,132,6,25,http://localhost:8000/api/v1/tours/33/,190,0,0
+1797843663067,2,Tour list,200,OK,Frontend pages 1-25,text,true,,2789,120,19,25,http://localhost:4173/tour,2,0,0
+1797843663109,3,Tour list,200,OK,Frontend pages 1-7,text,true,,2789,120,19,25,http://localhost:4173/tour,3,0,0
+1797843663111,2,Partner landing,200,OK,Frontend pages 1-24,text,true,,2789,123,19,25,http://localhost:4173/partner,2,0,0
+1797843663113,4,Main CSS asset,200,OK,Frontend pages 1-21,text,true,,385588,141,19,25,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843663123,2,Partner landing,200,OK,Frontend pages 1-11,text,true,,2789,123,19,25,http://localhost:4173/partner,2,0,0
+1797843663137,4,Landing page,200,OK,Frontend pages 1-20,text,true,,2789,116,19,25,http://localhost:4173/,4,0,0
+1797843662965,180,GET tours,200,OK,Public API 2-14,text,true,,5351,129,6,25,http://localhost:8000/api/v1/tours/,180,0,0
+1797843662934,220,GET tour detail,200,OK,Public API 2-15,text,true,,2901,132,6,25,http://localhost:8000/api/v1/tours/33/,220,0,0
+1797843663161,4,Landing page,200,OK,Frontend pages 1-12,text,true,,2789,116,19,25,http://localhost:4173/,4,0,0
+1797843663160,5,Main CSS asset,200,OK,Frontend pages 1-16,text,true,,385588,141,19,25,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843662935,233,GET tour detail,200,OK,Public API 2-10,text,true,,2901,132,6,25,http://localhost:8000/api/v1/tours/33/,232,0,0
+1797843663170,2,Landing page,200,OK,Frontend pages 1-17,text,true,,2789,116,19,24,http://localhost:4173/,2,0,0
+1797843663191,3,Partner landing,200,OK,Frontend pages 1-8,text,true,,2789,123,19,24,http://localhost:4173/partner,3,0,0
+1797843663203,2,Main JS asset,200,OK,Frontend pages 1-9,text,true,,174260,140,18,23,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843663216,3,Tour list,200,OK,Frontend pages 1-13,text,true,,2789,120,18,23,http://localhost:4173/tour,3,0,0
+1797843663234,3,Tour detail,200,OK,Frontend pages 1-10,text,true,,2789,141,18,23,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843663236,3,Tour detail,200,OK,Frontend pages 1-25,text,true,,2789,141,18,23,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843663250,3,Landing page,200,OK,Frontend pages 1-11,text,true,,2789,116,18,23,http://localhost:4173/,3,0,0
+1797843663266,3,Tour list,200,OK,Frontend pages 1-14,text,true,,2789,120,18,23,http://localhost:4173/tour,3,0,0
+1797843663272,2,Tour detail,200,OK,Frontend pages 1-7,text,true,,2789,141,18,23,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843663278,3,Main JS asset,200,OK,Frontend pages 1-23,text,true,,174260,140,18,23,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843663292,4,Main JS asset,200,OK,Frontend pages 1-22,text,true,,174260,140,18,23,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843663293,5,Main CSS asset,200,OK,Frontend pages 1-19,text,true,,385588,141,18,23,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843663113,190,GET tours,200,OK,Public API 2-12,text,true,,5351,129,5,23,http://localhost:8000/api/v1/tours/,190,0,0
+1797843663313,3,Tour list,200,OK,Frontend pages 1-21,text,true,,2789,120,18,23,http://localhost:4173/tour,3,0,0
+1797843663313,5,Main CSS asset,200,OK,Frontend pages 1-15,text,true,,385588,141,18,23,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843663324,6,Main JS asset,200,OK,Frontend pages 1-20,text,true,,174260,140,18,23,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843663176,182,GET tours,200,OK,Public API 2-13,text,true,,5351,129,5,23,http://localhost:8000/api/v1/tours/,182,0,0
+1797843663362,3,Tour detail,200,OK,Frontend pages 1-18,text,true,,2789,141,18,23,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843663216,204,GET tours,200,OK,Public API 2-11,text,true,,5351,129,5,23,http://localhost:8000/api/v1/tours/,204,0,0
+1797843663441,5,Main JS asset,200,OK,Frontend pages 1-12,text,true,,174260,140,18,23,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843663439,8,Main CSS asset,200,OK,Frontend pages 1-23,text,true,,385588,141,18,23,http://localhost:4173/assets/index-vcsjgkYl.css,5,0,0
+1797843663444,3,Tour list,200,OK,Frontend pages 1-16,text,true,,2789,120,18,23,http://localhost:4173/tour,3,0,0
+1797843663454,3,Landing page,200,OK,Frontend pages 1-24,text,true,,2789,116,18,23,http://localhost:4173/,3,0,0
+1797843663456,9,Main CSS asset,200,OK,Frontend pages 1-22,text,true,,385588,141,18,23,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843663487,2,Tour list,200,OK,Frontend pages 1-15,text,true,,2789,120,18,23,http://localhost:4173/tour,2,0,0
+1797843663292,201,GET tour detail,200,OK,Public API 2-14,text,true,,2901,132,5,23,http://localhost:8000/api/v1/tours/33/,201,0,0
+1797843663490,4,Partner landing,200,OK,Frontend pages 1-7,text,true,,2789,123,18,23,http://localhost:4173/partner,4,0,0
+1797843663499,4,Partner landing,200,OK,Frontend pages 1-10,text,true,,2789,123,17,22,http://localhost:4173/partner,4,0,0
+1797843663498,6,Main CSS asset,200,OK,Frontend pages 1-9,text,true,,385588,141,17,22,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843663509,4,Tour detail,200,OK,Frontend pages 1-14,text,true,,2789,141,17,22,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843663510,3,Main JS asset,200,OK,Frontend pages 1-17,text,true,,174260,140,17,22,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843663514,3,Tour detail,200,OK,Frontend pages 1-13,text,true,,2789,141,17,22,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843663563,3,Tour detail,200,OK,Frontend pages 1-21,text,true,,2789,141,17,22,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843663565,2,Tour list,200,OK,Frontend pages 1-19,text,true,,2789,120,17,22,http://localhost:4173/tour,2,0,0
+1797843663359,215,GET tours,200,OK,Public API 2-15,text,true,,5351,129,5,22,http://localhost:8000/api/v1/tours/,215,0,0
+1797843663588,2,Partner landing,200,OK,Frontend pages 1-25,text,true,,2789,123,17,22,http://localhost:4173/partner,2,0,0
+1797843663599,2,Main JS asset,200,OK,Frontend pages 1-11,text,true,,174260,140,17,22,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843663614,3,Tour list,200,OK,Frontend pages 1-22,text,true,,2789,120,17,22,http://localhost:4173/tour,3,0,0
+1797843663636,3,Tour detail,200,OK,Frontend pages 1-15,text,true,,2789,141,17,22,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843663645,5,Main CSS asset,200,OK,Frontend pages 1-20,text,true,,385588,141,17,22,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843663648,3,Partner landing,200,OK,Frontend pages 1-18,text,true,,2789,123,17,22,http://localhost:4173/partner,3,0,0
+1797843663477,179,GET tour detail,200,OK,Public API 2-12,text,true,,2901,132,5,22,http://localhost:8000/api/v1/tours/33/,179,0,0
+1797843663662,3,Tour detail,200,OK,Frontend pages 1-16,text,true,,2789,141,17,21,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843663684,5,Main CSS asset,200,OK,Frontend pages 1-17,text,true,,385588,141,17,21,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843663702,3,Tour list,200,OK,Frontend pages 1-23,text,true,,2789,120,17,21,http://localhost:4173/tour,3,0,0
+1797843663713,4,Main JS asset,200,OK,Frontend pages 1-24,text,true,,174260,140,17,21,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843663715,5,Main CSS asset,200,OK,Frontend pages 1-12,text,true,,385588,141,17,21,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843663748,2,Partner landing,200,OK,Frontend pages 1-15,text,true,,2789,123,17,21,http://localhost:4173/partner,2,0,0
+1797843663794,3,Landing page,200,OK,Frontend pages 1-10,text,true,,2789,116,17,21,http://localhost:4173/,3,0,0
+1797843663611,188,GET tour detail,200,OK,Public API 2-13,text,true,,2901,132,4,21,http://localhost:8000/api/v1/tours/33/,188,0,0
+1797843663800,3,Tour list,200,OK,Frontend pages 1-9,text,true,,2789,120,17,21,http://localhost:4173/tour,3,0,0
+1797843663803,3,Partner landing,200,OK,Frontend pages 1-13,text,true,,2789,123,17,21,http://localhost:4173/partner,3,0,0
+1797843663811,3,Landing page,200,OK,Frontend pages 1-25,text,true,,2789,116,17,21,http://localhost:4173/,3,0,0
+1797843663811,4,Partner landing,200,OK,Frontend pages 1-14,text,true,,2789,123,17,21,http://localhost:4173/partner,4,0,0
+1797843663822,4,Main CSS asset,200,OK,Frontend pages 1-24,text,true,,385588,141,17,21,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843663836,2,Tour detail,200,OK,Frontend pages 1-23,text,true,,2789,141,17,21,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843663851,2,Tour detail,200,OK,Frontend pages 1-19,text,true,,2789,141,17,21,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843663864,3,Tour detail,200,OK,Frontend pages 1-22,text,true,,2789,141,17,21,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843663868,3,Tour list,200,OK,Frontend pages 1-17,text,true,,2789,120,17,21,http://localhost:4173/tour,3,0,0
+1797843663868,4,Main CSS asset,200,OK,Frontend pages 1-11,text,true,,385588,141,17,21,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843663880,3,Partner landing,200,OK,Frontend pages 1-21,text,true,,2789,123,17,21,http://localhost:4173/partner,3,0,0
+1797843663899,3,Tour list,200,OK,Frontend pages 1-20,text,true,,2789,120,17,21,http://localhost:4173/tour,3,0,0
+1797843663899,3,Landing page,200,OK,Frontend pages 1-18,text,true,,2789,116,17,21,http://localhost:4173/,3,0,0
+1797843663899,4,Landing page,200,OK,Frontend pages 1-15,text,true,,2789,116,17,21,http://localhost:4173/,4,0,0
+1797843663718,194,GET tour detail,200,OK,Public API 2-11,text,true,,2901,132,4,21,http://localhost:8000/api/v1/tours/33/,194,0,0
+1797843663940,3,Partner landing,200,OK,Frontend pages 1-16,text,true,,2789,123,17,20,http://localhost:4173/partner,3,0,0
+1797843663947,2,Main JS asset,200,OK,Frontend pages 1-10,text,true,,174260,140,17,20,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843663764,192,GET tours,200,OK,Public API 2-14,text,true,,5351,129,3,20,http://localhost:8000/api/v1/tours/,192,0,0
+1797843663960,3,Partner landing,200,OK,Frontend pages 1-19,text,true,,2789,123,17,20,http://localhost:4173/partner,3,0,0
+1797843663964,3,Landing page,200,OK,Frontend pages 1-14,text,true,,2789,116,17,20,http://localhost:4173/,3,0,0
+1797843663965,3,Main JS asset,200,OK,Frontend pages 1-25,text,true,,174260,140,17,20,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843663967,3,Landing page,200,OK,Frontend pages 1-13,text,true,,2789,116,17,20,http://localhost:4173/,3,0,0
+1797843663970,2,Partner landing,200,OK,Frontend pages 1-23,text,true,,2789,123,17,20,http://localhost:4173/partner,2,0,0
+1797843663766,225,GET tour detail,200,OK,Public API 2-15,text,true,,2901,132,3,20,http://localhost:8000/api/v1/tours/33/,225,0,0
+1797843664021,2,Tour detail,200,OK,Frontend pages 1-20,text,true,,2789,141,17,20,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843664049,2,Tour list,200,OK,Frontend pages 1-12,text,true,,2789,120,17,20,http://localhost:4173/tour,2,0,0
+1797843664054,2,Tour list,200,OK,Frontend pages 1-11,text,true,,2789,120,17,20,http://localhost:4173/tour,2,0,0
+1797843664065,3,Tour detail,200,OK,Frontend pages 1-17,text,true,,2789,141,17,20,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843664068,2,Main JS asset,200,OK,Frontend pages 1-15,text,true,,174260,140,17,20,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843664095,3,Main JS asset,200,OK,Frontend pages 1-18,text,true,,174260,140,17,20,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843664101,2,Landing page,200,OK,Frontend pages 1-21,text,true,,2789,116,17,20,http://localhost:4173/,2,0,0
+1797843664127,3,Landing page,200,OK,Frontend pages 1-16,text,true,,2789,116,17,20,http://localhost:4173/,3,0,0
+1797843664133,3,Tour list,200,OK,Frontend pages 1-24,text,true,,2789,120,17,20,http://localhost:4173/tour,3,0,0
+1797843664134,3,Partner landing,200,OK,Frontend pages 1-22,text,true,,2789,123,17,20,http://localhost:4173/partner,3,0,0
+1797843664137,3,Tour detail,200,OK,Frontend pages 1-9,text,true,,2789,141,17,20,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843664140,3,Landing page,200,OK,Frontend pages 1-19,text,true,,2789,116,17,20,http://localhost:4173/,3,0,0
+1797843664161,4,Main CSS asset,200,OK,Frontend pages 1-25,text,true,,385588,141,17,20,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843664171,3,Main CSS asset,200,OK,Frontend pages 1-10,text,true,,385588,141,17,20,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843664205,2,Main JS asset,200,OK,Frontend pages 1-21,text,true,,174260,140,17,20,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843664211,3,Main JS asset,200,OK,Frontend pages 1-13,text,true,,174260,140,17,20,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843664220,4,Main CSS asset,200,OK,Frontend pages 1-15,text,true,,385588,141,17,20,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843664237,2,Main JS asset,200,OK,Frontend pages 1-16,text,true,,174260,140,17,20,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843664275,3,Tour detail,200,OK,Frontend pages 1-12,text,true,,2789,141,17,20,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843664275,4,Main JS asset,200,OK,Frontend pages 1-14,text,true,,174260,140,17,20,http://localhost:4173/assets/index-BL5TwI8p.js,3,0,0
+1797843664282,4,Main CSS asset,200,OK,Frontend pages 1-18,text,true,,385588,141,17,20,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843664304,3,Partner landing,200,OK,Frontend pages 1-20,text,true,,2789,123,17,20,http://localhost:4173/partner,3,0,0
+1797843664308,3,Landing page,200,OK,Frontend pages 1-23,text,true,,2789,116,17,20,http://localhost:4173/,3,0,0
+1797843664315,3,Tour detail,200,OK,Frontend pages 1-11,text,true,,2789,141,17,20,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843664131,188,GET tours,200,OK,Public API 2-13,text,true,,5351,129,3,20,http://localhost:8000/api/v1/tours/,188,0,0
+1797843664336,3,Tour list,200,OK,Frontend pages 1-25,text,true,,2789,120,17,20,http://localhost:4173/tour,3,0,0
+1797843664385,2,Partner landing,200,OK,Frontend pages 1-17,text,true,,2789,123,17,20,http://localhost:4173/partner,2,0,0
+1797843664394,3,Tour detail,200,OK,Frontend pages 1-24,text,true,,2789,141,17,20,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843664396,3,Partner landing,200,OK,Frontend pages 1-9,text,true,,2789,123,17,20,http://localhost:4173/partner,3,0,0
+1797843664406,3,Landing page,200,OK,Frontend pages 1-22,text,true,,2789,116,16,19,http://localhost:4173/,3,0,0
+1797843664406,3,Tour list,200,OK,Frontend pages 1-15,text,true,,2789,120,16,19,http://localhost:4173/tour,3,0,0
+1797843664411,3,Tour list,200,OK,Frontend pages 1-10,text,true,,2789,120,16,19,http://localhost:4173/tour,2,0,0
+1797843664421,4,Main CSS asset,200,OK,Frontend pages 1-13,text,true,,385588,141,16,19,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843664444,3,Main JS asset,200,OK,Frontend pages 1-19,text,true,,174260,140,16,19,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843664458,2,Tour detail,200,OK,Frontend pages 1-25,text,true,,2789,141,16,19,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843664467,4,Main CSS asset,200,OK,Frontend pages 1-14,text,true,,385588,141,16,19,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843664478,3,Landing page,200,OK,Frontend pages 1-20,text,true,,2789,116,16,19,http://localhost:4173/,3,0,0
+1797843664477,5,Main CSS asset,200,OK,Frontend pages 1-21,text,true,,385588,141,16,19,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843664484,2,Partner landing,200,OK,Frontend pages 1-12,text,true,,2789,123,16,19,http://localhost:4173/partner,2,0,0
+1797843664305,183,GET tour detail,200,OK,Public API 2-14,text,true,,2901,132,3,19,http://localhost:8000/api/v1/tours/33/,183,0,0
+1797843664286,215,GET tours,200,OK,Public API 2-15,text,true,,5351,129,3,19,http://localhost:8000/api/v1/tours/,215,0,0
+1797843664547,2,Tour detail,200,OK,Frontend pages 1-10,text,true,,2789,141,16,19,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843664579,4,Main CSS asset,200,OK,Frontend pages 1-16,text,true,,385588,141,16,19,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843664585,2,Tour list,200,OK,Frontend pages 1-18,text,true,,2789,120,16,19,http://localhost:4173/tour,2,0,0
+1797843664596,3,Main JS asset,200,OK,Frontend pages 1-23,text,true,,174260,140,16,19,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843664597,3,Tour list,200,OK,Frontend pages 1-14,text,true,,2789,120,16,19,http://localhost:4173/tour,3,0,0
+1797843664600,3,Partner landing,200,OK,Frontend pages 1-11,text,true,,2789,123,16,19,http://localhost:4173/partner,3,0,0
+1797843664632,2,Landing page,200,OK,Frontend pages 1-17,text,true,,2789,116,16,19,http://localhost:4173/,2,0,0
+1797843664637,4,Partner landing,200,OK,Frontend pages 1-24,text,true,,2789,123,16,19,http://localhost:4173/partner,4,0,0
+1797843664641,3,Tour list,200,OK,Frontend pages 1-13,text,true,,2789,120,16,19,http://localhost:4173/tour,3,0,0
+1797843664478,181,GET tour detail,200,OK,Public API 2-13,text,true,,2901,132,3,19,http://localhost:8000/api/v1/tours/33/,181,0,0
+1797843664657,3,Landing page,200,OK,Frontend pages 1-12,text,true,,2789,116,16,18,http://localhost:4173/,3,0,0
+1797843664684,3,Main JS asset,200,OK,Frontend pages 1-20,text,true,,174260,140,16,18,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843664689,2,Tour list,200,OK,Frontend pages 1-21,text,true,,2789,120,16,18,http://localhost:4173/tour,2,0,0
+1797843664696,4,Main CSS asset,200,OK,Frontend pages 1-19,text,true,,385588,141,16,18,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843664701,3,Partner landing,200,OK,Frontend pages 1-10,text,true,,2789,123,16,18,http://localhost:4173/partner,3,0,0
+1797843664705,2,Main JS asset,200,OK,Frontend pages 1-22,text,true,,174260,140,15,17,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843664714,2,Tour detail,200,OK,Frontend pages 1-15,text,true,,2789,141,15,17,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843664717,2,Partner landing,200,OK,Frontend pages 1-25,text,true,,2789,123,15,17,http://localhost:4173/partner,2,0,0
+1797843664737,4,Landing page,200,OK,Frontend pages 1-11,text,true,,2789,116,15,17,http://localhost:4173/,3,0,0
+1797843664772,4,Main JS asset,200,OK,Frontend pages 1-12,text,true,,174260,140,15,17,http://localhost:4173/assets/index-BL5TwI8p.js,4,0,0
+1797843664773,4,Tour list,200,OK,Frontend pages 1-16,text,true,,2789,120,15,17,http://localhost:4173/tour,4,0,0
+1797843664794,6,Tour detail,200,OK,Frontend pages 1-21,text,true,,2789,141,15,17,http://localhost:4173/tour/trekking-dinh-ban-co,6,0,0
+1797843664816,5,Main CSS asset,200,OK,Frontend pages 1-23,text,true,,385588,141,15,17,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843664837,5,Partner landing,200,OK,Frontend pages 1-15,text,true,,2789,123,15,17,http://localhost:4173/partner,5,0,0
+1797843664861,3,Tour detail,200,OK,Frontend pages 1-18,text,true,,2789,141,15,17,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843664861,5,Main CSS asset,200,OK,Frontend pages 1-22,text,true,,385588,141,15,17,http://localhost:4173/assets/index-vcsjgkYl.css,4,0,0
+1797843664879,4,Main CSS asset,200,OK,Frontend pages 1-12,text,true,,385588,141,15,17,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843664890,2,Tour detail,200,OK,Frontend pages 1-14,text,true,,2789,141,15,17,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843664742,185,GET tours,200,OK,Public API 2-14,text,true,,5351,129,2,17,http://localhost:8000/api/v1/tours/,185,0,0
+1797843664714,215,GET tour detail,200,OK,Public API 2-15,text,true,,2901,132,2,17,http://localhost:8000/api/v1/tours/33/,215,0,0
+1797843664931,2,Landing page,200,OK,Frontend pages 1-24,text,true,,2789,116,15,17,http://localhost:4173/,2,0,0
+1797843664960,2,Tour detail,200,OK,Frontend pages 1-13,text,true,,2789,141,15,17,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843664964,3,Landing page,200,OK,Frontend pages 1-25,text,true,,2789,116,15,17,http://localhost:4173/,3,0,0
+1797843664970,2,Partner landing,200,OK,Frontend pages 1-21,text,true,,2789,123,15,17,http://localhost:4173/partner,2,0,0
+1797843664980,2,Main JS asset,200,OK,Frontend pages 1-17,text,true,,174260,140,15,17,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843664992,3,Tour list,200,OK,Frontend pages 1-19,text,true,,2789,120,15,17,http://localhost:4173/tour,3,0,0
+1797843665001,4,Main CSS asset,200,OK,Frontend pages 1-20,text,true,,385588,141,15,17,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843665033,3,Tour list,200,OK,Frontend pages 1-23,text,true,,2789,120,15,17,http://localhost:4173/tour,3,0,0
+1797843665037,2,Main JS asset,200,OK,Frontend pages 1-11,text,true,,174260,140,15,17,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843665044,3,Main JS asset,200,OK,Frontend pages 1-24,text,true,,174260,140,15,17,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843665052,2,Tour detail,200,OK,Frontend pages 1-16,text,true,,2789,141,15,17,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843665120,3,Partner landing,200,OK,Frontend pages 1-18,text,true,,2789,123,15,17,http://localhost:4173/partner,3,0,0
+1797843665141,2,Tour list,200,OK,Frontend pages 1-12,text,true,,2789,120,15,17,http://localhost:4173/tour,2,0,0
+1797843665154,3,Main CSS asset,200,OK,Frontend pages 1-11,text,true,,385588,141,15,17,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843665155,2,Tour list,200,OK,Frontend pages 1-20,text,true,,2789,120,15,17,http://localhost:4173/tour,2,0,0
+1797843665157,2,Tour list,200,OK,Frontend pages 1-22,text,true,,2789,120,15,17,http://localhost:4173/tour,2,0,0
+1797843665172,2,Landing page,200,OK,Frontend pages 1-15,text,true,,2789,116,15,17,http://localhost:4173/,2,0,0
+1797843665174,2,Main JS asset,200,OK,Frontend pages 1-25,text,true,,174260,140,15,17,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843665179,3,Tour detail,200,OK,Frontend pages 1-23,text,true,,2789,141,15,17,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843665242,2,Partner landing,200,OK,Frontend pages 1-14,text,true,,2789,123,15,17,http://localhost:4173/partner,2,0,0
+1797843665255,2,Partner landing,200,OK,Frontend pages 1-16,text,true,,2789,123,15,17,http://localhost:4173/partner,2,0,0
+1797843665099,174,GET tour detail,200,OK,Public API 2-14,text,true,,2901,132,2,17,http://localhost:8000/api/v1/tours/33/,174,0,0
+1797843665272,3,Partner landing,200,OK,Frontend pages 1-13,text,true,,2789,123,15,16,http://localhost:4173/partner,3,0,0
+1797843665282,5,Main CSS asset,200,OK,Frontend pages 1-24,text,true,,385588,141,15,16,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843665290,2,Landing page,200,OK,Frontend pages 1-21,text,true,,2789,116,15,16,http://localhost:4173/,2,0,0
+1797843665313,3,Tour detail,200,OK,Frontend pages 1-19,text,true,,2789,141,15,16,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843665318,5,Main CSS asset,200,OK,Frontend pages 1-17,text,true,,385588,141,15,16,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843665109,213,GET tours,200,OK,Public API 2-15,text,true,,5351,129,1,16,http://localhost:8000/api/v1/tours/,213,0,0
+1797843665323,3,Tour detail,200,OK,Frontend pages 1-20,text,true,,2789,141,15,16,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843665329,3,Tour detail,200,OK,Frontend pages 1-12,text,true,,2789,141,15,16,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843665339,2,Landing page,200,OK,Frontend pages 1-18,text,true,,2789,116,15,16,http://localhost:4173/,2,0,0
+1797843665415,3,Main JS asset,200,OK,Frontend pages 1-15,text,true,,174260,140,15,16,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843665435,2,Landing page,200,OK,Frontend pages 1-14,text,true,,2789,116,15,16,http://localhost:4173/,2,0,0
+1797843665455,3,Tour list,200,OK,Frontend pages 1-11,text,true,,2789,120,15,16,http://localhost:4173/tour,3,0,0
+1797843665468,2,Landing page,200,OK,Frontend pages 1-16,text,true,,2789,116,15,16,http://localhost:4173/,2,0,0
+1797843665471,2,Landing page,200,OK,Frontend pages 1-13,text,true,,2789,116,15,16,http://localhost:4173/,2,0,0
+1797843665476,3,Tour detail,200,OK,Frontend pages 1-22,text,true,,2789,141,15,16,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843665478,2,Main JS asset,200,OK,Frontend pages 1-21,text,true,,174260,140,15,16,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843665515,3,Tour list,200,OK,Frontend pages 1-24,text,true,,2789,120,15,16,http://localhost:4173/tour,3,0,0
+1797843665515,5,Main CSS asset,200,OK,Frontend pages 1-25,text,true,,385588,141,15,16,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843665532,3,Partner landing,200,OK,Frontend pages 1-23,text,true,,2789,123,15,16,http://localhost:4173/partner,3,0,0
+1797843665557,3,Main JS asset,200,OK,Frontend pages 1-18,text,true,,174260,140,15,16,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843665563,4,Main CSS asset,200,OK,Frontend pages 1-15,text,true,,385588,141,15,16,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843665566,3,Partner landing,200,OK,Frontend pages 1-12,text,true,,2789,123,15,16,http://localhost:4173/partner,3,0,0
+1797843665580,3,Partner landing,200,OK,Frontend pages 1-20,text,true,,2789,123,14,15,http://localhost:4173/partner,3,0,0
+1797843665582,2,Tour detail,200,OK,Frontend pages 1-11,text,true,,2789,141,14,15,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843665597,2,Partner landing,200,OK,Frontend pages 1-19,text,true,,2789,123,14,15,http://localhost:4173/partner,2,0,0
+1797843665620,2,Main JS asset,200,OK,Frontend pages 1-14,text,true,,174260,140,14,15,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843665622,3,Tour list,200,OK,Frontend pages 1-17,text,true,,2789,120,14,15,http://localhost:4173/tour,3,0,0
+1797843665628,2,Tour list,200,OK,Frontend pages 1-25,text,true,,2789,120,14,15,http://localhost:4173/tour,2,0,0
+1797843665644,2,Tour detail,200,OK,Frontend pages 1-24,text,true,,2789,141,14,15,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843665663,2,Partner landing,200,OK,Frontend pages 1-22,text,true,,2789,123,14,15,http://localhost:4173/partner,2,0,0
+1797843665690,4,Main CSS asset,200,OK,Frontend pages 1-18,text,true,,385588,141,14,15,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843665508,214,GET tour detail,200,OK,Public API 2-15,text,true,,2901,132,1,15,http://localhost:8000/api/v1/tours/33/,214,0,0
+1797843665723,4,Main CSS asset,200,OK,Frontend pages 1-14,text,true,,385588,141,14,15,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843665737,4,Main CSS asset,200,OK,Frontend pages 1-21,text,true,,385588,141,14,15,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843665765,2,Tour detail,200,OK,Frontend pages 1-17,text,true,,2789,141,14,15,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843665783,2,Partner landing,200,OK,Frontend pages 1-11,text,true,,2789,123,14,15,http://localhost:4173/partner,2,0,0
+1797843665790,3,Main JS asset,200,OK,Frontend pages 1-16,text,true,,174260,140,13,14,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843665802,3,Main JS asset,200,OK,Frontend pages 1-13,text,true,,174260,140,13,14,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843665867,3,Landing page,200,OK,Frontend pages 1-23,text,true,,2789,116,13,14,http://localhost:4173/,3,0,0
+1797843665875,3,Landing page,200,OK,Frontend pages 1-19,text,true,,2789,116,13,14,http://localhost:4173/,3,0,0
+1797843665884,2,Landing page,200,OK,Frontend pages 1-20,text,true,,2789,116,13,14,http://localhost:4173/,2,0,0
+1797843665886,2,Landing page,200,OK,Frontend pages 1-22,text,true,,2789,116,13,14,http://localhost:4173/,2,0,0
+1797843665896,3,Tour list,200,OK,Frontend pages 1-15,text,true,,2789,120,13,14,http://localhost:4173/tour,3,0,0
+1797843665938,4,Main CSS asset,200,OK,Frontend pages 1-13,text,true,,385588,141,13,14,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843665959,2,Partner landing,200,OK,Frontend pages 1-17,text,true,,2789,123,13,14,http://localhost:4173/partner,2,0,0
+1797843665968,3,Tour detail,200,OK,Frontend pages 1-25,text,true,,2789,141,13,14,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843665974,2,Main JS asset,200,OK,Frontend pages 1-23,text,true,,174260,140,13,14,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843665986,4,Partner landing,200,OK,Frontend pages 1-24,text,true,,2789,123,13,14,http://localhost:4173/partner,4,0,0
+1797843665988,2,Tour list,200,OK,Frontend pages 1-14,text,true,,2789,120,13,14,http://localhost:4173/tour,2,0,0
+1797843665990,2,Tour list,200,OK,Frontend pages 1-18,text,true,,2789,120,13,14,http://localhost:4173/tour,2,0,0
+1797843665993,2,Tour list,200,OK,Frontend pages 1-21,text,true,,2789,120,13,14,http://localhost:4173/tour,2,0,0
+1797843665994,3,Main CSS asset,200,OK,Frontend pages 1-16,text,true,,385588,141,13,14,http://localhost:4173/assets/index-vcsjgkYl.css,1,0,0
+1797843666037,2,Main JS asset,200,OK,Frontend pages 1-22,text,true,,174260,140,13,14,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843666054,3,Tour list,200,OK,Frontend pages 1-13,text,true,,2789,120,13,14,http://localhost:4173/tour,3,0,0
+1797843666067,3,Main JS asset,200,OK,Frontend pages 1-20,text,true,,174260,140,13,14,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843666078,4,Partner landing,200,OK,Frontend pages 1-25,text,true,,2789,123,13,14,http://localhost:4173/partner,3,0,0
+1797843666135,3,Tour detail,200,OK,Frontend pages 1-21,text,true,,2789,141,13,14,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843666154,3,Landing page,200,OK,Frontend pages 1-17,text,true,,2789,116,13,14,http://localhost:4173/,3,0,0
+1797843666156,3,Main JS asset,200,OK,Frontend pages 1-19,text,true,,174260,140,13,14,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843665968,215,GET tours,200,OK,Public API 2-15,text,true,,5351,129,1,14,http://localhost:8000/api/v1/tours/,215,0,0
+1797843666194,4,Main CSS asset,200,OK,Frontend pages 1-23,text,true,,385588,141,13,14,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843666195,4,Main CSS asset,200,OK,Frontend pages 1-20,text,true,,385588,141,13,14,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843666207,3,Tour detail,200,OK,Frontend pages 1-18,text,true,,2789,141,13,14,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843666250,3,Tour detail,200,OK,Frontend pages 1-15,text,true,,2789,141,13,14,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843666259,4,Main CSS asset,200,OK,Frontend pages 1-22,text,true,,385588,141,13,14,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843666296,2,Landing page,200,OK,Frontend pages 1-24,text,true,,2789,116,13,14,http://localhost:4173/,2,0,0
+1797843666299,2,Tour list,200,OK,Frontend pages 1-16,text,true,,2789,120,13,14,http://localhost:4173/tour,2,0,0
+1797843666315,2,Tour detail,200,OK,Frontend pages 1-14,text,true,,2789,141,13,14,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843666315,3,Partner landing,200,OK,Frontend pages 1-21,text,true,,2789,123,13,14,http://localhost:4173/partner,3,0,0
+1797843666321,2,Tour detail,200,OK,Frontend pages 1-13,text,true,,2789,141,13,14,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843666325,4,Main CSS asset,200,OK,Frontend pages 1-19,text,true,,385588,141,13,14,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843666350,2,Landing page,200,OK,Frontend pages 1-25,text,true,,2789,116,13,14,http://localhost:4173/,2,0,0
+1797843666387,3,Tour list,200,OK,Frontend pages 1-22,text,true,,2789,120,13,14,http://localhost:4173/tour,3,0,0
+1797843666430,2,Tour list,200,OK,Frontend pages 1-20,text,true,,2789,120,13,14,http://localhost:4173/tour,2,0,0
+1797843666438,2,Main JS asset,200,OK,Frontend pages 1-17,text,true,,174260,140,13,14,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843666485,3,Partner landing,200,OK,Frontend pages 1-15,text,true,,2789,123,13,14,http://localhost:4173/partner,3,0,0
+1797843666491,2,Landing page,200,OK,Frontend pages 1-21,text,true,,2789,116,12,13,http://localhost:4173/,2,0,0
+1797843666496,2,Tour list,200,OK,Frontend pages 1-23,text,true,,2789,120,12,13,http://localhost:4173/tour,2,0,0
+1797843666504,3,Partner landing,200,OK,Frontend pages 1-13,text,true,,2789,123,12,13,http://localhost:4173/partner,3,0,0
+1797843666523,2,Partner landing,200,OK,Frontend pages 1-18,text,true,,2789,123,11,12,http://localhost:4173/partner,2,0,0
+1797843666552,3,Tour list,200,OK,Frontend pages 1-19,text,true,,2789,120,11,12,http://localhost:4173/tour,3,0,0
+1797843666567,3,Tour detail,200,OK,Frontend pages 1-20,text,true,,2789,141,11,12,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843666373,222,GET tour detail,200,OK,Public API 2-15,text,true,,2901,132,1,12,http://localhost:8000/api/v1/tours/33/,222,0,0
+1797843666598,3,Tour detail,200,OK,Frontend pages 1-22,text,true,,2789,141,11,11,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843666607,2,Partner landing,200,OK,Frontend pages 1-14,text,true,,2789,123,11,11,http://localhost:4173/partner,2,0,0
+1797843666611,3,Tour detail,200,OK,Frontend pages 1-16,text,true,,2789,141,10,10,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843666617,2,Main JS asset,200,OK,Frontend pages 1-24,text,true,,174260,140,10,10,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843666629,3,Tour detail,200,OK,Frontend pages 1-23,text,true,,2789,141,10,10,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843666642,2,Main JS asset,200,OK,Frontend pages 1-25,text,true,,174260,140,10,10,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843666681,4,Main CSS asset,200,OK,Frontend pages 1-17,text,true,,385588,141,10,10,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843666724,3,Landing page,200,OK,Frontend pages 1-18,text,true,,2789,116,10,10,http://localhost:4173/,3,0,0
+1797843666781,3,Main CSS asset,200,OK,Frontend pages 1-25,text,true,,385588,141,10,10,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843666801,2,Tour detail,200,OK,Frontend pages 1-19,text,true,,2789,141,10,10,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843666802,2,Partner landing,200,OK,Frontend pages 1-16,text,true,,2789,123,10,10,http://localhost:4173/partner,2,0,0
+1797843666839,2,Main JS asset,200,OK,Frontend pages 1-21,text,true,,174260,140,9,9,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843666873,3,Main JS asset,200,OK,Frontend pages 1-18,text,true,,174260,140,9,9,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843666879,4,Main CSS asset,200,OK,Frontend pages 1-24,text,true,,385588,141,9,9,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843666881,3,Partner landing,200,OK,Frontend pages 1-23,text,true,,2789,123,9,9,http://localhost:4173/partner,3,0,0
+1797843666891,3,Tour list,200,OK,Frontend pages 1-17,text,true,,2789,120,9,9,http://localhost:4173/tour,3,0,0
+1797843666910,3,Partner landing,200,OK,Frontend pages 1-20,text,true,,2789,123,9,9,http://localhost:4173/partner,3,0,0
+1797843666921,15,Partner landing,200,OK,Frontend pages 1-22,text,true,,2789,123,9,9,http://localhost:4173/partner,14,0,0
+1797843666951,4,Tour list,200,OK,Frontend pages 1-25,text,true,,2789,120,9,9,http://localhost:4173/tour,4,0,0
+1797843667044,3,Landing page,200,OK,Frontend pages 1-20,text,true,,2789,116,9,9,http://localhost:4173/,3,0,0
+1797843667100,3,Partner landing,200,OK,Frontend pages 1-19,text,true,,2789,123,9,9,http://localhost:4173/partner,3,0,0
+1797843667127,2,Tour detail,200,OK,Frontend pages 1-17,text,true,,2789,141,9,9,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843667142,4,Main CSS asset,200,OK,Frontend pages 1-21,text,true,,385588,141,9,9,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843667157,2,Landing page,200,OK,Frontend pages 1-23,text,true,,2789,116,9,9,http://localhost:4173/,2,0,0
+1797843667162,4,Main CSS asset,200,OK,Frontend pages 1-18,text,true,,385588,141,9,9,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843667205,3,Tour detail,200,OK,Frontend pages 1-25,text,true,,2789,141,9,9,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843667233,3,Tour list,200,OK,Frontend pages 1-24,text,true,,2789,120,9,9,http://localhost:4173/tour,3,0,0
+1797843667238,2,Landing page,200,OK,Frontend pages 1-22,text,true,,2789,116,9,9,http://localhost:4173/,2,0,0
+1797843667322,3,Partner landing,200,OK,Frontend pages 1-25,text,true,,2789,123,9,9,http://localhost:4173/partner,3,0,0
+1797843667331,3,Landing page,200,OK,Frontend pages 1-19,text,true,,2789,116,9,9,http://localhost:4173/,3,0,0
+1797843667376,2,Main JS asset,200,OK,Frontend pages 1-20,text,true,,174260,140,9,9,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843667383,3,Partner landing,200,OK,Frontend pages 1-17,text,true,,2789,123,9,9,http://localhost:4173/partner,3,0,0
+1797843667386,3,Tour list,200,OK,Frontend pages 1-21,text,true,,2789,120,8,8,http://localhost:4173/tour,3,0,0
+1797843667420,2,Main JS asset,200,OK,Frontend pages 1-23,text,true,,174260,140,8,8,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843667443,2,Main JS asset,200,OK,Frontend pages 1-19,text,true,,174260,140,8,8,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843667452,2,Landing page,200,OK,Frontend pages 1-25,text,true,,2789,116,8,8,http://localhost:4173/,2,0,0
+1797843667455,2,Main JS asset,200,OK,Frontend pages 1-22,text,true,,174260,140,8,8,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843667460,2,Tour list,200,OK,Frontend pages 1-18,text,true,,2789,120,8,8,http://localhost:4173/tour,2,0,0
+1797843667525,2,Tour detail,200,OK,Frontend pages 1-24,text,true,,2789,141,8,8,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843667553,4,Main CSS asset,200,OK,Frontend pages 1-19,text,true,,385588,141,8,8,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843667606,3,Tour detail,200,OK,Frontend pages 1-21,text,true,,2789,141,8,8,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843667661,4,Main CSS asset,200,OK,Frontend pages 1-22,text,true,,385588,141,8,8,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843667666,2,Main JS asset,200,OK,Frontend pages 1-25,text,true,,174260,140,8,8,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843667685,4,Main CSS asset,200,OK,Frontend pages 1-23,text,true,,385588,141,8,8,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843667720,3,Tour detail,200,OK,Frontend pages 1-18,text,true,,2789,141,8,8,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843667720,4,Main CSS asset,200,OK,Frontend pages 1-20,text,true,,385588,141,8,8,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843667745,3,Partner landing,200,OK,Frontend pages 1-21,text,true,,2789,123,8,8,http://localhost:4173/partner,2,0,0
+1797843667770,3,Partner landing,200,OK,Frontend pages 1-24,text,true,,2789,123,8,8,http://localhost:4173/partner,3,0,0
+1797843667816,3,Tour list,200,OK,Frontend pages 1-22,text,true,,2789,120,8,8,http://localhost:4173/tour,3,0,0
+1797843667821,2,Tour list,200,OK,Frontend pages 1-23,text,true,,2789,120,8,8,http://localhost:4173/tour,2,0,0
+1797843667890,3,Tour list,200,OK,Frontend pages 1-19,text,true,,2789,120,8,8,http://localhost:4173/tour,3,0,0
+1797843667901,5,Main CSS asset,200,OK,Frontend pages 1-25,text,true,,385588,141,8,8,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843667970,3,Landing page,200,OK,Frontend pages 1-21,text,true,,2789,116,8,8,http://localhost:4173/,3,0,0
+1797843667971,2,Landing page,200,OK,Frontend pages 1-24,text,true,,2789,116,8,8,http://localhost:4173/,2,0,0
+1797843668016,3,Tour list,200,OK,Frontend pages 1-20,text,true,,2789,120,8,8,http://localhost:4173/tour,2,0,0
+1797843668031,3,Partner landing,200,OK,Frontend pages 1-18,text,true,,2789,123,8,8,http://localhost:4173/partner,3,0,0
+1797843668149,3,Main JS asset,200,OK,Frontend pages 1-24,text,true,,174260,140,7,7,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843668149,4,Tour detail,200,OK,Frontend pages 1-22,text,true,,2789,141,7,7,http://localhost:4173/tour/trekking-dinh-ban-co,4,0,0
+1797843668160,2,Tour detail,200,OK,Frontend pages 1-19,text,true,,2789,141,7,7,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843668169,2,Tour detail,200,OK,Frontend pages 1-23,text,true,,2789,141,7,7,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843668185,3,Tour detail,200,OK,Frontend pages 1-20,text,true,,2789,141,7,7,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843668213,3,Tour list,200,OK,Frontend pages 1-25,text,true,,2789,120,7,7,http://localhost:4173/tour,3,0,0
+1797843668311,2,Main JS asset,200,OK,Frontend pages 1-21,text,true,,174260,140,7,7,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843668347,3,Tour detail,200,OK,Frontend pages 1-25,text,true,,2789,141,7,7,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843668414,3,Partner landing,200,OK,Frontend pages 1-20,text,true,,2789,123,7,7,http://localhost:4173/partner,3,0,0
+1797843668432,3,Partner landing,200,OK,Frontend pages 1-22,text,true,,2789,123,6,6,http://localhost:4173/partner,3,0,0
+1797843668489,4,Main CSS asset,200,OK,Frontend pages 1-24,text,true,,385588,141,6,6,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843668495,3,Partner landing,200,OK,Frontend pages 1-19,text,true,,2789,123,6,6,http://localhost:4173/partner,3,0,0
+1797843668515,2,Partner landing,200,OK,Frontend pages 1-23,text,true,,2789,123,5,5,http://localhost:4173/partner,2,0,0
+1797843668622,3,Main CSS asset,200,OK,Frontend pages 1-21,text,true,,385588,141,5,5,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843668642,3,Partner landing,200,OK,Frontend pages 1-25,text,true,,2789,123,5,5,http://localhost:4173/partner,3,0,0
+1797843668709,3,Tour list,200,OK,Frontend pages 1-24,text,true,,2789,120,5,5,http://localhost:4173/tour,3,0,0
+1797843668714,2,Landing page,200,OK,Frontend pages 1-22,text,true,,2789,116,5,5,http://localhost:4173/,2,0,0
+1797843668792,2,Tour list,200,OK,Frontend pages 1-21,text,true,,2789,120,5,5,http://localhost:4173/tour,2,0,0
+1797843668861,3,Landing page,200,OK,Frontend pages 1-23,text,true,,2789,116,5,5,http://localhost:4173/,3,0,0
+1797843668866,2,Landing page,200,OK,Frontend pages 1-25,text,true,,2789,116,5,5,http://localhost:4173/,2,0,0
+1797843668932,2,Main JS asset,200,OK,Frontend pages 1-22,text,true,,174260,140,5,5,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843668989,3,Tour detail,200,OK,Frontend pages 1-21,text,true,,2789,141,5,5,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843668990,3,Main JS asset,200,OK,Frontend pages 1-23,text,true,,174260,140,5,5,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843669014,2,Tour detail,200,OK,Frontend pages 1-24,text,true,,2789,141,5,5,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843669131,2,Main JS asset,200,OK,Frontend pages 1-25,text,true,,174260,140,5,5,http://localhost:4173/assets/index-BL5TwI8p.js,1,0,0
+1797843669183,4,Main CSS asset,200,OK,Frontend pages 1-22,text,true,,385588,141,5,5,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843669195,4,Main CSS asset,200,OK,Frontend pages 1-23,text,true,,385588,141,5,5,http://localhost:4173/assets/index-vcsjgkYl.css,2,0,0
+1797843669314,3,Partner landing,200,OK,Frontend pages 1-24,text,true,,2789,123,5,5,http://localhost:4173/partner,3,0,0
+1797843669315,3,Partner landing,200,OK,Frontend pages 1-21,text,true,,2789,123,5,5,http://localhost:4173/partner,3,0,0
+1797843669335,4,Main CSS asset,200,OK,Frontend pages 1-25,text,true,,385588,141,4,4,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843669354,3,Tour list,200,OK,Frontend pages 1-23,text,true,,2789,120,4,4,http://localhost:4173/tour,3,0,0
+1797843669522,3,Tour list,200,OK,Frontend pages 1-22,text,true,,2789,120,4,4,http://localhost:4173/tour,3,0,0
+1797843669545,2,Tour detail,200,OK,Frontend pages 1-23,text,true,,2789,141,4,4,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843669555,3,Tour list,200,OK,Frontend pages 1-25,text,true,,2789,120,4,4,http://localhost:4173/tour,3,0,0
+1797843669659,2,Landing page,200,OK,Frontend pages 1-24,text,true,,2789,116,4,4,http://localhost:4173/,2,0,0
+1797843669770,2,Tour detail,200,OK,Frontend pages 1-22,text,true,,2789,141,4,4,http://localhost:4173/tour/trekking-dinh-ban-co,2,0,0
+1797843669812,3,Partner landing,200,OK,Frontend pages 1-23,text,true,,2789,123,4,4,http://localhost:4173/partner,3,0,0
+1797843669855,3,Main JS asset,200,OK,Frontend pages 1-24,text,true,,174260,140,3,3,http://localhost:4173/assets/index-BL5TwI8p.js,2,0,0
+1797843669875,6,Tour detail,200,OK,Frontend pages 1-25,text,true,,2789,141,3,3,http://localhost:4173/tour/trekking-dinh-ban-co,6,0,0
+1797843669991,3,Partner landing,200,OK,Frontend pages 1-22,text,true,,2789,123,3,3,http://localhost:4173/partner,3,0,0
+1797843670054,4,Main CSS asset,200,OK,Frontend pages 1-24,text,true,,385588,141,2,2,http://localhost:4173/assets/index-vcsjgkYl.css,3,0,0
+1797843670155,2,Partner landing,200,OK,Frontend pages 1-25,text,true,,2789,123,2,2,http://localhost:4173/partner,2,0,0
+1797843670379,2,Tour list,200,OK,Frontend pages 1-24,text,true,,2789,120,1,1,http://localhost:4173/tour,2,0,0
+1797843670633,3,Tour detail,200,OK,Frontend pages 1-24,text,true,,2789,141,1,1,http://localhost:4173/tour/trekking-dinh-ban-co,3,0,0
+1797843670966,3,Partner landing,200,OK,Frontend pages 1-24,text,true,,2789,123,1,1,http://localhost:4173/partner,3,0,0

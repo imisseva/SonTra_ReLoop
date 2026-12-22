@@ -92,6 +92,18 @@ class FlashSaleSecurityTests(SimpleTestCase):
         vendors.objects.select_for_update.assert_called_once()
         items.objects.create.assert_not_called()
 
+    def test_flash_sale_stream_accepts_event_stream_header(self):
+        from rest_framework.test import APIRequestFactory
+        from .views.flash_sale_views import FlashSaleStreamView
+
+        req = APIRequestFactory().get('/api/v1/flash-sales/stream/', HTTP_ACCEPT='text/event-stream')
+        with patch('apps.flash_sales.views.flash_sale_views.close_old_connections'), \
+             patch('apps.flash_sales.views.flash_sale_views.get_stream_state', return_value=(1, {'version': 1})):
+            resp = FlashSaleStreamView.as_view()(req)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('text/event-stream', resp['Content-Type'])
+
 
 class FlashSaleTieredPricingAndAutoExtendTests(SimpleTestCase):
     def test_normalize_price_tiers_valid_and_invalid(self):

@@ -104,7 +104,9 @@ export default function PublicTourDetailPage({ initialTour = null }) {
         if (firstOpen) setSelectedScheduleId(firstOpen.id)
         trackTourView(enriched)
 
-        if (payload.id) {
+        if (Array.isArray(payload.recent_reviews)) {
+          setReviews(payload.recent_reviews.slice(0, 5))
+        } else if (payload.id) {
           api
             .get(`/tours/${payload.id}/reviews/`)
             .then((revRes) => {

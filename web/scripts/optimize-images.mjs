@@ -53,11 +53,44 @@ async function optimizeImage(publicUrl) {
   }
 }
 
+async function optimizeLogo() {
+  const publicUrl = '/assets/logoTH.png'
+  const inputPath = path.join(PUBLIC_DIR, 'assets', 'logoTH.png')
+  const webpPath = path.join(PUBLIC_DIR, 'assets', 'logoTH.webp')
+  const tempPngPath = path.join(PUBLIC_DIR, 'assets', 'logoTH.tmp.png')
+
+  const origStat = await fs.stat(inputPath)
+  await sharp(inputPath)
+    .resize({ width: 256, withoutEnlargement: true })
+    .png({ palette: true, quality: 80, compressionLevel: 9 })
+    .toFile(tempPngPath)
+  await fs.rename(tempPngPath, inputPath)
+
+  await sharp(inputPath).webp({ quality: 82 }).toFile(webpPath)
+
+  const [pngStat, webpStat, metadata] = await Promise.all([
+    fs.stat(inputPath),
+    fs.stat(webpPath),
+    sharp(inputPath).metadata(),
+  ])
+  console.log(
+    `${publicUrl} (${metadata.width}x${metadata.height}): ` +
+      `orig ${(origStat.size / 1024).toFixed(1)}KB -> ` +
+      `png ${(pngStat.size / 1024).toFixed(1)}KB, webp ${(webpStat.size / 1024).toFixed(1)}KB`
+  )
+  return {
+    width: metadata.width,
+    height: metadata.height,
+    webp: '/assets/logoTH.webp',
+  }
+}
+
 async function main() {
   const manifest = {}
   for (const publicUrl of TARGET_IMAGES) {
     manifest[publicUrl] = await optimizeImage(publicUrl)
   }
+  manifest['/assets/logoTH.png'] = await optimizeLogo()
 
   await fs.mkdir(path.dirname(MANIFEST_PATH), { recursive: true })
   await fs.writeFile(MANIFEST_PATH, JSON.stringify(manifest, null, 2) + '\n', 'utf8')

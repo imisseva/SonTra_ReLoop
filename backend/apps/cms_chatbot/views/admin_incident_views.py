@@ -1,5 +1,5 @@
 import re
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -26,6 +26,30 @@ def _matches_incident_type(incident_type, type_filter):
         return any(kw in norm_type for kw in keywords)
     return norm_type == str(type_filter).lower()
 
+def _feedbacks_has_geo_columns():
+    """Guard against unmanaged Feedbacks model fields missing from older DB tables."""
+    try:
+        with connection.cursor() as cursor:
+            cols = {
+                col.name
+                for col in connection.introspection.get_table_description(
+                    cursor, Feedbacks._meta.db_table
+                )
+            }
+        return 'latitude' in cols and 'longitude' in cols
+    except Exception:
+        return False
+
+
+def _extract_coords(fb, has_geo_cols):
+    if has_geo_cols and fb.latitude is not None and fb.longitude is not None:
+        return [float(fb.latitude), float(fb.longitude)]
+    match = re.search(r'GPS:\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)', fb.content or '')
+    if match:
+        return [float(match.group(1)), float(match.group(2))]
+    return [16.1154, 108.2690]
+
+
 class AdminIncidentListView(APIView):
     """
     GET /api/v1/cms-chatbot/incidents/admin/
@@ -36,11 +60,14 @@ class AdminIncidentListView(APIView):
     def get(self, request):
         status_filter = request.query_params.get('status', 'all')
         type_filter = request.query_params.get('type', 'all')
+        has_geo_cols = _feedbacks_has_geo_columns()
 
         qs = Feedbacks.objects.filter(
             feedback_type__in=['environmental_issue', 'safety_violation'],
             target_type='admin_bql'
         ).select_related('customer', 'handled_by_staff').order_by('-created_at')
+        if not has_geo_cols:
+            qs = qs.defer('latitude', 'longitude')
 
         feedback_list = list(qs)
         reward_map = {}
@@ -65,11 +92,7 @@ class AdminIncidentListView(APIView):
             images_list = fb.images if isinstance(fb.images, list) else []
             photo = images_list[0] if images_list else "https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=600&q=80"
 
-            coords = (
-                [float(fb.latitude), float(fb.longitude)]
-                if fb.latitude is not None and fb.longitude is not None
-                else [16.1154, 108.2690]
-            )
+            coords = _extract_coords(fb, has_geo_cols)
 
             incidents.append({
                 "id": f"INC-{fb.id}",
@@ -144,7 +167,7 @@ class AdminIncidentUpdateView(APIView):
 
         try:
             with transaction.atomic():
-                fb = Feedbacks.objects.select_for_update().get(id=fb_id)
+                fb = Feedbacks.objects.defer('latitude', 'longitude').select_for_update().get(id=fb_id)
 
                 if new_status:
                     # Map 'in_progress' to DB enum 'in_investigation'
@@ -224,7 +247,7 @@ class AdminIncidentUpdateView(APIView):
 
         fb_id = int(nums[0])
         try:
-            fb = Feedbacks.objects.get(id=fb_id)
+            fb = Feedbacks.objects.defer('latitude', 'longitude').get(id=fb_id)
             fb.delete()
             return Response({
                 'success': True,

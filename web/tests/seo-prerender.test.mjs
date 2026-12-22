@@ -156,4 +156,9 @@ test('optimized WebP and AVIF images exist and are smaller than source images', 
     assert.ok(webpStat.size > 0 && webpStat.size < origStat.size, `${rel} webp should be smaller than original`)
     assert.ok(avifStat.size > 0 && avifStat.size < origStat.size, `${rel} avif should be smaller than original`)
   }
+
+  const logoPng = await fs.stat(path.join(WEB_ROOT, 'public', 'assets/logoTH.png'))
+  const logoWebp = await fs.stat(path.join(WEB_ROOT, 'public', 'assets/logoTH.webp'))
+  assert.ok(logoPng.size > 0 && logoPng.size < 30 * 1024, 'logoTH.png should be compressed under 30 KB')
+  assert.ok(logoWebp.size > 0 && logoWebp.size < 30 * 1024, 'logoTH.webp should be compressed under 30 KB')
 })

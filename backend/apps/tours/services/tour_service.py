@@ -23,7 +23,9 @@ from .pricing_engine import (
     calculate_tour_pricing,
     get_active_pricing_config,
 )
+from .tour_cache import invalidate_public_tour_cache
 from .tour_validation import (
+    _is_within_season_window,
     generate_schedule_code,
     generate_tour_code,
     validate_booking_steps,
@@ -64,6 +66,37 @@ class TourService:
         local_now = timezone.localtime()
         if (departure_date, start_time) <= (local_now.date(), local_now.time()):
             raise ValueError('Lịch này đã qua giờ khởi hành. Vui lòng chọn ngày giờ trong tương lai.')
+        return start_time
+
+    @classmethod
+    def _parse_and_validate_schedule_window(cls, departure_date, data, *, allowed_route=None):
+        """Parse schedule time range and enforce future start, end > start, and season window."""
+        time_slot = data.get('time_slot')
+        if time_slot and ' - ' in str(time_slot):
+            parts = str(time_slot).split(' - ', 1)
+            raw_start = parts[0].strip()
+            raw_end = parts[1].strip()
+        else:
+            raw_start = str(data.get('start_time', '06:00:00')).strip()
+            raw_end = str(data.get('end_time', '10:30:00')).strip()
+
+        if len(raw_start) == 5:
+            raw_start = f'{raw_start}:00'
+        if len(raw_end) == 5:
+            raw_end = f'{raw_end}:00'
+
+        start_t = cls._validate_departure_time(departure_date, raw_start)
+        try:
+            end_t = datetime.time.fromisoformat(raw_end)
+        except ValueError as exc:
+            raise ValueError('Giờ kết thúc không hợp lệ.') from exc
+        if end_t.tzinfo is not None:
+            raise ValueError('Vui lòng nhập giờ kết thúc theo giờ địa phương.')
+        if end_t <= start_t:
+            raise ValueError('Giờ kết thúc phải sau giờ bắt đầu.')
+        if not _is_within_season_window(allowed_route, departure_date, start_t, end_t):
+            raise ValueError('Giờ khởi hành hoặc kết thúc nằm ngoài khung giờ mở tuyến Sơn Trà.')
+        return start_t.strftime('%H:%M:%S'), end_t.strftime('%H:%M:%S')
 
     @staticmethod
     def _upcoming_schedules():
@@ -244,7 +277,7 @@ class TourService:
         }
 
     @classmethod
-    def get_published_tours(cls, difficulty=None, search=None, tour_type=None):
+    def get_published_tours(cls, difficulty=None, search=None, tour_type=None, limit=None):
         """
         Lấy danh sách các tour đã xuất bản trực tiếp từ PostgreSQL database
         """
@@ -257,6 +290,13 @@ class TourService:
             qs = qs.filter(tour_type=tour_type)
         if search:
             qs = qs.filter(Q(title__icontains=search) | Q(description__icontains=search))
+        if limit is not None:
+            try:
+                safe_limit = int(limit)
+            except (TypeError, ValueError):
+                safe_limit = None
+            if safe_limit and safe_limit > 0:
+                qs = qs[:min(safe_limit, 50)]
         for t in qs:
             all_tours.append(cls._format_tour_from_db(t))
 
@@ -599,17 +639,11 @@ class TourService:
                     if guide_obj is None:
                         raise ValueError('Hướng dẫn viên phải đang hoạt động và thuộc đơn vị của bạn.')
 
-                time_slot = initial_sched.get('time_slot', '06:00 - 10:30')
-                if time_slot and ' - ' in str(time_slot):
-                    start_time, end_time = [part.strip() for part in str(time_slot).split(' - ', 1)]
-                else:
-                    start_time, end_time = '06:00', '10:30'
-                if len(start_time) == 5:
-                    start_time = f'{start_time}:00'
-                if len(end_time) == 5:
-                    end_time = f'{end_time}:00'
-
-                cls._validate_departure_time(dep_date, start_time)
+                start_time, end_time = cls._parse_and_validate_schedule_window(
+                    dep_date,
+                    initial_sched,
+                    allowed_route=validated_rules['allowed_route'],
+                )
                 TourSchedules.objects.create(
                     tour=tour_obj,
                     guide=guide_obj,
@@ -623,6 +657,7 @@ class TourService:
                     special_notes='Chuyến khởi hành đầu tiên tạo bởi Đối Tác'
                 )
 
+        invalidate_public_tour_cache(tour_id=tour_obj.id, slug=tour_obj.slug)
         return cls._format_tour_from_db(tour_obj)
 
     @classmethod
@@ -649,6 +684,7 @@ class TourService:
                 tour_obj.save(update_fields=['status', 'suspended_at', 'suspended_reason', 'updated_at'])
                 from .schedule_lifecycle import notify_suspended_tour_bookings
                 notify_suspended_tour_bookings(tour_obj, tour_obj.suspended_reason)
+                invalidate_public_tour_cache(tour_id=tour_obj.id, slug=tour_obj.slug)
                 return cls.get_tour_detail(tour_obj.id)
 
             if action in ('resume', 'reopen'):
@@ -660,6 +696,7 @@ class TourService:
                 tour_obj.suspended_at = None
                 tour_obj.suspended_reason = ''
                 tour_obj.save(update_fields=['status', 'suspended_at', 'suspended_reason', 'updated_at'])
+                invalidate_public_tour_cache(tour_id=tour_obj.id, slug=tour_obj.slug)
                 return cls.get_tour_detail(tour_obj.id)
 
             if 'title' in data and str(data['title']).strip():
@@ -706,6 +743,7 @@ class TourService:
                         route_obj.total_distance_km = Decimal(str(round(float(data['total_distance_km']), 2)))
                     route_obj.save()
 
+        invalidate_public_tour_cache(tour_id=tour_obj.id, slug=tour_obj.slug)
         return cls.get_tour_detail(tour_obj.id)
 
     @classmethod
@@ -730,6 +768,7 @@ class TourService:
         tour_obj.deleted_at = timezone.now()
         tour_obj.status = 'archived'
         tour_obj.save(update_fields=['deleted_at', 'status', 'updated_at'])
+        invalidate_public_tour_cache(tour_id=tour_obj.id, slug=tour_obj.slug)
         return {'id': tour_obj.id, 'deleted': True}
 
     @classmethod
@@ -843,6 +882,43 @@ class TourService:
                 avg_rating=g_avg,
                 updated_at=timezone.now(),
             )
+
+    @classmethod
+    def get_recent_approved_reviews(cls, tour_id, limit=5):
+        """Return up to `limit` latest approved reviews for embedding in tour detail."""
+        from apps.gamification.models.gamification_models import Reviews
+
+        safe_limit = max(1, min(int(limit or 5), 20))
+        qs = (
+            Reviews.objects.filter(tour_id=int(tour_id), status='approved')
+            .select_related('customer', 'guide__user')
+            .order_by('-created_at', '-id')[:safe_limit]
+        )
+        items = []
+        for rev in qs:
+            r_val = int(rev.rating or 5)
+            photos, vendor_reply, replied_at, meta = parse_review_payload(rev.images)
+            cust_name = mask_customer_name(rev.customer.name if rev.customer else '')
+            items.append({
+                'id': rev.id,
+                'tour_id': rev.tour_id,
+                'customer_name': cust_name,
+                'rating': r_val,
+                'tour_rating': r_val,
+                'guide_rating': meta.get('guide_rating'),
+                'guide_id': rev.guide_id,
+                'guide_name': rev.guide.user.name if (rev.guide and getattr(rev.guide, 'user', None)) else None,
+                'tour_tags': meta.get('tour_tags') or [],
+                'guide_tags': meta.get('guide_tags') or [],
+                'low_rating_reasons': meta.get('low_rating_reasons') or [],
+                'edited_at': meta.get('edited_at'),
+                'comment': rev.comment or '',
+                'images': photos,
+                'vendor_reply': vendor_reply,
+                'replied_at': replied_at,
+                'created_at': rev.created_at.strftime('%d/%m/%Y') if rev.created_at else '',
+            })
+        return items
 
     @classmethod
     def get_tour_reviews(cls, tour_id, rating_filter=None, customer=None):
@@ -1180,6 +1256,7 @@ class TourService:
                     except Exception:
                         pass
 
+        invalidate_public_tour_cache(tour_id=tour_obj.id, slug=tour_obj.slug)
         return {
             'id': rev.id,
             'tour_id': tour_obj.id,
@@ -1294,6 +1371,7 @@ class TourService:
 
             cls._sync_vendor_and_guide_ratings(locked_tour.vendor_id, rev.guide_id)
 
+        invalidate_public_tour_cache(tour_id=locked_tour.id, slug=locked_tour.slug)
         return {
             'id': rev.id,
             'tour_id': rev.tour_id,
@@ -1379,7 +1457,7 @@ class TourService:
         """
         Vendor mở thêm chuyến khởi hành mới cho một tour - Lưu trực tiếp vào PostgreSQL (tour_schedules)
         """
-        tour_obj = Tours.objects.filter(id=int(tour_id)).first()
+        tour_obj = Tours.objects.select_related('allowed_route').filter(id=int(tour_id)).first()
         if not tour_obj:
             return None
 
@@ -1398,20 +1476,11 @@ class TourService:
         else:
             raise ValueError('Vui lòng chọn ngày khởi hành.')
 
-        time_slot = data.get('time_slot')
-        if time_slot and ' - ' in str(time_slot):
-            parts = str(time_slot).split(' - ')
-            start_time_val = parts[0].strip()
-            end_time_val = parts[1].strip()
-        else:
-            start_time_val = data.get('start_time', '06:00:00')
-            end_time_val = data.get('end_time', '10:30:00')
-        if len(str(start_time_val)) == 5:
-            start_time_val = f"{start_time_val}:00"
-        if len(str(end_time_val)) == 5:
-            end_time_val = f"{end_time_val}:00"
-
-        cls._validate_departure_time(dep_date, start_time_val)
+        start_time_val, end_time_val = cls._parse_and_validate_schedule_window(
+            dep_date,
+            data,
+            allowed_route=getattr(tour_obj, 'allowed_route', None),
+        )
         max_cap = int(data.get('max_capacity', tour_obj.max_capacity or 15))
         if max_cap < 1:
             raise ValueError('Số chỗ tối đa phải lớn hơn 0.')
@@ -1447,6 +1516,7 @@ class TourService:
             special_notes=data.get('special_notes', '')
         )
 
+        invalidate_public_tour_cache(tour_id=tour_obj.id, slug=tour_obj.slug)
         return {
             'id': str(sch.id),
             'tour_id': tour_obj.id,
@@ -1941,6 +2011,8 @@ class TourService:
                 ])
 
             # LedgerEntries chỉ được ghi nhận khi đơn hàng thanh toán thành công (confirm_order_payment).
+
+        invalidate_public_tour_cache(tour_id=tour_obj.id, slug=tour_obj.slug)
 
         if num_schedules > 1:
             departure_date_str = f"{num_schedules} chuyến (" + ", ".join(

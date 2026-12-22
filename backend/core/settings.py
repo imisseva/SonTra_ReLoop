@@ -115,6 +115,27 @@ DATABASES = {
     }
 }
 
+def build_caches(redis_url='', is_testing=False):
+    """Return RedisCache when REDIS_URL is configured outside tests, else LocMemCache."""
+    clean_url = (redis_url or '').strip()
+    if is_testing or not clean_url:
+        return {
+            'default': {
+                'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+                'LOCATION': 'sontra-reloop-local',
+            }
+        }
+    return {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': clean_url,
+        }
+    }
+
+
+CACHES = build_caches(os.getenv('REDIS_URL', ''), _IS_TESTING)
+
+
 # Django REST Framework Settings
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -142,6 +163,12 @@ CORS_ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 CORS_ALLOW_CREDENTIALS = True
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [

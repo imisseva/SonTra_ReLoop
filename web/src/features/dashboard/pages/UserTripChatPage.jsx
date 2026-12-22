@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import "../../../styles/trip-chat.css";
 import {
   AlertCircle,
   ArrowLeft,

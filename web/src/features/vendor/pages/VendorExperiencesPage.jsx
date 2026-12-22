@@ -57,7 +57,6 @@ const ALLOWED_ROUTE_OPTIONS = [
 ];
 
 const TIME_SLOT_OPTIONS = [
-  { value: "05:00 - 09:30", label: "05:00 - 09:30 (Đón bình minh)" },
   { value: "06:00 - 10:30", label: "06:00 - 10:30 (Buổi sáng)" },
   { value: "07:30 - 11:30", label: "07:30 - 11:30 (Sáng muộn)" },
   { value: "13:30 - 17:30", label: "13:30 - 17:30 (Buổi chiều)" },

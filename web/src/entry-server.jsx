@@ -2,7 +2,6 @@ import React from 'react'
 import { renderToString } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom/server'
 import { Routes, Route } from 'react-router-dom'
-import { GoogleOAuthProvider } from '@react-oauth/google'
 import { LandingPage } from './features/trekking/pages/LandingPage'
 import PublicToursPage from './features/trekking/pages/PublicToursPage'
 import PublicTourDetailPage from './features/trekking/pages/PublicTourDetailPage'
@@ -59,17 +58,15 @@ export function render(url, { tours = PUBLIC_TOURS_CATALOG, tour = null, siteUrl
   }
 
   const html = renderToString(
-    <GoogleOAuthProvider clientId="">
-      <StaticRouter location={url}>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/tour" element={<PublicToursPage initialTours={tours} />} />
-          <Route path="/tour/:slug" element={<PublicTourDetailPage initialTour={resolvedTour} />} />
-          <Route path="/partner" element={<PartnerLandingPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </StaticRouter>
-    </GoogleOAuthProvider>
+    <StaticRouter location={url}>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/tour" element={<PublicToursPage initialTours={tours} />} />
+        <Route path="/tour/:slug" element={<PublicTourDetailPage initialTour={resolvedTour} />} />
+        <Route path="/partner" element={<PartnerLandingPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </StaticRouter>
   )
 
   return { html, seo, statusCode }

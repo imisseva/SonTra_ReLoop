@@ -26,6 +26,7 @@ import ForceChangePasswordModal from "../features/vendor/components/ForceChangeP
 import { VENDOR_LABELS } from "../constants/labels";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";
+import "../styles/vendor-saas.css";
 import { PageTitleProvider, usePageTitleValue } from "../context/PageTitleContext";
 
 function readCachedProfile() {

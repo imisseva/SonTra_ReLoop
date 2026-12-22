@@ -1,3 +1,4 @@
+import datetime
 from django.db import transaction
 from django.utils import timezone
 from django.db.models import Q
@@ -13,6 +14,24 @@ from ..models.tour_models import (
 
 
 class GuideTripService:
+    @staticmethod
+    def _departure_window_status(schedule, now=None):
+        """Return 'too_early' if schedule hasn't reached its departure day/window."""
+        dep_date = getattr(schedule, 'departure_date', None)
+        if not isinstance(dep_date, datetime.date):
+            return None
+        local_now = timezone.localtime(now) if now else timezone.localtime()
+        start_time = getattr(schedule, 'start_time', None)
+        if not isinstance(start_time, datetime.time):
+            start_time = datetime.time(6, 0)
+        dep_dt = datetime.datetime.combine(dep_date, start_time)
+        if timezone.is_aware(local_now):
+            dep_dt = timezone.make_aware(dep_dt, timezone.get_current_timezone())
+        if local_now.date() < dep_date or local_now < (dep_dt - datetime.timedelta(hours=2)):
+            return 'too_early_to_start'
+        if local_now < dep_dt:
+            return 'before_departure'
+        return None
     @staticmethod
     def confirmed_participants():
         # Refunds belong to refund_status, not the vendor_order_status enum.
@@ -95,6 +114,8 @@ class GuideTripService:
         if schedule.status in {'completed', 'cancelled', 'canceled'}:
             raise ValueError('Chuyến đã kết thúc hoặc hủy.')
         stage = data['attendance_stage']
+        if stage == 'departure' and GuideTripService._departure_window_status(schedule) == 'too_early_to_start':
+            raise ValueError('Chưa đến thời gian khởi hành để điểm danh xuất phát (chỉ mở trong ngày đi, tối đa 2 giờ trước giờ xuất phát).')
         if stage == 'departure' and schedule.status == 'in_progress':
             raise ValueError('Chuyến đã xuất phát; hãy dùng điểm danh checkpoint hoặc khi về.')
         if stage != 'departure' and schedule.status != 'in_progress':
@@ -151,6 +172,8 @@ class GuideTripService:
                 return schedule, 'invalid_status'
             if schedule.actual_started_at:
                 return schedule, 'already_started'
+            if cls._departure_window_status(schedule) == 'too_early_to_start':
+                return schedule, 'too_early'
 
             people = list(cls.get_participants(schedule))
             if not people or any(not p.attendance_logs.first() for p in people):
@@ -174,6 +197,8 @@ class GuideTripService:
                 return None, 'not_found', []
             if not schedule.actual_started_at or schedule.status != 'in_progress':
                 return schedule, 'not_in_progress', []
+            if cls._departure_window_status(schedule) is not None:
+                return schedule, 'too_early', []
 
             participants = list(cls.get_participants(schedule))
             unresolved = []

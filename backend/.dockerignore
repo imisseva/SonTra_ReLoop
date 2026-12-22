@@ -1,0 +1,15 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+.env.*
+!.env.example
+qa_backend*.log
+media/
+community_uploads/
+staticfiles/
+.pytest_cache/
+*.sqlite3

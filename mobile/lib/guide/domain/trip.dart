@@ -48,6 +48,27 @@ class Trip {
   }
 
   bool get closed => ['completed', 'cancelled', 'canceled'].contains(status);
+  bool canStartAt([DateTime? now]) {
+    if (closed || active) return false;
+    final dateParts = date.split('-');
+    if (dateParts.length != 3) return true;
+    final year = int.tryParse(dateParts[0]);
+    final month = int.tryParse(dateParts[1]);
+    final day = int.tryParse(dateParts[2]);
+    if (year == null || month == null || day == null) return true;
+
+    final timeParts = text(json['start_time']).split(':');
+    final hour = timeParts.isNotEmpty ? int.tryParse(timeParts[0]) ?? 6 : 6;
+    final minute = timeParts.length > 1 ? int.tryParse(timeParts[1]) ?? 0 : 0;
+
+    final vnNow = (now ?? DateTime.now()).toUtc().add(const Duration(hours: 7));
+    final todayVn = DateTime.utc(vnNow.year, vnNow.month, vnNow.day);
+    final departureDay = DateTime.utc(year, month, day);
+    if (todayVn.isBefore(departureDay)) return false;
+
+    final startVn = DateTime.utc(year, month, day, hour, minute);
+    return !vnNow.isBefore(startVn.subtract(const Duration(hours: 2)));
+  }
   bool isInHistoryAt(DateTime now) {
     if (closed) return true;
 

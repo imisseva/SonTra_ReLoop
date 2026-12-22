@@ -191,3 +191,37 @@ class FieldValidationTests(SimpleTestCase):
         details = TourParticipantSerializer(participant).data
         self.assertIsNone(details['full_name'])
         self.assertIsNone(details['phone'])
+
+    @patch('apps.tours.services.guide_trip_service.transaction.atomic')
+    @patch('apps.tours.services.guide_trip_service.TourSchedules')
+    def test_guide_cannot_start_or_finish_trip_five_days_before_departure(self, mock_schedules, _mock_atomic):
+        import datetime
+
+        future_date = timezone.localdate() + timedelta(days=5)
+        schedule = MagicMock(
+            id=11,
+            guide_id=7,
+            status='open',
+            departure_date=future_date,
+            start_time=datetime.time(6, 0),
+            actual_started_at=None,
+        )
+        mock_schedules.objects.select_for_update.return_value.filter.return_value.first.return_value = schedule
+        mock_schedules.objects.select_for_update.return_value.get.return_value = schedule
+
+        with patch('django.db.transaction.Atomic.__enter__', return_value=None), \
+             patch('django.db.transaction.Atomic.__exit__', return_value=False), \
+             self.assertRaisesRegex(ValueError, 'Chưa đến thời gian khởi hành'):
+            GuideTripService.record_attendance(
+                schedule,
+                SimpleNamespace(id=7, user_id=99),
+                {'participant_id': 1, 'attendance_stage': 'departure', 'participant_status': 'present'},
+            )
+
+        _, start_outcome = GuideTripService.start_trip(99, 11)
+        self.assertEqual(start_outcome, 'too_early')
+
+        schedule.status = 'in_progress'
+        schedule.actual_started_at = timezone.now()
+        _, finish_outcome, _ = GuideTripService.finish_trip(99, 11, 'Early finish')
+        self.assertEqual(finish_outcome, 'too_early')

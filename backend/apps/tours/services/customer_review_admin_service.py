@@ -9,6 +9,7 @@ from apps.gamification.models.gamification_models import PointsLedger, Reviews
 from apps.vendors.models import Vendors
 from ..models import Tours
 from .review_helpers import build_review_images_payload, parse_review_payload
+from .tour_cache import invalidate_public_tour_cache
 from .tour_service import TourService
 
 STATUS_LABELS = {
@@ -312,4 +313,8 @@ class CustomerReviewAdminService:
             r_val = max(1, min(5, int(rev.rating or 5)))
             g_rating = meta.get('guide_rating')
             is_low = (r_val <= 2) or (g_rating is not None and int(g_rating) <= 2)
-            return cls._serialize_review(rev, r_val, g_rating, is_low, photos, vendor_reply, replied_at, meta)
+
+        if rev.tour_id:
+            invalidate_public_tour_cache(tour_id=rev.tour_id, slug=getattr(rev.tour, 'slug', None))
+
+        return cls._serialize_review(rev, r_val, g_rating, is_low, photos, vendor_reply, replied_at, meta)

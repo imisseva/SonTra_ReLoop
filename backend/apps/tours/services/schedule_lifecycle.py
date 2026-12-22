@@ -4,6 +4,7 @@ from django.utils import timezone
 from apps.accounts.models.notification_models import Notifications
 from apps.orders.models import OrderItems, OrderVendors
 from apps.tours.models import TourParticipants, TourSchedules
+from apps.tours.services.tour_cache import invalidate_public_tour_cache
 from apps.tours.services.tour_validation import TourValidationError
 
 
@@ -45,6 +46,7 @@ def mark_schedule_ready(schedule_id, *, vendor_id=None):
 
         sch.status = 'ready'
         sch.save(update_fields=['status', 'updated_at'])
+        invalidate_public_tour_cache(tour_id=sch.tour_id, slug=getattr(sch.tour, 'slug', None))
         return sch
 
 

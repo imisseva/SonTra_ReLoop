@@ -203,9 +203,11 @@ def list_admin_refunds():
 def _release_booking_slots(ov):
     from apps.tours.models import TourSchedules
     from apps.tours.models.tour_models import BOOKABLE_SCHEDULE_STATUSES
+    from apps.tours.services.tour_cache import invalidate_public_tour_cache
     from apps.flash_sales.models import CampaignItems
 
     campaign_item_ids = []
+    released_tour_ids = set()
     for item in OrderItems.objects.filter(order_vendor=ov):
         qty = max(1, int(item.quantity or 1))
         if getattr(item, 'tour_schedule_id', None):
@@ -216,12 +218,15 @@ def _release_booking_slots(ov):
                 if sch.status in (*BOOKABLE_SCHEDULE_STATUSES, 'full'):
                     sch.status = 'full' if new_rem <= 0 else ('almost_full' if new_rem <= 3 else 'open')
                 sch.save(update_fields=['booked_count', 'status', 'updated_at'])
+                released_tour_ids.add(sch.tour_id)
         if getattr(item, 'campaign_item_id', None):
             ci = CampaignItems.objects.select_for_update().filter(id=item.campaign_item_id).first()
             if ci:
                 ci.sold_quantity = max(0, (ci.sold_quantity or 0) - qty)
                 ci.save(update_fields=['sold_quantity', 'updated_at'])
                 campaign_item_ids.append(ci.id)
+    for tid in released_tour_ids:
+        invalidate_public_tour_cache(tour_id=tid)
     return campaign_item_ids
 
 

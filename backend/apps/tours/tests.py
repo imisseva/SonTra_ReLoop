@@ -507,6 +507,23 @@ class RemainingFixesIntegrationTests(SimpleTestCase):
             resp = PublicTourListView.as_view()(req)
         self.assertEqual(resp.status_code, 200)
 
+    def test_schedule_window_rejects_reversed_and_out_of_hours_slots(self):
+        future_date = timezone.localdate() + timedelta(days=5)
+        start_s, end_s = TourService._parse_and_validate_schedule_window(
+            future_date, {'time_slot': '06:00 - 10:30'}
+        )
+        self.assertEqual((start_s, end_s), ('06:00:00', '10:30:00'))
+
+        with self.assertRaisesRegex(ValueError, 'sau giờ bắt đầu'):
+            TourService._parse_and_validate_schedule_window(
+                future_date, {'time_slot': '12:00 - 09:00'}
+            )
+
+        with self.assertRaisesRegex(ValueError, 'ngoài khung giờ'):
+            TourService._parse_and_validate_schedule_window(
+                future_date, {'time_slot': '05:00 - 09:30'}
+            )
+
 
 class VendorCrudReviewsAndStaffStatsDbTests(TestCase):
     def setUp(self):

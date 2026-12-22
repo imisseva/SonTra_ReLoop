@@ -143,6 +143,24 @@ class PrivilegeEscalationTests(SimpleTestCase):
             AuthService.register('Admin Wannabe', 'admin2@example.com', 'Password123!', role='system_admin')
         self.assertEqual(create_user.call_args.kwargs['role'], 'customer')
 
+    def test_register_rejects_duplicate_phone_without_500(self):
+        from django.db import IntegrityError
+
+        with patch('apps.accounts.services.auth_service.UserRepository.get_by_email', return_value=None), \
+             patch('apps.accounts.services.auth_service.UserRepository.get_by_phone', return_value=SimpleNamespace(id=99)), \
+             patch('apps.accounts.services.auth_service.UserRepository.create_user') as create_user:
+            with self.assertRaises(ValidationError) as ctx:
+                AuthService.register('User Two', 'two@example.com', 'Password123!', phone='0901234567')
+            self.assertIn('phone', ctx.exception.detail)
+            create_user.assert_not_called()
+
+        with patch('apps.accounts.services.auth_service.UserRepository.get_by_email', return_value=None), \
+             patch('apps.accounts.services.auth_service.UserRepository.get_by_phone', return_value=None), \
+             patch('apps.accounts.services.auth_service.UserRepository.create_user', side_effect=IntegrityError('duplicate key value violates unique constraint "users_phone_key"')):
+            with self.assertRaises(ValidationError) as ctx2:
+                AuthService.register('User Three', 'three@example.com', 'Password123!', phone='0901234567')
+            self.assertIn('phone', ctx2.exception.detail)
+
 
 class GoogleOAuthSecurityTests(SimpleTestCase):
     def test_rejects_when_google_client_id_not_configured(self):

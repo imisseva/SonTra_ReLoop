@@ -17,6 +17,12 @@ class UserRepository:
         return qs.first()
 
     @staticmethod
+    def get_by_phone(phone):
+        if not phone:
+            return None
+        return Users.objects.filter(phone=phone.strip()).first()
+
+    @staticmethod
     def get_by_auth_id(auth_id):
         if not auth_id:
             return None

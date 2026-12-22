@@ -433,7 +433,7 @@ class CommunityService:
         if not user or not getattr(user, 'is_authenticated', False):
             return []
 
-        qs = Feedbacks.objects.filter(
+        qs = Feedbacks.objects.defer('latitude', 'longitude').filter(
             feedback_type__in=['environmental_issue', 'safety_violation'],
             target_type='admin_bql'
         ).select_related('customer', 'handled_by_staff').order_by('-created_at')

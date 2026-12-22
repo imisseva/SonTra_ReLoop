@@ -34,5 +34,10 @@
     "height": 768,
     "webp": "/images/trails/mui-nghe.webp",
     "avif": "/images/trails/mui-nghe.avif"
+  },
+  "/assets/logoTH.png": {
+    "width": 256,
+    "height": 256,
+    "webp": "/assets/logoTH.webp"
   }
 }

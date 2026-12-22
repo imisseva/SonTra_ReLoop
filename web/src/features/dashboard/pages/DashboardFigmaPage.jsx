@@ -103,7 +103,7 @@ export default function DashboardFigmaPage() {
     setToursError("");
     setBookingsError("");
     const [toursResult, flashResult, bookingsResult] = await Promise.allSettled([
-      api.get("/tours/"),
+      api.get("/tours/", { params: { limit: 4 } }),
       flashSaleService.getActiveSession(),
       api.get("/tours/my-bookings/"),
     ]);

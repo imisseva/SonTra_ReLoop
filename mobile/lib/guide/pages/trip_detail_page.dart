@@ -595,9 +595,12 @@ class _TripDetailPageState extends State<TripDetailPage>
       _info('Kết thúc thực tế', _date(trip.json['actual_ended_at'])),
       if (trip.closed)
         _info('Báo cáo chuyến đi', text(trip.json['trip_report'])),
-      if (widget.guide && !trip.closed && !trip.active)
+      if (widget.guide && !trip.closed && !trip.active) ...[
         FilledButton.icon(
-            onPressed: _busy || detail.cached || _pending > 0
+            onPressed: _busy ||
+                    detail.cached ||
+                    _pending > 0 ||
+                    !trip.canStartAt()
                 ? null
                 : () async {
                     if (await _confirm('Bắt đầu chuyến đi?',
@@ -607,6 +610,15 @@ class _TripDetailPageState extends State<TripDetailPage>
                   },
             icon: const Icon(Icons.play_arrow),
             label: const Text('Bắt đầu chuyến đi')),
+        if (!trip.canStartAt())
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(
+              'Chỉ có thể điểm danh xuất phát và bắt đầu chuyến trong ngày khởi hành (tối đa 2 giờ trước giờ xuất phát).',
+              style: TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+          ),
+      ],
       if (widget.guide && trip.active)
         FilledButton.icon(
             onPressed: _busy || detail.cached || _pending > 0

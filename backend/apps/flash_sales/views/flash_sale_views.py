@@ -1,6 +1,7 @@
 from django.db import close_old_connections
 from django.http import StreamingHttpResponse
 from rest_framework import permissions, status
+from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -27,9 +28,20 @@ class ActiveFlashSaleSessionView(APIView):
         return Response({'status': 'success', 'data': data})
 
 
+class ServerSentEventRenderer(BaseRenderer):
+    """Allow DRF content negotiation to accept EventSource's text/event-stream header."""
+    media_type = 'text/event-stream'
+    format = 'event-stream'
+    charset = 'utf-8'
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        return data
+
+
 class FlashSaleStreamView(APIView):
     """Server-Sent Events (SSE) stream pushing real-time Flash Sale updates."""
     permission_classes = [permissions.AllowAny]
+    renderer_classes = [ServerSentEventRenderer, JSONRenderer]
 
     def get(self, request):
         close_old_connections()

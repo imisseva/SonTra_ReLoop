@@ -139,6 +139,29 @@ class NotificationStateTests(SimpleTestCase):
         notif_model.objects.filter.return_value.update.assert_called_once()
         self.assertEqual(state_model.objects.update_or_create.call_count, 2)
 
+    def test_admin_incident_list_handles_empty_and_missing_geo_columns(self):
+        from rest_framework.test import APIRequestFactory, force_authenticate
+        from apps.cms_chatbot.views.admin_incident_views import AdminIncidentListView
+
+        staff_user = SimpleNamespace(id=5, role='staff', is_authenticated=True)
+        req = APIRequestFactory().get('/api/v1/cms-chatbot/incidents/admin/')
+        force_authenticate(req, user=staff_user)
+        module = 'apps.cms_chatbot.views.admin_incident_views.'
+
+        with ExitStack() as stack:
+            stack.enter_context(patch(module + '_feedbacks_has_geo_columns', return_value=False))
+            fb_mgr = stack.enter_context(patch(module + 'Feedbacks.objects'))
+            users_mgr = stack.enter_context(patch(module + 'Users.objects'))
+            qs = fb_mgr.filter.return_value.select_related.return_value.order_by.return_value
+            qs.defer.return_value = []
+            users_mgr.filter.return_value.order_by.return_value = []
+
+            resp = AdminIncidentListView.as_view()(req)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['results'], [])
+        qs.defer.assert_called_once_with('latitude', 'longitude')
+
 
 class CommunityInteractionsDbTests(TestCase):
     def test_like_and_comment_persist_on_published_post(self):

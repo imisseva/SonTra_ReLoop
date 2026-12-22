@@ -1,11 +1,18 @@
 import logging
 import os
+from django.core.cache import cache
 from django.db import DatabaseError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, permissions
 
+from ..services.tour_cache import (
+    TOUR_CACHE_TTL_SECONDS,
+    build_detail_cache_key,
+    build_list_cache_key,
+    build_slug_cache_key,
+)
 from ..services.tour_service import TourService
 from ..serializers.tour_serializers import (
     TourCreateSerializer,
@@ -34,6 +41,23 @@ def database_unavailable_response(request, operation):
     }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
+def _parse_positive_limit(raw_limit):
+    if raw_limit is None or str(raw_limit).strip() == '':
+        return None
+    try:
+        parsed = int(raw_limit)
+    except (TypeError, ValueError):
+        return None
+    return min(parsed, 50) if parsed > 0 else None
+
+
+def _attach_recent_reviews(tour):
+    enriched = dict(tour)
+    if tour.get('id') is not None and 'recent_reviews' not in enriched:
+        enriched['recent_reviews'] = TourService.get_recent_approved_reviews(tour['id'], limit=5)
+    return enriched
+
+
 class PublicTourListView(APIView):
     """
     GET /api/v1/tours/
@@ -45,14 +69,31 @@ class PublicTourListView(APIView):
         difficulty = request.query_params.get('difficulty')
         search = request.query_params.get('search')
         tour_type = request.query_params.get('tour_type')
-        try:
-            tours = TourService.get_published_tours(difficulty=difficulty, search=search, tour_type=tour_type)
-        except DatabaseError:
-            return database_unavailable_response(request, 'public tour list')
-        return Response({
+        limit = _parse_positive_limit(request.query_params.get('limit'))
+        cache_key = build_list_cache_key(
+            difficulty=difficulty,
+            search=search,
+            tour_type=tour_type,
+            limit=limit,
+        )
+        tours = cache.get(cache_key)
+        if tours is None:
+            try:
+                tours = TourService.get_published_tours(
+                    difficulty=difficulty,
+                    search=search,
+                    tour_type=tour_type,
+                    limit=limit,
+                )
+            except DatabaseError:
+                return database_unavailable_response(request, 'public tour list')
+            cache.set(cache_key, tours, TOUR_CACHE_TTL_SECONDS)
+        response = Response({
             "status": "success",
             "data": tours
         }, status=status.HTTP_200_OK)
+        response['Cache-Control'] = 'public, max-age=30'
+        return response
 
 
 class PublicTourDetailView(APIView):
@@ -63,22 +104,30 @@ class PublicTourDetailView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, pk):
-        try:
-            tour = TourService.get_tour_detail(pk)
-            if tour and tour.get('is_expired'):
-                tour = None
-        except DatabaseError:
-            return database_unavailable_response(request, 'public tour detail')
+        cache_key = build_detail_cache_key(pk)
+        tour = cache.get(cache_key)
+        if tour is None:
+            try:
+                raw_tour = TourService.get_tour_detail(pk)
+                if raw_tour and raw_tour.get('is_expired'):
+                    raw_tour = None
+                tour = _attach_recent_reviews(raw_tour) if raw_tour else None
+            except DatabaseError:
+                return database_unavailable_response(request, 'public tour detail')
+            if tour:
+                cache.set(cache_key, tour, TOUR_CACHE_TTL_SECONDS)
         if not tour:
             return Response({
                 "status": "error",
                 "message": "Không tìm thấy trải nghiệm trekking yêu cầu."
             }, status=status.HTTP_404_NOT_FOUND)
 
-        return Response({
+        response = Response({
             "status": "success",
             "data": tour
         }, status=status.HTTP_200_OK)
+        response['Cache-Control'] = 'public, max-age=30'
+        return response
 
 
 class PublicTourBySlugView(APIView):
@@ -89,20 +138,28 @@ class PublicTourBySlugView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, slug):
-        try:
-            tour = TourService.get_published_tour_by_slug(slug)
-        except DatabaseError:
-            return database_unavailable_response(request, 'public tour detail by slug')
+        cache_key = build_slug_cache_key(slug)
+        tour = cache.get(cache_key)
+        if tour is None:
+            try:
+                raw_tour = TourService.get_published_tour_by_slug(slug)
+                tour = _attach_recent_reviews(raw_tour) if raw_tour else None
+            except DatabaseError:
+                return database_unavailable_response(request, 'public tour detail by slug')
+            if tour:
+                cache.set(cache_key, tour, TOUR_CACHE_TTL_SECONDS)
         if not tour:
             return Response({
                 "status": "error",
                 "message": "Không tìm thấy trải nghiệm trekking yêu cầu."
             }, status=status.HTTP_404_NOT_FOUND)
 
-        return Response({
+        response = Response({
             "status": "success",
             "data": tour
         }, status=status.HTTP_200_OK)
+        response['Cache-Control'] = 'public, max-age=30'
+        return response
 
 
 class VendorTourListView(APIView):
@@ -676,6 +733,8 @@ class GuideTripStartView(APIView):
             return Response({'status': 'error', 'message': 'Không tìm thấy chuyến được phân công.'}, status=status.HTTP_404_NOT_FOUND)
         if outcome == 'invalid_status':
             return Response({'status': 'error', 'message': 'Không thể bắt đầu chuyến đã hủy hoặc hoàn tất.'}, status=status.HTTP_409_CONFLICT)
+        if outcome == 'too_early':
+            return Response({'status': 'error', 'message': 'Chưa đến thời gian khởi hành; chỉ có thể bắt đầu chuyến trong ngày khởi hành (tối đa 2 giờ trước giờ xuất phát).'}, status=status.HTTP_409_CONFLICT)
         if outcome == 'incomplete_attendance':
             return Response({'message': 'Cần điểm danh toàn bộ danh sách và có ít nhất một người tham gia trước khi xuất phát.'}, status=409)
         return Response({
@@ -697,6 +756,8 @@ class GuideTripFinishView(APIView):
             return Response({'status': 'error', 'message': 'Không tìm thấy chuyến được phân công.'}, status=status.HTTP_404_NOT_FOUND)
         if outcome == 'not_in_progress':
             return Response({'status': 'error', 'message': 'Chỉ có thể kết thúc chuyến đang diễn ra.'}, status=status.HTTP_409_CONFLICT)
+        if outcome == 'too_early':
+            return Response({'status': 'error', 'message': 'Không thể hoàn thành chuyến trước ngày giờ khởi hành.'}, status=status.HTTP_409_CONFLICT)
         if outcome == 'unresolved_participants':
             return Response({
                 'status': 'error',

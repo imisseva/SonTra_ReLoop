@@ -6,6 +6,7 @@ from rest_framework.exceptions import APIException, NotFound, PermissionDenied, 
 from apps.accounts.models.notification_models import Notifications
 from apps.vendors.models import Vendors
 from ..models import Tours
+from .tour_cache import invalidate_public_tour_cache
 from .tour_service import TourService
 
 
@@ -93,4 +94,5 @@ class TourReviewService:
                 body=(f'Tour "{tour.title}" đã được BQL phê duyệt. Bạn có thể đăng ký tour vào phiên Flash Sale phù hợp.'
                       if action == 'approve' else f'Tour "{tour.title}" bị từ chối. Lý do: {reason}'),
             )
+        invalidate_public_tour_cache(tour_id=tour_id)
         return cls.detail(tour_id)

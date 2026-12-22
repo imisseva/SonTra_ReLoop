@@ -28,6 +28,8 @@ import AdminProfileModal from "../features/admin/components/AdminProfileModal";
 import BrandLogo from "../components/BrandLogo";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";
+import "../styles/admin-saas.css";
+import "../styles/admin-figma.css";
 import { PageTitleProvider, usePageTitleValue } from "../context/PageTitleContext";
 
 const PAGE_TITLES = {

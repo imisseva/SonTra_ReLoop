@@ -1,3 +1,4 @@
+from django.db import IntegrityError
 from rest_framework.exceptions import ValidationError
 from ..repositories.user_repository import UserRepository
 from .token_service import TokenService
@@ -15,13 +16,26 @@ class AuthService:
         if existing_user:
             raise ValidationError({'email': 'Email này đã được đăng ký trong hệ thống.'})
 
-        user = UserRepository.create_user(
-            name=name,
-            email=email,
-            raw_password=password,
-            phone=phone,
-            role='customer'
-        )
+        normalized_phone = phone.strip() if isinstance(phone, str) else phone
+        normalized_phone = normalized_phone or None
+        if normalized_phone and UserRepository.get_by_phone(normalized_phone):
+            raise ValidationError({'phone': 'Số điện thoại này đã được đăng ký trong hệ thống.'})
+
+        try:
+            user = UserRepository.create_user(
+                name=name,
+                email=email,
+                raw_password=password,
+                phone=normalized_phone,
+                role='customer'
+            )
+        except IntegrityError as exc:
+            err_msg = str(exc).lower()
+            if 'phone' in err_msg:
+                raise ValidationError({'phone': 'Số điện thoại này đã được đăng ký trong hệ thống.'}) from exc
+            if 'email' in err_msg:
+                raise ValidationError({'email': 'Email này đã được đăng ký trong hệ thống.'}) from exc
+            raise ValidationError({'error': 'Thông tin đăng ký bị trùng lặp hoặc không hợp lệ.'}) from exc
         from apps.gamification.services.voucher_campaign_service import VoucherCampaignService
         VoucherCampaignService.issue_welcome_vouchers(user)
 

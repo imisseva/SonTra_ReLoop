@@ -187,4 +187,16 @@ void main() {
     expect(find.text('Nguyễn Văn Thành'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+
+  test('trip cannot be started 5 days before departure date', () {
+    final futureTrip = Trip({
+      'id': 1,
+      'status': 'open',
+      'departure_date': '2026-12-26',
+      'start_time': '06:00:00',
+    });
+    expect(futureTrip.canStartAt(DateTime.utc(2026, 12, 21, 5, 0)), false);
+    expect(futureTrip.canStartAt(DateTime.utc(2026, 12, 25, 22, 59)), false);
+    expect(futureTrip.canStartAt(DateTime.utc(2026, 12, 25, 23, 0)), true);
+  });
 }
