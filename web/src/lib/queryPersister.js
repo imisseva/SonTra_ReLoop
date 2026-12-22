@@ -122,7 +122,7 @@ function serializeQueryForSnapshot(query) {
       fetchFailureCount: 0,
       fetchFailureReason: null,
       fetchMeta: null,
-      isInvalidated: false,
+      isInvalidated: Boolean(query.state.isInvalidated),
       status: 'success',
       fetchStatus: 'idle',
     },

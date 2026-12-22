@@ -98,10 +98,10 @@ export function AppQueryProvider({
     const unsubscribeCache = client.getQueryCache().subscribe((event) => {
       const shouldSnapshot =
         event?.type === 'removed' ||
-        (event?.type === 'updated' && event?.action?.type === 'success')
-      if (!shouldSnapshot) return
+        (event?.type === 'updated' &&
+          (event?.action?.type === 'success' || event?.action?.type === 'invalidate'))
+      if (!shouldSnapshot || pendingSnapshotTimer !== null) return
 
-      cancelPendingSnapshot()
       pendingSnapshotTimer = setTimeout(() => {
         pendingSnapshotTimer = null
         saveSyncSnapshot(client, resolveAuthScope())
@@ -154,8 +154,8 @@ export function useSyncedQueryState(options, initialValue) {
 }
 
 export async function resetAppQueryCache() {
-  cancelPendingSnapshot()
   void appQueryClient.cancelQueries()
   appQueryClient.clear()
+  cancelPendingSnapshot()
   await clearAllPersistedCaches()
 }

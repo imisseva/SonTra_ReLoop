@@ -579,3 +579,133 @@ test('authService.loginWithEmail resets cache on user switch and keeps cache for
   await authServiceMod.authService.loginWithEmail('b@example.com', 'pw')
   assert.equal(queryClientMod.appQueryClient.getQueryData(['user:42', 'user-bookings']), undefined)
 })
+
+test('L1 snapshot preserves isInvalidated when an inactive query is invalidated under AppQueryProvider', async () => {
+  const local = createMemoryStorage()
+  const session = createMemoryStorage()
+  local.setItem('user_info', JSON.stringify({ id: 42 }))
+  setGlobalStorage(local, session)
+
+  const client = trackClient(new QueryClient())
+  await client.fetchQuery({
+    queryKey: ['user:42', 'user-bookings'],
+    queryFn: async () => [{ id: 1, status: 'pending' }],
+    ...queryKeys.QUERY_TIERS.PORTAL,
+  })
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(TestRenderer.create(
+      React.createElement(
+        queryClientMod.AppQueryProvider,
+        { client, allowSyncHydrate: false },
+        React.createElement('div', null, 'host')
+      )
+    ))
+  })
+
+  await client.invalidateQueries({ queryKey: ['user:42', 'user-bookings'] })
+  await new Promise((r) => setTimeout(r, 320))
+
+  const raw = session.getItem(`sontra-rq-l1:${queryKeys.CACHE_BUSTER}:user:42`)
+  assert.ok(raw, 'expected L1 snapshot to be written after invalidation')
+  const parsed = JSON.parse(raw)
+  assert.equal(parsed.queries[0].state.isInvalidated, true)
+
+  const reloaded = trackClient(new QueryClient())
+  assert.equal(queryPersister.hydrateSyncSnapshot(reloaded, 'user:42', session), true)
+  assert.equal(reloaded.getQueryState(['user:42', 'user-bookings'])?.isInvalidated, true)
+
+  act(() => {
+    renderer.unmount()
+  })
+})
+
+test('L1 snapshot writer throttles instead of debouncing during a burst of query updates', async () => {
+  const local = createMemoryStorage()
+  const session = createMemoryStorage()
+  const writeTimes = []
+  const origSetItem = session.setItem.bind(session)
+  session.setItem = (k, v) => {
+    writeTimes.push(Date.now())
+    return origSetItem(k, v)
+  }
+  local.setItem('user_info', JSON.stringify({ id: 42 }))
+  setGlobalStorage(local, session)
+
+  const client = trackClient(new QueryClient())
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(TestRenderer.create(
+      React.createElement(
+        queryClientMod.AppQueryProvider,
+        { client, allowSyncHydrate: false },
+        React.createElement('div', null, 'host')
+      )
+    ))
+  })
+
+  // Fire query successes every 90ms (continuous burst shorter than the 250ms window)
+  const start = Date.now()
+  for (let i = 1; i <= 4; i += 1) {
+    await client.fetchQuery({
+      queryKey: ['user:42', `burst-${i}`],
+      queryFn: async () => ({ i }),
+      ...queryKeys.QUERY_TIERS.PORTAL,
+    })
+    if (i < 4) await new Promise((r) => setTimeout(r, 90))
+  }
+
+  // At ~270ms elapsed, the last event was <10ms ago; a throttle must already have flushed once
+  assert.ok(writeTimes.length >= 1, `expected throttled flush during burst, got ${writeTimes.length} writes after ${Date.now() - start}ms`)
+  await new Promise((r) => setTimeout(r, 300))
+
+  act(() => {
+    renderer.unmount()
+  })
+})
+
+test('resetAppQueryCache does not leave a stray snapshot timer after clearing a non-empty cache', async () => {
+  const local = createMemoryStorage()
+  const session = createMemoryStorage()
+  let writesAfterReset = 0
+  let removesAfterReset = 0
+  let resetDone = false
+  const origSetItem = session.setItem.bind(session)
+  const origRemoveItem = session.removeItem.bind(session)
+  session.setItem = (k, v) => {
+    if (resetDone) writesAfterReset += 1
+    return origSetItem(k, v)
+  }
+  session.removeItem = (k) => {
+    if (resetDone) removesAfterReset += 1
+    return origRemoveItem(k)
+  }
+  local.setItem('user_info', JSON.stringify({ id: 42 }))
+  setGlobalStorage(local, session)
+
+  const { appQueryClient } = queryClientMod
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(TestRenderer.create(
+      React.createElement(
+        queryClientMod.AppQueryProvider,
+        { client: appQueryClient, allowSyncHydrate: false },
+        React.createElement('div', null, 'host')
+      )
+    ))
+  })
+
+  appQueryClient.setQueryData(['user:42', 'user-bookings'], [{ id: 1 }])
+  await queryClientMod.resetAppQueryCache()
+  resetDone = true
+
+  await new Promise((r) => setTimeout(r, 320))
+  assert.equal(writesAfterReset, 0)
+  assert.equal(removesAfterReset, 0)
+  assert.equal(session.getItem(`sontra-rq-l1:${queryKeys.CACHE_BUSTER}:user:42`), null)
+
+  act(() => {
+    renderer.unmount()
+  })
+})
