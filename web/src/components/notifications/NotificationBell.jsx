@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import notificationService from '../../services/notificationService';
 import { realtimeBus } from '../../lib/realtimeBus';
+import { useSyncedQueryState } from '../../lib/queryClient';
+import { QUERY_TIERS, qk } from '../../lib/queryKeys';
 
 // Subtle Web Audio notification chime (like Facebook's soft ding)
 function playNotificationSound() {
@@ -43,32 +45,33 @@ export function NotificationBell({ role = 'customer', className = '' }) {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'unread'
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [loading, setLoading] = useState(false);
+
+  const [notifications, setNotifications, notificationsQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.notifications(),
+      queryFn: async () => {
+        const res = await notificationService.getNotifications(role);
+        return res.notifications || [];
+      },
+      ...QUERY_TIERS.VOLATILE,
+      refetchInterval: () => (typeof document === 'undefined' || !document.hidden ? 30000 : false),
+    },
+    []
+  );
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   // Facebook-style Floating Live Toast Alert
   const [liveToast, setLiveToast] = useState(null);
 
   const containerRef = useRef(null);
 
-  // Fetch notifications from Backend API
-  const loadNotifications = async () => {
-    try {
-      const res = await notificationService.getNotifications(role);
-      setNotifications(res.notifications || []);
-      setUnreadCount(res.unreadCount || 0);
-    } catch (err) {
-      console.error('Error fetching notifications:', err);
-    }
-  };
+  const loadNotifications = () => notificationsQuery.refetch();
 
   useEffect(() => {
-    loadNotifications();
-
     // Lắng nghe realtime bus để cập nhật chuông ngay tức thì khi có bài đăng/duyệt bài
     const unsubscribe = realtimeBus.subscribe((event) => {
-      loadNotifications();
+      notificationsQuery.refetch();
 
       // Facebook-style Live Banner Notification
       if (role === 'customer' && event.type === 'POST_STATUS_CHANGED') {
@@ -99,17 +102,10 @@ export function NotificationBell({ role = 'customer', className = '' }) {
       }
     });
 
-    // Auto-refresh notifications every 30s when tab is visible
-    const interval = setInterval(() => {
-      if (typeof document === 'undefined' || !document.hidden) {
-        loadNotifications();
-      }
-    }, 30000);
     return () => {
       unsubscribe();
-      clearInterval(interval);
     };
-  }, [role]);
+  }, [role, notificationsQuery.refetch]);
 
   // Auto-dismiss live toast after 6 seconds
   useEffect(() => {
@@ -148,7 +144,6 @@ export function NotificationBell({ role = 'customer', className = '' }) {
     const ids = notifications.map(n => n.id);
     notificationService.markAllAsRead(ids);
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-    setUnreadCount(0);
   };
 
   const handleNotificationClick = (item) => {
@@ -156,7 +151,6 @@ export function NotificationBell({ role = 'customer', className = '' }) {
     if (!item.is_read) {
       notificationService.markAsRead(item.id);
       setNotifications(prev => prev.map(n => n.id === item.id ? { ...n, is_read: true } : n));
-      setUnreadCount(prev => Math.max(0, prev - 1));
     }
     setIsOpen(false);
     if (item.link) {
@@ -167,11 +161,7 @@ export function NotificationBell({ role = 'customer', className = '' }) {
   const handleDismiss = (e, id) => {
     e.stopPropagation();
     notificationService.dismissNotification(id);
-    setNotifications(prev => {
-      const filtered = prev.filter(n => n.id !== id);
-      setUnreadCount(filtered.filter(n => !n.is_read).length);
-      return filtered;
-    });
+    setNotifications(prev => prev.filter(n => n.id !== id));
   };
 
   // Filtered items based on tab

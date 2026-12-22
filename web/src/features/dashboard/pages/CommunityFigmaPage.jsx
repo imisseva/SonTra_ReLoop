@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Heart,
@@ -12,7 +13,9 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { api, peekApiCache } from "../../../lib/axios";
+import { api } from "../../../lib/axios";
+import { useAppQuery, useSyncedQueryState } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { PageHeader } from "../../../components/ui/SaasPrimitives";
 import { extractErrorMessage } from "../../../utils/apiError";
@@ -25,35 +28,59 @@ const FEED_TABS = [
   { id: "user", label: "Nhật ký Du khách" },
 ];
 
-const ALL_POSTS_URL = "/cms-chatbot/community/posts/?feed_type=all&location=all";
-
-function filterPostsByFeedType(list, activeTab) {
-  if (!Array.isArray(list)) return [];
-  if (activeTab === "bql") {
-    return list.filter((p) => ["system_admin", "staff"].includes(p.author_role));
-  }
-  if (activeTab === "user") {
-    return list.filter((p) => p.author_role === "customer");
-  }
-  return list;
-}
-
 export default function CommunityFigmaPage() {
-  const initialLeaders = peekApiCache("/cms-chatbot/community/leaderboard/")?.data;
-  const initialPostsRes = peekApiCache(ALL_POSTS_URL);
-  const initialPosts = initialPostsRes?.data;
-
   const [feedType, setFeedType] = useState("all");
-  const [leaders, setLeaders] = useState(() => (Array.isArray(initialLeaders) ? initialLeaders.slice(0, 5) : []));
-  const [posts, setPosts] = useState(() => (Array.isArray(initialPosts) ? initialPosts : []));
-  const [canPost, setCanPost] = useState(() =>
-    typeof initialPostsRes?.can_post === "boolean" ? initialPostsRes.can_post : true
+
+  const leadersQuery = useAppQuery({
+    queryKey: qk.leaderboard(),
+    queryFn: async () => {
+      const res = await api.get("/cms-chatbot/community/leaderboard/");
+      return Array.isArray(res.data?.data) ? res.data.data.slice(0, 5) : [];
+    },
+    ...QUERY_TIERS.CATALOG,
+  });
+
+  const [postsPayload, setPostsPayload, postsQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.communityPosts(feedType),
+      queryFn: async () => {
+        const res = await api.get(`/cms-chatbot/community/posts/?feed_type=${feedType}&location=all`);
+        if (!Array.isArray(res.data?.data)) {
+          throw new Error("Không thể tải bảng tin cộng đồng lúc này.");
+        }
+        return {
+          items: res.data.data,
+          can_post: typeof res.data?.can_post === "boolean" ? res.data.can_post : true,
+        };
+      },
+      ...QUERY_TIERS.PORTAL,
+      placeholderData: keepPreviousData,
+    },
+    { items: [], can_post: true }
   );
-  const [loading, setLoading] = useState(() => !Array.isArray(initialPosts));
-  const [feedError, setFeedError] = useState("");
+
+  const leaders = Array.isArray(leadersQuery.data) ? leadersQuery.data : [];
+  const posts = Array.isArray(postsPayload?.items) ? postsPayload.items : [];
+  const canPost = typeof postsPayload?.can_post === "boolean" ? postsPayload.can_post : true;
+  const setPosts = useCallback(
+    (updater) => {
+      setPostsPayload((current) => {
+        const prevItems = Array.isArray(current?.items) ? current.items : [];
+        const nextItems = typeof updater === "function" ? updater(prevItems) : updater;
+        return { ...current, items: nextItems };
+      });
+    },
+    [setPostsPayload]
+  );
+  const loading = postsQuery.isPending && postsQuery.data === undefined;
+  const feedError =
+    !loading && postsQuery.data === undefined && postsQuery.isError
+      ? extractErrorMessage(
+          postsQuery.error,
+          "Không thể tải bảng tin cộng đồng lúc này. Vui lòng thử lại."
+        )
+      : "";
   const [toast, setToast] = useState("");
-  const requestSeqRef = useRef(0);
-  const leadersLoadedRef = useRef(Array.isArray(initialLeaders));
 
   // Create Post modal
   const [postModalOpen, setPostModalOpen] = useState(false);
@@ -82,59 +109,17 @@ export default function CommunityFigmaPage() {
     window.setTimeout(() => setToast(""), 4000);
   };
 
-  const loadCommunity = useCallback(async (activeTab = feedType, { force = false } = {}) => {
-    const seq = ++requestSeqRef.current;
-    const postUrl = `/cms-chatbot/community/posts/?feed_type=${activeTab}&location=all`;
-    const cachedTabPosts = !force ? peekApiCache(postUrl)?.data : null;
-    const cachedAllPosts = !force ? peekApiCache(ALL_POSTS_URL)?.data : null;
-    const immediatePosts = Array.isArray(cachedTabPosts)
-      ? cachedTabPosts
-      : Array.isArray(cachedAllPosts)
-        ? filterPostsByFeedType(cachedAllPosts, activeTab)
-        : null;
-
-    setFeedError("");
-    if (immediatePosts !== null) {
-      setPosts(immediatePosts);
-      setLoading(false);
-    } else {
-      setLoading(true);
-    }
-
-    const needLeaders = force || !leadersLoadedRef.current;
-    const requests = [api.get(postUrl)];
-    if (needLeaders) {
-      requests.push(api.get("/cms-chatbot/community/leaderboard/"));
-    }
-
-    const [postResult, leaderResult] = await Promise.allSettled(requests);
-    if (seq !== requestSeqRef.current) return;
-
-    if (leaderResult?.status === "fulfilled" && Array.isArray(leaderResult.value.data?.data)) {
-      leadersLoadedRef.current = true;
-      setLeaders(leaderResult.value.data.data.slice(0, 5));
-    }
-
-    if (postResult?.status === "fulfilled" && Array.isArray(postResult.value.data?.data)) {
-      setPosts(postResult.value.data.data);
-      if (typeof postResult.value.data?.can_post === "boolean") {
-        setCanPost(postResult.value.data.can_post);
-      }
-      setFeedError("");
-    } else if (immediatePosts === null) {
-      setPosts([]);
-      setFeedError(
-        extractErrorMessage(
-          postResult?.reason,
-          "Không thể tải bảng tin cộng đồng lúc này. Vui lòng thử lại."
-        )
-      );
-    }
-    setLoading(false);
-  }, [feedType]);
+  const loadCommunity = useCallback(
+    async (_activeTab = feedType, { force = false } = {}) => {
+      await Promise.allSettled([
+        postsQuery.refetch(),
+        ...(force ? [leadersQuery.refetch()] : []),
+      ]);
+    },
+    [feedType, postsQuery.refetch, leadersQuery.refetch]
+  );
 
   useEffect(() => {
-    loadCommunity(feedType);
     const unsubscribe = realtimeBus.subscribe((event) => {
       if (event.type === "POST_STATUS_CHANGED" || event.type === "POST_CREATED") {
         loadCommunity(feedType, { force: true });

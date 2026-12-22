@@ -36,6 +36,8 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../../../lib/axios";
+import { useSyncedQueryState } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { useUserEco } from "../../../context/UserEcoContext";
 import { usePageTitle } from "../../../context/PageTitleContext";
 import {
@@ -597,14 +599,34 @@ export const UserTripChatPage = () => {
   const currentUserId = user?.id || null;
   const currentUserName = user?.name || user?.email?.split("@")[0] || "Du khách";
 
-  const [trips, setTrips] = useState([]);
+  const [trips, , tripsQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.inboxTrips("customer"),
+      queryFn: async () => {
+        const res = await api.get("/tours/inbox/trips/", {
+          params: { customer_id: currentUserId, email: user?.email },
+        });
+        if (res.data && res.data.status === "success") {
+          return Array.isArray(res.data.data) ? res.data.data : [];
+        }
+        throw new Error("Invalid inbox trips payload");
+      },
+      ...QUERY_TIERS.VOLATILE,
+    },
+    []
+  );
   const [selectedTrip, setSelectedTrip] = useState(null);
   usePageTitle(selectedTrip?.tour_title || "Phòng chat chuyến đi");
   const [messages, setMessages] = useState([]);
   const [tripDetail, setTripDetail] = useState(null);
 
-  const [loadingTrips, setLoadingTrips] = useState(true);
-  const [tripsError, setTripsError] = useState("");
+  const loadingTrips = tripsQuery.isPending && tripsQuery.data === undefined;
+  const tripsError =
+    !loadingTrips && tripsQuery.data === undefined && tripsQuery.isError
+      ? [401, 403].includes(tripsQuery.error?.response?.status)
+        ? "access"
+        : "request"
+      : "";
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [messagesError, setMessagesError] = useState("");
   const [sending, setSending] = useState(false);
@@ -732,49 +754,33 @@ export const UserTripChatPage = () => {
     el.scrollTo({ top: el.scrollHeight, behavior });
   };
 
-  const fetchUserTrips = async (isInitial = false) => {
-    if (isInitial) {
-      setLoadingTrips(true);
-      setTripsError("");
-    }
-    try {
-      const res = await api.get("/tours/inbox/trips/", {
-        params: { customer_id: currentUserId, email: user?.email },
-      });
-      if (res.data && res.data.status === "success") {
-        const list = Array.isArray(res.data.data) ? res.data.data : [];
-        setTrips(list);
-        setTripsError("");
-        if (list.length > 0) {
-          if (targetTourId) {
-            const matched = list.find(
-              (t) =>
-                String(t.tour_id) === String(targetTourId) &&
-                (!targetDate || t.scheduled_date === targetDate)
-            );
-            if (matched) {
-              setSelectedTrip(matched);
-              setMobileView("chat");
-              markTripSeen(matched);
-              return;
-            }
-          }
-          if (isInitial && !selectedTrip) {
-            setSelectedTrip(list[0]);
-            markTripSeen(list[0]);
-          }
-        } else if (isInitial) {
-          setSelectedTrip(null);
+  const fetchUserTrips = async () => {
+    await tripsQuery.refetch();
+  };
+
+  useEffect(() => {
+    if (trips.length > 0) {
+      if (targetTourId) {
+        const matched = trips.find(
+          (t) =>
+            String(t.tour_id) === String(targetTourId) &&
+            (!targetDate || t.scheduled_date === targetDate)
+        );
+        if (matched && getTripKey(matched) !== getTripKey(selectedTrip)) {
+          setSelectedTrip(matched);
+          setMobileView("chat");
+          markTripSeen(matched);
+          return;
         }
       }
-    } catch (err) {
-      if (isInitial) {
-        setTripsError([401, 403].includes(err?.response?.status) ? "access" : "request");
+      if (!selectedTrip) {
+        setSelectedTrip(trips[0]);
+        markTripSeen(trips[0]);
       }
-    } finally {
-      if (isInitial) setLoadingTrips(false);
+    } else if (tripsQuery.isSuccess) {
+      setSelectedTrip(null);
     }
-  };
+  }, [trips, tripsQuery.isSuccess, targetTourId, targetDate]);
 
   const fetchMessages = async (trip, showSpinner = false) => {
     if (!trip) return;
@@ -802,9 +808,13 @@ export const UserTripChatPage = () => {
     }
   };
 
+  const prevUserIdRef = useRef(currentUserId);
   useEffect(() => {
-    fetchUserTrips(true);
-  }, [currentUserId]);
+    if (currentUserId && prevUserIdRef.current !== currentUserId) {
+      prevUserIdRef.current = currentUserId;
+      tripsQuery.refetch();
+    }
+  }, [currentUserId, tripsQuery.refetch]);
 
   useEffect(() => {
     if (!selectedTrip) return undefined;

@@ -13,7 +13,8 @@ import {
   Ticket,
 } from "lucide-react";
 import { useUserEco } from "../../../context/UserEcoContext";
-import { peekApiCache } from "../../../lib/axios";
+import { useAppQuery } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import rewardService from "../../../services/rewardService";
 import { PageHeader } from "../../../components/ui/SaasPrimitives";
 import CertificateModal from "../components/CertificateModal";
@@ -75,59 +76,63 @@ export default function MarketplaceFigmaPage() {
   const navigate = useNavigate();
   const { points = 0, updatePoints, refreshEcoData } = useUserEco();
 
-  const initialRewards = peekApiCache("/gamification/rewards/")?.results;
-  const initialVouchers = peekApiCache("/gamification/my-vouchers/")?.results;
-  const initialLedger = peekApiCache("/gamification/points-ledger/")?.results;
-  const initialCerts = peekApiCache("/gamification/my-certificates/")?.results;
-  const hasWarmMarketplaceCache = Array.isArray(initialRewards) && Array.isArray(initialVouchers);
+  const rewardsQuery = useAppQuery({
+    queryKey: qk.marketplace("rewards"),
+    queryFn: async () => {
+      const data = await rewardService.fetchRewards();
+      if (!Array.isArray(data)) throw new Error("Không thể tải danh sách ưu đãi.");
+      return data;
+    },
+    ...QUERY_TIERS.PORTAL,
+  });
+  const vouchersQuery = useAppQuery({
+    queryKey: qk.marketplace("my-vouchers"),
+    queryFn: async () => {
+      const data = await rewardService.fetchMyVouchers();
+      if (!Array.isArray(data)) throw new Error("Không thể tải ví voucher.");
+      return data;
+    },
+    ...QUERY_TIERS.PORTAL,
+  });
+  const ledgerQuery = useAppQuery({
+    queryKey: qk.marketplace("points-ledger"),
+    queryFn: async () => {
+      const data = await rewardService.fetchPointsLedger();
+      if (!Array.isArray(data)) throw new Error("Không thể tải lịch sử điểm.");
+      return data;
+    },
+    ...QUERY_TIERS.PORTAL,
+  });
+  const certsQuery = useAppQuery({
+    queryKey: qk.marketplace("my-certificates"),
+    queryFn: () => rewardService.fetchMyCertificates(),
+    ...QUERY_TIERS.CATALOG,
+  });
 
   const [tab, setTab] = useState("all");
   const [walletFilter, setWalletFilter] = useState("usable");
   const [toast, setToast] = useState("");
   const [copiedCode, setCopiedCode] = useState("");
-  const [items, setItems] = useState(() => (Array.isArray(initialRewards) ? initialRewards : []));
-  const [myVouchers, setMyVouchers] = useState(() => (Array.isArray(initialVouchers) ? initialVouchers : []));
-  const [ledger, setLedger] = useState(() => (Array.isArray(initialLedger) ? initialLedger : []));
-  const [certificates, setCertificates] = useState(() => (Array.isArray(initialCerts) ? initialCerts : []));
+  const items = Array.isArray(rewardsQuery.data) ? rewardsQuery.data : [];
+  const myVouchers = Array.isArray(vouchersQuery.data) ? vouchersQuery.data : [];
+  const ledger = Array.isArray(ledgerQuery.data) ? ledgerQuery.data : [];
+  const certificates = Array.isArray(certsQuery.data) ? certsQuery.data : [];
   const [certModalOpen, setCertModalOpen] = useState(false);
-  const [loading, setLoading] = useState(() => !hasWarmMarketplaceCache);
+  const loading =
+    rewardsQuery.isPending &&
+    vouchersQuery.isPending &&
+    rewardsQuery.data === undefined &&
+    vouchersQuery.data === undefined;
   const [redeemingId, setRedeemingId] = useState(null);
 
-  const loadRewardData = useCallback(async ({ silent = false } = {}) => {
-    if (!silent) setLoading(true);
-    const [rewardsRes, vouchersRes, ledgerRes, certsRes] = await Promise.allSettled([
-      rewardService.fetchRewards(),
-      rewardService.fetchMyVouchers(),
-      rewardService.fetchPointsLedger(),
-      rewardService.fetchMyCertificates(),
+  const loadRewardData = useCallback(async () => {
+    await Promise.allSettled([
+      rewardsQuery.refetch(),
+      vouchersQuery.refetch(),
+      ledgerQuery.refetch(),
+      certsQuery.refetch(),
     ]);
-
-    if (rewardsRes.status === "fulfilled" && Array.isArray(rewardsRes.value)) {
-      setItems(rewardsRes.value);
-    } else if (!silent) {
-      setItems([]);
-    }
-    if (vouchersRes.status === "fulfilled" && Array.isArray(vouchersRes.value)) {
-      setMyVouchers(vouchersRes.value);
-    } else if (!silent) {
-      setMyVouchers([]);
-    }
-    if (ledgerRes.status === "fulfilled" && Array.isArray(ledgerRes.value)) {
-      setLedger(ledgerRes.value);
-    } else if (!silent) {
-      setLedger([]);
-    }
-    if (certsRes.status === "fulfilled" && Array.isArray(certsRes.value)) {
-      setCertificates(certsRes.value);
-    } else if (!silent) {
-      setCertificates([]);
-    }
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    loadRewardData({ silent: hasWarmMarketplaceCache });
-  }, [loadRewardData, hasWarmMarketplaceCache]);
+  }, [rewardsQuery.refetch, vouchersQuery.refetch, ledgerQuery.refetch, certsQuery.refetch]);
 
   const nonDonationWallet = useMemo(
     () => myVouchers.filter((v) => v.type !== "donation"),

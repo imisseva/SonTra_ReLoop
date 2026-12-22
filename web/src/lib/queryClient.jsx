@@ -131,7 +131,17 @@ export function useAppQuery(options) {
     fallbackClientRef.current = createFallbackQueryClient()
   }
   const activeClient = contextClient || fallbackClientRef.current
-  return useQuery(options, activeClient)
+  useEffect(() => {
+    if (contextClient) return undefined
+    const client = fallbackClientRef.current
+    return () => {
+      client?.clear()
+    }
+  }, [contextClient])
+  return useQuery(
+    contextClient ? options : { ...options, gcTime: 0 },
+    activeClient
+  )
 }
 
 export function useSyncedQueryState(options, initialValue) {

@@ -23,32 +23,11 @@ import BrandLogo from "../components/BrandLogo";
 import { UserToast } from "../components/ui/UserPrimitives";
 import flashSaleService from "../services/flashSaleService";
 import weatherService from "../services/weatherService";
+import { prefetchPortalRoute } from "../lib/routePrefetch";
 import "../styles/user-figma.css";
 import "../styles/user-dashboard.css";
 import "../styles/user-saas.css";
 import { PageTitleProvider, usePageTitleValue } from "../context/PageTitleContext";
-
-const TAB_PREFETCHERS = {
-  "/dashboard/home": () => import("../features/dashboard/pages/DashboardFigmaPage"),
-  "/dashboard/trekking": () => import("../features/dashboard/pages/TrekkingFigmaPage"),
-  "/dashboard/bookings": () => import("../features/dashboard/pages/BookingsPage"),
-  "/dashboard/flash-sale": () => import("../features/dashboard/pages/FlashSaleFigmaPage"),
-  "/dashboard/marketplace": () => import("../features/dashboard/pages/MarketplaceFigmaPage"),
-  "/dashboard/tasks": () => import("../features/dashboard/pages/MissionsFigmaPage"),
-  "/dashboard/community": () => import("../features/dashboard/pages/CommunityFigmaPage"),
-  "/dashboard/inbox": () => import("../features/dashboard/pages/UserTripChatPage"),
-  "/dashboard/assistant": () => import("../features/dashboard/pages/ReLoopAssistantPage"),
-  "/dashboard/profile": () => import("../features/dashboard/pages/ProfileFigmaPage"),
-};
-
-const prefetchedTabs = new Set();
-function prefetchTabChunk(path) {
-  if (prefetchedTabs.has(path)) return;
-  const loader = TAB_PREFETCHERS[path];
-  if (!loader) return;
-  prefetchedTabs.add(path);
-  loader().catch(() => prefetchedTabs.delete(path));
-}
 
 export default function UserDashboardLayout() {
   return (
@@ -116,7 +95,7 @@ function UserDashboardContent() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       ["/dashboard/bookings", "/dashboard/trekking", "/dashboard/flash-sale", "/dashboard/marketplace"].forEach(
-        prefetchTabChunk
+        (path) => prefetchPortalRoute(path)
       );
     }, 600);
     return () => window.clearTimeout(timer);
@@ -277,8 +256,8 @@ function UserDashboardContent() {
                   key={item.id}
                   type="button"
                   aria-current={active ? "page" : undefined}
-                  onMouseEnter={() => prefetchTabChunk(item.path)}
-                  onFocus={() => prefetchTabChunk(item.path)}
+                  onMouseEnter={() => prefetchPortalRoute(item.path)}
+                  onFocus={() => prefetchPortalRoute(item.path)}
                   onClick={() => {
                     navigate(item.path);
                     setSidebarOpen(false);
@@ -298,8 +277,8 @@ function UserDashboardContent() {
           type="button"
           aria-label="Mở hồ sơ của bạn"
           aria-current={isProfilePage ? "page" : undefined}
-          onMouseEnter={() => prefetchTabChunk("/dashboard/profile")}
-          onFocus={() => prefetchTabChunk("/dashboard/profile")}
+          onMouseEnter={() => prefetchPortalRoute("/dashboard/profile")}
+          onFocus={() => prefetchPortalRoute("/dashboard/profile")}
           onClick={() => {
             navigate("/dashboard/profile");
             setSidebarOpen(false);

@@ -1,0 +1,393 @@
+import { api } from './axios'
+import { appQueryClient } from './queryClient'
+import { QUERY_TIERS, qk } from './queryKeys'
+import { authService } from '../features/auth/api/authService'
+import { missionService } from '../services/missionService'
+import { rewardService } from '../services/rewardService'
+import flashSaleService from '../services/flashSaleService'
+import { adminTourService } from '../services/adminTourService'
+import { vendorApplicationService } from '../services/vendorApplicationService'
+
+const prefetchedChunks = new Set()
+
+function normalizePathname(rawPath) {
+  const withoutQuery = String(rawPath || '').split('?')[0].split('#')[0]
+  if (!withoutQuery || withoutQuery === '/') return '/'
+  return withoutQuery.replace(/\/+$/, '') || '/'
+}
+
+function readStoredUser() {
+  if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
+    return null
+  }
+  try {
+    const raw = localStorage.getItem('user_info')
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+const fetchPublicToursList = async (params) => {
+  const res = await api.get('/tours/', params ? { params } : undefined)
+  const payload = res.data?.status === 'success' ? res.data.data : res.data
+  if (!Array.isArray(payload)) {
+    throw new Error('Invalid tours payload')
+  }
+  return params?.limit ? payload.slice(0, params.limit) : payload
+}
+
+const fetchUserBookings = async () => {
+  const res = await api.get('/tours/my-bookings/')
+  if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
+    return res.data.data
+  }
+  throw new Error('Invalid bookings payload')
+}
+
+const fetchCommunityPosts = async (feedType = 'all') => {
+  const res = await api.get(`/cms-chatbot/community/posts/?feed_type=${feedType}&location=all`)
+  if (!Array.isArray(res.data?.data)) {
+    throw new Error('Invalid community posts payload')
+  }
+  return {
+    items: res.data.data,
+    can_post: typeof res.data?.can_post === 'boolean' ? res.data.can_post : true,
+  }
+}
+
+const fetchLeaderboard = async () => {
+  const res = await api.get('/cms-chatbot/community/leaderboard/')
+  return Array.isArray(res.data?.data) ? res.data.data.slice(0, 5) : []
+}
+
+const fetchCustomerInboxTrips = async () => {
+  const user = readStoredUser()
+  const params = {}
+  if (user?.id !== undefined && user?.id !== null) params.customer_id = user.id
+  if (user?.email) params.email = user.email
+  const res = await api.get('/tours/inbox/trips/', { params })
+  if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
+    return res.data.data
+  }
+  return []
+}
+
+const fetchVendorInboxTrips = async () => {
+  const res = await api.get('/vendors/inbox/trips/')
+  return res.data?.status === 'success' && Array.isArray(res.data.data) ? res.data.data : []
+}
+
+const CHUNK_LOADERS = {
+  '/dashboard/home': () => import('../features/dashboard/pages/DashboardFigmaPage'),
+  '/dashboard/trekking': () => import('../features/dashboard/pages/TrekkingFigmaPage'),
+  '/dashboard/bookings': () => import('../features/dashboard/pages/BookingsPage'),
+  '/dashboard/flash-sale': () => import('../features/dashboard/pages/FlashSaleFigmaPage'),
+  '/dashboard/marketplace': () => import('../features/dashboard/pages/MarketplaceFigmaPage'),
+  '/dashboard/tasks': () => import('../features/dashboard/pages/MissionsFigmaPage'),
+  '/dashboard/community': () => import('../features/dashboard/pages/CommunityFigmaPage'),
+  '/dashboard/inbox': () => import('../features/dashboard/pages/UserTripChatPage'),
+  '/dashboard/assistant': () => import('../features/dashboard/pages/ReLoopAssistantPage'),
+  '/dashboard/profile': () => import('../features/dashboard/pages/ProfileFigmaPage'),
+  '/vendor/dashboard': () => import('../features/vendor/pages/VendorDashboardPage'),
+  '/vendor/bookings': () => import('../features/vendor/pages/VendorBookingsPage'),
+  '/vendor/experiences': () => import('../features/vendor/pages/VendorExperiencesPage'),
+  '/vendor/inbox': () => import('../features/vendor/pages/VendorInboxPage'),
+  '/vendor/assistant': () => import('../features/vendor/pages/VendorAssistantPage'),
+  '/vendor/profile': () => import('../features/vendor/pages/VendorCompanyProfile'),
+  '/admin/dashboard': () => import('../features/admin/pages/AdminDashboardPage'),
+  '/admin/fund-allocation': () => import('../features/admin/pages/FundAllocationPage'),
+  '/admin/vendors': () => import('../features/admin/pages/VendorApprovalsPage'),
+  '/admin/tours': () => import('../features/admin/pages/TourReviewPage'),
+  '/admin/reviews': () => import('../features/admin/pages/AdminReviewsPage'),
+  '/admin/reports': () => import('../features/admin/pages/BusinessReportsPage'),
+  '/admin/payouts': () => import('../features/admin/pages/BusinessPayoutsPage'),
+  '/admin/content': () => import('../features/admin/pages/AdminContentPage'),
+  '/admin/campaigns': () => import('../features/admin/pages/CampaignListPage'),
+  '/admin/vouchers': () => import('../features/admin/pages/AdminVouchersPage'),
+  '/admin/missions/review': () => import('../features/admin/pages/MissionReviewPage'),
+  '/admin/users': () => import('../features/admin/pages/UserManagementPage'),
+  '/admin/assistant': () => import('../features/dashboard/pages/ReLoopAssistantPage'),
+  '/staff/dashboard': () => import('../features/staff/pages/StaffDashboardPage'),
+}
+
+const ROUTE_ALIASES = {
+  '/tours': '/tour',
+  '/dashboard': '/dashboard/home',
+  '/dashboard/missions': '/dashboard/tasks',
+  '/vendor': '/vendor/dashboard',
+  '/partner/dashboard': '/vendor/dashboard',
+  '/partner/bookings': '/vendor/bookings',
+  '/partner/experiences': '/vendor/experiences',
+  '/partner/inbox': '/vendor/inbox',
+  '/partner/assistant': '/vendor/assistant',
+  '/partner/profile': '/vendor/profile',
+}
+
+function getQuerySpecs(canonicalPath) {
+  switch (canonicalPath) {
+    case '/tour':
+      return [
+        { queryKey: qk.publicTours(), queryFn: () => fetchPublicToursList(), ...QUERY_TIERS.CATALOG },
+      ]
+    case '/dashboard/home':
+      return [
+        {
+          queryKey: qk.publicTours({ limit: 4 }),
+          queryFn: () => fetchPublicToursList({ limit: 4 }),
+          ...QUERY_TIERS.CATALOG,
+        },
+        { queryKey: qk.userBookings(), queryFn: fetchUserBookings, ...QUERY_TIERS.PORTAL },
+      ]
+    case '/dashboard/trekking':
+      return [
+        { queryKey: qk.publicTours(), queryFn: () => fetchPublicToursList(), ...QUERY_TIERS.CATALOG },
+      ]
+    case '/dashboard/bookings':
+      return [{ queryKey: qk.userBookings(), queryFn: fetchUserBookings, ...QUERY_TIERS.PORTAL }]
+    case '/dashboard/marketplace':
+      return [
+        {
+          queryKey: qk.marketplace('rewards'),
+          queryFn: async () => {
+            const data = await rewardService.fetchRewards()
+            if (!Array.isArray(data)) throw new Error('Invalid rewards payload')
+            return data
+          },
+          ...QUERY_TIERS.PORTAL,
+        },
+        {
+          queryKey: qk.marketplace('my-vouchers'),
+          queryFn: async () => {
+            const data = await rewardService.fetchMyVouchers()
+            if (!Array.isArray(data)) throw new Error('Invalid vouchers payload')
+            return data
+          },
+          ...QUERY_TIERS.PORTAL,
+        },
+        {
+          queryKey: qk.marketplace('points-ledger'),
+          queryFn: async () => {
+            const data = await rewardService.fetchPointsLedger()
+            if (!Array.isArray(data)) throw new Error('Invalid ledger payload')
+            return data
+          },
+          ...QUERY_TIERS.PORTAL,
+        },
+        {
+          queryKey: qk.marketplace('my-certificates'),
+          queryFn: () => rewardService.fetchMyCertificates(),
+          ...QUERY_TIERS.CATALOG,
+        },
+      ]
+    case '/dashboard/tasks':
+      return [
+        { queryKey: qk.userMissions(), queryFn: () => missionService.fetchMissions(), ...QUERY_TIERS.PORTAL },
+      ]
+    case '/dashboard/community':
+      return [
+        {
+          queryKey: qk.communityPosts('all'),
+          queryFn: () => fetchCommunityPosts('all'),
+          ...QUERY_TIERS.PORTAL,
+        },
+        { queryKey: qk.leaderboard(), queryFn: fetchLeaderboard, ...QUERY_TIERS.CATALOG },
+      ]
+    case '/dashboard/inbox':
+      return [
+        {
+          queryKey: qk.inboxTrips('customer'),
+          queryFn: fetchCustomerInboxTrips,
+          ...QUERY_TIERS.VOLATILE,
+        },
+      ]
+    case '/dashboard/profile':
+      return [
+        {
+          queryKey: qk.userProfile(),
+          queryFn: () => authService.getProfile(),
+          ...QUERY_TIERS.PORTAL,
+        },
+        {
+          queryKey: qk.userBadges(),
+          queryFn: () => rewardService.fetchMyBadges(),
+          ...QUERY_TIERS.CATALOG,
+        },
+      ]
+    case '/vendor/dashboard':
+      return [
+        {
+          queryKey: qk.vendorDashboard('month'),
+          queryFn: () => api.get('/vendors/dashboard/', { params: { period: 'month' } }).then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/vendor/bookings':
+      return [
+        {
+          queryKey: qk.vendorBookings(),
+          queryFn: () => api.get('/vendors/bookings/').then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/vendor/experiences':
+      return [
+        {
+          queryKey: qk.vendorTours(),
+          queryFn: () => api.get('/vendors/tours/').then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+        {
+          queryKey: qk.vendorGuides(),
+          queryFn: () => api.get('/vendors/guides/').then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/vendor/inbox':
+      return [
+        {
+          queryKey: qk.inboxTrips('vendor'),
+          queryFn: fetchVendorInboxTrips,
+          ...QUERY_TIERS.VOLATILE,
+        },
+      ]
+    case '/vendor/profile':
+      return [
+        {
+          queryKey: qk.vendorProfile(),
+          queryFn: () => api.get('/vendors/profile/').then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/admin/dashboard':
+      return [
+        {
+          queryKey: qk.adminDashboard('month'),
+          queryFn: () =>
+            api.get('/gamification/admin/esg-metrics/', { params: { period: 'month' } }).then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/admin/fund-allocation':
+      return [
+        {
+          queryKey: qk.adminFunds(),
+          queryFn: () => api.get('/payments/conservation-funds/').then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/admin/vendors':
+      return [
+        {
+          queryKey: qk.adminVendors(),
+          queryFn: () => vendorApplicationService.getAll(),
+          ...QUERY_TIERS.PORTAL,
+        },
+        {
+          queryKey: qk.adminVendorStats(),
+          queryFn: () => vendorApplicationService.getStats(),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/admin/tours':
+      return [
+        {
+          queryKey: qk.adminTourQueue(),
+          queryFn: () => adminTourService.list(),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/admin/reviews':
+      return [
+        {
+          queryKey: qk.adminReviews(),
+          queryFn: () => api.get('/tours/admin/customer-reviews/').then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/admin/reports':
+      return [
+        {
+          queryKey: qk.adminReports(),
+          queryFn: () => api.get('/payments/reports/revenue/').then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/admin/payouts':
+      return [
+        {
+          queryKey: qk.adminPayouts(),
+          queryFn: () => api.get('/payments/payouts/').then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/admin/content':
+      return [
+        {
+          queryKey: qk.adminContent('posts'),
+          queryFn: () => api.get('/cms-chatbot/community/admin/posts/').then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/admin/campaigns':
+      return [
+        {
+          queryKey: qk.adminCampaigns(),
+          queryFn: () => flashSaleService.getAdminCampaigns(),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/admin/vouchers':
+      return [
+        {
+          queryKey: qk.adminVouchers(),
+          queryFn: () => rewardService.fetchAdminVouchers(),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/admin/missions/review':
+      return [
+        {
+          queryKey: qk.adminMissions(),
+          queryFn: () => api.get('/challenging/missions/admin/').then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/admin/users':
+      return [
+        {
+          queryKey: qk.adminUsers(),
+          queryFn: () => api.get('/accounts/users/').then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    case '/staff/dashboard':
+      return [
+        {
+          queryKey: qk.staffStats(),
+          queryFn: () => api.get('/challenging/staff/dashboard-stats/').then((r) => r.data),
+          ...QUERY_TIERS.PORTAL,
+        },
+      ]
+    default:
+      return []
+  }
+}
+
+export function prefetchPortalRoute(pathname, queryClient = appQueryClient) {
+  const normalized = normalizePathname(pathname)
+  const canonical = ROUTE_ALIASES[normalized] || normalized
+
+  const chunkLoader = CHUNK_LOADERS[canonical]
+  if (chunkLoader && !prefetchedChunks.has(canonical)) {
+    prefetchedChunks.add(canonical)
+    chunkLoader().catch(() => prefetchedChunks.delete(canonical))
+  }
+
+  if (!queryClient || typeof queryClient.prefetchQuery !== 'function') return
+
+  const specs = getQuerySpecs(canonical)
+  for (const spec of specs) {
+    queryClient.prefetchQuery(spec).catch(() => {})
+  }
+}

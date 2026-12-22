@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import BrandLogo from './BrandLogo'
+import { prefetchPortalRoute } from '../lib/routePrefetch'
 
 export default function PublicNavbar({ activePath = '' }) {
   const [hasSession, setHasSession] = useState(false)
@@ -32,6 +33,8 @@ export default function PublicNavbar({ activePath = '' }) {
           </Link>
           <Link
             to="/tour"
+            onMouseEnter={() => prefetchPortalRoute('/tour')}
+            onFocus={() => prefetchPortalRoute('/tour')}
             className={`transition-colors ${activePath.startsWith('/tour') ? 'text-[#19392D] font-semibold' : 'text-black/70 hover:text-black'}`}
           >
             Tuyến trekking
@@ -47,6 +50,8 @@ export default function PublicNavbar({ activePath = '' }) {
         <div className="flex items-center gap-2.5 sm:gap-3">
           <Link
             to="/tour"
+            onMouseEnter={() => prefetchPortalRoute('/tour')}
+            onFocus={() => prefetchPortalRoute('/tour')}
             className="md:hidden text-sm font-medium text-black/80 hover:text-black px-3 py-2"
           >
             Tuyến tour
@@ -68,6 +73,8 @@ export default function PublicNavbar({ activePath = '' }) {
               </Link>
               <Link
                 to="/tour"
+                onMouseEnter={() => prefetchPortalRoute('/tour')}
+                onFocus={() => prefetchPortalRoute('/tour')}
                 className="bg-black !text-white text-sm font-medium px-5 py-2.5 rounded-full hover:bg-gray-800 transition-colors"
               >
                 Khám phá tour

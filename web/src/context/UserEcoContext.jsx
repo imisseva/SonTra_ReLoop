@@ -1,153 +1,167 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useCallback, useMemo } from 'react';
 import authService from '../features/auth/api/authService';
 import missionService from '../services/missionService';
+import { useSyncedQueryState } from '../lib/queryClient';
+import { QUERY_TIERS, qk } from '../lib/queryKeys';
 
 const UserEcoContext = createContext(null);
+
+function normalizeUser(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const name = raw.name || raw.email?.split('@')[0] || 'Du khách Sơn Trà';
+  const initials =
+    raw.avatarText ||
+    name
+      .split(' ')
+      .filter(Boolean)
+      .map((n) => n[0])
+      .slice(-2)
+      .join('')
+      .toUpperCase() ||
+    'ST';
+  return {
+    ...raw,
+    name,
+    avatarText: initials,
+    avatarUrl: raw.avatarUrl ?? raw.avatar_url ?? '',
+  };
+}
+
+function readStoredUser() {
+  try {
+    const saved = localStorage.getItem('user_info');
+    return saved ? normalizeUser(JSON.parse(saved)) : null;
+  } catch {
+    return null;
+  }
+}
+
+function readStoredEcoStats(fallbackPoints = 0) {
+  try {
+    const saved = localStorage.getItem('user_eco_stats');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (typeof parsed.points === 'number' && parsed.points >= 0) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return {
+    points: fallbackPoints || 0,
+    totalKm: 0,
+    totalTrashKg: 0,
+    rank: '—',
+    rankNumber: null,
+  };
+}
 
 export function UserEcoProvider({ children }) {
   // Clear legacy mock localStorage keys
   useEffect(() => {
-    localStorage.removeItem('user_eco_tasks');
-    localStorage.removeItem('user_eco_points');
-    localStorage.removeItem('sontra_vendor_applications');
+    try {
+      localStorage.removeItem('user_eco_tasks');
+      localStorage.removeItem('user_eco_points');
+      localStorage.removeItem('sontra_vendor_applications');
+    } catch {
+      // ignore storage errors
+    }
   }, []);
 
-  // 1. User Profile from localStorage (persisted on real login)
-  const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('user_info');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        const name = parsed.name || parsed.email?.split('@')[0] || 'Du khách Sơn Trà';
-        const initials = name
-          .split(' ')
-          .filter(Boolean)
-          .map(n => n[0])
-          .slice(-2)
-          .join('')
-          .toUpperCase() || 'ST';
-        return {
-          ...parsed,
-          name,
-          avatarText: initials,
-          avatarUrl: parsed.avatar_url || ''
-        };
-      } catch (e) {
-        // fallback
-      }
-    }
-    return null;
-  });
+  // 1. User Profile (SWR via TanStack Query, seeded from localStorage)
+  const [rawUser, setRawUser, profileQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.userProfile(),
+      queryFn: async () => {
+        const profileData = await authService.getProfile();
+        if (!profileData) throw new Error('Empty profile response');
+        return profileData;
+      },
+      ...QUERY_TIERS.PORTAL,
+    },
+    readStoredUser
+  );
 
-  // 2. Eco Stats from Database (Defaults to 0, no mock numbers)
-  const [ecoStats, setEcoStats] = useState(() => {
-    const saved = localStorage.getItem('user_eco_stats');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (typeof parsed.points === 'number' && parsed.points >= 0) {
-          return parsed;
-        }
-      } catch (e) {}
-    }
-    return {
-      points: user?.total_eco_points || 0,
-      totalKm: 0,
-      totalTrashKg: 0,
-      rank: '—',
-      rankNumber: null
-    };
-  });
+  const user = useMemo(() => normalizeUser(rawUser), [rawUser]);
 
-  // 3. Missions / Tasks from Database
-  const [tasks, setTasks] = useState([]);
-  const [isLoadingEco, setIsLoadingEco] = useState(true);
-
-  // Sync state with Database on mount
-  const refreshEcoData = useCallback(async () => {
-    try {
-      setIsLoadingEco(true);
-
-      // Concurrent fetch: Profile, Eco Stats, Missions
-      const [profileData, statsData, missionsData] = await Promise.all([
-        authService.getProfile().catch(() => null),
-        missionService.fetchUserEcoStats().catch(() => null),
-        missionService.fetchMissions().catch(() => [])
-      ]);
-
-      if (profileData) {
-        const name = profileData.name || profileData.email?.split('@')[0] || 'Du khách Sơn Trà';
-        const initials = name
-          .split(' ')
-          .filter(Boolean)
-          .map(n => n[0])
-          .slice(-2)
-          .join('')
-          .toUpperCase() || 'ST';
-        
-        setUser({
-          ...profileData,
-          name,
-          avatarText: initials,
-          avatarUrl: profileData.avatar_url || ''
-        });
-      }
-
-      if (statsData) {
+  // 2. Eco Stats (SWR via TanStack Query, seeded from localStorage)
+  const [ecoStats, setEcoStats, ecoStatsQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.userEcoStats(),
+      queryFn: async () => {
+        const statsData = await missionService.fetchUserEcoStats();
+        if (!statsData) throw new Error('Empty eco stats response');
         const freshStats = {
           points: statsData.points ?? 0,
           totalKm: statsData.total_km ?? 0,
           totalTrashKg: statsData.total_trash_kg ?? 0,
           rank: statsData.rank || '—',
-          rankNumber: statsData.rank_number || null
+          rankNumber: statsData.rank_number || null,
         };
-        setEcoStats(freshStats);
-        localStorage.setItem('user_eco_stats', JSON.stringify(freshStats));
-      } else if (profileData?.total_eco_points !== undefined) {
-        setEcoStats(prev => ({
-          ...prev,
-          points: profileData.total_eco_points
-        }));
-      }
+        try {
+          localStorage.setItem('user_eco_stats', JSON.stringify(freshStats));
+        } catch {
+          // ignore storage errors
+        }
+        return freshStats;
+      },
+      ...QUERY_TIERS.PORTAL,
+    },
+    () => readStoredEcoStats(readStoredUser()?.total_eco_points || 0)
+  );
 
-      if (Array.isArray(missionsData)) {
-        setTasks(missionsData);
-      }
-    } catch (err) {
-      console.warn("Could not sync eco data with backend:", err);
-    } finally {
-      setIsLoadingEco(false);
-    }
-  }, []);
+  // 3. Missions / Tasks (SWR via TanStack Query)
+  const [tasks, setTasks, tasksQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.userMissions(),
+      queryFn: () => missionService.fetchMissions(),
+      ...QUERY_TIERS.PORTAL,
+    },
+    []
+  );
+
+  const hasCachedEco =
+    profileQuery.data !== undefined ||
+    ecoStatsQuery.data !== undefined ||
+    tasksQuery.data !== undefined;
+  const isLoadingEco =
+    !hasCachedEco &&
+    (profileQuery.isPending || ecoStatsQuery.isPending || tasksQuery.isPending);
 
   useEffect(() => {
-    refreshEcoData();
+    if (
+      ecoStatsQuery.data === undefined &&
+      ecoStatsQuery.isError &&
+      user?.total_eco_points !== undefined
+    ) {
+      setEcoStats((prev) => ({
+        ...prev,
+        points: user.total_eco_points,
+      }));
+    }
+  }, [ecoStatsQuery.data, ecoStatsQuery.isError, user?.total_eco_points, setEcoStats]);
 
+  // Refetch without resetting isLoadingEco to true when cached data exists
+  const refreshEcoData = useCallback(async () => {
+    await Promise.allSettled([
+      profileQuery.refetch(),
+      ecoStatsQuery.refetch(),
+      tasksQuery.refetch(),
+    ]);
+  }, [profileQuery.refetch, ecoStatsQuery.refetch, tasksQuery.refetch]);
+
+  useEffect(() => {
     const handleProfileUpdate = (e) => {
       const updatedUser = e.detail;
       if (updatedUser) {
-        const name = updatedUser.name || updatedUser.email?.split('@')[0] || 'User';
-        const initials = name
-          .split(' ')
-          .filter(Boolean)
-          .map(n => n[0])
-          .slice(-2)
-          .join('')
-          .toUpperCase() || 'ST';
-
-        setUser(prev => ({
-          ...prev,
-          ...updatedUser,
-          name,
-          avatarText: initials,
-          avatarUrl: updatedUser.avatar_url || ''
-        }));
+        setRawUser((prev) => normalizeUser({ ...prev, ...updatedUser }));
       }
     };
 
     window.addEventListener('user_profile_updated', handleProfileUpdate);
     return () => window.removeEventListener('user_profile_updated', handleProfileUpdate);
-  }, [refreshEcoData]);
+  }, [setRawUser]);
 
   // Actions that update state & persist
   const updatePoints = useCallback((newPoints) => {
@@ -156,8 +170,8 @@ export function UserEcoProvider({ children }) {
       localStorage.setItem('user_eco_stats', JSON.stringify(updated));
       return updated;
     });
-    setUser(prev => prev ? { ...prev, total_eco_points: newPoints } : prev);
-  }, []);
+    setRawUser(prev => prev ? { ...prev, total_eco_points: newPoints } : prev);
+  }, [setEcoStats, setRawUser]);
 
   const addPoints = useCallback((amount) => {
     setEcoStats(prev => {
@@ -165,7 +179,7 @@ export function UserEcoProvider({ children }) {
       localStorage.setItem('user_eco_stats', JSON.stringify(updated));
       return updated;
     });
-  }, []);
+  }, [setEcoStats]);
 
   const deductPoints = useCallback((amount) => {
     setEcoStats(prev => {
@@ -173,7 +187,7 @@ export function UserEcoProvider({ children }) {
       localStorage.setItem('user_eco_stats', JSON.stringify(updated));
       return updated;
     });
-  }, []);
+  }, [setEcoStats]);
 
   // Complete mission via Backend DRF API
   const completeTask = useCallback(async (taskId, evidence = {}) => {
@@ -204,35 +218,18 @@ export function UserEcoProvider({ children }) {
     } catch (e) {
       return { success: false, error: "Lỗi kết nối máy chủ khi hoàn thành nhiệm vụ." };
     }
-  }, [updatePoints]);
+  }, [updatePoints, setTasks]);
 
   const completedTasksCount = tasks.filter(t => t.status === 'completed').length;
   const totalTasksCount = tasks.length;
 
   const updateUser = useCallback((nextOrUpdater) => {
-    setUser((prev) => {
+    setRawUser((prev) => {
       const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : nextOrUpdater;
       if (!next || typeof next !== 'object') return next;
-      const name = next.name || next.email?.split('@')[0] || prev?.name || 'User';
-      const initials =
-        next.avatarText ||
-        name
-          .split(' ')
-          .filter(Boolean)
-          .map((n) => n[0])
-          .slice(-2)
-          .join('')
-          .toUpperCase() ||
-        'ST';
-      return {
-        ...prev,
-        ...next,
-        name,
-        avatarText: initials,
-        avatarUrl: next.avatarUrl ?? next.avatar_url ?? '',
-      };
+      return normalizeUser({ ...prev, ...next });
     });
-  }, []);
+  }, [setRawUser]);
 
   return (
     <UserEcoContext.Provider

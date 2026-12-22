@@ -1,42 +1,44 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Clock, MapPin, Mountain, ShieldCheck, Star } from 'lucide-react'
 import PublicNavbar from '../../../components/PublicNavbar'
 import { SiteFooter } from '../../../components/SiteFooter'
 import OptimizedImage from '../../../components/common/OptimizedImage'
 import { api } from '../../../lib/axios'
+import { useAppQuery } from '../../../lib/queryClient'
+import { QUERY_TIERS, qk } from '../../../lib/queryKeys'
 import { PUBLIC_TOURS_CATALOG, mergePublicTours } from '../../../data/publicToursCatalog'
 import { usePageSeo } from '../../../hooks/usePageSeo'
 import { buildTourListSeo } from '../../../utils/seo'
 import { trackTourListView } from '../../../utils/analytics'
 
 export default function PublicToursPage({ initialTours = PUBLIC_TOURS_CATALOG }) {
-  const [tours, setTours] = useState(() => mergePublicTours(initialTours))
+  const trackedRef = useRef(false)
+  const toursQuery = useAppQuery({
+    queryKey: qk.publicTours(),
+    queryFn: async () => {
+      const res = await api.get('/tours/')
+      const payload = res.data?.status === 'success' ? res.data.data : res.data
+      return Array.isArray(payload) ? payload : []
+    },
+    ...QUERY_TIERS.CATALOG,
+  })
+
+  const tours = useMemo(() => {
+    const live = toursQuery.data
+    if (Array.isArray(live) && live.length > 0) return mergePublicTours(live)
+    return mergePublicTours(initialTours)
+  }, [toursQuery.data, initialTours])
 
   usePageSeo(buildTourListSeo(tours))
 
   useEffect(() => {
-    let active = true
-    api
-      .get('/tours/')
-      .then((res) => {
-        if (!active) return
-        const payload = res.data?.status === 'success' ? res.data.data : res.data
-        if (Array.isArray(payload) && payload.length > 0) {
-          const merged = mergePublicTours(payload)
-          setTours(merged)
-          trackTourListView(merged)
-        } else {
-          trackTourListView(tours)
-        }
-      })
-      .catch(() => {
-        if (active) trackTourListView(tours)
-      })
-    return () => {
-      active = false
+    if (trackedRef.current) return
+    if (toursQuery.isSuccess || toursQuery.isError) {
+      trackedRef.current = true
+      trackTourListView(tours)
     }
-  }, [])
+  }, [toursQuery.isSuccess, toursQuery.isError, tours])
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F5F5] text-black font-be-vietnam antialiased">

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Award, ChevronRight, Clock3, Leaf, LogOut, Plus, Settings, Ticket } from "lucide-react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { peekApiCache } from "../../../lib/axios";
+import { useAppQuery, useSyncedQueryState } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import authService from "../../auth/api/authService";
 import ProfileEditModal from "../components/ProfileEditModal";
 import CertificateModal from "../components/CertificateModal";
@@ -37,53 +38,45 @@ export default function ProfileFigmaPage() {
   const navigate = useNavigate();
   const outlet = useOutletContext() || {};
   const { totalKm = 0, totalTrashKg = 0, rank } = useUserEco();
-  const [user, setUser] = useState(() => {
-    if (outlet.currentUser) return outlet.currentUser;
-    try {
-      return JSON.parse(localStorage.getItem("user_info") || "null");
-    } catch {
-      return null;
+  const [user, setUser, profileQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.userProfile(),
+      queryFn: async () => {
+        const data = await authService.getProfile();
+        if (!data) throw new Error("Empty profile response");
+        return data;
+      },
+      ...QUERY_TIERS.PORTAL,
+    },
+    () => {
+      if (outlet.currentUser) return outlet.currentUser;
+      try {
+        return JSON.parse(localStorage.getItem("user_info") || "null");
+      } catch {
+        return null;
+      }
     }
+  );
+  const badgesQuery = useAppQuery({
+    queryKey: qk.userBadges(),
+    queryFn: () => rewardService.fetchMyBadges(),
+    ...QUERY_TIERS.CATALOG,
   });
-  const [loadingProfile, setLoadingProfile] = useState(!user);
-  const initialBadges = peekApiCache("/gamification/my-badges/")?.results;
+  const loadingProfile = profileQuery.isPending && !user;
   const [editOpen, setEditOpen] = useState(false);
   const [certsOpen, setCertsOpen] = useState(false);
-  const [badges, setBadges] = useState(() => (Array.isArray(initialBadges) ? initialBadges : []));
-  const [badgesLoading, setBadgesLoading] = useState(() => !Array.isArray(initialBadges));
+  const badges = Array.isArray(badgesQuery.data) ? badgesQuery.data : [];
+  const badgesLoading = badgesQuery.isPending && badgesQuery.data === undefined;
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    authService
-      .getProfile()
-      .then((data) => {
-        if (!active || !data) return;
-        setUser(data);
-        outlet.setCurrentUser?.(data);
-        if (data.total_eco_points !== undefined) {
-          outlet.updateUserPoints?.(data.total_eco_points);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoadingProfile(false);
-      });
-
-    rewardService
-      .fetchMyBadges()
-      .then((items) => {
-        if (active && Array.isArray(items)) setBadges(items);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setBadgesLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+    const data = profileQuery.data;
+    if (!data) return;
+    outlet.setCurrentUser?.(data);
+    if (data.total_eco_points !== undefined) {
+      outlet.updateUserPoints?.(data.total_eco_points);
+    }
+  }, [profileQuery.data, profileQuery.dataUpdatedAt]);
 
   const displayName =
     user?.name || user?.full_name || user?.email?.split("@")[0] || (loadingProfile ? "Đang tải..." : "Thành viên Sơn Trà");

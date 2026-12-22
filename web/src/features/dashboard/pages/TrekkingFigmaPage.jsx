@@ -3,7 +3,9 @@ import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, BadgeCheck, Check, CheckCircle2, ChevronDown, Clock, Flag, LayoutGrid, List, MessageSquare, Minus, Navigation, Pencil, Plus, RefreshCw, Star, UserCheck, X } from "lucide-react";
 import TourGuideReviewForm from "../../../components/reviews/TourGuideReviewForm";
-import { api, peekApiCache } from "../../../lib/axios";
+import { api } from "../../../lib/axios";
+import { useSyncedQueryState } from "../../../lib/queryClient";
+import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { useUserEco } from "../../../context/UserEcoContext";
 import flashSaleService from "../../../services/flashSaleService";
@@ -108,12 +110,6 @@ const formatCountdown = (seconds) => {
   return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
 };
 
-const readCachedAllTours = () => {
-  const cached = peekApiCache("/tours/");
-  const payload = cached?.status === "success" ? cached.data : cached;
-  return Array.isArray(payload) ? payload : null;
-};
-
 export default function TrekkingFigmaPage({ flashOnly = false }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -126,9 +122,29 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
   const [filter, setFilter] = useState(searchParams.get("gps") ? "gps" : "all");
   const [tourTypeFilter, setTourTypeFilter] = useState("all");
   const [sortBy, setSortBy] = useState("popular");
-  const [rows, setRows] = useState(() => readCachedAllTours() || []);
-  const [loadingTours, setLoadingTours] = useState(() => readCachedAllTours() === null);
-  const [toursError, setToursError] = useState("");
+  const [rows, setRows, toursQuery] = useSyncedQueryState(
+    {
+      queryKey: qk.publicTours(),
+      queryFn: async () => {
+        const res = await api.get("/tours/");
+        const data = res.data?.status === "success" ? res.data?.data : res.data;
+        if (!Array.isArray(data)) {
+          throw new Error("Dữ liệu danh sách tour từ máy chủ không hợp lệ.");
+        }
+        return data;
+      },
+      ...QUERY_TIERS.CATALOG,
+    },
+    []
+  );
+  const loadingTours = toursQuery.isPending && toursQuery.data === undefined;
+  const toursError =
+    !loadingTours && toursQuery.data === undefined && toursQuery.isError
+      ? extractErrorMessage(
+          toursQuery.error,
+          "Không thể kết nối máy chủ để tải danh sách tuyến trekking."
+        )
+      : "";
   const [view, setView] = useState(() => (tourId ? "detail" : "list"));
   const [selected, setSelected] = useState(() => initialTour);
   const [adultsCount, setAdultsCount] = useState(1);
@@ -338,37 +354,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
     return undefined;
   }, [selected?.id, view, loadTourReviews]);
 
-  const loadToursList = React.useCallback(async ({ silent = false } = {}) => {
-    if (!silent) setLoadingTours(true);
-    setToursError("");
-    try {
-      const res = await api.get("/tours/");
-      const data = res.data?.status === "success" ? res.data?.data : res.data;
-      if (Array.isArray(data)) {
-        setRows(data);
-      } else if (!silent) {
-        setRows([]);
-        setToursError("Dữ liệu danh sách tour từ máy chủ không hợp lệ.");
-      }
-    } catch (err) {
-      if (!silent) {
-        setRows([]);
-        setToursError(
-          extractErrorMessage(
-            err,
-            "Không thể kết nối máy chủ để tải danh sách tuyến trekking."
-          )
-        );
-      }
-    } finally {
-      setLoadingTours(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const hasWarmCache = readCachedAllTours() !== null;
-    loadToursList({ silent: hasWarmCache });
-  }, [loadToursList]);
+  const loadToursList = React.useCallback(() => toursQuery.refetch(), [toursQuery.refetch]);
 
   const syncSelectedFlashItem = React.useCallback((nextFlashData) => {
     const items = nextFlashData?.session?.items || [];

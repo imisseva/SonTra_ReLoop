@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowRight,
@@ -17,6 +17,8 @@ import PublicNavbar from '../../../components/PublicNavbar'
 import { SiteFooter } from '../../../components/SiteFooter'
 import OptimizedImage from '../../../components/common/OptimizedImage'
 import { api } from '../../../lib/axios'
+import { AppQueryClientContext, useAppQuery } from '../../../lib/queryClient'
+import { QUERY_TIERS, qk } from '../../../lib/queryKeys'
 import {
   PUBLIC_TOURS_CATALOG,
   enrichTourWithSeoContent,
@@ -47,26 +49,63 @@ const FALLBACK_REVIEWS = [
 export default function PublicTourDetailPage({ initialTour = null }) {
   const { slug } = useParams()
   const navigate = useNavigate()
+  const queryClient = useContext(AppQueryClientContext)
+  const trackedSlugRef = useRef('')
 
+  const hasCatalogFallback = Boolean(slug && findCatalogTourBySlug(slug))
   const resolvedInitial = useMemo(() => {
     if (initialTour) return enrichTourWithSeoContent(initialTour)
     const preset = findCatalogTourBySlug(slug)
     return preset ? enrichTourWithSeoContent(preset) : null
   }, [initialTour, slug])
 
-  const [tour, setTour] = useState(resolvedInitial)
-  const [notFound, setNotFound] = useState(false)
-  const [selectedScheduleId, setSelectedScheduleId] = useState(
-    () => resolvedInitial?.schedules?.[0]?.id || null
+  const cachedListTour = useMemo(() => {
+    if (!queryClient || !slug) return null
+    const cachedList = queryClient.getQueryData(qk.publicTours())
+    if (!Array.isArray(cachedList)) return null
+    return cachedList.find((item) => item?.slug === slug) || null
+  }, [queryClient, slug])
+
+  const detailQuery = useAppQuery({
+    queryKey: qk.publicTourSlug(slug),
+    enabled: Boolean(slug),
+    queryFn: async () => {
+      const res = await api.get(`/tours/slug/${encodeURIComponent(slug)}/`)
+      const payload = res.data?.status === 'success' ? res.data.data : res.data
+      return payload || null
+    },
+    ...QUERY_TIERS.CATALOG,
+    placeholderData: cachedListTour || undefined,
+  })
+
+  const liveTour = useMemo(
+    () => (detailQuery.data ? enrichTourWithSeoContent(detailQuery.data) : null),
+    [detailQuery.data]
   )
-  const [reviews, setReviews] = useState([])
+  const tour = liveTour || resolvedInitial
+  const notFound =
+    !hasCatalogFallback &&
+    !initialTour &&
+    !cachedListTour &&
+    (detailQuery.isError || (detailQuery.isSuccess && !detailQuery.data))
+
+  const [selectedScheduleId, setSelectedScheduleId] = useState(
+    () => tour?.schedules?.[0]?.id || null
+  )
+  const [fetchedReviews, setFetchedReviews] = useState([])
   const [isAuthenticated, setIsAuthenticated] = useState(false)
 
   useEffect(() => {
-    setTour(resolvedInitial)
-    setNotFound(false)
-    setSelectedScheduleId(resolvedInitial?.schedules?.[0]?.id || null)
-  }, [resolvedInitial])
+    setFetchedReviews([])
+  }, [slug])
+
+  useEffect(() => {
+    const firstOpen =
+      tour?.schedules?.find(
+        (s) => ['open', 'almost_full'].includes(s.status) && Number(s.remaining_slots) > 0
+      ) || tour?.schedules?.[0]
+    setSelectedScheduleId(firstOpen?.id || null)
+  }, [slug, detailQuery.data?.id, detailQuery.isPlaceholderData])
 
   usePageSeo(notFound ? null : buildTourDetailSeo(tour))
 
@@ -81,55 +120,46 @@ export default function PublicTourDetailPage({ initialTour = null }) {
   }, [])
 
   useEffect(() => {
-    if (!slug) return
-    let active = true
-    const hasCatalogFallback = Boolean(findCatalogTourBySlug(slug))
-
-    api
-      .get(`/tours/slug/${encodeURIComponent(slug)}/`)
-      .then((res) => {
-        if (!active) return
-        const payload = res.data?.status === 'success' ? res.data.data : res.data
-        if (!payload) {
-          if (!hasCatalogFallback) setNotFound(true)
-          return
-        }
-        const enriched = enrichTourWithSeoContent(payload)
-        setTour(enriched)
-        setNotFound(false)
-        const firstOpen =
-          enriched.schedules?.find(
-            (s) => ['open', 'almost_full'].includes(s.status) && Number(s.remaining_slots) > 0
-          ) || enriched.schedules?.[0]
-        if (firstOpen) setSelectedScheduleId(firstOpen.id)
-        trackTourView(enriched)
-
-        if (Array.isArray(payload.recent_reviews)) {
-          setReviews(payload.recent_reviews.slice(0, 5))
-        } else if (payload.id) {
-          api
-            .get(`/tours/${payload.id}/reviews/`)
-            .then((revRes) => {
-              if (!active) return
-              const list = revRes.data?.data?.results
-              if (Array.isArray(list)) setReviews(list.slice(0, 5))
-            })
-            .catch(() => {})
-        }
-      })
-      .catch(() => {
-        if (!active) return
-        if (!hasCatalogFallback && !initialTour) {
-          setNotFound(true)
-        } else if (resolvedInitial) {
-          trackTourView(resolvedInitial)
-        }
-      })
-
-    return () => {
-      active = false
+    if (!slug || detailQuery.isPlaceholderData) return undefined
+    const payload = detailQuery.data
+    if (detailQuery.isSuccess && payload) {
+      if (trackedSlugRef.current !== slug) {
+        trackedSlugRef.current = slug
+        trackTourView(enrichTourWithSeoContent(payload))
+      }
+      if (Array.isArray(payload.recent_reviews)) {
+        return undefined
+      }
+      if (!payload.id) return undefined
+      let active = true
+      api
+        .get(`/tours/${payload.id}/reviews/`)
+        .then((revRes) => {
+          if (!active) return
+          const list = revRes.data?.data?.results
+          if (Array.isArray(list)) setFetchedReviews(list.slice(0, 5))
+        })
+        .catch(() => {})
+      return () => {
+        active = false
+      }
     }
-  }, [slug])
+    if (detailQuery.isError && resolvedInitial && trackedSlugRef.current !== slug) {
+      trackedSlugRef.current = slug
+      trackTourView(resolvedInitial)
+    }
+    return undefined
+  }, [slug, detailQuery.isSuccess, detailQuery.isError, detailQuery.isPlaceholderData, detailQuery.data, resolvedInitial])
+
+  const reviews = useMemo(() => {
+    if (
+      !detailQuery.isPlaceholderData &&
+      Array.isArray(detailQuery.data?.recent_reviews)
+    ) {
+      return detailQuery.data.recent_reviews.slice(0, 5)
+    }
+    return fetchedReviews
+  }, [detailQuery.isPlaceholderData, detailQuery.data?.recent_reviews, fetchedReviews])
 
   if (notFound || !tour) {
     return (
