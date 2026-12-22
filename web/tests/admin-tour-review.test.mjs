@@ -5,9 +5,10 @@ import { createServer as createHttpServer } from 'node:http'
 import React from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
 import { AxiosError } from 'axios'
+import { QueryClient } from '@tanstack/react-query'
 import { createServer } from 'vite'
 
-let server, Page, api, renderer, originalAdapter, rows, requests, reviewError, emitted
+let server, Page, api, AppQueryProvider, renderer, originalAdapter, rows, requests, reviewError, emitted
 const originalStorage = globalThis.localStorage
 const originalWindow = globalThis.window
 const pending = {
@@ -36,6 +37,7 @@ before(async () => {
   })
   ;({ default: Page } = await server.ssrLoadModule('/src/features/admin/pages/TourReviewPage.jsx'))
   ;({ api } = await server.ssrLoadModule('/src/lib/axios.js'))
+  ;({ AppQueryProvider } = await server.ssrLoadModule('/src/lib/queryClient.jsx'))
   originalAdapter = api.defaults.adapter
 })
 
@@ -124,6 +126,45 @@ test('a stale review shows the backend conflict and prevents another decision', 
   assert.ok(text(renderer.root.findByProps({ role: 'alert' })).includes(reviewError.message))
   assert.equal(button('Phê duyệt & xuất bản'), undefined)
   assert.equal(reviewRequests().length, 1)
+})
+
+test('a 409 conflict under AppQueryProvider removes stale detail without showing a stuck loading indicator', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const baseAdapter = api.defaults.adapter
+  let detailCalls = 0
+  api.defaults.adapter = async (config) => {
+    if (config.url === '/tours/admin/21/') {
+      detailCalls += 1
+      if (detailCalls > 1) {
+        return new Promise(() => {})
+      }
+    }
+    return baseAdapter(config)
+  }
+  try {
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(
+          AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(Page)
+        )
+      )
+    })
+    await act(async () => button('Xem & duyệt').props.onClick())
+    assert.equal(detailCalls, 1)
+    reviewError = { status: 409, message: 'Tour này không còn chờ duyệt. Vui lòng tải lại danh sách.' }
+    await act(async () => { await button('Phê duyệt & xuất bản').props.onClick() })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+    const dialogText = text(renderer.root.findByProps({ role: 'dialog' }))
+    assert.ok(dialogText.includes(reviewError.message))
+    assert.ok(!dialogText.includes('Đang tải chi tiết tour...'), `Unexpected loading text in dialog: ${dialogText}`)
+    assert.equal(detailCalls, 1)
+    assert.equal(button('Phê duyệt & xuất bản'), undefined)
+    assert.equal(reviewRequests().length, 1)
+  } finally {
+    client.clear()
+  }
 })
 
 test('status filters and search use server results instead of cached or fabricated tours', async () => {

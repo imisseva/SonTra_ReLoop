@@ -76,9 +76,11 @@ export default function TourReviewPage() {
     placeholderData: keepPreviousData,
   });
 
+  const isConflictDetail = selectedId !== null && conflictDetailId === selectedId;
+
   const detailQuery = useAppQuery({
     queryKey: qk.adminTourDetail(selectedId),
-    enabled: selectedId !== null,
+    enabled: selectedId !== null && !isConflictDetail,
     queryFn: async ({ signal }) => {
       const data = await adminTourService.detail(selectedId, signal);
       if (data && typeof data === "object") {
@@ -102,8 +104,12 @@ export default function TourReviewPage() {
       )
     : "";
 
-  const detail = conflictDetailId === selectedId ? null : detailQuery.data ?? null;
-  const detailLoading = selectedId !== null && detailQuery.isPending && detail === null;
+  const detail = isConflictDetail ? null : detailQuery.data ?? null;
+  const detailLoading =
+    selectedId !== null &&
+    !isConflictDetail &&
+    detailQuery.isFetching &&
+    detail === null;
   const detailError =
     actionDetailError ||
     (selectedId !== null && detailQuery.isError && detailQuery.data === undefined
