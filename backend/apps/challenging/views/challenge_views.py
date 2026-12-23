@@ -103,11 +103,15 @@ class MissionCompleteView(APIView):
 
     def post(self, request, pk):
         proof_file = request.FILES.get('proof_file')
+        sanitized_proof = None
+        sanitized_proof_ext = '.jpg'
         if proof_file:
-            if not (proof_file.content_type or '').startswith('image/'):
-                return Response({'error': 'Minh chứng phải là tệp ảnh.'}, status=status.HTTP_400_BAD_REQUEST)
-            if proof_file.size > 8 * 1024 * 1024:
-                return Response({'error': 'Ảnh minh chứng không được vượt quá 8 MB.'}, status=status.HTTP_400_BAD_REQUEST)
+            from common.image_utils import sanitize_uploaded_image
+            sanitized_proof, sanitized_proof_ext, _ = sanitize_uploaded_image(
+                proof_file,
+                max_bytes=8 * 1024 * 1024,
+                field_name='proof_file',
+            )
 
         try:
             challenge = Challenges.objects.get(id=pk, is_active=True, deleted_at__isnull=True, approval_status='approved')
@@ -228,11 +232,10 @@ class MissionCompleteView(APIView):
 
             # Persist the optional proof uploaded by the user only after all validations succeed.
             proof_url = ''
-            if proof_file:
-                extension = os.path.splitext(proof_file.name)[1].lower()[:10]
+            if sanitized_proof:
                 proof_path = default_storage.save(
-                    f"mission-proofs/{user.id}/{uuid.uuid4().hex}{extension}",
-                    proof_file,
+                    f"mission-proofs/{user.id}/{uuid.uuid4().hex}{sanitized_proof_ext}",
+                    sanitized_proof,
                 )
                 proof_url = default_storage.url(proof_path)
                 if checkin_log and not checkin_log.photo_url:

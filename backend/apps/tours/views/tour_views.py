@@ -243,24 +243,17 @@ class VendorTourImageUploadView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        content_type = str(getattr(uploaded, 'content_type', '') or '').lower()
-        ext = os.path.splitext(uploaded.name or '')[1].lower()
-        if not content_type.startswith('image/') and ext not in self.ALLOWED_EXTENSIONS:
-            return Response(
-                {'status': 'error', 'message': 'Chỉ hỗ trợ tệp ảnh (JPG, PNG, WebP, GIF).'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if ext not in self.ALLOWED_EXTENSIONS:
-            ext = '.jpg'
-
-        if getattr(uploaded, 'size', 0) > self.MAX_BYTES:
-            return Response(
-                {'status': 'error', 'message': 'Ảnh không được vượt quá 8 MB.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        from common.image_utils import sanitize_uploaded_image
+        sanitized_image, ext, content_type = sanitize_uploaded_image(
+            uploaded,
+            max_bytes=self.MAX_BYTES,
+            allow_gif=True,
+            field_name='image',
+        )
+        sanitized_image.content_type = content_type
 
         from ..services.image_storage import save_tour_image
-        image_data = save_tour_image(uploaded, ext)
+        image_data = save_tour_image(sanitized_image, ext)
 
         return Response({
             'status': 'success',

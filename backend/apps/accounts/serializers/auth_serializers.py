@@ -1,3 +1,5 @@
+from django.contrib.auth.password_validation import validate_password as django_validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from ..models.user_models import Users
 
@@ -6,8 +8,15 @@ class RegisterSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=255, required=False)
     username = serializers.CharField(max_length=255, required=False)
     email = serializers.EmailField()
-    password = serializers.CharField(write_only=True, min_length=6)
+    password = serializers.CharField(write_only=True, min_length=8)
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True, allow_null=True)
+
+    def validate_password(self, value):
+        try:
+            django_validate_password(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages))
+        return value
 
     def validate_phone(self, value):
         if value and not re.fullmatch(r'0[0-9]{9}', value):
@@ -108,7 +117,24 @@ class UserProfileUpdateSerializer(serializers.Serializer):
 
     # Password fields
     old_password = serializers.CharField(required=False, allow_blank=True, write_only=True)
-    new_password = serializers.CharField(required=False, allow_blank=True, min_length=6, write_only=True)
+    new_password = serializers.CharField(required=False, allow_blank=True, min_length=8, write_only=True)
+
+    def validate_avatar_url(self, value):
+        if not value:
+            return value
+        cleaned = value.strip()
+        if cleaned.startswith('/media/') or cleaned.startswith('https://') or cleaned.startswith('http://'):
+            return cleaned
+        raise serializers.ValidationError('Đường dẫn ảnh đại diện không hợp lệ.')
+
+    def validate_new_password(self, value):
+        if not value:
+            return value
+        try:
+            django_validate_password(value, user=self.context.get('user'))
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages))
+        return value
 
     def validate_phone(self, value):
         if value:

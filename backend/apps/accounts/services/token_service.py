@@ -14,19 +14,31 @@ class TokenService:
         return os.getenv('SUPABASE_JWT_SECRET') or settings.SECRET_KEY
 
     @staticmethod
+    def get_token_version(user):
+        raw_meta = getattr(user, 'raw_user_meta_data', None)
+        if isinstance(raw_meta, dict) and raw_meta.get('token_version') is not None:
+            try:
+                return int(raw_meta['token_version'])
+            except (TypeError, ValueError):
+                return 1
+        return 1
+
+    @staticmethod
     def _build_access_token(user, now=None):
         now = now or datetime.now(timezone.utc)
         if now.tzinfo is None:
             now = now.replace(tzinfo=timezone.utc)
+        access_minutes = int(os.getenv('JWT_ACCESS_MINUTES', '30'))
         access_payload = {
             'sub': str(user.auth_id) if user.auth_id else str(user.id),
             'token_type': 'access',
             'user_id': user.id,
             'email': user.email,
             'role': user.role,
+            'tv': TokenService.get_token_version(user),
             'aud': 'authenticated',
             'iat': int(now.timestamp()),
-            'exp': int((now + timedelta(days=7)).timestamp()) # Access token valid for 7 days
+            'exp': int((now + timedelta(minutes=access_minutes)).timestamp()),
         }
         return jwt.encode(access_payload, TokenService._jwt_secret(), algorithm='HS256')
 
@@ -45,6 +57,7 @@ class TokenService:
             'sub': str(user.auth_id) if user.auth_id else str(user.id),
             'token_type': 'refresh',
             'user_id': user.id,
+            'tv': TokenService.get_token_version(user),
             'iat': int(now.timestamp()),
             'exp': int((now + timedelta(days=30)).timestamp()) # Refresh token valid for 30 days
         }
@@ -98,6 +111,11 @@ class TokenService:
         user = UserRepository.get_by_id(user_id) if user_id else None
         if not user:
             raise AuthenticationFailed('Tài khoản không tồn tại hoặc đã bị khóa.')
+
+        raw_meta = getattr(user, 'raw_user_meta_data', None)
+        if isinstance(raw_meta, dict) and raw_meta.get('token_version') is not None:
+            if payload.get('tv') != TokenService.get_token_version(user):
+                raise AuthenticationFailed('Phiên làm việc đã bị thu hồi. Vui lòng đăng nhập lại.')
 
         return {
             'access': TokenService._build_access_token(user),

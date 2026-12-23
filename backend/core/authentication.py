@@ -73,4 +73,13 @@ class SupabaseJWTAuthentication(BaseAuthentication):
         if not user:
             raise AuthenticationFailed('Tài khoản không tồn tại hoặc đã bị khóa.')
 
+        raw_meta = getattr(user, 'raw_user_meta_data', None)
+        if isinstance(raw_meta, dict) and raw_meta.get('token_version') is not None:
+            try:
+                expected_tv = int(raw_meta['token_version'])
+            except (TypeError, ValueError):
+                expected_tv = 1
+            if payload.get('tv') != expected_tv:
+                raise AuthenticationFailed('Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.')
+
         return (user, token)

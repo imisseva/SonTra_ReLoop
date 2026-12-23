@@ -149,6 +149,11 @@ REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'common.exceptions.custom_exception_handler',
     'DEFAULT_THROTTLE_RATES': {
         'agent_chat': os.getenv('AI_AGENT_CHAT_RATE', '30/min'),
+        'auth_login': os.getenv('AUTH_LOGIN_RATE', '10/min'),
+        'auth_register': os.getenv('AUTH_REGISTER_RATE', '5/min'),
+        'auth_forgot_password': os.getenv('AUTH_FORGOT_PASSWORD_RATE', '5/min'),
+        'auth_oauth': os.getenv('AUTH_OAUTH_RATE', '10/min'),
+        'auth_refresh': os.getenv('AUTH_REFRESH_RATE', '20/min'),
     },
 }
 
@@ -218,3 +223,15 @@ SUPABASE_SECRET_KEY = (
 ).strip()
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Production HTTP & Cookie Security Hardening
+if not DEBUG and not _IS_TESTING:
+    SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_HTTPONLY = True
+    X_FRAME_OPTIONS = 'DENY'

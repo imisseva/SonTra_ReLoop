@@ -2,6 +2,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
 from django.core.mail import send_mail
 from django.conf import settings
 from django.db.models import Count, Q
@@ -19,6 +20,8 @@ from ..models.user_models import Users
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_register'
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -37,6 +40,8 @@ class RegisterView(APIView):
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_login'
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -52,6 +57,8 @@ class LoginView(APIView):
 
 class GoogleOAuthView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_oauth'
 
     def post(self, request):
         serializer = SocialOAuthSerializer(data=request.data)
@@ -64,6 +71,8 @@ class GoogleOAuthView(APIView):
 
 class FacebookOAuthView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_oauth'
 
     def post(self, request):
         serializer = SocialOAuthSerializer(data=request.data)
@@ -76,6 +85,8 @@ class FacebookOAuthView(APIView):
 
 class TokenRefreshView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_refresh'
 
     def post(self, request):
         serializer = TokenRefreshSerializer(data=request.data)
@@ -86,6 +97,8 @@ class TokenRefreshView(APIView):
 
 class ForgotPasswordView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_forgot_password'
 
     def post(self, request):
         serializer = ForgotPasswordSerializer(data=request.data)
@@ -150,6 +163,10 @@ class UserProfileView(APIView):
             user.set_password(data['new_password'])
             meta['must_change_password'] = False
             meta['password_set_by_user'] = True
+            try:
+                meta['token_version'] = int(meta.get('token_version') or 1) + 1
+            except (TypeError, ValueError):
+                meta['token_version'] = 2
 
         user.raw_user_meta_data = meta
 
