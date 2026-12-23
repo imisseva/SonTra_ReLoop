@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, Clock, MapPin, Mountain } from 'lucide-react'
 import { useScrollReveal } from '../../../hooks/useScrollReveal'
@@ -8,6 +8,7 @@ import OptimizedImage from '../../../components/common/OptimizedImage'
 import { SiteFooter } from '../../../components/SiteFooter'
 import BrandLogo from '../../../components/BrandLogo'
 import { PUBLIC_TOURS_CATALOG } from '../../../data/publicToursCatalog'
+import { getStoredSession } from '../../../routes/ProtectedRoute'
 
 const HERO_SPOTS = [
   { name: 'Đỉnh Bàn Cờ', style: { fontFamily: 'Georgia, serif', fontWeight: 700, letterSpacing: '0.01em', fontSize: '14px' } },
@@ -50,6 +51,11 @@ export function LandingPage() {
   usePageSeo(buildLandingSeo())
   const navigate = useNavigate()
   const [isLeaving, setIsLeaving] = useState(false)
+  const [session, setSession] = useState({ isAuthenticated: false, homePath: '/dashboard/home' })
+
+  useEffect(() => {
+    setSession(getStoredSession())
+  }, [])
 
   const handleNavigate = (path) => (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
@@ -127,13 +133,23 @@ export function LandingPage() {
               >
                 Tuyến trekking
               </Link>
-              <Link
-                to="/login"
-                onClick={handleToLogin}
-                className="hidden sm:inline-flex text-sm md:text-base font-medium text-black/80 hover:text-black transition-colors"
-              >
-                Đăng nhập
-              </Link>
+              {session.isAuthenticated ? (
+                <Link
+                  to={session.homePath}
+                  onClick={handleNavigate(session.homePath)}
+                  className="hidden sm:inline-flex items-center bg-[#19392D] !text-white text-sm md:text-base font-medium px-5 py-2 rounded-full hover:bg-[#254B3C] transition-colors"
+                >
+                  Vào bảng điều khiển
+                </Link>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={handleToLogin}
+                  className="hidden sm:inline-flex text-sm md:text-base font-medium text-black/80 hover:text-black transition-colors"
+                >
+                  Đăng nhập
+                </Link>
+              )}
               <Link
                 to="/tour"
                 onClick={handleNavigate('/tour')}

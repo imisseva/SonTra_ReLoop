@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Lock, Mail, Phone, User } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Input } from '../../../components/ui'
 import AuthLayout from '../../../layouts/AuthLayout'
-import { getHomePathForRole } from '../../../routes/ProtectedRoute'
+import { getHomePathForRole, getStoredSession } from '../../../routes/ProtectedRoute'
 import { extractErrorMessage, extractFieldErrors, hasFormLevelError } from '../../../utils/apiError'
 import { authService } from '../api/authService'
 import { SocialAuthButtons } from '../components/SocialAuthButtons'
@@ -25,6 +25,17 @@ export default function AuthPortalPage() {
   const navigate = useNavigate()
   const isRegister = location.pathname === '/register'
   const safeNextPath = getSafeNextPath(location.search)
+
+  useEffect(() => {
+    const session = getStoredSession()
+    if (!session.isAuthenticated) return
+    const normalizedRole = (session.role || '').toLowerCase()
+    const target =
+      safeNextPath && (!normalizedRole || normalizedRole === 'customer')
+        ? safeNextPath
+        : session.homePath
+    navigate(target, { replace: true })
+  }, [navigate, safeNextPath])
 
   const [loginValues, setLoginValues] = useState({ email: '', password: '', remember: true })
   const [loginErrors, setLoginErrors] = useState({})

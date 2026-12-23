@@ -119,3 +119,33 @@ for (const [name, path, title] of [
     assert.equal(initializationCount, 0)
   })
 }
+
+function makeFakeJwt(payload) {
+  const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url')
+  return `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode(payload)}.sig`
+}
+
+test('getStoredSession preserves session when refresh token is still valid and rejects expired tokens', async () => {
+  const { getStoredSession } = await server.ssrLoadModule('/src/routes/ProtectedRoute.jsx')
+  const origStorage = globalThis.localStorage
+  const store = new Map()
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  }
+  try {
+    assert.equal(getStoredSession().isAuthenticated, false)
+
+    const nowSec = Math.floor(Date.now() / 1000)
+    store.set('access_token', makeFakeJwt({ exp: nowSec - 60, role: 'vendor_admin' }))
+    store.set('refresh_token', makeFakeJwt({ exp: nowSec + 3600 }))
+    store.set('user_info', JSON.stringify({ role: 'vendor_admin' }))
+
+    const session = getStoredSession()
+    assert.equal(session.isAuthenticated, true)
+    assert.equal(session.homePath, '/vendor/dashboard')
+  } finally {
+    globalThis.localStorage = origStorage
+  }
+})

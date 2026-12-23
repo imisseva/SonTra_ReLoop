@@ -98,6 +98,50 @@ class OAuthLockedUserTests(SimpleTestCase):
         get_by_email.assert_called_once_with('locked@example.com', include_inactive=True)
         create_user.assert_not_called()
 
+    @patch('apps.accounts.services.auth_service.TokenService.generate_tokens_for_user')
+    @patch('apps.accounts.services.auth_service.UserRepository.update_user')
+    @patch('apps.accounts.services.auth_service.UserRepository.get_by_email')
+    @patch('apps.accounts.services.auth_service.OAuthService.verify_google_token')
+    def test_google_oauth_preserves_existing_custom_avatar(self, verify_google, get_by_email, update_user, gen_tokens):
+        verify_google.return_value = {
+            'email': 'user@example.com',
+            'name': 'User Name',
+            'avatar_url': 'https://lh3.googleusercontent.com/google-avatar.jpg',
+        }
+        user = SimpleNamespace(
+            id=8,
+            email='user@example.com',
+            status='active',
+            name='User Name',
+            avatar_url='https://example.supabase.co/storage/v1/object/public/community-images/avatars/custom.jpg',
+        )
+        get_by_email.return_value = user
+        gen_tokens.return_value = {'access': 'a', 'refresh': 'r', 'user': {'avatar_url': user.avatar_url}}
+
+        AuthService.login_with_google('valid-google-token')
+
+        update_user.assert_not_called()
+        gen_tokens.assert_called_once_with(user)
+
+    @patch('apps.accounts.services.auth_service.TokenService.generate_tokens_for_user')
+    @patch('apps.accounts.services.auth_service.UserRepository.update_user')
+    @patch('apps.accounts.services.auth_service.UserRepository.get_by_email')
+    @patch('apps.accounts.services.auth_service.OAuthService.verify_google_token')
+    def test_google_oauth_sets_avatar_when_empty(self, verify_google, get_by_email, update_user, gen_tokens):
+        verify_google.return_value = {
+            'email': 'user@example.com',
+            'name': 'User Name',
+            'avatar_url': 'https://lh3.googleusercontent.com/google-avatar.jpg',
+        }
+        user = SimpleNamespace(id=9, email='user@example.com', status='active', name='User Name', avatar_url='')
+        get_by_email.return_value = user
+        gen_tokens.return_value = {'access': 'a', 'refresh': 'r'}
+
+        AuthService.login_with_google('valid-google-token')
+
+        update_user.assert_called_once_with(user, avatar_url='https://lh3.googleusercontent.com/google-avatar.jpg')
+        gen_tokens.assert_called_once_with(user)
+
 
 class SecuritySettingsTests(SimpleTestCase):
     def test_production_defaults_are_safe(self):

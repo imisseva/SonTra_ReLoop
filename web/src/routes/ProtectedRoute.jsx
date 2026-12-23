@@ -30,6 +30,34 @@ function decodeJwtPayload(token) {
   }
 }
 
+export function getStoredSession() {
+  if (typeof localStorage === 'undefined') {
+    return { isAuthenticated: false, role: null, homePath: '/dashboard/home' }
+  }
+  try {
+    const token = localStorage.getItem('access_token')
+    const refreshToken = localStorage.getItem('refresh_token')
+    const user = JSON.parse(localStorage.getItem('user_info') || 'null')
+    const tokenPayload = decodeJwtPayload(token)
+    const refreshPayload = decodeJwtPayload(refreshToken)
+    const hasValidAccess = Boolean(
+      token && tokenPayload && (!tokenPayload.exp || tokenPayload.exp * 1000 > Date.now())
+    )
+    const hasValidRefresh = Boolean(
+      refreshToken && refreshPayload && (!refreshPayload.exp || refreshPayload.exp * 1000 > Date.now())
+    )
+    const role = user?.role || tokenPayload?.role || localStorage.getItem('user_role') || null
+    const homePath = getHomePathForRole(role) || '/dashboard/home'
+    return {
+      isAuthenticated: hasValidAccess || hasValidRefresh,
+      role,
+      homePath,
+    }
+  } catch {
+    return { isAuthenticated: false, role: null, homePath: '/dashboard/home' }
+  }
+}
+
 export default function ProtectedRoute({ allowedRoles = [], redirectTo = '/login' }) {
   const location = useLocation()
   const [refreshStatus, setRefreshStatus] = useState('idle') // 'idle' | 'refreshing' | 'failed'

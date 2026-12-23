@@ -78,7 +78,7 @@ class AuthService:
                 raise ValidationError({'error': 'Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động.'})
 
             updates = {}
-            if avatar_url and user.avatar_url != avatar_url:
+            if avatar_url and not user.avatar_url:
                 updates['avatar_url'] = avatar_url
             if name and (user.name == email.split('@')[0] or not user.name):
                 updates['name'] = name

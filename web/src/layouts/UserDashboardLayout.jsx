@@ -354,7 +354,10 @@ function UserDashboardContent() {
           </div>
         </header>
 
-        <main className={`sr-main ${isFlushPage ? "is-flush" : ""}`}>
+        <main
+          key={location.pathname}
+          className={`sr-main motion-page-enter ${isFlushPage ? "is-flush" : ""}`}
+        >
           <Outlet
             context={{
               openSidebar: () => setSidebarOpen(true),
