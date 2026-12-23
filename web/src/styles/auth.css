@@ -2106,7 +2106,7 @@
 }
 
 .auth-v2-brand__name {
-  font-family: 'Lora', Georgia, serif;
+  font-family: 'Lora', 'Times New Roman', serif;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -2233,7 +2233,7 @@
 
 .auth-v2-heading h1 {
   margin: 0;
-  font-family: 'Lora', Georgia, serif;
+  font-family: 'Lora', 'Times New Roman', serif;
   font-size: 26px;
   font-weight: 700;
   line-height: 1.25;
