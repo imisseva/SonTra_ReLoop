@@ -803,7 +803,7 @@ class CommunityService:
             ).update(read_at=now)
 
     @classmethod
-    def mark_notifications_read(cls, user, notification_ids=None, mark_all=False):
+    def mark_notifications_read(cls, user, notification_ids=None, mark_all=False, role='customer'):
         if not user or not getattr(user, 'is_authenticated', False):
             return 0
 
@@ -814,7 +814,7 @@ class CommunityService:
 
         if mark_all:
             Notifications.objects.filter(user=user, read_at__isnull=True).update(read_at=now)
-            current_items = cls.get_notifications(user=user)
+            current_items = cls.get_notifications(role=role, user=user)
             keys.update(str(item['id']) for item in current_items if item.get('id'))
         else:
             cls._mark_db_notifications_read(user, keys, now)

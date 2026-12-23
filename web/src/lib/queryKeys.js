@@ -66,6 +66,7 @@ export const qk = {
   userBookings: () => scopedKey('user-bookings'),
   marketplace: (section) => scopedKey('marketplace', section),
   userBadges: () => scopedKey('user-badges'),
+  userCertificates: () => scopedKey('user-certificates'),
   communityPosts: (params) => scopedKey('community-posts', params),
   leaderboard: () => scopedKey('leaderboard'),
   notifications: () => scopedKey('notifications'),

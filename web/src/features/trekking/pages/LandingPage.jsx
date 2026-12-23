@@ -20,17 +20,6 @@ const HERO_SPOTS = [
   { name: 'Suối Ôm', style: { fontFamily: "'Be Vietnam Pro', sans-serif", fontWeight: 600, letterSpacing: '0.01em', fontSize: '14px' } },
 ]
 
-const ECOSYSTEM_PARTNERS = [
-  { name: 'BQL Bán Đảo Sơn Trà', style: { fontFamily: 'Georgia, serif', fontWeight: 700, letterSpacing: '0.02em', fontSize: '14px' } },
-  { name: 'Đối Tác Lữ Hành', style: { fontFamily: "'Be Vietnam Pro', sans-serif", fontWeight: 700, letterSpacing: '0.04em', fontSize: '14px' } },
-  { name: 'Đội Tuần Tra', style: { fontFamily: "'Be Vietnam Pro', sans-serif", fontWeight: 600, letterSpacing: '0.03em', fontSize: '15px' } },
-  { name: 'Hộ Chiếu Xanh', style: { fontFamily: 'Georgia, serif', fontWeight: 600, letterSpacing: '0.01em', fontSize: '15px', fontStyle: 'italic' } },
-  { name: 'Quỹ Bảo Tồn ESG', style: { fontFamily: "'Inter', sans-serif", fontWeight: 700, letterSpacing: '-0.01em', fontSize: '14px' } },
-  { name: 'Trợ Lý AI', style: { fontFamily: "'Be Vietnam Pro', sans-serif", fontWeight: 700, letterSpacing: '0.05em', fontSize: '13px', textTransform: 'uppercase' } },
-  { name: 'Trekker Hub', style: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 700, letterSpacing: '0.08em', fontSize: '13px' } },
-  { name: 'PBL6 · DUT', style: { fontFamily: 'Georgia, serif', fontWeight: 600, letterSpacing: '0.03em', fontSize: '14px' } },
-]
-
 const PARTNER_HIGHLIGHTS = [
   {
     step: '01',
@@ -317,32 +306,6 @@ export function LandingPage() {
               <p className="text-white/70 text-base">
                 Mỗi đơn đặt trải nghiệm được phân bổ minh bạch vào quỹ bảo tồn và giám sát trực tiếp trên bảng điều khiển ESG.
               </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================= 3. BACKED BY / ECOSYSTEM MARQUEE ================= */}
-      <section data-motion-reveal className="bg-[#F5F5F5] px-6 py-6">
-        <div className="max-w-[88rem] mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 items-center">
-          <div className="md:col-span-1">
-            <p className="text-black/70 text-base leading-relaxed">
-              Đồng hành cùng mạng lưới bảo tồn
-              <br />
-              và các đơn vị lữ hành bản địa.
-            </p>
-          </div>
-          <div className="marquee-wrap md:col-span-3 overflow-hidden">
-            <div className="backers-track">
-              {[...ECOSYSTEM_PARTNERS, ...ECOSYSTEM_PARTNERS].map((partner, idx) => (
-                <span
-                  key={`${partner.name}-${idx}`}
-                  className="mx-8 shrink-0 text-black/50 whitespace-nowrap"
-                  style={partner.style}
-                >
-                  {partner.name}
-                </span>
-              ))}
             </div>
           </div>
         </div>

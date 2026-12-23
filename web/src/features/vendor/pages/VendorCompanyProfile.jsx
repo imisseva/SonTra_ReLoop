@@ -6,6 +6,7 @@ import {
   Camera,
   CheckCircle2,
   FileCheck,
+  LogOut,
   Mail,
   Pencil,
   Phone,
@@ -64,7 +65,7 @@ function buildFormState(data) {
 export function VendorCompanyProfile() {
   const queryClient = useContext(AppQueryClientContext);
   const outletContext = useOutletContext() || {};
-  const { setVendorInfo } = outletContext;
+  const { setVendorInfo, handleLogout } = outletContext;
   const logoInputRef = useRef(null);
 
   const [profile, setProfile, profileQuery] = useSyncedQueryState(
@@ -260,22 +261,34 @@ export function VendorCompanyProfile() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="sr-page">
       <PageHeader
         eyebrow="Cổng đối tác"
-        title={profile?.brand_name || "Hồ sơ doanh nghiệp"}
+        title="Hồ sơ doanh nghiệp"
         subtitle={
           profile
             ? `Mã hồ sơ: ${formatDisplayId(profile.id)} · Nộp ngày ${new Date(profile.created_at).toLocaleDateString("vi-VN")}`
             : "Quản lý thông tin pháp nhân, logo thương hiệu và cam kết vận hành"
         }
         actions={
-          profile && !editing ? (
-            <button type="button" onClick={handleStartEdit} className="sr-btn sr-btn-primary">
-              <Pencil size={15} aria-hidden="true" />
-              <span>Chỉnh sửa hồ sơ</span>
-            </button>
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            {profile && !editing ? (
+              <button type="button" onClick={handleStartEdit} className="sr-btn sr-btn-primary">
+                <Pencil size={15} aria-hidden="true" />
+                <span>Chỉnh sửa hồ sơ</span>
+              </button>
+            ) : null}
+            {typeof handleLogout === "function" && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="sr-btn sr-btn-destructive-ghost"
+              >
+                <LogOut size={15} aria-hidden="true" />
+                <span>Đăng xuất</span>
+              </button>
+            )}
+          </div>
         }
       />
 
@@ -304,36 +317,37 @@ export function VendorCompanyProfile() {
           Đang tải hồ sơ doanh nghiệp...
         </div>
       ) : (
-        <>
-          {/* Brand summary & quick logo header card */}
-          <section className="sr-surface flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Company Summary Card (matching User Profile layout) */}
+          <aside
+            aria-label="Tóm tắt doanh nghiệp"
+            className="lg:col-span-4 sr-surface flex flex-col gap-5 p-6"
+          >
+            <div className="flex flex-col items-center text-center gap-3">
               <VendorAvatar
                 logoUrl={activeLogoUrl}
                 brandName={form.brand_name || profile.brand_name}
-                fallback={<Building2 size={22} />}
-                className="w-16 h-16 rounded-2xl bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] font-bold text-xl flex items-center justify-center shrink-0"
-                imgClassName="w-16 h-16 rounded-2xl object-cover bg-white border border-[var(--sr-border)] shrink-0"
+                fallback={<Building2 size={28} />}
+                className="w-20 h-20 rounded-2xl bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] font-bold text-2xl flex items-center justify-center shrink-0 border border-[var(--sr-border)]"
+                imgClassName="w-20 h-20 rounded-2xl object-cover bg-white border border-[var(--sr-border)] shrink-0"
               />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold text-[var(--sr-text-primary)] truncate m-0">
-                    {profile.brand_name}
-                  </h2>
-                  {status && (
-                    <span className={`sr-badge ${status[1]}`}>
-                      <span className="sr-badge-dot" aria-hidden="true" />
-                      <span>{status[0]}</span>
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-xs text-[var(--sr-text-muted)] m-0">
-                  Logo thương hiệu hiển thị trên danh sách tour, hồ sơ đối tác và cổng kiểm duyệt BQL (PNG/JPG/WebP, tối đa 2MB).
-                </p>
+              <div className="min-w-0 w-full">
+                <h2 className="m-0 text-lg font-semibold text-[var(--sr-text-primary)] truncate">
+                  {profile.brand_name}
+                </h2>
+                {(profile.email || profile.account_email) && (
+                  <p className="m-0 mt-0.5 text-xs text-[var(--sr-text-muted)] truncate">
+                    {profile.email || profile.account_email}
+                  </p>
+                )}
               </div>
-            </div>
+              {status && (
+                <span className={`sr-badge ${status[1]}`}>
+                  <span className="sr-badge-dot" aria-hidden="true" />
+                  <span>{status[0]}</span>
+                </span>
+              )}
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <input
                 ref={logoInputRef}
                 type="file"
@@ -341,214 +355,248 @@ export function VendorCompanyProfile() {
                 onChange={handleLogoChange}
                 className="hidden"
               />
-              <button
-                type="button"
-                onClick={() => logoInputRef.current?.click()}
-                disabled={saving}
-                className="sr-btn sr-btn-sm sr-btn-secondary"
-              >
-                <Camera size={14} aria-hidden="true" />
-                <span>{activeLogoUrl ? "Đổi logo" : "Tải lên logo"}</span>
-              </button>
-              {activeLogoUrl && (
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={handleRemoveLogo}
+                  onClick={() => logoInputRef.current?.click()}
                   disabled={saving}
-                  className="sr-btn sr-btn-sm sr-btn-destructive-ghost"
+                  className="sr-btn sr-btn-sm sr-btn-secondary"
                 >
-                  <Trash2 size={14} aria-hidden="true" />
-                  <span>Gỡ logo</span>
+                  <Camera size={14} aria-hidden="true" />
+                  <span>{activeLogoUrl ? "Đổi logo" : "Tải lên logo"}</span>
                 </button>
-              )}
-            </div>
-          </section>
-
-          {saveSuccess && (
-            <div role="status" className="sr-callout sr-callout-moss items-center">
-              <CheckCircle2 size={16} className="shrink-0" aria-hidden="true" />
-              <span>{saveSuccess}</span>
-            </div>
-          )}
-
-          {saveError && (
-            <div role="alert" className="sr-callout sr-callout-urgent items-center">
-              <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
-              <span>{saveError}</span>
-            </div>
-          )}
-
-          {profile.rejection_reason && (
-            <div className="sr-callout sr-callout-warn">
-              <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
-              <div>
-                <strong className="block">Ghi chú thẩm định từ BQL</strong>
-                <span>{profile.rejection_reason}</span>
+                {activeLogoUrl && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveLogo}
+                    disabled={saving}
+                    className="sr-btn sr-btn-sm sr-btn-destructive-ghost"
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    <span>Gỡ logo</span>
+                  </button>
+                )}
               </div>
+              <p className="m-0 text-[11px] text-[var(--sr-text-muted)] leading-relaxed">
+                Logo hiển thị trên danh sách tour &amp; cổng kiểm duyệt BQL (PNG/JPG/WebP, tối đa 2MB).
+              </p>
             </div>
-          )}
 
-          <div role="tablist" aria-label="Các phần của hồ sơ" className="sr-tabs">
-            {tabs.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                onClick={() => setTab(id)}
-                className={`sr-tab flex items-center gap-2 ${tab === id ? "is-selected" : ""}`}
-              >
-                <Icon size={14} aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
+            <div className="border-t border-[var(--sr-border)] pt-4">
+              <h3 className="m-0 mb-3 text-xs font-semibold uppercase tracking-wide text-[var(--sr-text-secondary)]">
+                Thông tin nhanh
+              </h3>
+              <dl className="grid grid-cols-2 gap-2.5 m-0">
+                <div className="rounded-xl border border-[var(--sr-border)] bg-[var(--sr-bg-page)] p-2.5">
+                  <dt className="text-[11px] text-[var(--sr-text-muted)]">Mã hồ sơ</dt>
+                  <dd className="m-0 mt-0.5 text-xs font-semibold text-[var(--sr-text-primary)] sr-tabular">
+                    {formatDisplayId(profile.id)}
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-[var(--sr-border)] bg-[var(--sr-bg-page)] p-2.5">
+                  <dt className="text-[11px] text-[var(--sr-text-muted)]">Đội ngũ HDV</dt>
+                  <dd className="m-0 mt-0.5 text-xs font-semibold text-[var(--sr-text-primary)] sr-tabular">
+                    {profile.guides_count || 0} người
+                  </dd>
+                </div>
+                <div className="col-span-2 rounded-xl border border-[var(--sr-border)] bg-[var(--sr-bg-page)] p-2.5">
+                  <dt className="text-[11px] text-[var(--sr-text-muted)]">Địa bàn tác nghiệp</dt>
+                  <dd className="m-0 mt-0.5 text-xs font-semibold text-[var(--sr-text-primary)]">
+                    Bán đảo Sơn Trà, Đà Nẵng
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </aside>
 
-          {tab === "profile" && (
-            <div className="flex flex-col gap-5">
-              {editing ? (
-                <form onSubmit={handleSave} className="sr-surface space-y-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="sr-h2 flex items-center gap-2 m-0">
+          {/* Right Detail & Tabs Column */}
+          <div className="lg:col-span-8 flex flex-col gap-5 min-w-0">
+            {saveSuccess && (
+              <div role="status" className="sr-callout sr-callout-moss items-center">
+                <CheckCircle2 size={16} className="shrink-0" aria-hidden="true" />
+                <span>{saveSuccess}</span>
+              </div>
+            )}
+
+            {saveError && (
+              <div role="alert" className="sr-callout sr-callout-urgent items-center">
+                <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
+                <span>{saveError}</span>
+              </div>
+            )}
+
+            {profile.rejection_reason && (
+              <div className="sr-callout sr-callout-warn">
+                <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <strong className="block">Ghi chú thẩm định từ BQL</strong>
+                  <span>{profile.rejection_reason}</span>
+                </div>
+              </div>
+            )}
+
+            <div role="tablist" aria-label="Các phần của hồ sơ" className="sr-tabs">
+              {tabs.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  onClick={() => setTab(id)}
+                  className={`sr-tab flex items-center gap-2 ${tab === id ? "is-selected" : ""}`}
+                >
+                  <Icon size={14} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+
+            {tab === "profile" && (
+              <div className="flex flex-col gap-5">
+                {editing ? (
+                  <form onSubmit={handleSave} className="sr-surface space-y-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="sr-h2 flex items-center gap-2 m-0">
+                        <Building2 size={16} className="text-[var(--sr-accent)]" aria-hidden="true" />
+                        <span>Chỉnh sửa thông tin doanh nghiệp &amp; logo</span>
+                      </h3>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <label className="block text-xs font-semibold text-[var(--sr-text-secondary)]">
+                        <span>Tên doanh nghiệp chính thức</span>
+                        <input
+                          type="text"
+                          required
+                          minLength={2}
+                          value={form.brand_name}
+                          onChange={(e) => setForm((prev) => ({ ...prev, brand_name: e.target.value }))}
+                          className="sr-input mt-1.5"
+                        />
+                      </label>
+
+                      <label className="block text-xs font-semibold text-[var(--sr-text-secondary)]">
+                        <span>Mã số thuế / GPKD</span>
+                        <input
+                          type="text"
+                          value={form.business_license_code}
+                          onChange={(e) =>
+                            setForm((prev) => ({ ...prev, business_license_code: e.target.value }))
+                          }
+                          className="sr-input mt-1.5"
+                        />
+                      </label>
+
+                      <label className="block text-xs font-semibold text-[var(--sr-text-secondary)]">
+                        <span>Hotline đại diện</span>
+                        <input
+                          type="tel"
+                          value={form.phone}
+                          onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
+                          className="sr-input mt-1.5"
+                        />
+                      </label>
+
+                      <label className="block text-xs font-semibold text-[var(--sr-text-secondary)]">
+                        <span>Email liên hệ doanh nghiệp</span>
+                        <input
+                          type="email"
+                          value={form.email}
+                          onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
+                          className="sr-input mt-1.5"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--sr-border)] pt-4">
+                      <button
+                        type="button"
+                        onClick={handleCancelEdit}
+                        disabled={saving}
+                        className="sr-btn sr-btn-secondary"
+                      >
+                        Hủy
+                      </button>
+                      <button type="submit" disabled={saving} className="sr-btn sr-btn-primary">
+                        {saving ? "Đang lưu..." : "Lưu thay đổi"}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <section className="sr-surface">
+                    <h3 className="sr-h2 mb-4 flex items-center gap-2">
                       <Building2 size={16} className="text-[var(--sr-accent)]" aria-hidden="true" />
-                      <span>Chỉnh sửa thông tin doanh nghiệp &amp; logo</span>
+                      <span>Thông tin pháp nhân doanh nghiệp</span>
                     </h3>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <label className="block text-xs font-semibold text-[var(--sr-text-secondary)]">
-                      <span>Tên doanh nghiệp chính thức</span>
-                      <input
-                        type="text"
-                        required
-                        minLength={2}
-                        value={form.brand_name}
-                        onChange={(e) => setForm((prev) => ({ ...prev, brand_name: e.target.value }))}
-                        className="sr-input mt-1.5"
+                    <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <Field label="Tên doanh nghiệp chính thức" value={profile.brand_name} />
+                      <Field label="Mã số thuế / GPKD" value={profile.business_license_code} />
+                      <Field label="Hotline đại diện" value={profile.phone} icon={Phone} />
+                      <Field
+                        label="Email tài khoản đối tác"
+                        value={profile.email || profile.account_email}
+                        icon={Mail}
                       />
-                    </label>
+                    </dl>
+                  </section>
+                )}
 
-                    <label className="block text-xs font-semibold text-[var(--sr-text-secondary)]">
-                      <span>Mã số thuế / GPKD</span>
-                      <input
-                        type="text"
-                        value={form.business_license_code}
-                        onChange={(e) =>
-                          setForm((prev) => ({ ...prev, business_license_code: e.target.value }))
-                        }
-                        className="sr-input mt-1.5"
-                      />
-                    </label>
-
-                    <label className="block text-xs font-semibold text-[var(--sr-text-secondary)]">
-                      <span>Hotline đại diện</span>
-                      <input
-                        type="tel"
-                        value={form.phone}
-                        onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
-                        className="sr-input mt-1.5"
-                      />
-                    </label>
-
-                    <label className="block text-xs font-semibold text-[var(--sr-text-secondary)]">
-                      <span>Email liên hệ doanh nghiệp</span>
-                      <input
-                        type="email"
-                        value={form.email}
-                        onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
-                        className="sr-input mt-1.5"
-                      />
-                    </label>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--sr-border)] pt-4">
-                    <button
-                      type="button"
-                      onClick={handleCancelEdit}
-                      disabled={saving}
-                      className="sr-btn sr-btn-secondary"
-                    >
-                      Hủy
-                    </button>
-                    <button type="submit" disabled={saving} className="sr-btn sr-btn-primary">
-                      {saving ? "Đang lưu..." : "Lưu thay đổi"}
-                    </button>
-                  </div>
-                </form>
-              ) : (
                 <section className="sr-surface">
                   <h3 className="sr-h2 mb-4 flex items-center gap-2">
-                    <Building2 size={16} className="text-[var(--sr-accent)]" aria-hidden="true" />
-                    <span>Thông tin pháp nhân doanh nghiệp</span>
+                    <Award size={16} className="text-[var(--sr-accent)]" aria-hidden="true" />
+                    <span>Năng lực tổ chức &amp; Đội ngũ thực địa</span>
                   </h3>
-                  <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <Field label="Tên doanh nghiệp chính thức" value={profile.brand_name} />
-                    <Field label="Mã số thuế / GPKD" value={profile.business_license_code} />
-                    <Field label="Hotline đại diện" value={profile.phone} icon={Phone} />
+                  <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <Field
-                      label="Email tài khoản đối tác"
-                      value={profile.email || profile.account_email}
-                      icon={Mail}
+                      label="Đội ngũ hướng dẫn viên"
+                      value={`${profile.guides_count || 0} hướng dẫn viên`}
                     />
+                    <Field label="Địa bàn tác nghiệp" value="Bán đảo Sơn Trà, Đà Nẵng" />
+                    <Field label="Trạng thái xác minh" value={status?.[0] || "Đang hoạt động"} />
                   </dl>
                 </section>
-              )}
+              </div>
+            )}
 
+            {tab === "documents" && (
               <section className="sr-surface">
                 <h3 className="sr-h2 mb-4 flex items-center gap-2">
-                  <Award size={16} className="text-[var(--sr-accent)]" aria-hidden="true" />
-                  <span>Năng lực tổ chức &amp; Đội ngũ thực địa</span>
+                  <FileCheck size={16} className="text-[var(--sr-accent)]" aria-hidden="true" />
+                  <span>Giấy phép kinh doanh lữ hành</span>
                 </h3>
-                <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <Field
-                    label="Đội ngũ hướng dẫn viên"
-                    value={`${profile.guides_count || 0} hướng dẫn viên`}
-                  />
-                  <Field label="Địa bàn tác nghiệp" value="Bán đảo Sơn Trà, Đà Nẵng" />
-                  <Field label="Trạng thái xác minh" value={status?.[0] || "Đang hoạt động"} />
+                <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field label="Tên doanh nghiệp" value={profile.brand_name} />
+                  <Field label="Mã số thuế / GPKD" value={profile.business_license_code} />
                 </dl>
+                <p className="mt-4 text-xs text-[var(--sr-text-muted)]">
+                  Bản sao giấy phép đã được lưu trữ trên hệ thống thẩm định của Ban Quản lý Bán đảo Sơn Trà.
+                </p>
               </section>
-            </div>
-          )}
+            )}
 
-          {tab === "documents" && (
-            <section className="sr-surface">
-              <h3 className="sr-h2 mb-4 flex items-center gap-2">
-                <FileCheck size={16} className="text-[var(--sr-accent)]" aria-hidden="true" />
-                <span>Giấy phép kinh doanh lữ hành</span>
-              </h3>
-              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Tên doanh nghiệp" value={profile.brand_name} />
-                <Field label="Mã số thuế / GPKD" value={profile.business_license_code} />
-              </dl>
-              <p className="mt-4 text-xs text-[var(--sr-text-muted)]">
-                Bản sao giấy phép đã được lưu trữ trên hệ thống thẩm định của Ban Quản lý Bán đảo Sơn Trà.
-              </p>
-            </section>
-          )}
-
-          {tab === "esg" && (
-            <div className="flex flex-col gap-4">
-              <div className="sr-callout sr-callout-moss flex-col gap-1">
-                <strong className="flex items-center gap-2">
-                  <ShieldCheck size={16} aria-hidden="true" />
-                  <span>Quỹ bảo tồn Sơn Trà 10%</span>
-                </strong>
-                <p className="text-xs">
-                  Một phần doanh thu từ mỗi đơn đặt hợp lệ được tự động trích vào quỹ bảo tồn hệ sinh thái và cứu hộ bán đảo Sơn Trà.
-                </p>
+            {tab === "esg" && (
+              <div className="flex flex-col gap-4">
+                <div className="sr-callout sr-callout-moss flex-col gap-1">
+                  <strong className="flex items-center gap-2">
+                    <ShieldCheck size={16} aria-hidden="true" />
+                    <span>Quỹ bảo tồn Sơn Trà 10%</span>
+                  </strong>
+                  <p className="text-xs">
+                    Một phần doanh thu từ mỗi đơn đặt hợp lệ được tự động trích vào quỹ bảo tồn hệ sinh thái và cứu hộ bán đảo Sơn Trà.
+                  </p>
+                </div>
+                <div className="sr-surface">
+                  <h4 className="font-semibold text-[var(--sr-text-primary)]">
+                    An toàn rừng &amp; Giảm rác thải nhựa
+                  </h4>
+                  <p className="mt-1 text-xs text-[var(--sr-text-secondary)]">
+                    Hướng dẫn du khách tuân thủ quy định an toàn thực địa, giữ khoảng cách với động vật hoang dã và thu gom rác sau mỗi chuyến đi.
+                  </p>
+                </div>
               </div>
-              <div className="sr-surface">
-                <h4 className="font-semibold text-[var(--sr-text-primary)]">
-                  An toàn rừng &amp; Giảm rác thải nhựa
-                </h4>
-                <p className="mt-1 text-xs text-[var(--sr-text-secondary)]">
-                  Hướng dẫn du khách tuân thủ quy định an toàn thực địa, giữ khoảng cách với động vật hoang dã và thu gom rác sau mỗi chuyến đi.
-                </p>
-              </div>
-            </div>
-          )}
-        </>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

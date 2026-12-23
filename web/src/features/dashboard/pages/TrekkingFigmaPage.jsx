@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, BadgeCheck, Check, CheckCircle2, ChevronDown, Clock, Flag, LayoutGrid, List, MessageSquare, Minus, Navigation, Pencil, Plus, RefreshCw, Star, UserCheck, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BadgeCheck, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, List, MessageSquare, Minus, Navigation, Pencil, Plus, RefreshCw, Star, UserCheck, X } from "lucide-react";
 import TourGuideReviewForm from "../../../components/reviews/TourGuideReviewForm";
 import { api } from "../../../lib/axios";
-import { useSyncedQueryState } from "../../../lib/queryClient";
+import { useAppQuery, useSyncedQueryState } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { useUserEco } from "../../../context/UserEcoContext";
@@ -133,7 +133,8 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
         }
         return data;
       },
-      ...QUERY_TIERS.CATALOG,
+      ...QUERY_TIERS.PORTAL,
+      refetchOnMount: "always",
     },
     []
   );
@@ -579,6 +580,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
               (maxCap > 0 && maxCap <= 4 ? "Cá nhân" : maxCap <= 12 ? "Gia đình" : "Doanh nghiệp"),
             next_departure: live.next_departure || live._next_departure || "Chưa có lịch",
             cover_image_url: resolvedImage.src,
+        fallback_image_url: resolvedImage.fallback,
             price: original,
             promo_price: Number(flashItem.promo_price || original),
             discount: Number(
@@ -624,6 +626,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
           (maxCap > 0 && maxCap <= 4 ? "Cá nhân" : maxCap <= 12 ? "Gia đình" : "Doanh nghiệp"),
         next_departure: live.next_departure || live._next_departure || "Chưa có lịch",
         cover_image_url: resolvedImage.src,
+        fallback_image_url: resolvedImage.fallback,
         price: original,
         promo_price: live.promo_price || original,
         discount: Number(live.discount || 0),
@@ -643,6 +646,14 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
       };
     });
   }, [rows, flashData, flashOnly]);
+
+  const sortByPopularityAndNewest = (a, b) => {
+    const revDiff = Number(b.total_reviews || 0) - Number(a.total_reviews || 0);
+    if (revDiff !== 0) return revDiff;
+    const ratingDiff = Number(b.avg_rating || 0) - Number(a.avg_rating || 0);
+    if (ratingDiff !== 0) return ratingDiff;
+    return Number(b.id || 0) - Number(a.id || 0);
+  };
 
   const visibleTours = useMemo(() => {
     const filtered = tours.filter((tour) => {
@@ -669,13 +680,37 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
         (a, b) =>
           Number(b.bayesian_score || (b.total_reviews > 0 ? b.avg_rating : 0)) -
             Number(a.bayesian_score || (a.total_reviews > 0 ? a.avg_rating : 0)) ||
-          b.total_reviews - a.total_reviews
+          b.total_reviews - a.total_reviews ||
+          Number(b.id || 0) - Number(a.id || 0)
       );
     }
     if (sortBy === "price_asc") return [...filtered].sort((a, b) => a.promo_price - b.promo_price);
     if (sortBy === "price_desc") return [...filtered].sort((a, b) => b.promo_price - a.promo_price);
-    return filtered;
-  }, [tours, globalSearch, flashOnly, filter, sortBy]);
+    return [...filtered].sort(sortByPopularityAndNewest);
+  }, [tours, globalSearch, flashOnly, tourTypeFilter, filter, sortBy]);
+
+  const featuredTours = useMemo(
+    () => [...visibleTours].sort(sortByPopularityAndNewest),
+    [visibleTours]
+  );
+  const [featuredIndex, setFeaturedIndex] = useState(0);
+  const safeFeaturedIndex = featuredTours.length > 0 ? featuredIndex % featuredTours.length : 0;
+  const leadExploreTour = featuredTours[safeFeaturedIndex] || null;
+
+  const featuredReviewsQuery = useAppQuery({
+    queryKey: ["featured-tour-reviews", leadExploreTour?.id ?? null],
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/tours/${leadExploreTour.id}/reviews/`, { signal });
+      const payload = res.data?.data || {};
+      return {
+        results: Array.isArray(payload.results) ? payload.results : [],
+        avg_rating: Number(payload.avg_rating || 0),
+        total_reviews: Number(payload.total_reviews || 0),
+      };
+    },
+    enabled: view === "list" && Boolean(leadExploreTour?.id),
+    ...QUERY_TIERS.PORTAL,
+  });
 
   const vendorGroups = useMemo(() => {
     const groupsMap = new Map();
@@ -836,14 +871,14 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
     }
   }, [selected?.id, selectedScheduleKey, adultsCount, childrenCount, selectedVoucherCode, usePointsDiscount, paymentMethod]);
 
-  const openDetail = async (tour) => {
-    await chooseTour(tour);
+  const openDetail = (tour) => {
+    void chooseTour(tour);
     setView("detail");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const openBooking = async (tour, quantity = 1) => {
-    await chooseTour(tour);
+  const openBooking = (tour, quantity = 1) => {
+    void chooseTour(tour);
     setAdultsCount(Math.max(1, Number(quantity || 1)));
     setChildrenCount(0);
     setView("detail");
@@ -2720,10 +2755,11 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
   }
 
   // Mode: List / Tour Explorer (02 · Khám phá Tour)
-  const leadExploreTour = visibleTours[2] || visibleTours[0] || null;
-  const secondaryExploreTours = leadExploreTour
-    ? visibleTours.filter((t) => t.id !== leadExploreTour.id).slice(0, 2)
-    : [];
+  const featuredReviews = featuredReviewsQuery.data?.results || [];
+  const featuredAvgRating =
+    featuredReviewsQuery.data?.avg_rating ?? leadExploreTour?.avg_rating ?? 0;
+  const featuredTotalReviews =
+    featuredReviewsQuery.data?.total_reviews ?? leadExploreTour?.total_reviews ?? 0;
 
   return (
     <div className="sr-page">
@@ -2755,17 +2791,62 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
       />
 
       {/* Asymmetric Photography Showcase */}
-      {visibleTours.length > 0 && (
+      {leadExploreTour && (
         <section className="sr-photo-showcase" aria-label="Tuyến nổi bật">
           <article
             className="flex flex-col gap-3 cursor-pointer"
             onClick={() => openDetail(leadExploreTour)}
           >
-            <img
-              src={leadExploreTour.cover_image_url}
-              alt={leadExploreTour.title}
-              className="sr-photo-lead-img"
-            />
+            <div className="relative">
+              <img
+                src={leadExploreTour.cover_image_url}
+                alt={leadExploreTour.title}
+                onError={(e) => {
+                  const fallback = leadExploreTour.fallback_image_url || DEFAULT_TRAIL_IMAGE;
+                  if (e.currentTarget.src !== fallback) {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = fallback;
+                  }
+                }}
+                className="sr-photo-lead-img bg-[var(--sr-bg-subtle)]"
+              />
+              {featuredTours.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Tuyến nổi bật trước"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFeaturedIndex(
+                        (prev) => (prev - 1 + featuredTours.length) % featuredTours.length
+                      );
+                    }}
+                    style={{ backgroundColor: "rgba(255, 255, 255, 0.92)", color: "#191C1A" }}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 inline-flex items-center justify-center rounded-full shadow-md border border-black/10 hover:scale-105 transition-transform cursor-pointer"
+                  >
+                    <ChevronLeft size={18} strokeWidth={2.25} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Tuyến nổi bật tiếp theo"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFeaturedIndex((prev) => (prev + 1) % featuredTours.length);
+                    }}
+                    style={{ backgroundColor: "rgba(255, 255, 255, 0.92)", color: "#191C1A" }}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 inline-flex items-center justify-center rounded-full shadow-md border border-black/10 hover:scale-105 transition-transform cursor-pointer"
+                  >
+                    <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" />
+                  </button>
+                  <span
+                    style={{ backgroundColor: "rgba(25, 28, 26, 0.72)", color: "#ffffff" }}
+                    className="absolute bottom-3 right-3 rounded-full px-2.5 py-0.5 text-xs font-semibold sr-tabular pointer-events-none"
+                  >
+                    {safeFeaturedIndex + 1} / {featuredTours.length}
+                  </span>
+                </>
+              )}
+            </div>
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="sr-h2">{leadExploreTour.title}</h2>
@@ -2783,37 +2864,80 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
             </div>
           </article>
 
-          <div className="sr-secondary-list">
-            {secondaryExploreTours.map((tour) => (
-              <article
-                key={`sec-${tour.id}`}
-                className="sr-secondary-item"
-                onClick={() => openDetail(tour)}
-              >
-                <img
-                  src={tour.cover_image_url}
-                  alt={tour.title}
-                  className="sr-secondary-thumb"
-                />
-                <div className="flex flex-col justify-between py-0.5 min-w-0 flex-1">
-                  <div>
-                    <h3 className="sr-h2 truncate">{tour.title}</h3>
-                    <p className="sr-feature-meta">
-                      {tour.distance} km · {tour.duration_hours} giờ ·{" "}
-                      {tour.total_reviews > 0
-                        ? `★ ${tour.avg_rating.toFixed(1)} (${tour.total_reviews})`
-                        : "Tuyến mới · Đã duyệt BQL"}{" "}
-                      · Còn {tour.remaining_slots} chỗ
-                    </p>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold sr-tabular">{money(tour.promo_price)}</span>
-                    <span className="text-xs font-medium text-[var(--sr-accent)]">Đặt tuyến</span>
-                  </div>
+          <aside
+            aria-label="Đánh giá tuyến nổi bật"
+            className="rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 flex flex-col justify-between gap-3"
+          >
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--sr-border)]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <MessageSquare size={15} className="text-[var(--sr-accent)] shrink-0" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-[var(--sr-text-primary)] m-0 truncate">
+                    Đánh giá từ du khách
+                  </h3>
                 </div>
-              </article>
-            ))}
-          </div>
+                {featuredTotalReviews > 0 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--sr-accent-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--sr-accent-ink)] sr-tabular shrink-0">
+                    <Star size={12} className="text-amber-500 fill-amber-400" aria-hidden="true" />
+                    {Number(featuredAvgRating).toFixed(1)} ({featuredTotalReviews})
+                  </span>
+                ) : (
+                  <span className="text-xs text-[var(--sr-text-muted)] shrink-0">Tuyến mới</span>
+                )}
+              </div>
+
+              {featuredReviewsQuery.isPending && featuredReviews.length === 0 ? (
+                <p className="text-xs text-[var(--sr-text-muted)] py-4 m-0" role="status">
+                  Đang tải đánh giá...
+                </p>
+              ) : featuredReviews.length === 0 ? (
+                <div className="py-4 text-xs text-[var(--sr-text-muted)] leading-relaxed">
+                  Chưa có đánh giá nào cho tuyến này. Hoàn thành chuyến đi để trở thành một trong những du khách đầu tiên chấm điểm 1–5 sao.
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {featuredReviews.slice(0, 3).map((rev) => {
+                    const stars = Math.max(1, Math.min(5, Number(rev.tour_rating || rev.rating || 5)));
+                    return (
+                      <div
+                        key={`feat-rev-${rev.id}`}
+                        className="rounded-xl border border-[var(--sr-border)] bg-[var(--sr-bg-page)] px-3 py-2.5 flex flex-col gap-1"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <strong className="text-[var(--sr-text-primary)] truncate">
+                            {rev.customer_name || "Du khách"}
+                          </strong>
+                          <span className="inline-flex items-center gap-0.5 text-amber-500 shrink-0" aria-label={`${stars} sao`}>
+                            {Array.from({ length: 5 }).map((_, idx) => (
+                              <Star
+                                key={idx}
+                                size={11}
+                                className={idx < stars ? "fill-amber-400 text-amber-500" : "text-slate-300"}
+                                aria-hidden="true"
+                              />
+                            ))}
+                          </span>
+                        </div>
+                        {rev.comment && (
+                          <p className="text-xs text-[var(--sr-text-secondary)] m-0 line-clamp-2 leading-relaxed">
+                            {rev.comment}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => openDetail(leadExploreTour)}
+              className="sr-btn sr-btn-secondary sr-btn-sm w-full justify-center"
+            >
+              Xem chi tiết & tất cả đánh giá
+            </button>
+          </aside>
         </section>
       )}
 

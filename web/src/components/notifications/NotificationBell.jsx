@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useContext, useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Bell, 
   CheckCheck, 
+  CheckCircle2,
   AlertTriangle, 
   Award, 
   Compass, 
@@ -10,13 +11,14 @@ import {
   ShieldAlert, 
   Info,
   X,
+  XCircle,
   ExternalLink,
   Sparkles,
   Inbox
 } from 'lucide-react';
 import notificationService from '../../services/notificationService';
 import { realtimeBus } from '../../lib/realtimeBus';
-import { useAppQuery } from '../../lib/queryClient';
+import { AppQueryClientContext, useAppQuery } from '../../lib/queryClient';
 import { QUERY_TIERS, qk } from '../../lib/queryKeys';
 
 // Subtle Web Audio notification chime (like Facebook's soft ding)
@@ -42,6 +44,7 @@ function playNotificationSound() {
 }
 
 export function NotificationBell({ role = 'customer', className = '' }) {
+  const queryClient = useContext(AppQueryClientContext);
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'unread'
@@ -159,17 +162,35 @@ export function NotificationBell({ role = 'customer', className = '' }) {
     };
   }, [isOpen]);
 
-  const handleMarkAllRead = () => {
-    const ids = notifications.map(n => n.id);
-    notificationService.markAllAsRead(ids);
-    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+  const updateNotificationsState = (updater) => {
+    setNotifications(updater);
+    if (queryClient) {
+      queryClient.setQueryData([...qk.notifications(), roleKey], (prev) => {
+        const current = Array.isArray(prev) ? prev : baseNotifications;
+        return typeof updater === 'function' ? updater(current) : updater;
+      });
+    }
   };
 
-  const handleNotificationClick = (item) => {
-    // Đánh dấu đã đọc
+  const handleMarkAllRead = async () => {
+    const ids = notifications.map(n => n.id);
+    updateNotificationsState(prev => prev.map(n => ({ ...n, is_read: true, is_unread: false })));
+    await notificationService.markAllAsRead(ids);
+    if (queryClient) {
+      void queryClient.invalidateQueries({ queryKey: [...qk.notifications(), roleKey] });
+    }
+  };
+
+  const handleNotificationClick = async (item) => {
     if (!item.is_read) {
-      notificationService.markAsRead(item.id);
-      setNotifications(prev => prev.map(n => n.id === item.id ? { ...n, is_read: true } : n));
+      updateNotificationsState(prev =>
+        prev.map(n => (n.id === item.id ? { ...n, is_read: true, is_unread: false } : n))
+      );
+      void notificationService.markAsRead(item.id).then(() => {
+        if (queryClient) {
+          void queryClient.invalidateQueries({ queryKey: [...qk.notifications(), roleKey] });
+        }
+      });
     }
     setIsOpen(false);
     if (item.link) {
@@ -177,10 +198,13 @@ export function NotificationBell({ role = 'customer', className = '' }) {
     }
   };
 
-  const handleDismiss = (e, id) => {
+  const handleDismiss = async (e, id) => {
     e.stopPropagation();
-    notificationService.dismissNotification(id);
-    setNotifications(prev => prev.filter(n => n.id !== id));
+    updateNotificationsState(prev => prev.filter(n => n.id !== id));
+    await notificationService.dismissNotification(id);
+    if (queryClient) {
+      void queryClient.invalidateQueries({ queryKey: [...qk.notifications(), roleKey] });
+    }
   };
 
   // Filtered items based on tab
@@ -188,9 +212,39 @@ export function NotificationBell({ role = 'customer', className = '' }) {
     ? notifications.filter(n => !n.is_read) 
     : notifications;
 
+  const resolveNotificationTone = (item) => {
+    const category = typeof item === 'string' ? item : item?.category;
+    if (typeof item === 'object' && item) {
+      const text = `${item.title || ''} ${item.content || ''}`.toLowerCase();
+      if (
+        text.includes('từ chối') ||
+        text.includes('không được duyệt') ||
+        text.includes('không duyệt') ||
+        text.includes('gỡ bỏ')
+      ) {
+        return 'rejected';
+      }
+      if (
+        (text.includes('phê duyệt') ||
+          text.includes('đã duyệt') ||
+          text.includes('xuất bản') ||
+          text.includes('chấp thuận')) &&
+        !text.includes('chờ duyệt') &&
+        !text.includes('chờ phê duyệt')
+      ) {
+        return 'approved';
+      }
+    }
+    return category;
+  };
+
   // Category Icon & Badge Colors
-  const renderCategoryIcon = (category) => {
-    switch (category) {
+  const renderCategoryIcon = (item) => {
+    switch (resolveNotificationTone(item)) {
+      case 'approved':
+        return <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />;
+      case 'rejected':
+        return <XCircle className="w-4 h-4 text-red-600 shrink-0" />;
       case 'system_alert':
         return <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />;
       case 'incident':
@@ -206,8 +260,12 @@ export function NotificationBell({ role = 'customer', className = '' }) {
     }
   };
 
-  const getCategoryBadgeClass = (category) => {
-    switch (category) {
+  const getCategoryBadgeClass = (item) => {
+    switch (resolveNotificationTone(item)) {
+      case 'approved':
+        return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+      case 'rejected':
+        return 'bg-red-50 text-red-800 border-red-200';
       case 'system_alert':
         return 'bg-amber-50 text-amber-800 border-amber-200';
       case 'incident':
@@ -386,13 +444,13 @@ export function NotificationBell({ role = 'customer', className = '' }) {
                 >
                   {/* Category Icon */}
                   <div className="w-8 h-8 rounded-xl bg-white border border-[#E5EAE5] flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
-                    {renderCategoryIcon(item.category)}
+                    {renderCategoryIcon(item)}
                   </div>
 
                   {/* Notification Content */}
                   <div className="flex-1 min-w-0 pr-4">
                     <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded-md border ${getCategoryBadgeClass(item.category)}`}>
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-md border ${getCategoryBadgeClass(item)}`}>
                         {item.category_label || 'Thông báo'}
                       </span>
                       <span className="text-xs text-[#516159]">

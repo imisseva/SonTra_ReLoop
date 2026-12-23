@@ -617,23 +617,28 @@
   }
 }
 
-.sr-page > * {
+.sr-page > *,
+.admin-page-shell > * {
   animation: sr-band-enter var(--sr-duration-normal) var(--sr-ease) both;
 }
 
-.sr-page > *:nth-child(2) {
+.sr-page > *:nth-child(2),
+.admin-page-shell > *:nth-child(2) {
   animation-delay: calc(var(--duration-fast) * 0.25);
 }
 
-.sr-page > *:nth-child(3) {
+.sr-page > *:nth-child(3),
+.admin-page-shell > *:nth-child(3) {
   animation-delay: calc(var(--duration-fast) * 0.5);
 }
 
-.sr-page > *:nth-child(4) {
+.sr-page > *:nth-child(4),
+.admin-page-shell > *:nth-child(4) {
   animation-delay: calc(var(--duration-fast) * 0.75);
 }
 
-.sr-page > *:nth-child(n + 5) {
+.sr-page > *:nth-child(n + 5),
+.admin-page-shell > *:nth-child(n + 5) {
   animation-delay: var(--duration-fast);
 }
 
@@ -685,6 +690,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sr-page > *,
+  .admin-page-shell > *,
   .sr-chart-bar,
   .sr-progress-fill,
   .sr-donut-svg,

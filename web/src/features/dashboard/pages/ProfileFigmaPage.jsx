@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Award, ChevronRight, Clock3, Leaf, LogOut, Plus, Settings, Ticket } from "lucide-react";
+import { Award, CheckCircle2, Leaf, Plus } from "lucide-react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { useAppQuery, useSyncedQueryState } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
-import authService from "../../auth/api/authService";
 import ProfileEditModal from "../components/ProfileEditModal";
 import CertificateModal from "../components/CertificateModal";
 import rewardService from "../../../services/rewardService";
@@ -62,11 +61,18 @@ export default function ProfileFigmaPage() {
     queryFn: () => rewardService.fetchMyBadges(),
     ...QUERY_TIERS.CATALOG,
   });
+  const certificatesQuery = useAppQuery({
+    queryKey: qk.userCertificates(),
+    queryFn: () => rewardService.fetchMyCertificates(),
+    ...QUERY_TIERS.CATALOG,
+  });
   const loadingProfile = profileQuery.isPending && !user;
   const [editOpen, setEditOpen] = useState(false);
   const [certsOpen, setCertsOpen] = useState(false);
   const badges = Array.isArray(badgesQuery.data) ? badgesQuery.data : [];
   const badgesLoading = badgesQuery.isPending && badgesQuery.data === undefined;
+  const certificates = Array.isArray(certificatesQuery.data) ? certificatesQuery.data : [];
+  const certificatesLoading = certificatesQuery.isPending && certificatesQuery.data === undefined;
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
@@ -96,14 +102,6 @@ export default function ProfileFigmaPage() {
   }, [avatarSrc]);
   const points = Number(user?.total_eco_points ?? outlet.userPoints ?? 0);
   const memberRank = rank && rank !== "—" ? rank : "Thành viên Xanh";
-
-  const logout = async () => {
-    try {
-      await authService.logout();
-    } finally {
-      window.location.href = "/login";
-    }
-  };
 
   const handleUpdated = (next) => {
     setUser(next);
@@ -137,54 +135,11 @@ export default function ProfileFigmaPage() {
     { label: "RE-Points hiện có", value: points.toLocaleString("vi-VN") },
   ];
 
-  const quickLinks = [
-    {
-      key: "bookings",
-      label: "Đơn đặt & Lịch sử chuyến đi",
-      desc: "Xem trạng thái, lịch khởi hành và hóa đơn",
-      icon: Clock3,
-      onClick: () => navigate("/dashboard/bookings"),
-    },
-    {
-      key: "vouchers",
-      label: "Ví Voucher & Điểm thưởng",
-      desc: "Quản lý mã ưu đãi và đổi quà RE-Points",
-      icon: Ticket,
-      onClick: () => navigate("/dashboard/marketplace"),
-    },
-    {
-      key: "tasks",
-      label: "Nhiệm vụ Xanh",
-      desc: "Tham gia thử thách bảo vệ thiên nhiên Sơn Trà",
-      icon: Leaf,
-      onClick: () => navigate("/dashboard/tasks"),
-    },
-    {
-      key: "certs",
-      label: "Chứng nhận điện tử",
-      desc: "Xem và tải bằng chứng nhận eco-trekking",
-      icon: Award,
-      onClick: () => setCertsOpen(true),
-    },
-    {
-      key: "settings",
-      label: "Cài đặt tài khoản & sức khỏe",
-      desc: "Cập nhật thông tin cá nhân và ảnh đại diện",
-      icon: Settings,
-      onClick: () => setEditOpen(true),
-    },
-  ];
-
   return (
     <div className="sr-page">
       <PageHeader
         title="Hồ sơ cá nhân"
         subtitle="Quản lý thông tin sức khỏe, huy hiệu thành tích và quyền lợi thành viên Sơn Trà ReLoop"
-        actions={
-          <button type="button" className="sr-btn sr-btn-primary" onClick={() => setEditOpen(true)}>
-            Chỉnh sửa hồ sơ
-          </button>
-        }
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -328,46 +283,75 @@ export default function ProfileFigmaPage() {
             )}
           </section>
 
-          {/* Navigation Shortcuts */}
-          <section aria-label="Tiện ích tài khoản" className="sr-surface overflow-hidden p-0">
-            <nav className="flex flex-col divide-y divide-[var(--sr-border)]">
-              {quickLinks.map((link) => {
-                const Icon = link.icon;
-                return (
-                  <button
-                    key={link.key}
-                    type="button"
-                    onClick={link.onClick}
-                    className="w-full flex items-center gap-3.5 px-5 py-3.5 text-left bg-transparent border-0 cursor-pointer hover:bg-[var(--sr-bg-hover)] transition-colors"
-                  >
-                    <span className="w-9 h-9 rounded-xl bg-[var(--sr-bg-page)] border border-[var(--sr-border)] text-[var(--sr-accent)] inline-flex items-center justify-center shrink-0">
-                      <Icon size={17} aria-hidden="true" />
-                    </span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-medium text-[var(--sr-text-primary)]">
-                        {link.label}
-                      </span>
-                      <span className="block text-xs text-[var(--sr-text-muted)] mt-0.5">
-                        {link.desc}
-                      </span>
-                    </span>
-                    <ChevronRight size={16} className="text-[var(--sr-text-subtle)] shrink-0" aria-hidden="true" />
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={logout}
-                className="w-full flex items-center gap-3.5 px-5 py-3.5 text-left bg-transparent border-0 cursor-pointer hover:bg-[var(--sr-urgent-soft)] transition-colors"
-              >
-                <span className="w-9 h-9 rounded-xl bg-[var(--sr-urgent-soft)] text-[var(--sr-urgent)] inline-flex items-center justify-center shrink-0">
-                  <LogOut size={17} aria-hidden="true" />
+          {/* Electronic Certificates */}
+          <section aria-label="Chứng nhận điện tử" className="sr-surface p-5 sm:p-6 flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="m-0 text-base font-semibold text-[var(--sr-text-primary)]">
+                Chứng nhận điện tử
+              </h2>
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-medium text-[var(--sr-text-muted)] sr-tabular">
+                  {certificates.length} chứng nhận
                 </span>
-                <span className="flex-1 text-sm font-medium text-[var(--sr-urgent)]">Đăng xuất</span>
-                <ChevronRight size={16} className="text-[var(--sr-urgent)] opacity-70 shrink-0" aria-hidden="true" />
-              </button>
-            </nav>
+                {certificates.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCertsOpen(true)}
+                    className="sr-btn sr-btn-secondary sr-btn-sm"
+                  >
+                    Xem &amp; tải
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {certificatesLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-busy="true">
+                {[0, 1, 2].map((idx) => (
+                  <div key={idx} className="sr-skeleton-card p-4">
+                    <span className="sr-skeleton-line w-10 h-10 rounded-full mx-auto" />
+                    <span className="sr-skeleton-line h-3 w-2/3 mx-auto" />
+                  </div>
+                ))}
+              </div>
+            ) : certificates.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {certificates.slice(0, 6).map((cert) => (
+                  <button
+                    key={cert.id}
+                    type="button"
+                    onClick={() => setCertsOpen(true)}
+                    className="rounded-xl border border-[var(--sr-accent-border)] bg-[var(--sr-accent-soft)] p-3.5 flex flex-col items-center text-center gap-2 cursor-pointer hover:brightness-95 transition-all"
+                  >
+                    <span className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-[var(--sr-accent)] text-white">
+                      <CheckCircle2 size={18} aria-hidden="true" />
+                    </span>
+                    <span className="text-xs font-semibold text-[var(--sr-text-primary)] leading-snug line-clamp-2">
+                      {cert.challenge_title}
+                    </span>
+                    <span className="text-[11px] text-[var(--sr-text-muted)] sr-tabular">
+                      {cert.certificate_code}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <UserEmptyState
+                icon={Award}
+                title="Chưa có chứng nhận điện tử nào"
+                description="Hoàn thành nhiệm vụ xanh hoặc hoạt động thu gom rác tại Sơn Trà để nhận chứng nhận điện tử có mã QR xác thực."
+                action={
+                  <button
+                    type="button"
+                    onClick={() => navigate("/dashboard/tasks")}
+                    className="sr-btn sr-btn-secondary sr-btn-sm"
+                  >
+                    Xem nhiệm vụ xanh
+                  </button>
+                }
+                className="border-0 bg-[var(--sr-bg-page)] py-8"
+              />
+            )}
           </section>
         </div>
       </div>

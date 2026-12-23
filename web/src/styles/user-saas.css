@@ -1487,33 +1487,46 @@
     height: 100vh;
     transform: none;
     flex-shrink: 0;
-    overflow-x: hidden;
+    overflow: visible;
     transition: width var(--sr-duration-normal) var(--sr-ease),
       padding var(--sr-duration-normal) var(--sr-ease),
       transform var(--sr-duration-normal) var(--sr-ease);
   }
 
   .sr-collapse-btn {
+    position: absolute;
+    top: 1.45rem;
+    right: -0.75rem;
+    z-index: 40;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: var(--sr-radius-sm);
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: var(--sr-radius-pill);
     border: 1px solid var(--sr-border);
     background-color: var(--sr-bg-surface);
     color: var(--sr-text-secondary);
+    box-shadow: 0 2px 6px rgba(25, 28, 26, 0.08);
     cursor: pointer;
-    flex-shrink: 0;
-    transition: background-color var(--sr-duration-fast) var(--sr-ease),
+    opacity: 0;
+    transition: opacity var(--sr-duration-fast) var(--sr-ease),
+      background-color var(--sr-duration-fast) var(--sr-ease),
       color var(--sr-duration-fast) var(--sr-ease),
-      border-color var(--sr-duration-fast) var(--sr-ease);
+      border-color var(--sr-duration-fast) var(--sr-ease),
+      transform var(--sr-duration-fast) var(--sr-ease);
+  }
+
+  .sr-sidebar:hover .sr-collapse-btn,
+  .sr-collapse-btn:focus-visible {
+    opacity: 1;
   }
 
   .sr-collapse-btn:hover {
-    background-color: var(--sr-bg-hover);
-    color: var(--sr-text-primary);
+    background-color: var(--sr-accent-soft);
+    color: var(--sr-accent-ink);
     border-color: var(--sr-border-strong);
+    transform: scale(1.06);
   }
 
   .sr-collapse-btn:focus-visible {
@@ -1590,7 +1603,8 @@
     gap: 0;
   }
 
-  .sr-sidebar.is-collapsed .sr-user-meta {
+  .sr-sidebar.is-collapsed .sr-user-meta,
+  .sr-sidebar.is-collapsed .sr-user-chevron {
     display: none;
   }
 
@@ -2748,8 +2762,40 @@
     transition: none;
   }
 
+  .sr-page > *,
   .sr-shell.is-login-bubble,
   .sr-shell.is-login-bubble .sr-page > * {
     animation: none;
   }
+}
+
+@keyframes sr-band-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--space-2-5), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.sr-page > * {
+  animation: sr-band-enter var(--sr-duration-normal) var(--sr-ease) both;
+}
+
+.sr-page > *:nth-child(2) {
+  animation-delay: calc(var(--duration-fast) * 0.25);
+}
+
+.sr-page > *:nth-child(3) {
+  animation-delay: calc(var(--duration-fast) * 0.5);
+}
+
+.sr-page > *:nth-child(4) {
+  animation-delay: calc(var(--duration-fast) * 0.75);
+}
+
+.sr-page > *:nth-child(n + 5) {
+  animation-delay: var(--duration-fast);
 }

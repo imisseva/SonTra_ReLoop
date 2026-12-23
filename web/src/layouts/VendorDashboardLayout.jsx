@@ -1,16 +1,15 @@
 import React, { useContext, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
+  Building2,
   CalendarDays,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   LayoutDashboard,
-  LogOut,
   Menu,
   MessageSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
   Search,
-  Settings,
   Sparkles,
   Star,
   TrendingUp,
@@ -28,7 +27,8 @@ import BrandLogo from "../components/BrandLogo";
 import ForceChangePasswordModal from "../features/vendor/components/ForceChangePasswordModal";
 import { VENDOR_LABELS } from "../constants/labels";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
-import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";
+import { SidebarRailTooltip, SidebarUserMenu } from "../components/ui/SaasPrimitives";
+import "../styles/user-saas.css";
 import "../styles/vendor-saas.css";
 import { PageTitleProvider, usePageTitleValue } from "../context/PageTitleContext";
 
@@ -213,7 +213,6 @@ function VendorDashboardLayoutContent() {
     { id: "reviews", label: "Đánh giá", icon: Star, path: "/vendor/dashboard?tab=reviews" },
     { id: "inbox", label: "Hộp thư điều hành", icon: MessageSquare, path: "/vendor/inbox" },
     { id: "assistant", label: "REloop Assistant", icon: Sparkles, path: "/vendor/assistant" },
-    { id: "profile", label: "Hồ sơ doanh nghiệp", icon: Settings, path: "/vendor/profile" },
   ];
 
   const mobileTabs = [
@@ -362,53 +361,53 @@ function VendorDashboardLayoutContent() {
           </nav>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            aria-label={collapsed ? "Đăng xuất" : undefined}
-            onMouseEnter={(e) => showTooltip("Đăng xuất", e.currentTarget)}
-            onMouseLeave={hideTooltip}
-            onFocus={(e) => showTooltip("Đăng xuất", e.currentTarget)}
-            onBlur={hideTooltip}
-            onClick={handleLogout}
-            className="sr-btn sr-btn-sm sr-btn-destructive-ghost justify-start sr-sidebar-logout"
-          >
-            <LogOut size={15} aria-hidden="true" />
-            <span>Đăng xuất</span>
-          </button>
-
-          <button
-            type="button"
-            aria-label="Mở hồ sơ doanh nghiệp"
-            onMouseEnter={(e) => {
-              showTooltip(`${vendorInfo.brand_name} · ${vendorInfo.status_label || VENDOR_LABELS.ROLE_LABEL}`, e.currentTarget);
-              prefetchPortalRoute("/vendor/profile", queryClient || undefined);
-            }}
-            onMouseLeave={hideTooltip}
-            onFocus={(e) => {
-              showTooltip(`${vendorInfo.brand_name} · ${vendorInfo.status_label || VENDOR_LABELS.ROLE_LABEL}`, e.currentTarget);
-              prefetchPortalRoute("/vendor/profile", queryClient || undefined);
-            }}
-            onBlur={hideTooltip}
-            onClick={() => {
-              openProfile();
-              setSidebarOpen(false);
-            }}
-            className="sr-sidebar-user"
-          >
-            <VendorAvatar
-              logoUrl={vendorInfo.logo_url}
-              brandName={vendorInfo.brand_name}
-              fallbackText={initials}
-            />
-            <span className="sr-user-meta">
-              <span className="sr-user-name">{vendorInfo.brand_name}</span>
-              <span className="sr-user-pts">
-                {vendorInfo.status_label || VENDOR_LABELS.ROLE_LABEL}
-              </span>
+        <SidebarUserMenu
+          ariaLabel="Tài khoản đối tác"
+          profileLabel="Hồ sơ doanh nghiệp"
+          profileIcon={Building2}
+          isProfileActive={activeKey === "profile"}
+          onMouseEnter={(e) => {
+            showTooltip(`${vendorInfo.brand_name} · ${vendorInfo.status_label || VENDOR_LABELS.ROLE_LABEL}`, e.currentTarget);
+            prefetchPortalRoute("/vendor/profile", queryClient || undefined);
+          }}
+          onMouseLeave={hideTooltip}
+          onFocus={(e) => {
+            showTooltip(`${vendorInfo.brand_name} · ${vendorInfo.status_label || VENDOR_LABELS.ROLE_LABEL}`, e.currentTarget);
+            prefetchPortalRoute("/vendor/profile", queryClient || undefined);
+          }}
+          onBlur={hideTooltip}
+          onProfile={() => {
+            openProfile();
+            setSidebarOpen(false);
+          }}
+          onLogout={() => {
+            setSidebarOpen(false);
+            handleLogout();
+          }}
+        >
+          <VendorAvatar
+            logoUrl={vendorInfo.logo_url}
+            brandName={vendorInfo.brand_name}
+            fallbackText={initials}
+          />
+          <span className="sr-user-meta flex-1">
+            <span className="sr-user-name">{vendorInfo.brand_name}</span>
+            <span className="sr-user-pts">
+              {vendorInfo.status_label || VENDOR_LABELS.ROLE_LABEL}
             </span>
-          </button>
-        </div>
+          </span>
+        </SidebarUserMenu>
+
+        <button
+          type="button"
+          aria-label={collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Mở rộng sidebar (Ctrl+B)" : "Thu gọn sidebar (Ctrl+B)"}
+          className="sr-collapse-btn"
+          onClick={toggleCollapsed}
+        >
+          {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+        </button>
       </aside>
 
       <div className="sr-workspace">
@@ -421,17 +420,6 @@ function VendorDashboardLayoutContent() {
               onClick={() => setSidebarOpen(true)}
             >
               <Menu size={18} />
-            </button>
-
-            <button
-              type="button"
-              aria-label={collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
-              aria-expanded={!collapsed}
-              title={collapsed ? "Mở rộng sidebar (Ctrl+B)" : "Thu gọn sidebar (Ctrl+B)"}
-              className="sr-collapse-btn"
-              onClick={toggleCollapsed}
-            >
-              {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
             </button>
 
             <h1 className="sr-topbar-title m-0">{pageTitle || getContextTitle()}</h1>
@@ -468,6 +456,7 @@ function VendorDashboardLayoutContent() {
               globalSearch,
               setGlobalSearch,
               openProfile,
+              handleLogout,
               openSidebar: () => setSidebarOpen(true),
             }}
           />

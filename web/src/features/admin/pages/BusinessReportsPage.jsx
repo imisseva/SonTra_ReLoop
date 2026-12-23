@@ -5,6 +5,7 @@ import { api } from "../../../lib/axios";
 import { useAppQuery } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
+import "../../../styles/vendor-saas.css";
 
 const money = (value) => `${Number(value || 0).toLocaleString("vi-VN")} đ`;
 const formatDate = (value) => new Date(value).toLocaleDateString("vi-VN");
@@ -25,6 +26,7 @@ export default function BusinessReportsPage() {
     };
   });
   const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState("overview");
 
   const reportsQuery = useAppQuery({
     queryKey: qk.adminReports(dateRange),
@@ -209,339 +211,369 @@ export default function BusinessReportsPage() {
 
       {!loading && data && (
         <>
-          {/* Band 1: 8/4 Gross Revenue Lead + Stacked Secondary Figures */}
-          <section className="sr-grid-8-4" aria-label="Tổng quan doanh thu trong kỳ">
-            <article className="sr-hero-card">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium text-[var(--sr-text-muted)]">
-                    Doanh thu gộp đã ghi nhận
+          {/* 1. Clean 4-card KPI Strip */}
+          <section
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+            aria-label="Chỉ số tổng quan trong kỳ"
+          >
+            <article className="sr-surface p-5 flex flex-col justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--sr-text-muted)]">
+                Doanh thu gộp đã ghi nhận
+              </span>
+              <strong className="text-2xl font-bold text-[var(--sr-text-primary)] sr-tabular">
+                {money(data.gross_total)}
+              </strong>
+              <div className="flex flex-wrap items-center gap-2">
+                {change !== null && change !== undefined ? (
+                  <span
+                    className={`sr-badge ${change >= 0 ? "sr-badge-moss" : "sr-badge-urgent"}`}
+                  >
+                    <TrendingUp size={12} aria-hidden="true" />
+                    <span>{change >= 0 ? `+${change}%` : `${change}%`} kỳ trước</span>
                   </span>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <strong className="sr-metric-hero sr-tabular">
-                      {money(data.gross_total)}
-                    </strong>
-                    {change !== null && change !== undefined && (
-                      <span
-                        className={`sr-badge ${
-                          change >= 0 ? "sr-badge-moss" : "sr-badge-urgent"
-                        }`}
-                      >
-                        <TrendingUp size={12} aria-hidden="true" />
-                        <span>
-                          {change >= 0 ? `+${change}%` : `${change}%`} kỳ liền trước
-                        </span>
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <span className="text-xs text-[var(--sr-text-secondary)]">
-                  Kỳ liền trước: {money(business.previous_revenue)}
-                </span>
+                ) : (
+                  <span className="text-xs text-[var(--sr-text-muted)]">
+                    Kỳ trước: {money(business.previous_revenue)}
+                  </span>
+                )}
               </div>
-
-              {timeline.length ? (
-                <div
-                  role="img"
-                  aria-label={`Biểu đồ doanh thu theo tháng gồm ${timeline.length} mốc thời gian`}
-                >
-                  <div className="sr-chart-grid">
-                    {timeline.map((item, idx) => {
-                      const hPct = Math.max(
-                        10,
-                        Math.round((Number(item.revenue || 0) / maxRevenue) * 100)
-                      );
-                      const isLatest = idx === timeline.length - 1;
-                      return (
-                        <div
-                          key={item.label}
-                          className={`sr-chart-col ${isLatest ? "is-active" : ""}`}
-                        >
-                          <span className="text-xs text-[var(--sr-text-muted)] sr-tabular">
-                            {(Number(item.revenue || 0) / 1_000_000).toLocaleString("vi-VN", {
-                              maximumFractionDigits: 1,
-                            })}
-                            tr
-                          </span>
-                          <div className="sr-chart-bar" style={{ height: `${hPct}%` }} />
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="sr-chart-axis">
-                    {timeline.map((item) => (
-                      <span key={item.label} className="sr-chart-axis-item">
-                        {item.label.replace("Tháng ", "T")}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs text-[var(--sr-text-muted)] py-6 m-0">
-                  Chưa có dữ liệu doanh thu trong khoảng thời gian này.
-                </p>
-              )}
             </article>
 
-            <article className="sr-card justify-between">
-              <h2 className="sr-h2 m-0">Chỉ số vận hành đơn hàng</h2>
-              <div className="flex flex-col">
-                <div className="sr-kv-row">
-                  <div className="flex flex-col">
-                    <span className="font-semibold">Đơn đã thanh toán</span>
-                    <span className="text-xs text-[var(--sr-text-muted)]">
-                      Đếm theo đơn hàng duy nhất
-                    </span>
-                  </div>
-                  <strong className="sr-tabular text-base text-[var(--sr-accent-ink)]">
-                    {business.paid_orders ?? 0} đơn
-                  </strong>
-                </div>
-                <div className="sr-kv-row">
-                  <div className="flex flex-col">
-                    <span className="font-semibold">Giá trị đơn trung bình</span>
-                    <span className="text-xs text-[var(--sr-text-muted)]">
-                      Doanh thu / đơn đã thanh toán
-                    </span>
-                  </div>
-                  <strong className="sr-tabular text-base">
-                    {money(business.average_order_value)}
-                  </strong>
-                </div>
-                <div className="sr-kv-row">
-                  <div className="flex flex-col">
-                    <span className="font-semibold">Đối tác có doanh thu</span>
-                    <span className="text-xs text-[var(--sr-text-muted)]">
-                      Phát sinh trong kỳ báo cáo
-                    </span>
-                  </div>
-                  <strong className="sr-tabular text-base">
-                    {business.active_vendors ?? 0} đơn vị
-                  </strong>
-                </div>
-              </div>
+            <article className="sr-surface p-5 flex flex-col justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--sr-text-muted)]">
+                Đơn đã thanh toán
+              </span>
+              <strong className="text-2xl font-bold text-[var(--sr-accent-ink)] sr-tabular">
+                {business.paid_orders ?? 0} đơn
+              </strong>
               <span className="text-xs text-[var(--sr-text-muted)]">
-                Đơn chờ thanh toán chưa được tính vào doanh thu ghi nhận.
+                Đếm theo đơn hàng duy nhất
+              </span>
+            </article>
+
+            <article className="sr-surface p-5 flex flex-col justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--sr-text-muted)]">
+                Giá trị đơn trung bình
+              </span>
+              <strong className="text-2xl font-bold text-[var(--sr-text-primary)] sr-tabular">
+                {money(business.average_order_value)}
+              </strong>
+              <span className="text-xs text-[var(--sr-text-muted)]">
+                Doanh thu / đơn đã thanh toán
+              </span>
+            </article>
+
+            <article className="sr-surface p-5 flex flex-col justify-between gap-2">
+              <span className="text-xs font-medium text-[var(--sr-text-muted)]">
+                Đối tác có doanh thu
+              </span>
+              <strong className="text-2xl font-bold text-[var(--sr-text-primary)] sr-tabular">
+                {business.active_vendors ?? 0} đơn vị
+              </strong>
+              <span className="text-xs text-[var(--sr-text-muted)]">
+                Phát sinh trong kỳ báo cáo
               </span>
             </article>
           </section>
 
-          {/* Band 2: 7/5 Allocation Donut + Top Performing Tours */}
-          <section className="sr-grid-7-5" aria-label="Phân bổ doanh thu và hiệu quả tour">
-            <article className="sr-card justify-between">
-              <div className="flex flex-col gap-1">
-                <h2 className="sr-h2 m-0">Phân bổ doanh thu theo sổ cái</h2>
-                <span className="text-xs text-[var(--sr-text-muted)]">
-                  Theo bút toán thực tế, không áp tỷ lệ cố định.
-                </span>
-              </div>
+          {/* 2. Tabs to reduce visual overload */}
+          <div role="tablist" aria-label="Nhóm báo cáo chi tiết" className="sr-tabs">
+            {[
+              { id: "overview", label: "Biểu đồ & Phân bổ" },
+              { id: "tours", label: "Hiệu quả tour & Đối tác" },
+              { id: "ledger", label: "Chi tiết phí & Sổ cái" },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === t.id}
+                onClick={() => setActiveTab(t.id)}
+                className={`sr-tab ${activeTab === t.id ? "is-selected" : ""}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
 
-              {allocationData.length ? (
-                <div className="sr-donut-wrap">
-                  <svg
-                    viewBox="0 0 140 140"
-                    className="sr-donut-svg"
-                    role="img"
-                    aria-label={`Biểu đồ phân bổ doanh thu gồm ${allocationData
-                      .map((i) => `${i.name} ${ratio(i.value)}`)
-                      .join(", ")}`}
-                  >
-                    {allocationData.map((item) => {
-                      const pct = (item.value / totalAlloc) * 100;
-                      const dashLen = (pct / 100) * circumference;
-                      const dashOffset = -((cumulativePct / 100) * circumference);
-                      cumulativePct += pct;
-                      return (
-                        <circle
-                          key={item.name}
-                          cx="70"
-                          cy="70"
-                          r="52"
-                          fill="none"
-                          stroke={item.color}
-                          strokeWidth="20"
-                          strokeDasharray={`${dashLen} ${circumference - dashLen}`}
-                          strokeDashoffset={dashOffset}
-                          transform="rotate(-90 70 70)"
-                        />
-                      );
-                    })}
-                  </svg>
-
-                  <div className="sr-legend-list">
-                    {allocationData.map((item) => (
-                      <div key={item.name} className="sr-legend-row">
-                        <span className="sr-legend-label">
-                          <span
-                            className="sr-legend-swatch"
-                            style={{ backgroundColor: item.color }}
-                            aria-hidden="true"
-                          />
-                          <span>{item.name}</span>
-                        </span>
-                        <div className="flex flex-col items-end">
-                          <strong className="sr-tabular">{money(item.value)}</strong>
-                          <span className="text-xs text-[var(--sr-text-muted)]">
-                            {ratio(item.value)}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
+          {activeTab === "overview" && (
+            <section className="sr-grid-7-5" aria-label="Biểu đồ doanh thu và phân bổ sổ cái">
+              <article className="sr-surface p-6 flex flex-col justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="sr-h2 m-0">Xu hướng doanh thu theo tháng</h2>
+                    <span className="text-xs text-[var(--sr-text-muted)]">
+                      Kỳ liền trước: {money(business.previous_revenue)}
+                    </span>
                   </div>
-                </div>
-              ) : (
-                <p className="text-xs text-[var(--sr-text-muted)] m-0">
-                  Chưa có số liệu phân bổ trong khoảng thời gian này.
-                </p>
-              )}
-
-              <div className="sr-callout sr-callout-moss">
-                <div className="flex flex-col gap-0.5 text-xs">
-                  <span className="font-semibold">
-                    Đối chiếu: {money(data.gross_total)} = {money(data.net_vendor)} đối tác +{" "}
-                    {money(data.bql_fund)} quỹ bảo tồn + {money(data.platform_fee)} phí nền tảng.
+                  <span className="text-xs text-[var(--sr-text-muted)]">
+                    Đơn chờ thanh toán chưa tính vào doanh thu
                   </span>
-                  <span>Phí nền tảng chưa trừ chi phí vận hành, không phải lợi nhuận.</span>
                 </div>
-              </div>
-            </article>
 
-            <article className="sr-table-card flex flex-col justify-between">
-              <div>
-                <div className="p-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sr-border)]">
-                  <h2 className="sr-h2 m-0">Hiệu quả từng tour</h2>
-                  <div className="sr-toolbar-search">
-                    <Search size={14} aria-hidden="true" />
-                    <input
-                      aria-label="Tìm tour trong báo cáo"
-                      placeholder="Tìm tên tour..."
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
+                {timeline.length ? (
+                  <div
+                    role="img"
+                    aria-label={`Biểu đồ doanh thu theo tháng gồm ${timeline.length} mốc thời gian`}
+                  >
+                    <div className="sr-chart-grid">
+                      {timeline.map((item, idx) => {
+                        const hPct = Math.max(
+                          10,
+                          Math.round((Number(item.revenue || 0) / maxRevenue) * 100)
+                        );
+                        const isLatest = idx === timeline.length - 1;
+                        return (
+                          <div
+                            key={item.label}
+                            className={`sr-chart-col ${isLatest ? "is-active" : ""}`}
+                          >
+                            <span className="text-xs text-[var(--sr-text-muted)] sr-tabular">
+                              {(Number(item.revenue || 0) / 1_000_000).toLocaleString("vi-VN", {
+                                maximumFractionDigits: 1,
+                              })}
+                              tr
+                            </span>
+                            <div className="sr-chart-bar" style={{ height: `${hPct}%` }} />
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="sr-chart-axis">
+                      {timeline.map((item) => (
+                        <span key={item.label} className="sr-chart-axis-item">
+                          {item.label.replace("Tháng ", "T")}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--sr-text-muted)] py-6 m-0">
+                    Chưa có dữ liệu doanh thu trong khoảng thời gian này.
+                  </p>
+                )}
+              </article>
+
+              <article className="sr-surface p-6 flex flex-col justify-between gap-4">
+                <div className="flex flex-col gap-1">
+                  <h2 className="sr-h2 m-0">Phân bổ doanh thu theo sổ cái</h2>
+                  <span className="text-xs text-[var(--sr-text-muted)]">
+                    Theo bút toán thực tế, không áp tỷ lệ cố định.
+                  </span>
+                </div>
+
+                {allocationData.length ? (
+                  <div className="sr-donut-wrap">
+                    <svg
+                      viewBox="0 0 140 140"
+                      className="sr-donut-svg"
+                      role="img"
+                      aria-label={`Biểu đồ phân bổ doanh thu gồm ${allocationData
+                        .map((i) => `${i.name} ${ratio(i.value)}`)
+                        .join(", ")}`}
+                    >
+                      {allocationData.map((item) => {
+                        const pct = (item.value / totalAlloc) * 100;
+                        const dashLen = (pct / 100) * circumference;
+                        const dashOffset = -((cumulativePct / 100) * circumference);
+                        cumulativePct += pct;
+                        return (
+                          <circle
+                            key={item.name}
+                            cx="70"
+                            cy="70"
+                            r="52"
+                            fill="none"
+                            stroke={item.color}
+                            strokeWidth="20"
+                            strokeDasharray={`${dashLen} ${circumference - dashLen}`}
+                            strokeDashoffset={dashOffset}
+                            transform="rotate(-90 70 70)"
+                          />
+                        );
+                      })}
+                    </svg>
+
+                    <div className="sr-legend-list">
+                      {allocationData.map((item) => (
+                        <div key={item.name} className="sr-legend-row">
+                          <span className="sr-legend-label">
+                            <span
+                              className="sr-legend-swatch"
+                              style={{ backgroundColor: item.color }}
+                              aria-hidden="true"
+                            />
+                            <span>{item.name}</span>
+                          </span>
+                          <div className="flex flex-col items-end">
+                            <strong className="sr-tabular">{money(item.value)}</strong>
+                            <span className="text-xs text-[var(--sr-text-muted)]">
+                              {ratio(item.value)}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--sr-text-muted)] m-0">
+                    Chưa có số liệu phân bổ trong khoảng thời gian này.
+                  </p>
+                )}
+
+                <div className="sr-callout sr-callout-moss">
+                  <div className="flex flex-col gap-0.5 text-xs">
+                    <span className="font-semibold">
+                      Đối chiếu: {money(data.gross_total)} = {money(data.net_vendor)} đối tác +{" "}
+                      {money(data.bql_fund)} quỹ bảo tồn + {money(data.platform_fee)} phí nền tảng.
+                    </span>
+                    <span>Phí nền tảng chưa trừ chi phí vận hành, không phải lợi nhuận.</span>
                   </div>
                 </div>
+              </article>
+            </section>
+          )}
 
+          {activeTab === "tours" && (
+            <section className="sr-grid-7-5" aria-label="Hiệu quả từng tour và đóng góp đối tác">
+              <article className="sr-table-card flex flex-col justify-between">
+                <div>
+                  <div className="p-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sr-border)]">
+                    <h2 className="sr-h2 m-0">Hiệu quả từng tour</h2>
+                    <div className="sr-toolbar-search">
+                      <Search size={14} aria-hidden="true" />
+                      <input
+                        aria-label="Tìm tour trong báo cáo"
+                        placeholder="Tìm tên tour..."
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="sr-table-scroll">
+                    <table className="sr-table">
+                      <caption className="sr-only">Doanh thu theo từng tour</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Tour / trải nghiệm</th>
+                          <th scope="col">Đơn đối tác</th>
+                          <th scope="col">Doanh thu</th>
+                          <th scope="col">Đóng góp</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tours.map((row, index) => (
+                          <tr key={index}>
+                            <td className="font-medium">{row.tour_name}</td>
+                            <td className="sr-tabular">{row.bookings_count}</td>
+                            <td className="sr-tabular font-semibold">{money(row.revenue)}</td>
+                            <td className="sr-tabular text-[var(--sr-accent-ink)] font-semibold">
+                              {row.pct}%
+                            </td>
+                          </tr>
+                        ))}
+                        {!tours.length && (
+                          <tr>
+                            <td
+                              colSpan={4}
+                              className="text-center text-xs text-[var(--sr-text-muted)] py-6"
+                            >
+                              {search
+                                ? "Không tìm thấy tour phù hợp."
+                                : "Chưa có doanh thu trong kỳ này."}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </article>
+
+              <article className="sr-table-card">
+                <div className="p-4 border-b border-[var(--sr-border)]">
+                  <h2 className="sr-h2 m-0">Đóng góp của đối tác</h2>
+                </div>
                 <div className="sr-table-scroll">
                   <table className="sr-table">
-                    <caption className="sr-only">Doanh thu theo từng tour</caption>
+                    <caption className="sr-only">Đóng góp doanh thu theo đối tác</caption>
                     <thead>
                       <tr>
-                        <th scope="col">Tour / trải nghiệm</th>
+                        <th scope="col">Đối tác</th>
                         <th scope="col">Đơn đối tác</th>
-                        <th scope="col">Doanh thu</th>
-                        <th scope="col">Đóng góp</th>
+                        <th scope="col">Doanh thu gộp</th>
+                        <th scope="col">Đối tác nhận</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {tours.map((row, index) => (
-                        <tr key={index}>
-                          <td className="font-medium">{row.tour_name}</td>
-                          <td className="sr-tabular">{row.bookings_count}</td>
-                          <td className="sr-tabular font-semibold">{money(row.revenue)}</td>
-                          <td className="sr-tabular text-[var(--sr-accent-ink)] font-semibold">
-                            {row.pct}%
-                          </td>
+                      {(data.vendors || []).map((row) => (
+                        <tr key={row.id}>
+                          <td className="font-medium">{row.name}</td>
+                          <td className="sr-tabular">{row.orders}</td>
+                          <td className="sr-tabular">{money(row.revenue)}</td>
+                          <td className="sr-tabular font-semibold">{money(row.net)}</td>
                         </tr>
                       ))}
-                      {!tours.length && (
+                      {!data.vendors?.length && (
                         <tr>
-                          <td
-                            colSpan={4}
-                            className="text-center text-xs text-[var(--sr-text-muted)] py-6"
-                          >
-                            {search
-                              ? "Không tìm thấy tour phù hợp."
-                              : "Chưa có doanh thu trong kỳ này."}
+                          <td colSpan={4} className="text-center text-xs text-[var(--sr-text-muted)] py-6">
+                            Chưa có đối tác phát sinh doanh thu trong kỳ.
                           </td>
                         </tr>
                       )}
                     </tbody>
                   </table>
                 </div>
+              </article>
+            </section>
+          )}
+
+          {activeTab === "ledger" && (
+            <section className="sr-table-card">
+              <div className="p-4 border-b border-[var(--sr-border)]">
+                <h2 className="sr-h2 m-0">Chi tiết phí &amp; phân bổ doanh thu</h2>
               </div>
-            </article>
-          </section>
-
-          {/* Band 3: Fee Audit & Partner Contribution Tables */}
-          <section className="sr-table-card">
-            <div className="p-4 border-b border-[var(--sr-border)]">
-              <h2 className="sr-h2 m-0">Chi tiết phí & phân bổ doanh thu</h2>
-            </div>
-            <div className="sr-table-scroll">
-              <table className="sr-table">
-                <caption className="sr-only">Chi tiết các khoản mục phí và phân bổ</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Khoản mục</th>
-                    <th scope="col">Số tiền</th>
-                    <th scope="col">Tỷ lệ trên doanh thu gộp</th>
-                    <th scope="col">Diễn giải</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {feeRows.map(([label, amount, note]) => (
-                    <tr key={label}>
-                      <td className="font-semibold">{label}</td>
-                      <td className="sr-tabular">{money(amount)}</td>
-                      <td className="sr-tabular">{ratio(amount)}</td>
-                      <td className="text-xs text-[var(--sr-text-secondary)]">{note}</td>
-                    </tr>
-                  ))}
-                  {[
-                    "Phí cổng thanh toán / PayOS",
-                    "Phí ngân hàng / chuyển tiền",
-                    "Thuế / VAT",
-                    "Chi phí vận hành",
-                  ].map((label) => (
-                    <tr key={label}>
-                      <td>{label}</td>
-                      <td>Chưa theo dõi riêng</td>
-                      <td>Chưa theo dõi</td>
-                      <td className="text-xs text-[var(--sr-text-muted)]">
-                        Chưa có số liệu tách riêng trong sổ cái; không đồng nghĩa không phát sinh.
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="sr-table-card">
-            <div className="p-4 border-b border-[var(--sr-border)]">
-              <h2 className="sr-h2 m-0">Đóng góp của đối tác</h2>
-            </div>
-            <div className="sr-table-scroll">
-              <table className="sr-table">
-                <caption className="sr-only">Đóng góp doanh thu theo đối tác</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Đối tác</th>
-                    <th scope="col">Đơn đối tác</th>
-                    <th scope="col">Doanh thu gộp</th>
-                    <th scope="col">Đối tác nhận</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data.vendors || []).map((row) => (
-                    <tr key={row.id}>
-                      <td className="font-medium">{row.name}</td>
-                      <td className="sr-tabular">{row.orders}</td>
-                      <td className="sr-tabular">{money(row.revenue)}</td>
-                      <td className="sr-tabular font-semibold">{money(row.net)}</td>
-                    </tr>
-                  ))}
-                  {!data.vendors?.length && (
+              <div className="sr-table-scroll">
+                <table className="sr-table">
+                  <caption className="sr-only">Chi tiết các khoản mục phí và phân bổ</caption>
+                  <thead>
                     <tr>
-                      <td colSpan={4} className="text-center text-xs text-[var(--sr-text-muted)] py-6">
-                        Chưa có đối tác phát sinh doanh thu trong kỳ.
-                      </td>
+                      <th scope="col">Khoản mục</th>
+                      <th scope="col">Số tiền</th>
+                      <th scope="col">Tỷ lệ trên doanh thu gộp</th>
+                      <th scope="col">Diễn giải</th>
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                  </thead>
+                  <tbody>
+                    {feeRows.map(([label, amount, note]) => (
+                      <tr key={label}>
+                        <td className="font-semibold">{label}</td>
+                        <td className="sr-tabular">{money(amount)}</td>
+                        <td className="sr-tabular">{ratio(amount)}</td>
+                        <td className="text-xs text-[var(--sr-text-secondary)]">{note}</td>
+                      </tr>
+                    ))}
+                    {[
+                      "Phí cổng thanh toán / PayOS",
+                      "Phí ngân hàng / chuyển tiền",
+                      "Thuế / VAT",
+                      "Chi phí vận hành",
+                    ].map((label) => (
+                      <tr key={label}>
+                        <td>{label}</td>
+                        <td>Chưa theo dõi riêng</td>
+                        <td>Chưa theo dõi</td>
+                        <td className="text-xs text-[var(--sr-text-muted)]">
+                          Chưa có số liệu tách riêng trong sổ cái; không đồng nghĩa không phát sinh.
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           <footer className="text-xs text-[var(--sr-text-muted)]">
             Nguồn: sổ cái của đơn đã thanh toán, loại trừ đơn đối tác đã hủy. Kỳ báo cáo theo thời

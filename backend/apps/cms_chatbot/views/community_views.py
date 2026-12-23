@@ -324,10 +324,19 @@ class NotificationMarkReadView(APIView):
                 'message': 'notification_ids phải là danh sách.'
             }, status=status.HTTP_400_BAD_REQUEST)
 
+        user_role = getattr(request.user, 'role', 'customer')
+        if user_role in ['system_admin', 'staff']:
+            role = 'admin'
+        elif user_role in ['vendor', 'vendor_admin']:
+            role = 'vendor'
+        else:
+            role = 'customer'
+
         updated_count = CommunityService.mark_notifications_read(
             user=request.user,
             notification_ids=notification_ids,
             mark_all=mark_all,
+            role=role,
         )
         return Response({
             'status': 'success',

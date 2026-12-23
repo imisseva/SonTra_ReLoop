@@ -1,15 +1,14 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   Building2,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   FileText,
   LayoutDashboard,
-  LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Search,
   ShieldCheck,
   Sparkles,
@@ -30,7 +29,8 @@ import NotificationBell from "../components/notifications/NotificationBell";
 import AdminProfileModal from "../features/admin/components/AdminProfileModal";
 import BrandLogo from "../components/BrandLogo";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
-import { SidebarRailTooltip } from "../components/ui/SaasPrimitives";
+import { SidebarRailTooltip, SidebarUserMenu } from "../components/ui/SaasPrimitives";
+import "../styles/user-saas.css";
 import "../styles/admin-saas.css";
 import "../styles/admin-figma.css";
 import { PageTitleProvider, usePageTitleValue } from "../context/PageTitleContext";
@@ -365,44 +365,43 @@ function AdminLayoutContent() {
           </nav>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-label={collapsed ? `${userName} · ${isSystemAdmin ? "Quản trị viên BQL" : "Nhân viên BQL"}` : "Mở hồ sơ cá nhân BQL"}
-            onMouseEnter={(e) => showTooltip(`${userName} · ${isSystemAdmin ? "Quản trị viên BQL" : "Nhân viên BQL"}`, e.currentTarget)}
-            onMouseLeave={hideTooltip}
-            onFocus={(e) => showTooltip(`${userName} · ${isSystemAdmin ? "Quản trị viên BQL" : "Nhân viên BQL"}`, e.currentTarget)}
-            onBlur={hideTooltip}
-            onClick={() => {
-              setProfileOpen(true);
-              setSidebarOpen(false);
-            }}
-            className="sr-sidebar-user"
-          >
-            <span className="sr-avatar" aria-hidden="true">
-              {initials}
-            </span>
-            <span className="sr-user-meta">
-              <span className="sr-user-name">{userName}</span>
-              <span className="sr-user-pts">{isSystemAdmin ? "Quản trị viên BQL" : "Nhân viên BQL"}</span>
-            </span>
-          </button>
+        <SidebarUserMenu
+          ariaLabel="Tài khoản quản trị BQL"
+          profileLabel="Hồ sơ cá nhân BQL"
+          profileIcon={ShieldCheck}
+          isProfileActive={profileOpen}
+          onMouseEnter={(e) => showTooltip(`${userName} · ${isSystemAdmin ? "Quản trị viên BQL" : "Nhân viên BQL"}`, e.currentTarget)}
+          onMouseLeave={hideTooltip}
+          onFocus={(e) => showTooltip(`${userName} · ${isSystemAdmin ? "Quản trị viên BQL" : "Nhân viên BQL"}`, e.currentTarget)}
+          onBlur={hideTooltip}
+          onProfile={() => {
+            setProfileOpen(true);
+            setSidebarOpen(false);
+          }}
+          onLogout={() => {
+            setSidebarOpen(false);
+            handleLogout();
+          }}
+        >
+          <span className="sr-avatar" aria-hidden="true">
+            {initials}
+          </span>
+          <span className="sr-user-meta flex-1">
+            <span className="sr-user-name">{userName}</span>
+            <span className="sr-user-pts">{isSystemAdmin ? "Quản trị viên BQL" : "Nhân viên BQL"}</span>
+          </span>
+        </SidebarUserMenu>
 
-          <button
-            type="button"
-            aria-label={collapsed ? "Đăng xuất" : undefined}
-            onMouseEnter={(e) => showTooltip("Đăng xuất", e.currentTarget)}
-            onMouseLeave={hideTooltip}
-            onFocus={(e) => showTooltip("Đăng xuất", e.currentTarget)}
-            onBlur={hideTooltip}
-            onClick={handleLogout}
-            className="sr-btn sr-btn-sm sr-btn-destructive-ghost justify-start sr-sidebar-logout"
-          >
-            <LogOut size={15} aria-hidden="true" />
-            <span>Đăng xuất</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          aria-label={collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Mở rộng sidebar (Ctrl+B)" : "Thu gọn sidebar (Ctrl+B)"}
+          className="sr-collapse-btn"
+          onClick={toggleCollapsed}
+        >
+          {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+        </button>
       </aside>
 
       <div className="sr-workspace">
@@ -415,17 +414,6 @@ function AdminLayoutContent() {
               onClick={() => setSidebarOpen(true)}
             >
               <Menu size={18} />
-            </button>
-
-            <button
-              type="button"
-              aria-label={collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
-              aria-expanded={!collapsed}
-              title={collapsed ? "Mở rộng sidebar (Ctrl+B)" : "Thu gọn sidebar (Ctrl+B)"}
-              className="sr-collapse-btn"
-              onClick={toggleCollapsed}
-            >
-              {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
             </button>
 
             <h1 className="sr-topbar-title m-0">{pageTitle}</h1>
@@ -454,8 +442,13 @@ function AdminLayoutContent() {
           </div>
         </header>
 
-        <main className={`sr-main motion-page-enter ${isFlushPage ? "is-flush" : ""}`}>
-          <Outlet context={{ globalSearch, setGlobalSearch }} />
+        <main
+          key={location.pathname}
+          className={`sr-main ${isFlushPage ? "is-flush" : ""}`}
+        >
+          <Suspense fallback={null}>
+            <Outlet context={{ globalSearch, setGlobalSearch }} />
+          </Suspense>
         </main>
       </div>
 

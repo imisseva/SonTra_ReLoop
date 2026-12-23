@@ -18,6 +18,7 @@ let queryClientMod
 let routePrefetchMod
 let UserEcoContextMod
 let ProfileFigmaPage
+let UserDashboardLayout
 let ProfilePage
 let MarketplaceFigmaPage
 let CertificateModal
@@ -104,6 +105,7 @@ before(async () => {
   routePrefetchMod = await server.ssrLoadModule('/src/lib/routePrefetch.js')
   UserEcoContextMod = await server.ssrLoadModule('/src/context/UserEcoContext.jsx')
   ;({ default: ProfileFigmaPage } = await server.ssrLoadModule('/src/features/dashboard/pages/ProfileFigmaPage.jsx'))
+  ;({ default: UserDashboardLayout } = await server.ssrLoadModule('/src/layouts/UserDashboardLayout.jsx'))
   ;({ default: ProfilePage } = await server.ssrLoadModule('/src/features/dashboard/pages/ProfilePage.jsx'))
   ;({ default: MarketplaceFigmaPage } = await server.ssrLoadModule('/src/features/dashboard/pages/MarketplaceFigmaPage.jsx'))
   ;({ default: CertificateModal } = await server.ssrLoadModule('/src/features/dashboard/components/CertificateModal.jsx'))
@@ -214,7 +216,7 @@ test('ProfileFigmaPage logout awaits authService.logout() before assigning windo
           React.createElement(
             MemoryRouter,
             { initialEntries: ['/dashboard/profile'] },
-            React.createElement(ProfileFigmaPage)
+            React.createElement(UserDashboardLayout)
           )
         )
       )
@@ -222,9 +224,17 @@ test('ProfileFigmaPage logout awaits authService.logout() before assigning windo
     await flushAsync()
   })
 
+  const avatarTrigger = renderer.root
+    .findAllByType('button')
+    .find((btn) => btn.props['aria-label'] === 'Tài khoản của bạn')
+  assert.ok(avatarTrigger, 'Expected avatar menu trigger in UserDashboardLayout')
+  act(() => {
+    avatarTrigger.props.onClick()
+  })
+
   const logoutBtn = renderer.root
     .findAllByType('button')
-    .find((btn) => collectText(btn).includes('Đăng xuất'))
+    .find((btn) => btn.props.role === 'menuitem' && collectText(btn).includes('Đăng xuất'))
   assert.ok(logoutBtn, 'Expected logout button in ProfileFigmaPage')
 
   let clickPromise
@@ -274,7 +284,7 @@ test('ProfileFigmaPage logout still redirects when authService.logout() rejects'
           React.createElement(
             MemoryRouter,
             { initialEntries: ['/dashboard/profile'] },
-            React.createElement(ProfileFigmaPage)
+            React.createElement(UserDashboardLayout)
           )
         )
       )
@@ -282,9 +292,17 @@ test('ProfileFigmaPage logout still redirects when authService.logout() rejects'
     await flushAsync()
   })
 
+  const avatarTrigger = renderer.root
+    .findAllByType('button')
+    .find((btn) => btn.props['aria-label'] === 'Tài khoản của bạn')
+  assert.ok(avatarTrigger, 'Expected avatar menu trigger in UserDashboardLayout')
+  act(() => {
+    avatarTrigger.props.onClick()
+  })
+
   const logoutBtn = renderer.root
     .findAllByType('button')
-    .find((btn) => collectText(btn).includes('Đăng xuất'))
+    .find((btn) => btn.props.role === 'menuitem' && collectText(btn).includes('Đăng xuất'))
   await act(async () => {
     await Promise.resolve(logoutBtn.props.onClick()).catch(() => {})
   })

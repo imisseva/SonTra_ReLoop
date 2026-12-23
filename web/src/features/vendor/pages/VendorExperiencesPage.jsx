@@ -982,7 +982,7 @@ export const VendorExperiencesPage = () => {
 
           {/* Right Inspector: Route & Checkpoint GPS */}
           {activeRouteTour && (
-            <aside className="sr-surface flex flex-col gap-4">
+            <aside className="sr-surface flex flex-col gap-4 lg:sticky lg:top-[calc(var(--sr-topbar-h)+1rem)] lg:max-h-[calc(100vh-var(--sr-topbar-h)-2rem)] lg:overflow-y-auto">
               <div>
                 <span className="sr-eyebrow">Chi tiết tuyến đang chọn</span>
                 <h2 className="sr-h2 mt-1">{activeRouteTour.title}</h2>

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Building2, Check, ChevronDown, ChevronsUpDown, LogOut, User } from "lucide-react";
 import { usePageTitle, usePageTitleValue } from "../../context/PageTitleContext";
 
 /**
@@ -184,6 +184,111 @@ export function SidebarRailTooltip({ tooltip }) {
       style={{ top: `${tooltip.top}px`, left: `${tooltip.left}px` }}
     >
       {tooltip.label}
+    </div>
+  );
+}
+
+/**
+ * Popover menu anchored to the bottom sidebar user/company avatar card.
+ */
+export function SidebarUserMenu({
+  ariaLabel,
+  className = "sr-sidebar-user",
+  children,
+  profileLabel = "Hồ sơ",
+  profileIcon: ProfileIcon = User,
+  onProfile,
+  onLogout,
+  isProfileActive = false,
+  onMouseEnter,
+  onMouseLeave,
+  onFocus,
+  onBlur,
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return undefined;
+    const handleOutside = (event) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    const handleEscape = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [open]);
+
+  return (
+    <div ref={wrapRef} className="relative w-full">
+      {open && (
+        <div
+          role="menu"
+          aria-label={ariaLabel}
+          className="absolute bottom-full left-0 mb-2 min-w-[216px] w-full rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] shadow-xl p-1.5 z-50 motion-popover-enter"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            aria-current={isProfileActive ? "page" : undefined}
+            onClick={() => {
+              setOpen(false);
+              onProfile?.();
+            }}
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold border-0 cursor-pointer text-left transition-colors ${
+              isProfileActive
+                ? "bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)]"
+                : "bg-transparent text-[var(--sr-text-primary)] hover:bg-[var(--sr-bg-page)]"
+            }`}
+          >
+            <ProfileIcon size={15} className="shrink-0" aria-hidden="true" />
+            <span>{profileLabel}</span>
+          </button>
+
+          <div className="my-1 border-t border-[var(--sr-border)]" />
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onLogout?.();
+            }}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 border-0 bg-transparent cursor-pointer text-left transition-colors"
+          >
+            <LogOut size={15} className="shrink-0" aria-hidden="true" />
+            <span>Đăng xuất</span>
+          </button>
+        </div>
+      )}
+
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onClick={() => setOpen((prev) => !prev)}
+        className={className}
+      >
+        {children}
+        <ChevronsUpDown
+          size={14}
+          strokeWidth={1.75}
+          className="sr-user-chevron text-[var(--sr-text-muted)] shrink-0 ml-auto"
+          aria-hidden="true"
+        />
+      </button>
     </div>
   );
 }

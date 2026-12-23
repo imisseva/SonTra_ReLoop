@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import {
   CalendarCheck,
+  ChevronLeft,
   ChevronRight,
   Compass,
   Leaf,
@@ -24,6 +25,9 @@ import { UserToast } from "../components/ui/UserPrimitives";
 import flashSaleService from "../services/flashSaleService";
 import weatherService from "../services/weatherService";
 import { prefetchPortalRoute } from "../lib/routePrefetch";
+import authService from "../features/auth/api/authService";
+import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
+import { SidebarRailTooltip, SidebarUserMenu } from "../components/ui/SaasPrimitives";
 import "../styles/user-figma.css";
 import "../styles/user-dashboard.css";
 import "../styles/user-saas.css";
@@ -44,6 +48,9 @@ function UserDashboardContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { collapsed, toggleCollapsed, tooltip, showTooltip, hideTooltip } = useSidebarCollapse(
+    "sr_user_sidebar_collapsed"
+  );
   const [isIncidentModalOpen, setIsIncidentModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
@@ -219,7 +226,7 @@ function UserDashboardContent() {
 
       <aside
         aria-label="Điều hướng cổng du khách"
-        className={`sr-sidebar ${sidebarOpen ? "is-open" : ""}`}
+        className={`sr-sidebar ${sidebarOpen ? "is-open" : ""} ${collapsed ? "is-collapsed" : ""}`}
       >
         <div className="sr-sidebar-top">
           <div className="sr-brand-row">
@@ -256,8 +263,17 @@ function UserDashboardContent() {
                   key={item.id}
                   type="button"
                   aria-current={active ? "page" : undefined}
-                  onMouseEnter={() => prefetchPortalRoute(item.path)}
-                  onFocus={() => prefetchPortalRoute(item.path)}
+                  aria-label={collapsed ? item.label : undefined}
+                  onMouseEnter={(e) => {
+                    showTooltip(item.label, e.currentTarget);
+                    prefetchPortalRoute(item.path);
+                  }}
+                  onMouseLeave={hideTooltip}
+                  onFocus={(e) => {
+                    showTooltip(item.label, e.currentTarget);
+                    prefetchPortalRoute(item.path);
+                  }}
+                  onBlur={hideTooltip}
                   onClick={() => {
                     navigate(item.path);
                     setSidebarOpen(false);
@@ -265,7 +281,7 @@ function UserDashboardContent() {
                   className={`sr-nav-item ${active ? "is-selected" : ""}`}
                 >
                   <IconComp size={18} strokeWidth={1.75} className="sr-nav-icon" aria-hidden="true" />
-                  <span>{item.label}</span>
+                  <span className="sr-nav-label truncate">{item.label}</span>
                   {item.dot && <span className="sr-nav-dot" aria-hidden="true" />}
                 </button>
               );
@@ -273,17 +289,34 @@ function UserDashboardContent() {
           </nav>
         </div>
 
-        <button
-          type="button"
-          aria-label="Mở hồ sơ của bạn"
-          aria-current={isProfilePage ? "page" : undefined}
-          onMouseEnter={() => prefetchPortalRoute("/dashboard/profile")}
-          onFocus={() => prefetchPortalRoute("/dashboard/profile")}
-          onClick={() => {
+        <SidebarUserMenu
+          ariaLabel="Tài khoản của bạn"
+          profileLabel="Hồ sơ cá nhân"
+          isProfileActive={isProfilePage}
+          onMouseEnter={(e) => {
+            showTooltip(`${userName} · ${Number(points || 0).toLocaleString("vi-VN")} RE-Points`, e.currentTarget);
+            prefetchPortalRoute("/dashboard/profile");
+          }}
+          onMouseLeave={hideTooltip}
+          onFocus={(e) => {
+            showTooltip(`${userName} · ${Number(points || 0).toLocaleString("vi-VN")} RE-Points`, e.currentTarget);
+            prefetchPortalRoute("/dashboard/profile");
+          }}
+          onBlur={hideTooltip}
+          onProfile={() => {
             navigate("/dashboard/profile");
             setSidebarOpen(false);
           }}
-          className="sr-sidebar-user"
+          onLogout={async () => {
+            setSidebarOpen(false);
+            try {
+              await authService.logout();
+            } catch {
+              // Ignore logout cleanup failure and still redirect to login
+            } finally {
+              window.location.href = "/login";
+            }
+          }}
         >
           <span className="sr-avatar" aria-hidden="true">
             {userAvatar && !avatarFailed ? (
@@ -296,7 +329,17 @@ function UserDashboardContent() {
             <span className="sr-user-name">{userName}</span>
             <span className="sr-user-pts sr-tabular">{Number(points || 0).toLocaleString("vi-VN")} RE-Points</span>
           </span>
-          <ChevronRight size={15} strokeWidth={1.75} className="text-[var(--sr-text-muted)] shrink-0" aria-hidden="true" />
+        </SidebarUserMenu>
+
+        <button
+          type="button"
+          aria-label={collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Mở rộng sidebar (Ctrl+B)" : "Thu gọn sidebar (Ctrl+B)"}
+          className="sr-collapse-btn"
+          onClick={toggleCollapsed}
+        >
+          {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
         </button>
       </aside>
 
@@ -356,20 +399,22 @@ function UserDashboardContent() {
 
         <main
           key={location.pathname}
-          className={`sr-main motion-page-enter ${isFlushPage ? "is-flush" : ""}`}
+          className={`sr-main ${isFlushPage ? "is-flush" : ""}`}
         >
-          <Outlet
-            context={{
-              openSidebar: () => setSidebarOpen(true),
-              openIncidentModal: () => setIsIncidentModalOpen(true),
-              globalSearch,
-              userPoints: points,
-              updateUserPoints: updatePoints,
-              currentUser: user,
-              setCurrentUser: setUser,
-              refreshEcoData,
-            }}
-          />
+          <Suspense fallback={null}>
+            <Outlet
+              context={{
+                openSidebar: () => setSidebarOpen(true),
+                openIncidentModal: () => setIsIncidentModalOpen(true),
+                globalSearch,
+                userPoints: points,
+                updateUserPoints: updatePoints,
+                currentUser: user,
+                setCurrentUser: setUser,
+                refreshEcoData,
+              }}
+            />
+          </Suspense>
         </main>
       </div>
 
@@ -390,6 +435,8 @@ function UserDashboardContent() {
           );
         })}
       </nav>
+
+      <SidebarRailTooltip tooltip={tooltip} />
 
       <IncidentReportModal
         isOpen={isIncidentModalOpen}

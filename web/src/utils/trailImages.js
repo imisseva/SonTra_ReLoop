@@ -1,3 +1,5 @@
+import { resolveMediaUrl } from "./mediaUrl.js";
+
 const LOCAL_TRAIL_IMAGES = [
   "/images/trails/dinh-ban-co.jpg",
   "/images/trails/bai-bac.jpg",
@@ -42,7 +44,7 @@ export function resolveTrailFallback(tour, index = 0) {
 }
 
 export function resolveTrailImage(tour, index = 0) {
-  const rawUrl = tour?.cover_image_url;
+  const rawUrl = resolveMediaUrl(tour?.cover_image_url);
   const fallback = resolveTrailFallback(tour, index);
   const isGenericStock =
     !rawUrl ||

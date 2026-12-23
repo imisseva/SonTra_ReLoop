@@ -1028,9 +1028,15 @@ test('VendorCompanyProfile shares qk.vendorProfile() with VendorDashboardLayout 
   assert.equal(profileCalls, 1)
   assert.equal(client.getQueryData(queryKeys.qk.vendorProfile())?.brand_name, 'Sơn Trà Adventure')
 
-  // Click profile nav button to open /vendor/profile inside the same layout
+  // Click bottom avatar menu trigger, then click "Hồ sơ doanh nghiệp" to open /vendor/profile
+  const avatarMenuBtn = renderer.root.find(
+    (n) => n.type === 'button' && n.props['aria-label'] === 'Tài khoản đối tác'
+  )
+  act(() => {
+    avatarMenuBtn.props.onClick()
+  })
   const profileNavBtn = renderer.root.find(
-    (n) => n.type === 'button' && collectText(n).includes('Hồ sơ doanh nghiệp')
+    (n) => n.type === 'button' && n.props.role === 'menuitem' && collectText(n).includes('Hồ sơ doanh nghiệp')
   )
   act(() => {
     profileNavBtn.props.onClick()
@@ -1208,14 +1214,18 @@ test('VendorDashboardLayout and VendorSidebar logout clear current_vendor_profil
           { client: queryClientMod.appQueryClient, allowSyncHydrate: false },
           React.createElement(
             MemoryRouter,
-            { initialEntries: ['/vendor/dashboard'] },
+            { initialEntries: ['/vendor/profile'] },
             React.createElement(
               Routes,
               null,
-              React.createElement(Route, {
-                path: '/vendor/dashboard',
-                element: React.createElement(VendorDashboardLayout),
-              }),
+              React.createElement(
+                Route,
+                { element: React.createElement(VendorDashboardLayout) },
+                React.createElement(Route, {
+                  path: '/vendor/profile',
+                  element: React.createElement(VendorCompanyProfile),
+                })
+              ),
               React.createElement(Route, {
                 path: '/partner/login',
                 element: React.createElement('div', null, 'Partner Login'),
@@ -1642,7 +1652,15 @@ test('AdminLayout and StaffDashboardPage logout clear appQueryClient cache via c
     )
     await new Promise((resolve) => setTimeout(resolve, 25))
   })
-  const adminLogoutBtn = r1.root.find((n) => n.type === 'button' && collectText(n).includes('Đăng xuất'))
+  const adminAvatarBtn = r1.root.find(
+    (n) => n.type === 'button' && n.props['aria-label'] === 'Tài khoản quản trị BQL'
+  )
+  act(() => {
+    adminAvatarBtn.props.onClick()
+  })
+  const adminLogoutBtn = r1.root.find(
+    (n) => n.type === 'button' && n.props.role === 'menuitem' && collectText(n).includes('Đăng xuất')
+  )
   await act(async () => {
     adminLogoutBtn.props.onClick()
     await new Promise((resolve) => setTimeout(resolve, 15))
