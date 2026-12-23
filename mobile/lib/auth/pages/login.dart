@@ -55,6 +55,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void initState() {
     super.initState();
+    if (!widget.vendorMode) _socialAuthService.preloadFacebookWeb();
     _restoreLogin();
   }
 

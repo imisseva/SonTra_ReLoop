@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
@@ -16,7 +18,32 @@ class SocialAuthService {
         : Appconfig.googleServerClientId,
   );
   static const _nativeConfig = MethodChannel('sontra/social_config');
-  static bool _facebookWebReady = false;
+  static Future<void>? _facebookWebInitialization;
+
+  void preloadFacebookWeb() {
+    if (kIsWeb) {
+      unawaited(_loadFacebookWeb().catchError((Object _) {}));
+    }
+  }
+
+  Future<void> _loadFacebookWeb() async {
+    final initialization = _facebookWebInitialization ??= FacebookAuth.instance
+        .webAndDesktopInitialize(
+          appId: Appconfig.facebookAppId,
+          cookie: true,
+          xfbml: false,
+          version: 'v25.0',
+        )
+        .timeout(const Duration(seconds: 10));
+    try {
+      await initialization;
+    } catch (_) {
+      if (identical(initialization, _facebookWebInitialization)) {
+        _facebookWebInitialization = null;
+      }
+      throw Exception('Không thể tải Facebook SDK. Vui lòng thử lại.');
+    }
+  }
 
   /// Đăng nhập bằng Google và gửi ID token về Django.
   Future<String?> loginWithGoogle() async {
@@ -95,15 +122,7 @@ class SocialAuthService {
 
   Future<void> _configureFacebook() async {
     if (kIsWeb) {
-      if (!_facebookWebReady) {
-        await FacebookAuth.instance.webAndDesktopInitialize(
-          appId: Appconfig.facebookAppId,
-          cookie: true,
-          xfbml: false,
-          version: 'v25.0',
-        );
-        _facebookWebReady = true;
-      }
+      await _loadFacebookWeb();
     } else if (defaultTargetPlatform == TargetPlatform.android) {
       if (await _nativeConfig.invokeMethod<bool>('isFacebookConfigured') !=
           true) {

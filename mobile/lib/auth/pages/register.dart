@@ -37,6 +37,12 @@ class _RegisterPageState extends State<RegisterPage> {
   bool _isLoading = false;
 
   @override
+  void initState() {
+    super.initState();
+    _socialAuthService.preloadFacebookWeb();
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
