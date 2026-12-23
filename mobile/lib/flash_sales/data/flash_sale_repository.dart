@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 import '../domain/entities/flash_sale.dart';
 
 class FlashSaleRepository {
@@ -10,7 +11,7 @@ class FlashSaleRepository {
   final http.Client? _client;
 
   Future<List<FlashSaleSession>> getSessions() async {
-    final get = _client?.get ?? http.get;
+    final get = ApiClient.using(_client, authenticated: false).get;
     final response = await get(Uri.parse(Appconfig.activeFlashSaleUrl).replace(
       queryParameters: {'include_sessions': 'true'},
     )).timeout(const Duration(seconds: 15));
@@ -37,7 +38,7 @@ class FlashSaleRepository {
   }
 
   Future<FlashSaleSession?> getActiveSession() async {
-    final get = _client?.get ?? http.get;
+    final get = ApiClient.using(_client, authenticated: false).get;
     final response = await get(Uri.parse(Appconfig.activeFlashSaleUrl))
         .timeout(const Duration(seconds: 15));
     if (response.statusCode < 200 || response.statusCode >= 300) {

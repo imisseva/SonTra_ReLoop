@@ -14,36 +14,54 @@ function persistAuthSession(data) {
 }
 
 let facebookSdkPromise
+const facebookAppId = import.meta.env.VITE_FACEBOOK_APP_ID?.trim() || '1741111640521083'
 
 function loadFacebookSdk() {
-  if (window.FB) return Promise.resolve(window.FB)
-  if (!import.meta.env.VITE_FACEBOOK_APP_ID) {
-    return Promise.reject({ message: 'Chưa cấu hình Facebook App ID cho frontend.' })
-  }
   if (facebookSdkPromise) return facebookSdkPromise
 
+  const page = window
   facebookSdkPromise = new Promise((resolve, reject) => {
-    window.fbAsyncInit = () => {
-      window.FB.init({
-        appId: import.meta.env.VITE_FACEBOOK_APP_ID,
-        cookie: true,
-        xfbml: false,
-        version: 'v19.0',
-      })
-      resolve(window.FB)
+    const initialize = () => {
+      page.FB.init({ appId: facebookAppId, cookie: true, xfbml: false, version: 'v25.0' })
+      resolve(page.FB)
+    }
+    if (page.FB?.init) {
+      initialize()
+      return
     }
     const script = document.createElement('script')
     script.async = true
     script.defer = true
     script.crossOrigin = 'anonymous'
     script.src = 'https://connect.facebook.net/en_US/sdk.js'
-    script.onerror = () => reject({ message: 'Không thể tải Facebook SDK.' })
+    const fail = () => {
+      clearTimeout(timeout)
+      delete page.fbAsyncInit
+      script.remove?.()
+      reject({ message: 'Không thể tải Facebook SDK.' })
+    }
+    const timeout = setTimeout(fail, 10000)
+    timeout.unref?.()
+    page.fbAsyncInit = () => {
+      clearTimeout(timeout)
+      delete page.fbAsyncInit
+      try {
+        initialize()
+      } catch {
+        fail()
+      }
+    }
+    script.onerror = fail
     document.body.appendChild(script)
+  }).catch((error) => {
+    facebookSdkPromise = undefined
+    throw error
   })
   return facebookSdkPromise
 }
 
 export const authService = {
+  preloadFacebook: loadFacebookSdk,
   // Login with Email & Password via DRF Backend
   async loginWithEmail(email, password) {
     try {
@@ -107,7 +125,7 @@ export const authService = {
     const facebook = await loadFacebookSdk()
     return new Promise((resolve, reject) => {
       facebook.login((response) => {
-        if (response.authResponse?.accessToken) {
+        if (response?.authResponse?.accessToken) {
           resolve(response.authResponse.accessToken)
         } else {
           reject({ message: 'Bạn đã hủy đăng nhập bằng Facebook.' })

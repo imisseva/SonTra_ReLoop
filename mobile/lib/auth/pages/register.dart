@@ -388,14 +388,11 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Future<void> _socialLogin(Future<String?> Function() login) async {
+    if (_isLoading) return;
     setState(() => _isLoading = true);
     try {
-      await login();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Đăng nhập thành công.')),
-        );
-      }
+      final name = await login();
+      if (mounted) openSignedInDashboard(context, userName: name);
     } catch (error) {
       if (mounted) {
         final message = error.toString().replaceFirst('Exception: ', '').trim();

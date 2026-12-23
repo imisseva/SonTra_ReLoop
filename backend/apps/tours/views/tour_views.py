@@ -2,6 +2,7 @@ import logging
 import os
 from django.core.cache import cache
 from django.db import DatabaseError
+from django.db.models import OuterRef, Subquery
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -14,6 +15,7 @@ from ..services.tour_cache import (
     build_slug_cache_key,
 )
 from ..services.tour_service import TourService
+from ..models.tour_models import Checkpoints
 from ..serializers.tour_serializers import (
     TourCreateSerializer,
     TourScheduleCreateSerializer,
@@ -627,13 +629,21 @@ class GuideScheduleListView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsGuide]
 
     def get(self, request):
-        schedules = GuideTripService.assigned_schedules(request.user.id).order_by(
-            'departure_date', 'start_time',
-        )
+        first_checkpoint = Checkpoints.objects.filter(route__tour_id=OuterRef('tour_id')).order_by(
+            'order_index', 'id',
+        ).values('name')[:1]
+        schedules = list(GuideTripService.assigned_schedules(request.user.id).annotate(
+            first_location=Subquery(first_checkpoint),
+        ).order_by('departure_date', 'start_time'))
+        ids = [schedule.id for schedule in schedules]
+        attendance = GuideTripService.attendance_summaries(ids)
         data = [{
             'id': schedule.id,
             'tour_id': schedule.tour_id,
             'tour_title': schedule.tour.title,
+            'cover_image_url': schedule.tour.cover_image_url,
+            'images': schedule.tour.images,
+            'first_location': schedule.first_location,
             'departure_date': schedule.departure_date,
             'start_time': schedule.start_time,
             'end_time': schedule.end_time,
@@ -643,7 +653,7 @@ class GuideScheduleListView(APIView):
             'actual_started_at': schedule.actual_started_at,
             'actual_ended_at': schedule.actual_ended_at,
             'special_notes': schedule.special_notes,
-            **GuideTripService.attendance_summary(schedule),
+            **attendance.get(schedule.id, {'participant_count': 0, 'present_count': 0}),
         } for schedule in schedules]
         return Response({'status': 'success', 'data': data}, status=status.HTTP_200_OK)
 

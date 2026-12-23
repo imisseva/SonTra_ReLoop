@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../auth/data/services/auth_session.dart';
-import '../../core/constants/app_config.dart';
+import '../../core/utils/media_url.dart';
 import '../data/profile_repository.dart';
 
 class ProfileAvatar extends StatefulWidget {
@@ -65,11 +65,8 @@ class _ProfileAvatarState extends State<ProfileAvatar> {
 
   @override
   Widget build(BuildContext context) {
-    final raw = AuthSession.avatarUrl;
-    final url = raw == null
-        ? null
-        : Uri.parse(Appconfig.baseUrl).resolve(raw).toString();
-    final image = url == null || url == _failedUrl ? null : NetworkImage(url);
+    final url = resolveMediaUrl(AuthSession.avatarUrl);
+    final image = url.isEmpty || url == _failedUrl ? null : NetworkImage(url);
     return Center(
       child: Semantics(
         button: true,

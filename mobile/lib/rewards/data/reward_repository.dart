@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../auth/data/services/auth_session.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 
 class RewardRepository {
   const RewardRepository({http.Client? client}) : _client = client;
@@ -11,7 +12,7 @@ class RewardRepository {
   final http.Client? _client;
 
   Future<List<Map<String, dynamic>>> getRewards() async {
-    final response = await (_client?.get ?? http.get)(
+    final response = await (ApiClient.using(_client).get)(
       Uri.parse(Appconfig.rewardsUrl),
       headers: AuthSession.headers,
     ).timeout(const Duration(seconds: 15));
@@ -21,7 +22,7 @@ class RewardRepository {
   }
 
   Future<Map<String, dynamic>> getStats() async {
-    final response = await (_client?.get ?? http.get)(
+    final response = await (ApiClient.using(_client).get)(
       Uri.parse(Appconfig.statsUrl),
       headers: AuthSession.headers,
     ).timeout(const Duration(seconds: 15));
@@ -31,7 +32,7 @@ class RewardRepository {
   }
 
   Future<List<Map<String, dynamic>>> getVouchers() async {
-    final response = await (_client?.get ?? http.get)(
+    final response = await (ApiClient.using(_client).get)(
       Uri.parse(Appconfig.vouchersUrl),
       headers: AuthSession.headers,
     ).timeout(const Duration(seconds: 15));
@@ -41,7 +42,7 @@ class RewardRepository {
   }
 
   Future<Map<String, dynamic>> redeemReward(int voucherId) async {
-    final response = await (_client?.post ?? http.post)(
+    final response = await (ApiClient.using(_client).post)(
       Uri.parse('${Appconfig.rewardsUrl}redeem/'),
       headers: AuthSession.headers,
       body: jsonEncode({'voucher_id': voucherId}),

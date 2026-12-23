@@ -1,7 +1,7 @@
 import datetime
 from django.db import transaction
 from django.utils import timezone
-from django.db.models import Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from apps.orders.models.order_models import OrderVendors
 from ..models.field_event import TripFieldEvent
 
@@ -72,14 +72,24 @@ class GuideTripService:
         ).prefetch_related('attendance_logs')
 
     @classmethod
-    def attendance_summary(cls, schedule):
-        participants = list(cls.get_participants(schedule))
-        present = 0
-        for person in participants:
-            departure = next((log for log in person.attendance_logs.all() if log.attendance_stage == 'departure'), None)
-            if departure and departure.participant_status in {'present', 'late'}:
-                present += 1
-        return {'participant_count': len(participants), 'present_count': present}
+    def attendance_summaries(cls, schedule_ids):
+        latest_departure = TourAttendanceLogs.objects.filter(
+            participant_id=OuterRef('pk'), attendance_stage='departure',
+        ).order_by('-confirmed_at', '-id').values('participant_status')[:1]
+        counts = cls.confirmed_participants().filter(
+            tour_schedule_id__in=schedule_ids,
+        ).annotate(departure_status=Subquery(latest_departure)).order_by().values(
+            'tour_schedule_id',
+        ).annotate(
+            participant_count=Count('pk'),
+            present_count=Count('pk', filter=Q(departure_status__in=('present', 'late'))),
+        )
+        return {
+            row['tour_schedule_id']: {
+                'participant_count': row['participant_count'], 'present_count': row['present_count'],
+            }
+            for row in counts
+        }
 
     @classmethod
     @transaction.atomic

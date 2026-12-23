@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/constants/app_config.dart';
+import '../../core/utils/media_url.dart';
 import '../domain/trip.dart';
 import '../theme/guide_theme.dart';
 
@@ -8,29 +8,8 @@ const String kSonTraBannerAsset = 'assets/images/sontra_banner.jpg';
 const String kSonTraLogoAsset = 'assets/images/logotrang1.png';
 
 String? resolveGuideImageUrl(String? raw) {
-  if (raw == null || raw.trim().isEmpty) return null;
-  final trimmed = raw.trim();
-  final baseUri = Uri.tryParse(Appconfig.baseUrl);
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    final parsed = Uri.tryParse(trimmed);
-    if (parsed == null) return null;
-    if (baseUri != null &&
-        (parsed.host == 'localhost' || parsed.host == '127.0.0.1')) {
-      return parsed
-          .replace(
-            scheme: baseUri.scheme,
-            host: baseUri.host,
-            port: baseUri.hasPort ? baseUri.port : null,
-          )
-          .toString();
-    }
-    return parsed.toString();
-  }
-  try {
-    return (baseUri ?? Uri.parse(Appconfig.baseUrl)).resolve(trimmed).toString();
-  } catch (_) {
-    return null;
-  }
+  final resolved = resolveMediaUrl(raw);
+  return resolved.isEmpty ? null : resolved;
 }
 
 class GuideHeader extends StatelessWidget {
@@ -693,8 +672,7 @@ class _UpcomingTripCard extends StatelessWidget {
                       minimumSize: const Size.fromHeight(46),
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(GuideRadii.button),
+                        borderRadius: BorderRadius.circular(GuideRadii.button),
                       ),
                       textStyle: const TextStyle(
                         fontSize: 14.5,

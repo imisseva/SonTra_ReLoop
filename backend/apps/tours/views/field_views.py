@@ -92,6 +92,7 @@ def schedule_data(schedule):
     guide = schedule.guide.user if schedule.guide else None
     return {
         'id': schedule.id, 'tour_id': schedule.tour_id, 'tour_title': schedule.tour.title,
+        'cover_image_url': schedule.tour.cover_image_url, 'images': schedule.tour.images,
         'departure_date': schedule.departure_date, 'start_time': schedule.start_time,
         'end_time': schedule.end_time, 'status': schedule.status,
         'booked_count': schedule.booked_count, 'max_capacity': schedule.max_capacity,

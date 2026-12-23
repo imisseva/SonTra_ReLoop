@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../auth/data/services/auth_session.dart';
+import '../../core/storage/private_cache.dart';
+import '../../core/utils/request_id.dart';
 import '../../dashboard/theme/user_eco_theme.dart';
 import '../data/chat_repository.dart';
 import '../widgets/chat_tour_card.dart';
@@ -29,11 +30,18 @@ class _ChatSheetState extends State<ChatSheet> {
 
   Future<void> _load() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final key = 'chat_session_${_owner ?? 'anonymous'}';
-      _sessionId = prefs.getString(key) ??
-          'mobile-${DateTime.now().microsecondsSinceEpoch}';
-      await prefs.setString(key, _sessionId!);
+      final owner = _owner;
+      _sessionId = 'mobile-${newRequestId()}';
+      if (owner != null) {
+        final key = 'chat_session_$owner';
+        try {
+          _sessionId = await PrivateCache.read(key) ?? _sessionId;
+          await PrivateCache.write(key, _sessionId!);
+        } catch (_) {
+          // Chat still works for the current session without local storage.
+        }
+      }
+      if (!mounted || owner != AuthSession.userId) return;
       final history = await widget.repository.history(_sessionId!);
       if (!mounted || _owner != AuthSession.userId) return;
       setState(() => _messages.addAll(history));
@@ -56,7 +64,7 @@ class _ChatSheetState extends State<ChatSheet> {
           () => _error = 'Phiên đăng nhập đã thay đổi. Vui lòng mở lại chat.');
       return;
     }
-    _sessionId ??= 'mobile-${DateTime.now().microsecondsSinceEpoch}';
+    _sessionId ??= 'mobile-${newRequestId()}';
     setState(() {
       _busy = true;
       _error = null;

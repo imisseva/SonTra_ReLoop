@@ -1,3 +1,5 @@
+import '../../../core/utils/media_url.dart';
+
 class FlashSaleSession {
   const FlashSaleSession(
       {required this.countdown,
@@ -64,7 +66,7 @@ class FlashSaleItem {
         tourType: '${json['tour_type'] ?? 'individual'}',
         tourId: _int(json['tour_id']),
         title: '${json['tour_title'] ?? 'Tour trekking'}',
-        imageUrl: '${json['tour_cover_image'] ?? ''}',
+        imageUrl: resolveMediaUrl(json['tour_cover_image']),
         originalPrice: _int(json['original_price']),
         promoPrice: _int(json['promo_price']),
         discount: _int(json['discount_percent']),

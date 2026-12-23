@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../../auth/data/services/auth_session.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 import '../../profile/widgets/public_identity.dart';
 import '../domain/trip.dart';
 import '../theme/guide_theme.dart';
@@ -22,7 +23,7 @@ class ScheduleChatPage extends StatefulWidget {
 
 class _ScheduleChatPageState extends State<ScheduleChatPage> {
   final _draft = TextEditingController();
-  late final _client = widget.client ?? http.Client();
+  late final _client = ApiClient.using(widget.client);
   final _messages = <int, Json>{};
   late final Timer _poll;
   int? _nextBefore;
@@ -48,7 +49,6 @@ class _ScheduleChatPageState extends State<ScheduleChatPage> {
   @override
   void dispose() {
     _poll.cancel();
-    if (widget.client == null) _client.close();
     _draft.dispose();
     super.dispose();
   }
@@ -369,12 +369,12 @@ class _SystemMessageCard extends StatelessWidget {
         ? 'Thông báo tự động từ hệ thống'
         : text(message['system_label']);
     final lines = content.split('\n');
-    final startsWithNumberedSection = lines.isNotEmpty &&
-        RegExp(r'^\d+\.\s+').hasMatch(lines.first.trim());
-    final hasCustomTitle =
-        !startsWithNumberedSection && lines.length > 2 && lines.first.trim().isNotEmpty;
-    final bodyText =
-        hasCustomTitle ? lines.skip(1).join('\n').trim() : content;
+    final startsWithNumberedSection =
+        lines.isNotEmpty && RegExp(r'^\d+\.\s+').hasMatch(lines.first.trim());
+    final hasCustomTitle = !startsWithNumberedSection &&
+        lines.length > 2 &&
+        lines.first.trim().isNotEmpty;
+    final bodyText = hasCustomTitle ? lines.skip(1).join('\n').trim() : content;
 
     return Container(
       width: double.infinity,
@@ -631,9 +631,8 @@ class _MemberMessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final badge = _roleBadge();
-    final senderName = text(sender['name']).isEmpty
-        ? 'Thành viên'
-        : text(sender['name']);
+    final senderName =
+        text(sender['name']).isEmpty ? 'Thành viên' : text(sender['name']);
 
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,

@@ -1,5 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import '../../core/network/api_client.dart';
 
 import '../data/repositories/auth_repository_impl.dart';
 import '../data/services/social_auth_service.dart';
@@ -15,11 +18,17 @@ import 'forgot_password_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage(
-      {super.key, LoginUseCase? loginUseCase, this.vendorMode = false})
+      {super.key,
+      LoginUseCase? loginUseCase,
+      this.vendorMode = false,
+      this.restoreSession = true,
+      this.sessionClient})
       : loginUseCase = loginUseCase ?? const LoginUseCase(AuthRepositoryImpl());
 
   final LoginUseCase loginUseCase;
   final bool vendorMode;
+  final bool restoreSession;
+  final http.Client? sessionClient;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -39,7 +48,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _isLoading = false;
   bool _isGuide = false;
   final _rememberedLogin = const RememberedLoginService();
-  bool _rememberPassword = false;
+  bool _rememberSession = false;
   bool _restoringLogin = true;
   bool _changingRemember = false;
 
@@ -50,19 +59,32 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _restoreLogin() async {
+    final vendor = widget.vendorMode;
     try {
-      final saved = await _rememberedLogin.read(vendor: widget.vendorMode);
-      if (!mounted) return;
-      if (saved != null) {
-        // A slow storage read must not replace something already being typed.
-        if (_emailController.text.isEmpty && _passwordController.text.isEmpty) {
-          _emailController.text = saved.email;
-          _passwordController.text = saved.password;
-        }
-        setState(() => _rememberPassword = true);
+      await _rememberedLogin.removeLegacyPasswords();
+      if (!widget.restoreSession) return;
+      final refresh = await _rememberedLogin.read(vendor: vendor);
+      if (!mounted || refresh == null) return;
+      final session =
+          await ApiClient.using(widget.sessionClient).restore(refresh);
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final name = AuthSession.start(session);
+      try {
+        _validateRole();
+      } catch (_) {
+        await _rememberedLogin.clear(vendor: vendor);
+        rethrow;
+      }
+      setState(() => _rememberSession = true);
+      await _finishLogin(name);
+    } on SessionExpired {
+      try {
+        await _rememberedLogin.clear(vendor: vendor);
+      } catch (_) {
+        // An unavailable store must not block manual sign-in.
       }
     } catch (_) {
-      // Login remains available when device storage cannot be read.
+      // A temporary network or storage failure still allows manual sign-in.
     } finally {
       if (mounted) setState(() => _restoringLogin = false);
     }
@@ -71,17 +93,18 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _changeRemember(bool? value) async {
     if (value == null || _changingRemember) return;
     if (value) {
-      setState(() => _rememberPassword = true);
+      setState(() => _rememberSession = true);
       return;
     }
     setState(() => _changingRemember = true);
     try {
       await _rememberedLogin.clear(vendor: widget.vendorMode);
-      if (mounted) setState(() => _rememberPassword = false);
+      if (mounted) setState(() => _rememberSession = false);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Chưa thể xóa mật khẩu đã lưu. Vui lòng thử lại.')));
+            content: Text(
+                'Chưa thể xóa phiên đăng nhập đã lưu. Vui lòng thử lại.')));
       }
     } finally {
       if (mounted) setState(() => _changingRemember = false);
@@ -107,29 +130,7 @@ class _LoginPageState extends State<LoginPage> {
       );
       final userName = await widget.loginUseCase(credentials);
       if (!mounted) return;
-      _validateRole();
-      try {
-        if (_rememberPassword) {
-          await _rememberedLogin.save(
-              LoginCredentials(
-                email: credentials.email,
-                password: credentials.password,
-              ),
-              vendor: widget.vendorMode);
-        } else {
-          await _rememberedLogin.clear(vendor: widget.vendorMode);
-        }
-      } catch (_) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text(
-                  'Đăng nhập thành công nhưng chưa thể cập nhật ghi nhớ mật khẩu.')));
-        }
-      }
-      if (mounted) {
-        _openDashboard(
-            userName: userName ?? _emailController.text.split('@').first);
-      }
+      await _finishLogin(userName ?? credentials.email.split('@').first);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -288,9 +289,9 @@ class _LoginPageState extends State<LoginPage> {
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
                       activeColor: _forest,
-                      title: const Text('Ghi nhớ mật khẩu',
+                      title: const Text('Ghi nhớ đăng nhập',
                           style: TextStyle(fontSize: 14, color: _ink)),
-                      value: _rememberPassword,
+                      value: _rememberSession,
                       onChanged:
                           _isLoading || _restoringLogin || _changingRemember
                               ? null
@@ -502,11 +503,12 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _socialLogin(Future<String?> Function() login) async {
+    if (_isLoading || _restoringLogin || _changingRemember) return;
     setState(() => _isLoading = true);
     try {
       final userName = await login();
       if (mounted) {
-        _openDashboard(userName: userName);
+        await _finishLogin(userName);
       }
     } catch (error) {
       if (mounted) {
@@ -539,30 +541,21 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  void _openDashboard({String? userName}) {
+  Future<void> _finishLogin(String? userName) async {
     _validateRole();
-    final guide = AuthSession.isGuide;
-    // LoginPage is removed after login; its context cannot be used on logout.
-    final navigator = Navigator.of(context);
-    void logout() {
-      if (!navigator.mounted) return;
-      navigator.pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => const LoginPage()),
-        (route) => false,
-      );
-      AuthSession.clear();
+    try {
+      if (_rememberSession) {
+        await AuthSession.remember(vendor: widget.vendorMode);
+      } else {
+        await _rememberedLogin.clear(vendor: widget.vendorMode);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Chưa lưu được phiên đăng nhập trên thiết bị.')));
+      }
     }
-
-    navigator.pushAndRemoveUntil(
-      MaterialPageRoute<void>(
-        builder: (_) => guide
-            ? GuideDashboardPage(onLogout: logout)
-            : AuthSession.isVendor
-                ? VendorPortalPage(onLogout: logout)
-                : DashboardPage(userName: userName, onLogout: logout),
-      ),
-      (route) => false,
-    );
+    if (mounted) openSignedInDashboard(context, userName: userName);
   }
 
   Widget _socialButton({
@@ -573,7 +566,9 @@ class _LoginPageState extends State<LoginPage> {
     return SizedBox(
       height: 48,
       child: OutlinedButton.icon(
-        onPressed: _isLoading ? null : onPressed,
+        onPressed: _isLoading || _restoringLogin || _changingRemember
+            ? null
+            : onPressed,
         icon: Icon(icon, size: 20),
         label: Text(text),
         style: OutlinedButton.styleFrom(
@@ -586,6 +581,42 @@ class _LoginPageState extends State<LoginPage> {
       ),
     );
   }
+}
+
+void openSignedInDashboard(BuildContext context, {String? userName}) {
+  final guide = AuthSession.isGuide;
+  final vendor = AuthSession.isVendor;
+  if (!guide && !vendor && AuthSession.userRole != 'customer') {
+    AuthSession.clear();
+    throw Exception('Ứng dụng chưa hỗ trợ loại tài khoản này.');
+  }
+  final navigator = Navigator.of(context);
+  Future<void> logout() async {
+    try {
+      await AuthSession.signOut();
+    } catch (_) {
+      // The in-memory session is already cleared.
+    }
+    if (navigator.mounted) {
+      navigator.pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+            builder: (_) =>
+                LoginPage(vendorMode: vendor, restoreSession: false)),
+        (route) => false,
+      );
+    }
+  }
+
+  navigator.pushAndRemoveUntil(
+    MaterialPageRoute<void>(
+      builder: (_) => guide
+          ? GuideDashboardPage(onLogout: logout)
+          : vendor
+              ? VendorPortalPage(onLogout: logout)
+              : DashboardPage(userName: userName, onLogout: logout),
+    ),
+    (route) => false,
+  );
 }
 
 class _BrandMark extends StatelessWidget {

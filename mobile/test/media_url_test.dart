@@ -29,6 +29,14 @@ void main() {
     expect(resolveMediaUrl('  '), '');
   });
 
+  test('remote HTTP and non-image schemes never resolve as media', () {
+    expect(resolveMediaUrl('http://example.com/photo.jpg'), '');
+    expect(resolveMediaUrl('file:///data/photo.jpg'), '');
+    expect(resolveMediaUrl('https://user@example.com/photo.jpg'), '');
+    expect(resolveMediaUrl('//example.com/photo.jpg'),
+        'https://example.com/photo.jpg');
+  });
+
   test('tour list and detail resolve covers and gallery fallback', () {
     expect(
         Tour.fromJson({'cover_image_url': '/media/tours/cover.jpg'}).imageUrl,

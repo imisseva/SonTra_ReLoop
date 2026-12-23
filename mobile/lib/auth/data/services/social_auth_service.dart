@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -10,8 +11,12 @@ class SocialAuthService {
 
   static final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: const ['email'],
-    serverClientId: Appconfig.googleServerClientId,
+    serverClientId: Appconfig.googleServerClientId.isEmpty
+        ? null
+        : Appconfig.googleServerClientId,
   );
+  static const _nativeConfig = MethodChannel('sontra/social_config');
+  static bool _facebookWebReady = false;
 
   /// Đăng nhập bằng Google và gửi ID token về Django.
   Future<String?> loginWithGoogle() async {
@@ -56,11 +61,14 @@ class SocialAuthService {
   Future<String?> loginWithFacebook() async {
     final LoginResult result;
     try {
-      result = await FacebookAuth.instance.login();
-    } on PlatformException catch (error) {
+      await _configureFacebook();
+      result = await FacebookAuth.instance.login(
+        permissions: const ['email', 'public_profile'],
+        loginTracking: LoginTracking.enabled,
+      );
+    } on PlatformException {
       throw Exception(
-        'Không thể mở đăng nhập Facebook (${error.code}). '
-        'Vui lòng kiểm tra cấu hình Facebook trên thiết bị.',
+        'Không thể mở đăng nhập Facebook. Vui lòng kiểm tra cấu hình trên thiết bị.',
       );
     }
 
@@ -72,9 +80,7 @@ class SocialAuthService {
     if (result.status != LoginStatus.success ||
         accessToken == null ||
         accessToken.tokenString.trim().isEmpty) {
-      throw Exception(
-        result.message ?? 'Đăng nhập Facebook thất bại.',
-      );
+      throw Exception('Đăng nhập Facebook thất bại. Vui lòng thử lại.');
     }
 
     if (accessToken.type != AccessTokenType.classic) {
@@ -85,5 +91,26 @@ class SocialAuthService {
       Appconfig.facebookLoginUrl,
       accessToken.tokenString,
     );
+  }
+
+  Future<void> _configureFacebook() async {
+    if (kIsWeb) {
+      if (!_facebookWebReady) {
+        await FacebookAuth.instance.webAndDesktopInitialize(
+          appId: Appconfig.facebookAppId,
+          cookie: true,
+          xfbml: false,
+          version: 'v25.0',
+        );
+        _facebookWebReady = true;
+      }
+    } else if (defaultTargetPlatform == TargetPlatform.android) {
+      if (await _nativeConfig.invokeMethod<bool>('isFacebookConfigured') !=
+          true) {
+        throw Exception('Bản Android chưa cấu hình Facebook Client Token.');
+      }
+    } else {
+      throw Exception('Đăng nhập Facebook hiện hỗ trợ Android và trình duyệt.');
+    }
   }
 }

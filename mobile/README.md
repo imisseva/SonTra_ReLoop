@@ -8,11 +8,20 @@ Run against the Android emulator host backend:
 flutter run
 ```
 
-For a physical device, provide the backend's reachable origin (without `/api/v1`):
+For a physical device, staging or production, pass the backend HTTPS origin without `/api/v1`.
+Local HTTP is available only in debug builds on `10.0.2.2`, `localhost` or `127.0.0.1`.
 
 ```sh
-flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000
+flutter run --dart-define=API_BASE_URL=https://api.example.com
 ```
+
+### Authentication and deployment
+
+- Facebook uses App ID `1741111640521083`. Set `FACEBOOK_CLIENT_TOKEN` for that app in `android/local.properties` or in the Android build environment. In Meta, register Android package `com.example.son_tra_trail_quest` and the key hashes for the builds you distribute. If the app is in development mode, sign in with an account assigned to the Meta app.
+- Set `FACEBOOK_APP_ID=1741111640521083` and `FACEBOOK_APP_SECRET` in `backend/.env` or the server environment. Restart the backend after changing these settings. For Vite, set `VITE_FACEBOOK_APP_ID=1741111640521083` and register the web app's HTTPS domain in Meta. For Google on Flutter, pass `--dart-define=GOOGLE_CLIENT_ID=<web-client-id>` with the OAuth client ID accepted by the backend. [Meta Android setup](https://developers.facebook.com/docs/facebook-login/android/)
+- For native TLS pinning, pass `--dart-define=API_TRUSTED_CERTIFICATES=<base64-pem-bundle>` with the API deployment's current and backup trust anchors. The shared API client uses only these anchors when configured. Test both certificates before a rollout so the app can connect during rotation. Flutter Web uses the browser's TLS validation.
+- For VNPay, set `--dart-define=VNPAY_RETURN_ORIGIN=https://your-web-domain` to match the backend's `VNPAY_FRONTEND_URL` when hosted separately. The default debug return origin is `http://localhost:5173`.
+- The checkpoint picker debounces lookups and keeps the latest 200 results in memory. Production deployments can set `--dart-define=MAP_GEOCODING_URL=https://your-geocoder/reverse`. The public Nominatim instance has an application-wide usage limit. [Nominatim policy](https://operations.osmfoundation.org/policies/nominatim/)
 
 Tap the avatar in the customer or guide profile to select an image from the gallery.
 The app uploads it using authenticated multipart `PATCH /api/v1/accounts/me/`
@@ -30,16 +39,3 @@ URL alone does not change the routing mode. See the
 [service usage policy](https://routing.openstreetmap.de/about.html).
 Checkpoint coordinates are sent to that configured service. For production,
 use a suitable hosted/self-hosted walking router and a shared Django cache.
-
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.

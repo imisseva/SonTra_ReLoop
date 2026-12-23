@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../auth/data/services/auth_session.dart';
+import '../../core/network/api_client.dart';
 import '../../chat/pages/chat_sheet.dart';
 import '../../community/pages/community_page.dart';
 import '../../flash_sales/data/flash_sale_repository.dart';
@@ -19,7 +20,6 @@ import '../../missions/pages/mission_list_page.dart';
 import '../../profile/pages/profile_page.dart';
 import '../../rewards/data/reward_repository.dart';
 import '../../rewards/pages/rewards_page.dart';
-import '../../tours/data/tour_repository.dart';
 import '../../tours/domain/repositories/tour_repository.dart';
 import '../data/user_home_data.dart';
 import '../data/weather_service.dart';
@@ -82,7 +82,6 @@ class _DashboardPageState extends State<DashboardPage> {
               chatGroupsRepository: widget.chatGroupsRepository,
               rewardRepository: widget.rewardRepository,
               flashSaleRepository: widget.flashSaleRepository,
-              tourRepository: widget.tourRepository,
               weatherLoader: widget.weatherLoader,
             ),
             SafeTrekkingPage(
@@ -173,7 +172,6 @@ class _HomeTab extends StatefulWidget {
     this.chatGroupsRepository,
     this.rewardRepository,
     this.flashSaleRepository,
-    this.tourRepository,
     this.weatherLoader,
   });
 
@@ -184,7 +182,6 @@ class _HomeTab extends StatefulWidget {
   final UserChatGroupsRepository? chatGroupsRepository;
   final RewardRepository? rewardRepository;
   final FlashSaleRepository? flashSaleRepository;
-  final TourRepository? tourRepository;
   final Future<SonTraWeather> Function()? weatherLoader;
 
   @override
@@ -202,15 +199,14 @@ class _HomeTabState extends State<_HomeTab> {
       widget.rewardRepository ?? const RewardRepository();
   late final FlashSaleRepository _flashSaleRepository =
       widget.flashSaleRepository ?? FlashSaleRepository();
-  late final TourRepository _tourRepository =
-      widget.tourRepository ?? const TourRepositoryImpl();
 
   bool _loading = true;
   bool _weatherLoading = true;
   bool _weatherError = false;
   SonTraWeather? _weather;
   List<Trip> _trips = const [];
-  final Map<int, String> _tourCovers = {};
+  String? _tripsError;
+  Future<void>? _refresh;
   UserChatGroupsSnapshot _chatSnapshot = const UserChatGroupsSnapshot();
   GuideNotificationFeed _notifications =
       const GuideNotificationFeed(items: [], unreadCount: 0);
@@ -235,11 +231,14 @@ class _HomeTabState extends State<_HomeTab> {
     if (mounted) _loadStats();
   }
 
-  Future<void> _loadAll() async {
-    await Future.wait([
-      _loadWeather(),
-      _loadHomeData(),
-    ]);
+  Future<void> _loadAll() => _refresh ??= _refreshAll();
+
+  Future<void> _refreshAll() async {
+    try {
+      await Future.wait([_loadWeather(), _loadHomeData()]);
+    } finally {
+      _refresh = null;
+    }
   }
 
   Future<void> _loadWeather() async {
@@ -299,40 +298,47 @@ class _HomeTabState extends State<_HomeTab> {
 
   Future<void> _loadTrips() async {
     if (widget.tripRepository == null &&
-        (AuthSession.accessToken == null ||
-            AuthSession.accessToken!.isEmpty)) {
+        (AuthSession.accessToken == null || AuthSession.accessToken!.isEmpty)) {
       return;
     }
     try {
       final list = await _tripRepository.trips(guide: false);
       if (!mounted) return;
-      setState(() => _trips = list);
-      final featured = _selectUpcomingTrip(list);
-      if (featured != null &&
-          featured.tourId > 0 &&
-          featured.coverImageUrl.isEmpty &&
-          !_tourCovers.containsKey(featured.tourId)) {
-        try {
-          final tour = await _tourRepository.getTour(featured.tourId);
-          if (mounted && tour.imageUrl.isNotEmpty) {
-            setState(() => _tourCovers[featured.tourId] = tour.imageUrl);
-          }
-        } catch (_) {}
+      setState(() {
+        _trips = list;
+        _tripsError = null;
+      });
+    } on SessionExpired {
+      return; // The app returns to the login page.
+    } on TripApiException catch (error) {
+      if (mounted) {
+        setState(() => _tripsError = error.statusCode == 403
+            ? 'Bạn không có quyền xem lịch trình này.'
+            : 'Không tải được lịch trình của bạn.');
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        setState(() => _tripsError = 'Không tải được lịch trình của bạn.');
+      }
+    }
   }
 
   Future<void> _loadChatGroups() async {
     try {
       final snapshot = await _chatRepository.fetch();
       if (mounted) setState(() => _chatSnapshot = snapshot);
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        setState(() => _chatSnapshot = const UserChatGroupsSnapshot(
+              error: 'Không tải được phòng chat đoàn.',
+            ));
+      }
+    }
   }
 
   Future<void> _loadNotifications() async {
     if (widget.notificationRepository == null &&
-        (AuthSession.accessToken == null ||
-            AuthSession.accessToken!.isEmpty)) {
+        (AuthSession.accessToken == null || AuthSession.accessToken!.isEmpty)) {
       return;
     }
     try {
@@ -343,8 +349,7 @@ class _HomeTabState extends State<_HomeTab> {
 
   Future<void> _loadStats() async {
     if (widget.rewardRepository == null &&
-        (AuthSession.accessToken == null ||
-            AuthSession.accessToken!.isEmpty)) {
+        (AuthSession.accessToken == null || AuthSession.accessToken!.isEmpty)) {
       return;
     }
     try {
@@ -359,8 +364,7 @@ class _HomeTabState extends State<_HomeTab> {
 
   Future<void> _loadFlashSale() async {
     if (widget.flashSaleRepository == null &&
-        (AuthSession.accessToken == null ||
-            AuthSession.accessToken!.isEmpty)) {
+        (AuthSession.accessToken == null || AuthSession.accessToken!.isEmpty)) {
       return;
     }
     try {
@@ -538,9 +542,7 @@ class _HomeTabState extends State<_HomeTab> {
   Widget build(BuildContext context) {
     final upcomingCount = _trips.where((t) => !t.closed).length;
     final upcomingTrip = _selectUpcomingTrip(_trips);
-    final tourCover = upcomingTrip != null
-        ? (_tourCovers[upcomingTrip.tourId] ?? upcomingTrip.coverImageUrl)
-        : null;
+    final images = upcomingTrip?.imageCandidates ?? const <String>[];
 
     final quickActions = [
       UserQuickActionItem(
@@ -650,22 +652,29 @@ class _HomeTabState extends State<_HomeTab> {
                         : null,
                   ),
                   const SizedBox(height: 10),
-                  UserUpcomingTripCard(
-                    loading: _loading,
-                    trip: upcomingTrip,
-                    coverImageUrl: tourCover,
-                    onOpenDetail: upcomingTrip == null
-                        ? () => widget.onTabChanged(1)
-                        : () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => TripDetailPage(
-                                  scheduleId: upcomingTrip.id,
-                                  guide: false,
+                  if (_tripsError case final message?)
+                    ListTile(
+                      title: Text(message),
+                      trailing: TextButton(
+                          onPressed: _loadTrips, child: const Text('Thử lại')),
+                    )
+                  else
+                    UserUpcomingTripCard(
+                      loading: _loading,
+                      trip: upcomingTrip,
+                      coverImageUrl: images.firstOrNull,
+                      onOpenDetail: upcomingTrip == null
+                          ? () => widget.onTabChanged(1)
+                          : () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => TripDetailPage(
+                                    scheduleId: upcomingTrip.id,
+                                    guide: false,
+                                  ),
                                 ),
                               ),
-                            ),
-                    onExplore: () => widget.onTabChanged(1),
-                  ),
+                      onExplore: () => widget.onTabChanged(1),
+                    ),
                   const SizedBox(height: 20),
                   const EcoSectionHeader(title: 'Thông báo'),
                   const SizedBox(height: 10),

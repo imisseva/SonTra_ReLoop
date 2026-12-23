@@ -1,3 +1,5 @@
+import '../../../core/utils/media_url.dart';
+
 class CommunityPost {
   const CommunityPost({
     required this.id,
@@ -22,7 +24,7 @@ class CommunityPost {
         title: _string(json['title']),
         content: _string(json['content']),
         location: _string(json['location_tag'], 'Bán đảo Sơn Trà'),
-        imageUrl: _string(json['thumbnail_url']),
+        imageUrl: resolveMediaUrl(json['thumbnail_url']),
         likes: _int(json['likes_count']),
         comments: _int(json['comments_count']),
         pointsReward: _string(json['points_reward']),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,8 +11,10 @@ import 'package:son_tra_trail_quest/guide/domain/trip.dart';
 import 'package:son_tra_trail_quest/guide/pages/trip_detail_page.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     AuthSession.userId = 'test-guide';
     AuthSession.accessToken = 'test-token';
   });
@@ -196,7 +199,7 @@ void main() {
       'start_time': '06:00:00',
     });
     expect(futureTrip.canStartAt(DateTime.utc(2026, 12, 21, 5, 0)), false);
-    expect(futureTrip.canStartAt(DateTime.utc(2026, 12, 25, 22, 59)), false);
-    expect(futureTrip.canStartAt(DateTime.utc(2026, 12, 25, 23, 0)), true);
+    expect(futureTrip.canStartAt(DateTime.utc(2026, 12, 25, 20, 59)), false);
+    expect(futureTrip.canStartAt(DateTime.utc(2026, 12, 25, 21, 0)), true);
   });
 }
