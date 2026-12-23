@@ -46,6 +46,7 @@
 .ui-input--error { border: 2px solid var(--md-sys-color-error); background: color-mix(in srgb, var(--md-sys-color-error-container) 25%, white); padding-inline: 0.9375rem; }
 .ui-input--disabled { cursor: not-allowed; background: var(--md-sys-color-surface-container); }
 .ui-input__control { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--md-sys-color-on-surface); font-size: var(--md-sys-typescale-body-large-size); line-height: 1.5rem; }
+.ui-input__control:focus, .ui-input__control:focus-visible { outline: none; }
 .ui-input__control::placeholder { color: var(--md-sys-color-on-surface-variant); opacity: 1; }
 .ui-input__control:disabled { cursor: not-allowed; color: var(--color-disabled-text); }
 .ui-input__icon { display: inline-flex; flex: 0 0 auto; width: 1.25rem; height: 1.25rem; color: var(--md-sys-color-on-surface-variant); }

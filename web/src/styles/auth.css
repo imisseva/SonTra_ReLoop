@@ -2106,7 +2106,7 @@
 }
 
 .auth-v2-brand__name {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -2233,7 +2233,7 @@
 
 .auth-v2-heading h1 {
   margin: 0;
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 26px;
   font-weight: 700;
   line-height: 1.25;
@@ -2294,12 +2294,18 @@
 .auth-v2-form .ui-input:focus-within {
   border-color: #2F5D4A;
   box-shadow: 0 0 0 3px rgba(47, 93, 74, 0.12);
+  outline: none;
 }
 
 .auth-v2-form .ui-input__control {
   font-family: 'Inter', sans-serif;
   font-size: 13.5px;
   color: #191C1A;
+}
+
+.auth-v2-form .ui-input__control:focus,
+.auth-v2-form .ui-input__control:focus-visible {
+  outline: none;
 }
 
 .auth-v2-form .ui-input__icon {

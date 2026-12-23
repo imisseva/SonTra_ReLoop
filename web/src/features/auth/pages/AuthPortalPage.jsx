@@ -171,7 +171,6 @@ export default function AuthPortalPage() {
 
               <div className="auth-v2-heading">
                 <h1>Tiếp tục hành trình xanh</h1>
-                <p>Đăng nhập vào Sơn Trà ReLoop để quản lý vé tuyến, điểm xanh và lịch trình của bạn.</p>
               </div>
 
               <form className="auth-v2-form" onSubmit={submitLogin} noValidate>
@@ -246,7 +245,7 @@ export default function AuthPortalPage() {
               </Link>
 
               <div className="auth-v2-heading">
-                <h1>Tạo tài khoản Eco-Explorer</h1>
+                <h1>Tạo tài khoản</h1>
               </div>
 
               <form className="auth-v2-form auth-v2-form--register" onSubmit={submitRegister} noValidate>
