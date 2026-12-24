@@ -134,7 +134,7 @@ class ForgotPasswordView(APIView):
                 logger.warning('Failed to send password reset email to user %s: %s', user.pk, err)
 
         return Response({
-            'message': 'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi liên kết đặt lại mật khẩu. Vui lòng kiểm tra hộp thư của bạn.'
+            'message': 'Chúng tôi đã gửi liên kết đặt lại mật khẩu. Vui lòng kiểm tra hộp thư của bạn.'
         }, status=status.HTTP_200_OK)
 
 

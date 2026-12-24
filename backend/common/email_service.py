@@ -180,7 +180,7 @@ def build_password_reset_email(user, reset_url):
         '</a>'
         '</div>'
         '<div style="background:#f3f7f4;border:1px solid #cfe0d5;border-radius:10px;padding:12px 14px;font-size:12px;color:#52605a;word-break:break-all;">'
-        'Nếu nút không hoạt động, hãy sao chép đường dẫn sau vào trình duyệt:<br/>'
+        'Hoặc truy cập vào đường link sau:<br/>'
         f'<a href="{escape(reset_url)}" style="color:#19392D;">{escape(reset_url)}</a>'
         '</div>'
         '<p style="margin:16px 0 0;color:#52605a;font-size:13px;">'
