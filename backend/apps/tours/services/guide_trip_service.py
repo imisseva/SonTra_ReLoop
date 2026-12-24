@@ -15,6 +15,18 @@ from ..models.tour_models import (
 
 class GuideTripService:
     @staticmethod
+    def paid_guest_counts(schedule_ids):
+        from django.db.models import Sum
+        from apps.orders.models import OrderItems
+        rows = OrderItems.objects.filter(
+            tour_schedule_id__in=schedule_ids, item_type='tour',
+            order_vendor__order__payment_status='paid',
+        ).exclude(order_vendor__status__in=('cancelled', 'waiting_payment')).exclude(
+            order_vendor__refund_status='refunded',
+        ).values('tour_schedule_id').annotate(total=Sum('quantity'))
+        return {row['tour_schedule_id']: row['total'] or 0 for row in rows}
+
+    @staticmethod
     def _departure_window_status(schedule, now=None):
         """Return 'too_early' if schedule hasn't reached its departure day/window."""
         dep_date = getattr(schedule, 'departure_date', None)

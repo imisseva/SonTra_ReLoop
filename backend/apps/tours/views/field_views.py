@@ -84,18 +84,24 @@ class MyFieldTripsView(APIView):
 
     def get(self, request):
         ids = paid_trip_items(request.user).values_list('tour_schedule_id', flat=True)
-        trips = TourSchedules.objects.filter(id__in=ids).select_related('tour', 'guide__user').order_by('-departure_date')
-        return Response({'data': [schedule_data(s) for s in trips]})
+        trips = list(TourSchedules.objects.filter(id__in=ids).select_related(
+            'tour', 'guide__user',
+        ).order_by('-departure_date'))
+        paid_counts = GuideTripService.paid_guest_counts([trip.id for trip in trips])
+        return Response({'data': [schedule_data(trip, paid_counts) for trip in trips]})
 
 
-def schedule_data(schedule):
+def schedule_data(schedule, paid_counts=None):
     guide = schedule.guide.user if schedule.guide else None
+    if paid_counts is None:
+        paid_counts = GuideTripService.paid_guest_counts([schedule.id])
     return {
         'id': schedule.id, 'tour_id': schedule.tour_id, 'tour_title': schedule.tour.title,
         'cover_image_url': schedule.tour.cover_image_url, 'images': schedule.tour.images,
         'departure_date': schedule.departure_date, 'start_time': schedule.start_time,
         'end_time': schedule.end_time, 'status': schedule.status,
-        'booked_count': schedule.booked_count, 'max_capacity': schedule.max_capacity,
+        'booked_count': paid_counts.get(schedule.id, 0),
+        'max_capacity': schedule.max_capacity,
         'special_notes': schedule.special_notes, 'actual_started_at': schedule.actual_started_at,
         'actual_ended_at': schedule.actual_ended_at, 'trip_report': schedule.trip_report,
         'guide_name': guide.name if guide else '', 'guide_phone': guide.phone if guide else '',

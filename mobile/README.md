@@ -2,6 +2,14 @@
 
 Flutter mobile client for SonTra ReLoop.
 
+Guide guest counts include paid bookings only. Pending checkout holds affect
+available seats for up to 15 minutes but are not counted as paid guests.
+Run `python manage.py expire_booking_holds --watch` alongside the backend for
+automatic release every 30 seconds, or schedule `python manage.py expire_booking_holds`
+once per minute. Docker Compose includes the `booking-expiry` worker.
+Guide list refreshes and new bookings also release overdue holds. These changes
+do not modify the database until the updated backend/worker is running.
+
 Run against the Android emulator host backend:
 
 ```sh

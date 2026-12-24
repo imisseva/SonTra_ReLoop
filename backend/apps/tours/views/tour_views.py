@@ -629,6 +629,8 @@ class GuideScheduleListView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsGuide]
 
     def get(self, request):
+        from apps.payments.services.booking_expiry import expire_unpaid_bookings
+        expire_unpaid_bookings()
         first_checkpoint = Checkpoints.objects.filter(route__tour_id=OuterRef('tour_id')).order_by(
             'order_index', 'id',
         ).values('name')[:1]
@@ -636,6 +638,7 @@ class GuideScheduleListView(APIView):
             first_location=Subquery(first_checkpoint),
         ).order_by('departure_date', 'start_time'))
         ids = [schedule.id for schedule in schedules]
+        paid_counts = GuideTripService.paid_guest_counts(ids)
         attendance = GuideTripService.attendance_summaries(ids)
         data = [{
             'id': schedule.id,
@@ -647,7 +650,7 @@ class GuideScheduleListView(APIView):
             'departure_date': schedule.departure_date,
             'start_time': schedule.start_time,
             'end_time': schedule.end_time,
-            'booked_count': schedule.booked_count,
+            'booked_count': paid_counts.get(schedule.id, 0),
             'max_capacity': schedule.max_capacity,
             'status': schedule.status,
             'actual_started_at': schedule.actual_started_at,
