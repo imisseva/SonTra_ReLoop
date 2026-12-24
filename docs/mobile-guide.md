@@ -100,7 +100,7 @@ Chạy `python manage.py migrate tours` trên backend trước khi dùng chat đ
 
 Để đăng nhập Google trên Android, thêm Web OAuth Client ID trong `Appconfig.googleServerClientId`
 vào `GOOGLE_CLIENT_ID` của `backend/.env` rồi khởi động lại Django. Trong cùng dự án Google Cloud,
-thiết lập OAuth client Android cho `com.example.son_tra_trail_quest` với SHA-1 của bản APK đang dùng.
+thiết lập OAuth client Android cho `com.sontra.reloop` với SHA-1 của bản APK đang dùng.
 
 Khi đặt tour, chọn **VNPay Sandbox** hoặc **VietQR (PayOS)**. Với đơn VNPay đang chờ, có thể
 tiếp tục trong **Hồ sơ → Lịch sử chuyến đi**. Backend đọc cấu hình `VNPAY_*` từ `backend/.env`.

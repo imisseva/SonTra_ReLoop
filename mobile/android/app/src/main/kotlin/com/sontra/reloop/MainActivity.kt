@@ -1,4 +1,4 @@
-package com.example.son_tra_trail_quest
+package com.sontra.reloop
 
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine

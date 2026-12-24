@@ -21,7 +21,7 @@ require(facebookAppId.matches(Regex("[0-9]+"))) { "FACEBOOK_APP_ID must be numer
 require(facebookClientToken.matches(Regex("[a-zA-Z0-9]*"))) { "Invalid FACEBOOK_CLIENT_TOKEN format." }
 
 android {
-    namespace = "com.example.son_tra_trail_quest"
+    namespace = "com.sontra.reloop"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -35,8 +35,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.son_tra_trail_quest"
+        applicationId = "com.sontra.reloop"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
