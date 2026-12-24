@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:son_tra_trail_quest/core/constants/app_config.dart';
 import 'package:son_tra_trail_quest/auth/data/services/auth_session.dart';
 import 'package:son_tra_trail_quest/auth/data/services/social_auth_api.dart';
 
@@ -24,7 +25,7 @@ void main() {
       AuthSession.userPhone = 'old-phone';
       expect(
           await api.exchangeToken(
-            'http://localhost/api/v1/accounts/$provider/',
+            '${Appconfig.accountsBaseUrl}/$provider/',
             'provider-token',
           ),
           'Test User');
@@ -38,7 +39,7 @@ void main() {
     final api = SocialAuthApi(
         client: MockClient(
             (_) async => http.Response('{"user":{"name":"Test"}}', 200)));
-    await expectLater(api.exchangeToken('http://localhost/', 'token'),
+    await expectLater(api.exchangeToken(Appconfig.facebookLoginUrl, 'token'),
         throwsA(isA<Exception>()));
     expect(AuthSession.accessToken, isNull);
   });
@@ -50,7 +51,7 @@ void main() {
         client: MockClient((_) async =>
             http.Response('{"error":{"token":["Invalid token"]}}', 400)));
     await expectLater(
-        api.exchangeToken('http://localhost/', 'token'),
+        api.exchangeToken(Appconfig.facebookLoginUrl, 'token'),
         throwsA(
             predicate((error) => error.toString().contains('Invalid token'))));
     expect(AuthSession.accessToken, 'existing');
@@ -60,7 +61,7 @@ void main() {
     final api = SocialAuthApi(
         client: MockClient(
             (_) async => http.Response('<html>Wrong URL</html>', 200)));
-    await expectLater(api.exchangeToken('http://localhost/', 'token'),
+    await expectLater(api.exchangeToken(Appconfig.facebookLoginUrl, 'token'),
         throwsA(isA<Exception>()));
     expect(AuthSession.accessToken, isNull);
   });

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../auth/data/services/auth_session.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 import '../../tours/domain/entities/tour.dart';
 
 class ChatException implements Exception {
@@ -39,13 +40,6 @@ class ChatTour {
         final id = int.tryParse('${item['id']}');
         if (id == null || id <= 0 || tours.containsKey(id)) continue;
         final price = _number(item['price'])?.round();
-        final image = item['cover_image_url'];
-        final imageRef = image is String && image.trim().isNotEmpty
-            ? Uri.tryParse(image.trim())
-            : null;
-        final imageUri = imageRef == null
-            ? null
-            : Uri.parse(Appconfig.baseUrl).resolveUri(imageRef);
         tours[id] = ChatTour(
           tour: Tour.fromJson({
             'id': id,
@@ -54,10 +48,7 @@ class ChatTour {
             'vendor_name': item['vendor_name'],
             'vendor_logo_url': item['vendor_logo_url'],
             'description': item['description'],
-            'cover_image_url':
-                imageUri?.scheme == 'https' || imageUri?.scheme == 'http'
-                    ? imageUri.toString()
-                    : '',
+            'cover_image_url': item['cover_image_url'],
             'difficulty_level': item['difficulty_level'],
             'difficulty_label':
                 item['difficulty_level'] == null ? 'Chưa cập nhật' : null,
@@ -83,7 +74,7 @@ class ChatRepository {
   final http.Client? _client;
 
   Future<ChatMessage> send(String message, String sessionId) async {
-    final post = _client?.post ?? http.post;
+    final post = ApiClient.using(_client).post;
     final data = await _request(() => post(Uri.parse(Appconfig.chatbotChatUrl),
         headers: AuthSession.headers,
         body:
@@ -99,7 +90,7 @@ class ChatRepository {
   }
 
   Future<List<ChatMessage>> history(String sessionId) async {
-    final get = _client?.get ?? http.get;
+    final get = ApiClient.using(_client).get;
     final data = await _request(
         () => get(
             Uri.parse(Appconfig.chatbotHistoryUrl)
@@ -118,8 +109,7 @@ class ChatRepository {
         .toList();
   }
 
-  Future<Map<String, dynamic>> _request(
-      Future<http.Response> Function() call,
+  Future<Map<String, dynamic>> _request(Future<http.Response> Function() call,
       {Duration timeout = const Duration(seconds: 150)}) async {
     if (AuthSession.accessToken?.isNotEmpty != true) {
       throw const ChatException('Vui lòng đăng nhập để trò chuyện với trợ lý.');

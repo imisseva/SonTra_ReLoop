@@ -5,21 +5,31 @@ import 'package:http/http.dart' as http;
 class MapPlaceRepository {
   const MapPlaceRepository({http.Client? client}) : _client = client;
   final http.Client? _client;
+  static final _shared = http.Client();
   static final _cache = <String, String?>{};
+  static final _inFlight = <String, Future<String?>>{};
   static Future<void> _queue = Future.value();
-  static DateTime? _lastRequest;
+  static final _clock = Stopwatch()..start();
+  static int _lastRequest = -1100;
 
   Future<String?> getPlaceName(double latitude, double longitude) {
     final key =
         '${latitude.toStringAsFixed(5)},${longitude.toStringAsFixed(5)}';
-    if (_cache.containsKey(key)) return Future.value(_cache[key]);
+    if (_cache.containsKey(key)) {
+      final value = _cache.remove(key);
+      _cache[key] = value;
+      return Future.value(value);
+    }
+    return _inFlight.putIfAbsent(key, () => _lookup(key, latitude, longitude));
+  }
+
+  Future<String?> _lookup(String key, double latitude, double longitude) async {
     final result = _queue.then((_) async {
-      final elapsed = DateTime.now().difference(_lastRequest ?? DateTime(2000));
-      if (elapsed.inMilliseconds < 1100) {
-        await Future<void>.delayed(
-            Duration(milliseconds: 1100 - elapsed.inMilliseconds));
+      final wait = 1100 - (_clock.elapsedMilliseconds - _lastRequest);
+      if (wait > 0) {
+        await Future<void>.delayed(Duration(milliseconds: wait));
       }
-      _lastRequest = DateTime.now();
+      _lastRequest = _clock.elapsedMilliseconds;
       final uri = Uri.parse(const String.fromEnvironment('MAP_GEOCODING_URL',
               defaultValue: 'https://nominatim.osm.org/reverse'))
           .replace(queryParameters: {
@@ -30,7 +40,12 @@ class MapPlaceRepository {
         'namedetails': '1',
         'accept-language': 'vi',
       });
-      final response = await (_client?.get ?? http.get)(uri, headers: const {
+      if (uri.scheme != 'https' ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty) {
+        throw const FormatException('Địa chỉ tra cứu phải dùng HTTPS.');
+      }
+      final response = await (_client ?? _shared).get(uri, headers: const {
         'User-Agent': 'SonTraReLoop/0.1 (trekking mobile)'
       }).timeout(const Duration(seconds: 10));
       if (response.statusCode != 200) {
@@ -58,11 +73,15 @@ class MapPlaceRepository {
           name.isNotEmpty && distance <= 150 && data['category'] != 'boundary'
               ? name
               : null;
-      if (_cache.length > 200) _cache.clear();
       _cache[key] = value;
+      if (_cache.length > 200) _cache.remove(_cache.keys.first);
       return value;
     });
     _queue = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
-    return result;
+    try {
+      return await result;
+    } finally {
+      _inFlight.remove(key);
+    }
   }
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../../core/constants/app_config.dart';
+import '../../../core/network/api_client.dart';
 import '../services/auth_session.dart';
 import '../../domain/entities/login_credentials.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -14,7 +15,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<String?> login(LoginCredentials credentials) async {
-    final post = _client?.post ?? http.post;
+    final post = ApiClient.using(_client, authenticated: false).post;
     final response = await post(
       Uri.parse(Appconfig.loginUrl),
       headers: const {'Content-Type': 'application/json'},

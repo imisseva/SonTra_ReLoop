@@ -69,6 +69,7 @@ class Trip {
     final startVn = DateTime.utc(year, month, day, hour, minute);
     return !vnNow.isBefore(startVn.subtract(const Duration(hours: 2)));
   }
+
   bool isInHistoryAt(DateTime now) {
     if (closed) return true;
 
@@ -116,7 +117,8 @@ class Trip {
     return result;
   }
 
-  String get locationName => text(json['location_name']);
+  String get locationName =>
+      text(json['first_location'] ?? json['location_name']);
   String get date => text(json['departure_date']);
   String get formattedDate {
     final parts = date.split('-');

@@ -1,9 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import '../../core/constants/app_config.dart';
 import '../data/booking_repository.dart';
 import '../domain/entities/booking.dart';
 import 'payment_page.dart';
+
+const _vnpayHosts = {
+  'sandbox.vnpayment.vn',
+  'sandbox.vnpaytest.vn',
+  'pay.vnpay.vn',
+  'pay.vnpayment.vn',
+};
+
+bool _isVnpayUrl(Uri url) =>
+    url.scheme == 'https' &&
+    url.port == 443 &&
+    url.userInfo.isEmpty &&
+    _vnpayHosts.contains(url.host);
+
+bool _isVnpayCallback(Uri uri) =>
+    (uri.scheme == 'https' || Appconfig.allowsLocalHttp(uri)) &&
+    uri.host.isNotEmpty &&
+    uri.userInfo.isEmpty &&
+    !uri.hasFragment &&
+    uri.origin == Appconfig.vnpayCallbackOrigin &&
+    uri.path == '/payment/vnpay/return';
 
 class VNPayPaymentPage extends StatefulWidget {
   const VNPayPaymentPage({
@@ -86,12 +109,12 @@ class _VNPayPaymentPageState extends State<VNPayPaymentPage> {
           Uri.tryParse(url?.queryParameters['vnp_ReturnUrl'] ?? '');
       final txnRef = '${data['txn_ref'] ?? ''}';
       if (url == null ||
-          url.scheme != 'https' ||
-          url.host.isEmpty ||
+          !_isVnpayUrl(url) ||
+          url.path != '/paymentv2/vpcpay.html' ||
           callback == null ||
-          !['https', 'http'].contains(callback.scheme) ||
-          callback.host.isEmpty ||
+          !_isVnpayCallback(callback) ||
           txnRef.isEmpty ||
+          url.queryParameters['vnp_TxnRef'] != txnRef ||
           callback.queryParameters['order_id'] != '$_orderId') {
         throw Exception('Đường dẫn thanh toán VNPay không hợp lệ.');
       }
@@ -117,7 +140,7 @@ class _VNPayPaymentPageState extends State<VNPayPaymentPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Thanh toán VNPay Sandbox')),
+        appBar: AppBar(title: const Text('Thanh toán VNPay')),
         body: ListView(padding: const EdgeInsets.all(20), children: [
           Text('Mã đơn: ${widget.booking.bookingCode}'),
           Text('Tổng thanh toán: ${widget.booking.total} đ'),
@@ -163,6 +186,13 @@ class _VNPayCheckoutState extends State<_VNPayCheckout> {
 
   Future<void> _open() async {
     try {
+      final platform = _controller.platform;
+      if (platform is AndroidWebViewController) {
+        await platform.setAllowFileAccess(false);
+        await platform.setAllowContentAccess(false);
+        await platform.setMixedContentMode(MixedContentMode.neverAllow);
+      }
+      // VNPay requires JavaScript in its hosted checkout.
       await _controller.setJavaScriptMode(JavaScriptMode.unrestricted);
       await _controller.setNavigationDelegate(NavigationDelegate(
         onNavigationRequest: (request) {
@@ -187,7 +217,14 @@ class _VNPayCheckoutState extends State<_VNPayCheckout> {
             }
             return NavigationDecision.prevent;
           }
-          return uri.scheme == 'https'
+          if (!_isVnpayUrl(uri) &&
+              request.isMainFrame &&
+              mounted &&
+              !_returned) {
+            setState(
+                () => _error = 'Đường dẫn nằm ngoài cổng thanh toán VNPay.');
+          }
+          return _isVnpayUrl(uri)
               ? NavigationDecision.navigate
               : NavigationDecision.prevent;
         },

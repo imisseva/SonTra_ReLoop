@@ -1,4 +1,17 @@
 services:
+  booking-expiry:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      REDIS_URL: redis://redis:6379/1
+    command: ["python", "manage.py", "expire_booking_holds", "--watch"]
+    depends_on:
+      redis:
+        condition: service_healthy
   redis:
     image: redis:7-alpine
     restart: unless-stopped

@@ -88,6 +88,47 @@ class FakeVendorRepository implements VendorRepository {
 }
 
 void main() {
+  testWidgets('vendor chat polls only in the foreground on its visible route',
+      (tester) async {
+    final api = FakeVendorRepository();
+    final navigator = GlobalKey<NavigatorState>();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigator,
+      home:
+          VendorTripChatPage(api: api, trip: const {'tour_title': 'Chuyến đi'}),
+    ));
+    await tester.pump(const Duration(seconds: 5));
+    expect(api.calls, List.filled(2, 'GET vendors/inbox/messages/'));
+
+    navigator.currentState!
+        .push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    expect(api.calls, hasLength(2));
+    navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(seconds: 10));
+    expect(api.calls, hasLength(2));
+    for (final state in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(const Duration(seconds: 5));
+    expect(api.calls, hasLength(3));
+  });
+
   testWidgets('creating a tour assigns the chosen guide to its first departure',
       (tester) async {
     final api = FakeVendorRepository();

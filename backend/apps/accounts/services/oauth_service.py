@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 import requests
 import logging
@@ -118,37 +120,46 @@ class OAuthService:
         if not expected_app_id or not app_access_token:
             raise ValidationError({'error': 'Chưa cấu hình Facebook App ID/Secret trên máy chủ.'})
 
+        graph_url = 'https://graph.facebook.com/v25.0'
         try:
             debug_resp = requests.get(
-                'https://graph.facebook.com/v19.0/debug_token',
+                f'{graph_url}/debug_token',
                 params={
                     'input_token': access_token,
-                    'access_token': app_access_token,
                 },
-                timeout=8
+                headers={'Authorization': f'Bearer {app_access_token}'},
+                timeout=8, allow_redirects=False,
             )
             if debug_resp.status_code != 200:
                 raise ValidationError({'error': 'Không thể xác minh Facebook Token với ứng dụng.'})
 
             debug_data = (debug_resp.json() or {}).get('data') or {}
+            debug_user_id = str(debug_data.get('user_id') or '')
             if (
                 debug_data.get('is_valid') is not True
-                or str(debug_data.get('app_id') or '') != str(expected_app_id)
+                or str(debug_data.get('app_id') or '') != expected_app_id
+                or debug_data.get('type', 'USER') != 'USER'
+                or not debug_user_id
             ):
                 raise ValidationError({'error': 'Facebook Token không hợp lệ hoặc không thuộc ứng dụng.'})
 
-            url = 'https://graph.facebook.com/v19.0/me'
             params = {
                 'fields': 'id,name,email,picture.type(large)',
-                'access_token': access_token
             }
-            resp = requests.get(url, params=params, timeout=8)
+            if app_secret:
+                params['appsecret_proof'] = hmac.new(
+                    app_secret.encode(), access_token.encode(), hashlib.sha256,
+                ).hexdigest()
+            resp = requests.get(
+                f'{graph_url}/me', params=params,
+                headers={'Authorization': f'Bearer {access_token}'},
+                timeout=8, allow_redirects=False,
+            )
             if resp.status_code != 200:
-                raise ValidationError({'error': f'Facebook Graph API Error: {resp.text}'})
+                raise ValidationError({'error': 'Không tải được hồ sơ Facebook.'})
 
             data = resp.json()
-            debug_user_id = debug_data.get('user_id')
-            if debug_user_id and str(data.get('id') or '') != str(debug_user_id):
+            if str(data.get('id') or '') != debug_user_id:
                 raise ValidationError({'error': 'Facebook Token không khớp người dùng.'})
 
             email = data.get('email') or f"fb_{data.get('id')}@facebook.com"
@@ -162,6 +173,6 @@ class OAuthService:
             }
         except ValidationError:
             raise
-        except Exception:
-            logger.exception("Facebook OAuth verification failed")
+        except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+            logger.warning('Facebook OAuth verification failed (%s)', type(exc).__name__)
             raise ValidationError({'error': 'Không thể kết nối đến Meta Facebook API.'})

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../../core/constants/app_config.dart';
+import '../../../core/network/api_client.dart';
 
 class PasswordRecoveryService {
   const PasswordRecoveryService({http.Client? client}) : _client = client;
@@ -10,7 +11,7 @@ class PasswordRecoveryService {
   final http.Client? _client;
 
   Future<String> requestRecovery(String email) async {
-    final post = _client?.post ?? http.post;
+    final post = ApiClient.using(_client, authenticated: false).post;
     final response = await post(
       Uri.parse(Appconfig.forgotPasswordUrl),
       headers: const {'Content-Type': 'application/json'},

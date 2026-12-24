@@ -1,6 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:son_tra_trail_quest/auth/data/services/auth_session.dart';
 import 'package:son_tra_trail_quest/auth/data/services/remembered_login_service.dart';
@@ -8,21 +12,19 @@ import 'package:son_tra_trail_quest/auth/domain/entities/login_credentials.dart'
 import 'package:son_tra_trail_quest/auth/domain/repositories/auth_repository.dart';
 import 'package:son_tra_trail_quest/auth/domain/usecases/login_use_case.dart';
 import 'package:son_tra_trail_quest/auth/pages/login.dart';
+import 'package:son_tra_trail_quest/guide/pages/guide_dashboard_page.dart';
 
 class _LoginRepository implements AuthRepository {
-  _LoginRepository({this.fail = false});
+  _LoginRepository({required this.fail});
   final bool fail;
+
   @override
   Future<String?> login(LoginCredentials credentials) async {
     if (fail) throw Exception('Sai thông tin đăng nhập');
     return AuthSession.start({
       'access': 'test-token',
-      'user': {
-        'id': 1,
-        'name': 'Guide',
-        'role': 'guide',
-        'email': credentials.email,
-      }
+      'refresh': 'test-refresh',
+      'user': {'id': 1, 'role': 'guide', 'email': credentials.email},
     });
   }
 }
@@ -30,58 +32,65 @@ class _LoginRepository implements AuthRepository {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const service = RememberedLoginService();
-  const credentials =
-      LoginCredentials(email: 'guide@example.com', password: 'test-password');
+  const storage = FlutterSecureStorage();
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
   });
   tearDown(AuthSession.clear);
 
-  test(
-      'secure records persist separately for vendor and user, and can be removed',
+  test('deletes legacy passwords and keeps user and vendor tokens separate',
       () async {
-    await service.save(credentials, vendor: false);
-    expect((await service.read(vendor: false))?.password, credentials.password);
-    expect(await service.read(vendor: true), isNull);
-    await service.save(
-        const LoginCredentials(
-            email: 'vendor@example.com', password: 'vendor-password'),
-        vendor: true);
+    await storage.write(
+        key: 'remembered_login_user', value: '{"password":"old"}');
+    await storage.write(
+        key: 'remembered_login_vendor', value: '{"password":"old"}');
+    await service.removeLegacyPasswords();
+    expect(await storage.readAll(), isEmpty);
+    await service.save('user-refresh', vendor: false);
+    await service.save('vendor-refresh', vendor: true);
+    expect(await service.read(vendor: false), 'user-refresh');
     await service.clear(vendor: false);
     expect(await service.read(vendor: false), isNull);
-    expect((await service.read(vendor: true))?.email, 'vendor@example.com');
+    expect(await service.read(vendor: true), 'vendor-refresh');
   });
 
   testWidgets(
-      'restores credentials after reopening and unchecking erases saved data',
+      'restores a session through refresh and reads the current profile',
       (tester) async {
-    await service.save(credentials, vendor: false);
-    await tester.pumpWidget(const MaterialApp(home: LoginPage()));
+    await service.save('remembered-token', vendor: false);
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/token/refresh/')) {
+        expect(jsonDecode(request.body), {'refresh': 'remembered-token'});
+        return http.Response(
+            '{"access":"new-access","refresh":"rotated"}', 200);
+      }
+      expect(request.url.path, endsWith('/accounts/me/'));
+      expect(request.headers['Authorization'], 'Bearer new-access');
+      return http.Response('{"id":42,"name":"Guide","role":"guide"}', 200);
+    });
+    await tester
+        .pumpWidget(MaterialApp(home: LoginPage(sessionClient: client)));
     await tester.pumpAndSettle();
-    final fields =
-        tester.widgetList<TextFormField>(find.byType(TextFormField)).toList();
-    expect(fields[0].controller!.text, credentials.email);
-    expect(fields[1].controller!.text, credentials.password);
-    expect(
-        tester
-            .widgetList<EditableText>(find.byType(EditableText))
-            .elementAt(1)
-            .obscureText,
-        isTrue);
-    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
-        isTrue);
-    await tester.ensureVisible(find.text('Ghi nhớ mật khẩu'));
-    await tester.tap(find.text('Ghi nhớ mật khẩu'));
+    expect(find.byType(GuideDashboardPage), findsOneWidget);
+    expect(AuthSession.userId, '42');
+    expect(await service.read(vendor: false), 'rotated');
+    await AuthSession.signOut();
+    expect(await service.read(vendor: false), isNull);
+  });
+
+  testWidgets('discards an expired saved token and leaves the password empty',
+      (tester) async {
+    await service.save('expired', vendor: false);
+    final client = MockClient((_) async => http.Response('{}', 401));
+    await tester
+        .pumpWidget(MaterialApp(home: LoginPage(sessionClient: client)));
     await tester.pumpAndSettle();
     expect(await service.read(vendor: false), isNull);
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(const MaterialApp(home: LoginPage()));
-    await tester.pumpAndSettle();
     expect(
         tester
             .widgetList<TextFormField>(find.byType(TextFormField))
-            .first
+            .last
             .controller!
             .text,
         isEmpty);
@@ -90,31 +99,29 @@ void main() {
   for (final fail in [false, true]) {
     testWidgets(
         fail
-            ? 'failed login does not save password'
-            : 'successful login saves opted-in credentials', (tester) async {
+            ? 'failed login stores nothing'
+            : 'opted-in login stores only the refresh token', (tester) async {
       await tester.pumpWidget(MaterialApp(
           home: LoginPage(
               loginUseCase: LoginUseCase(_LoginRepository(fail: fail)))));
       await tester.pumpAndSettle();
       await tester.enterText(
-          find.byType(TextFormField).first, credentials.email);
-      await tester.enterText(
-          find.byType(TextFormField).at(1), credentials.password);
-      await tester.ensureVisible(find.text('Ghi nhớ mật khẩu'));
-      await tester.tap(find.text('Ghi nhớ mật khẩu'));
+          find.byType(TextFormField).first, 'guide@example.com');
+      await tester.enterText(find.byType(TextFormField).at(1), 'test-password');
+      await tester.ensureVisible(find.text('Ghi nhớ đăng nhập'));
+      await tester.tap(find.text('Ghi nhớ đăng nhập'));
       await tester.pump();
+      expect(
+          tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+          isTrue);
       await tester.ensureVisible(find.text('Đăng nhập'));
       await tester.tap(find.text('Đăng nhập'));
-      await tester.pumpAndSettle();
-      final saved = await service.read(vendor: false);
-      if (fail) {
-        expect(saved, isNull);
-        expect(find.text('Sai thông tin đăng nhập'), findsOneWidget);
-      } else {
-        expect(saved?.email, credentials.email);
-        expect(saved?.password, credentials.password);
-      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(await storage.readAll(),
+          fail ? isEmpty : {'refresh_session_user': 'test-refresh'});
       await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 31));
     });
   }
 }

@@ -183,6 +183,7 @@ class PrivilegeEscalationTests(SimpleTestCase):
     def test_auth_service_register_ignores_privileged_role_argument(self):
         with patch('apps.accounts.services.auth_service.UserRepository.get_by_email', return_value=None), \
              patch('apps.accounts.services.auth_service.UserRepository.create_user') as create_user, \
+             patch('apps.gamification.services.voucher_campaign_service.VoucherCampaignService.issue_welcome_vouchers'), \
              patch('apps.accounts.services.auth_service.TokenService.generate_tokens_for_user', return_value={'access': 'ok'}):
             AuthService.register('Admin Wannabe', 'admin2@example.com', 'Password123!', role='system_admin')
         self.assertEqual(create_user.call_args.kwargs['role'], 'customer')
@@ -307,6 +308,25 @@ class FacebookOAuthSecurityTests(SimpleTestCase):
             payload = OAuthService.verify_facebook_token('valid-fb-token')
         self.assertEqual(payload['email'], 'fb@example.com')
         self.assertEqual(payload['sub'], '123')
+
+    def test_facebook_token_requires_a_subject(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {'data': {'is_valid': True, 'app_id': 'our-app-id'}}
+        with patch.dict(os.environ, {'FACEBOOK_APP_ID': 'our-app-id', 'FACEBOOK_APP_SECRET': 'our-secret'}), \
+             patch('apps.accounts.services.oauth_service.requests.get', return_value=response) as get:
+            with self.assertRaises(ValidationError):
+                OAuthService.verify_facebook_token('valid-fb-token')
+        get.assert_called_once()
+
+    def test_facebook_errors_do_not_return_raw_provider_response(self):
+        debug = Mock(status_code=200)
+        debug.json.return_value = {'data': {'is_valid': True, 'app_id': 'our-app-id', 'user_id': '123'}}
+        profile = Mock(status_code=400, text='provider request details')
+        with patch.dict(os.environ, {'FACEBOOK_APP_ID': 'our-app-id', 'FACEBOOK_APP_SECRET': 'our-secret'}), \
+             patch('apps.accounts.services.oauth_service.requests.get', side_effect=[debug, profile]):
+            with self.assertRaises(ValidationError) as error:
+                OAuthService.verify_facebook_token('valid-fb-token')
+        self.assertNotIn(profile.text, str(error.exception.detail))
 
 
 class _DummyProtectedView(APIView):
@@ -541,7 +561,8 @@ class IDORAndCommunitySecurityTests(SimpleTestCase):
             status='draft',
             created_at=None,
         )
-        with patch('apps.cms_chatbot.services.community_service.Posts.objects.create', return_value=fake_post) as create_mock:
+        with patch.object(CommunityService, 'can_user_post', return_value=(True, 1)), \
+             patch('apps.cms_chatbot.services.community_service.Posts.objects.create', return_value=fake_post) as create_mock:
             CommunityService.create_post(customer, {
                 'title': 'Fake Alert',
                 'content': 'Body',

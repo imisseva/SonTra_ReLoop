@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../auth/data/services/auth_session.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
+import '../../core/storage/private_cache.dart';
+import '../../core/utils/request_id.dart';
 import '../domain/trip.dart';
 
 class TripApiException implements Exception {
@@ -20,30 +21,33 @@ class TripApiException implements Exception {
 
 class TripRepository {
   TripRepository({http.Client? client})
-      : _client = client ?? http.Client(),
-        _owner = AuthSession.userId ?? AuthSession.userEmail ?? 'anonymous',
-        _headers = Map<String, String>.from(AuthSession.headers);
-  final http.Client _client;
-  final String _owner;
-  final Map<String, String> _headers;
+      : _client = client,
+        _owner = AuthSession.userId,
+        _generation = AuthSession.generation;
+  final http.Client? _client;
+  final String? _owner;
+  final int _generation;
+  static final _queueOperations = <String, Future<void>>{};
   String get _queueKey => 'field_queue_$_owner';
   String get _base => Appconfig.toursBaseUrl;
-  void close() => _client.close();
-  static String requestId() {
-    final bytes = List.generate(16, (_) => Random.secure().nextInt(256));
-    bytes[6] = (bytes[6] & 15) | 64;
-    bytes[8] = (bytes[8] & 63) | 128;
-    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
-  }
+  void close() => _client?.close();
 
   Future<Json> _request(String method, String path, [Json? payload]) async {
-    final request = http.Request(method, Uri.parse('$_base/$path'));
-    request.headers.addAll(_headers);
+    if (_generation != AuthSession.generation || _owner != AuthSession.userId) {
+      throw const SessionExpired();
+    }
+    final request = http.Request(method, Uri.parse('$_base/$path'))
+      ..headers.addAll(AuthSession.headers);
     if (payload != null) request.body = jsonEncode(payload);
-    final response = await http.Response.fromStream(
-            await _client.send(request).timeout(const Duration(seconds: 15)))
+    final response = await ApiClient.using(_client)
+        .send(request)
+        .then(http.Response.fromStream)
         .timeout(const Duration(seconds: 15));
+    if (response.statusCode == 401) throw const SessionExpired();
+    if (response.statusCode == 403) {
+      throw TripApiException('Bạn không có quyền truy cập chuyến đi này.',
+          statusCode: 403);
+    }
     if (response.statusCode >= 500) {
       throw TripApiException('Máy chủ đang gặp lỗi. Vui lòng thử lại sau.',
           statusCode: response.statusCode);
@@ -70,139 +74,173 @@ class TripRepository {
   }
 
   Future<List<Trip>> trips({required bool guide}) async {
-    final prefs = await SharedPreferences.getInstance();
     final key = 'field_trips_${_owner}_$guide';
-    try {
+    final (data, cached) = await _loadCached(key, () async {
       final body =
           await _request('GET', guide ? 'guide/schedules/' : 'field/my-trips/');
-      await prefs.setString(
-          key,
-          jsonEncode({
-            'at': DateTime.now().toUtc().toIso8601String(),
-            'data': body['data']
-          }));
-      return records(body['data'])
-          .map(Trip.new)
-          .where((trip) => !guide || !trip.expiredForGuide)
-          .toList();
-    } on TripApiException {
-      rethrow;
-    } catch (_) {
-      final cached = prefs.getString(key);
-      if (cached != null) {
-        final value = jsonDecode(cached) as Json;
-        if (DateTime.now().difference(DateTime.parse(value['at'])).inHours <
-            24) {
-          return records(value['data'])
-              .map((v) => Trip({...v, 'cached': true}))
-              .where((trip) => !guide || !trip.expiredForGuide)
-              .toList();
+      return body['data'];
+    });
+    return records(data)
+        .map((v) => Trip(cached ? {...v, 'cached': true} : v))
+        .where((trip) => !guide || !trip.expiredForGuide)
+        .toList();
+  }
+
+  Future<TripDetail> detail(int id) async {
+    final key = 'field_cache_${_owner}_$id';
+    final (data, cached) =
+        await _loadCached(key, () => _request('GET', 'field/$id/'));
+    return TripDetail(Map<String, dynamic>.from(data as Map), cached: cached);
+  }
+
+  Future<(dynamic, bool)> _loadCached(
+      String key, Future<dynamic> Function() load) async {
+    final dynamic data;
+    try {
+      data = await load();
+    } on TripApiException catch (error) {
+      if (error.statusCode == 403 || error.statusCode == 404) {
+        try {
+          await PrivateCache.delete(key);
+        } catch (_) {
+          // Access remains denied if storage is temporarily unavailable.
         }
-        await prefs.remove(key);
+      }
+      rethrow;
+    } catch (error) {
+      if (error is! TimeoutException && error is! http.ClientException) rethrow;
+      if (_owner != null && _generation == AuthSession.generation) {
+        try {
+          final raw = await PrivateCache.read(key);
+          if (raw != null) {
+            final value = jsonDecode(raw) as Json;
+            final at = DateTime.tryParse(text(value['at']));
+            final now = DateTime.now();
+            if (at != null &&
+                !at.isAfter(now) &&
+                now.difference(at) < const Duration(hours: 24) &&
+                _generation == AuthSession.generation) {
+              return (value['data'], true);
+            }
+            await PrivateCache.delete(key);
+          }
+        } catch (_) {
+          // A damaged or unavailable cache cannot replace a network response.
+        }
       }
       throw TripApiException(
           'Không kết nối được máy chủ. Vui lòng kiểm tra mạng.');
     }
-  }
-
-  Future<TripDetail> detail(int id) async {
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'field_cache_${_owner}_$id';
-    try {
-      final data = await _request('GET', 'field/$id/');
-      await prefs.setString(
-          key,
-          jsonEncode(
-              {'at': DateTime.now().toUtc().toIso8601String(), 'data': data}));
-      return TripDetail(data);
-    } on TripApiException {
-      rethrow;
-    } catch (_) {
-      final cached = prefs.getString(key);
-      if (cached != null) {
-        final value = jsonDecode(cached) as Json;
-        if (DateTime.now().difference(DateTime.parse(value['at'])).inHours <
-            24) {
-          return TripDetail(Map<String, dynamic>.from(value['data']),
-              cached: true);
-        }
-        await prefs.remove(key);
+    if (_generation != AuthSession.generation) throw const SessionExpired();
+    if (_owner != null) {
+      try {
+        await PrivateCache.write(
+            key,
+            jsonEncode({
+              'at': DateTime.now().toUtc().toIso8601String(),
+              'data': data,
+            }));
+      } catch (_) {
+        // The latest server data is still usable without offline storage.
       }
-      throw TripApiException(
-          'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
     }
+    return (data, false);
   }
 
   Future<List<Json>> pending() async {
-    final prefs = await SharedPreferences.getInstance();
-    return records(jsonDecode(prefs.getString(_queueKey) ?? '[]'));
+    if (_owner == null || _generation != AuthSession.generation) return [];
+    return records(jsonDecode(await PrivateCache.read(_queueKey) ?? '[]'));
   }
 
   Future<void> _save(List<Json> queue) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_queueKey, jsonEncode(queue));
+    if (_owner == null) throw const SessionExpired();
+    if (queue.isEmpty) {
+      await PrivateCache.delete(_queueKey);
+    } else {
+      await PrivateCache.write(_queueKey, jsonEncode(queue));
+    }
+  }
+
+  Future<T> _serializeQueue<T>(Future<T> Function() operation) async {
+    final result = (_queueOperations[_queueKey] ?? Future.value()).then((_) {
+      if (_owner == null || _generation != AuthSession.generation) {
+        throw const SessionExpired();
+      }
+      return operation();
+    });
+    final tail =
+        result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _queueOperations[_queueKey] = tail;
+    try {
+      return await result;
+    } finally {
+      if (identical(_queueOperations[_queueKey], tail)) {
+        _queueOperations.remove(_queueKey);
+      }
+    }
   }
 
   // Persist before sending; the same UUID survives timeouts and restarts.
-  Future<bool> submit(String path, Json payload) async {
-    final queue = await pending();
-    final entry = {
-      'path': path,
-      'payload': {...payload, 'request_id': requestId()},
-      'at': DateTime.now().toUtc().toIso8601String()
-    };
-    queue.add(entry);
-    await _save(queue);
-    try {
-      while (queue.isNotEmpty) {
-        final next = queue.first;
-        if (DateTime.now().difference(DateTime.parse(next['at'])).inHours >=
-            24) {
-          throw TripApiException(
-              'Có thao tác quá 24 giờ. Kiểm tra danh sách chờ trước khi đồng bộ.');
-        }
-        await _request(
-            'POST', next['path'], Map<String, dynamic>.from(next['payload']));
-        queue.removeAt(0);
+  Future<bool> submit(String path, Json payload) => _serializeQueue(() async {
+        final queue = await pending();
+        final entry = {
+          'path': path,
+          'payload': {...payload, 'request_id': newRequestId()},
+          'at': DateTime.now().toUtc().toIso8601String()
+        };
+        queue.add(entry);
         await _save(queue);
-      }
-      return true;
-    } on TripApiException catch (e) {
-      if (e.retryable) return false;
-      if (queue.isNotEmpty && identical(queue.first, entry)) {
-        queue.remove(entry);
-      }
-      await _save(queue);
-      rethrow;
-    } on TimeoutException {
-      return false;
-    } on http.ClientException {
-      return false;
-    }
-  }
+        try {
+          while (queue.isNotEmpty) {
+            final next = queue.first;
+            if (DateTime.now().difference(DateTime.parse(next['at'])).inHours >=
+                24) {
+              throw TripApiException(
+                  'Có thao tác quá 24 giờ. Kiểm tra danh sách chờ trước khi đồng bộ.');
+            }
+            await _request('POST', next['path'],
+                Map<String, dynamic>.from(next['payload']));
+            queue.removeAt(0);
+            await _save(queue);
+          }
+          return true;
+        } on TripApiException catch (e) {
+          if (e.retryable) return false;
+          if (queue.isNotEmpty && identical(queue.first, entry)) {
+            queue.remove(entry);
+          }
+          await _save(queue);
+          rethrow;
+        } on TimeoutException {
+          return false;
+        } on http.ClientException {
+          return false;
+        }
+      });
 
-  Future<void> sync() async {
-    final queue = await pending();
-    while (queue.isNotEmpty) {
-      final entry = queue.first;
-      if (DateTime.now().difference(DateTime.parse(entry['at'])).inHours >=
-          24) {
-        throw TripApiException(
-            'Có thao tác quá 24 giờ. Kiểm tra và xóa thao tác cũ trước khi đồng bộ.');
-      }
-      await _request(
-          'POST', entry['path'], Map<String, dynamic>.from(entry['payload']));
-      queue.removeAt(0);
-      await _save(queue);
-    }
-  }
+  Future<void> sync() => _serializeQueue(() async {
+        final queue = await pending();
+        while (queue.isNotEmpty) {
+          final entry = queue.first;
+          if (DateTime.now().difference(DateTime.parse(entry['at'])).inHours >=
+              24) {
+            throw TripApiException(
+                'Có thao tác quá 24 giờ. Kiểm tra và xóa thao tác cũ trước khi đồng bộ.');
+          }
+          await _request('POST', entry['path'],
+              Map<String, dynamic>.from(entry['payload']));
+          queue.removeAt(0);
+          await _save(queue);
+        }
+      });
 
-  Future<void> discardPending() => _save([]);
-  Future<void> discard(String requestId) async {
-    final queue = await pending();
-    queue.removeWhere((entry) => entry['payload']['request_id'] == requestId);
-    await _save(queue);
-  }
+  Future<void> discardPending() => _serializeQueue(() => _save([]));
+  Future<void> discard(String requestId) => _serializeQueue(() async {
+        final queue = await pending();
+        queue.removeWhere(
+            (entry) => entry['payload']['request_id'] == requestId);
+        await _save(queue);
+      });
 
   Future<void> start(int id) async {
     await _request('POST', 'guide/schedules/$id/start/', {});
@@ -231,12 +269,13 @@ class TripRepository {
     await _request('PATCH', 'field/$id/support/$event/', {'status': status});
   }
 
-  Future<String?> position(int id, Json data) async {
+  Future<String?> position(int id, Json data, {required bool consent}) async {
+    if (!consent) return null;
     final response = await _request('POST', 'field/$id/', {
       ...data,
       'kind': 'position',
-      'consent': true,
-      'request_id': requestId()
+      'consent': consent,
+      'request_id': newRequestId()
     });
     final event = response['data'];
     final payload = event is Map ? event['payload'] : null;

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../auth/data/services/auth_session.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 
 class ProfileRepository {
   const ProfileRepository({http.Client? client}) : _client = client;
@@ -19,8 +20,9 @@ class ProfileRepository {
   }) async {
     final url = '${Appconfig.toursBaseUrl}/${booking['tour_id']}/reviews/'
         '${edit ? '${booking['review_id']}/' : ''}';
-    final send =
-        edit ? (_client?.patch ?? http.patch) : (_client?.post ?? http.post);
+    final send = edit
+        ? (ApiClient.using(_client).patch)
+        : (ApiClient.using(_client).post);
     final response = await send(Uri.parse(url),
         headers: AuthSession.headers,
         body: jsonEncode({
@@ -42,7 +44,7 @@ class ProfileRepository {
   }
 
   Future<Map<String, dynamic>> getProfile() async {
-    final response = await (_client?.get ?? http.get)(
+    final response = await (ApiClient.using(_client).get)(
       Uri.parse(Appconfig.profileUrl),
       headers: AuthSession.headers,
     ).timeout(const Duration(seconds: 15));
@@ -50,7 +52,7 @@ class ProfileRepository {
   }
 
   Future<Map<String, dynamic>> updatePhone(String phone) async {
-    final response = await (_client?.patch ?? http.patch)(
+    final response = await (ApiClient.using(_client).patch)(
       Uri.parse(Appconfig.profileUrl),
       headers: AuthSession.headers,
       body: jsonEncode({'phone': phone.trim()}),
@@ -65,15 +67,12 @@ class ProfileRepository {
       ..headers.addAll(Map.of(AuthSession.headers)..remove('Content-Type'))
       ..files.add(
           http.MultipartFile.fromBytes('avatar', bytes, filename: filename));
-    final client = _client ?? http.Client();
-    try {
-      final response =
-          await http.Response.fromStream(await client.send(request))
-              .timeout(const Duration(seconds: 30));
-      return _profile(response);
-    } finally {
-      if (_client == null) client.close();
-    }
+    final client = ApiClient.using(_client);
+    final response = await client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 30));
+    return _profile(response);
   }
 
   Map<String, dynamic> _profile(http.Response response) {
@@ -99,7 +98,7 @@ class ProfileRepository {
   }
 
   Future<List<Map<String, dynamic>>> getBookings() async {
-    final get = _client?.get ?? http.get;
+    final get = ApiClient.using(_client).get;
     final response = await get(Uri.parse(Appconfig.myBookingsUrl),
             headers: AuthSession.headers)
         .timeout(const Duration(seconds: 15));
@@ -110,7 +109,7 @@ class ProfileRepository {
   }
 
   Future<void> requestRefund(int bookingId, Map<String, String> details) async {
-    final post = _client?.post ?? http.post;
+    final post = ApiClient.using(_client).post;
     final response = await post(
             Uri.parse(Appconfig.refundRequestUrl(bookingId)),
             headers: AuthSession.headers,
@@ -138,7 +137,7 @@ class ProfileRepository {
   }
 
   Future<List<Map<String, dynamic>>> getVouchers() async {
-    final response = await (_client?.get ?? http.get)(
+    final response = await (ApiClient.using(_client).get)(
             Uri.parse(Appconfig.vouchersUrl),
             headers: AuthSession.headers)
         .timeout(const Duration(seconds: 15));

@@ -1,9 +1,24 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+fun oauthSetting(name: String): String? = providers.environmentVariable(name).orNull
+    ?.trim()?.takeIf { it.isNotEmpty() }
+    ?: localProperties.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() }
+
+val facebookAppId = oauthSetting("FACEBOOK_APP_ID") ?: "1741111640521083"
+val facebookClientToken = oauthSetting("FACEBOOK_CLIENT_TOKEN").orEmpty()
+require(facebookAppId.matches(Regex("[0-9]+"))) { "FACEBOOK_APP_ID must be numeric." }
+require(facebookClientToken.matches(Regex("[a-zA-Z0-9]*"))) { "Invalid FACEBOOK_CLIENT_TOKEN format." }
 
 android {
     namespace = "com.example.son_tra_trail_quest"
@@ -28,6 +43,10 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        resValue("string", "facebook_app_id", facebookAppId)
+        resValue("string", "facebook_client_token", facebookClientToken)
+        resValue("string", "fb_login_protocol_scheme", "fb$facebookAppId")
+        manifestPlaceholders["facebookSdkEnabled"] = facebookClientToken.isNotEmpty()
     }
 
     buildTypes {

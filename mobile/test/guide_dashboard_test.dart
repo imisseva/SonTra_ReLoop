@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,6 +73,7 @@ List<Map<String, dynamic>> _sampleTrips() {
       'id': 101,
       'tour_id': 1,
       'tour_title': 'Trekking Đỉnh Bàn Cờ sáng sớm',
+      'first_location': 'Bãi Đá Đen',
       'departure_date': today,
       'start_time': '06:00:00',
       'end_time': '10:30:00',
@@ -85,6 +87,7 @@ List<Map<String, dynamic>> _sampleTrips() {
       'id': 102,
       'tour_id': 1,
       'tour_title': 'Cung Mũi Nghê bình minh',
+      'first_location': 'Bãi Đá Đen',
       'departure_date': tomorrow,
       'start_time': '05:30:00',
       'end_time': '09:30:00',
@@ -150,6 +153,7 @@ GuideNotificationRepository _notifRepoWith(
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
     AuthSession.userId = 'guide-1';
     AuthSession.userName = 'Minh Anh';
     AuthSession.userEmail = 'guide@sontra.vn';
@@ -302,7 +306,8 @@ void main() {
     expect(markCalls.length, 1);
     expect(markCalls.first['mark_all'], true);
     expect(find.text('Đánh dấu tất cả đã đọc'), findsNothing);
-    Navigator.of(tester.element(find.text('Nhắc kiểm tra điểm danh đoàn'))).pop();
+    Navigator.of(tester.element(find.text('Nhắc kiểm tra điểm danh đoàn')))
+        .pop();
     await tester.pumpAndSettle();
     expect(find.text('2 chưa đọc'), findsNothing);
 
@@ -486,7 +491,8 @@ void main() {
     expect(resolveGuideImageUrl('  '), isNull);
   });
 
-  test('Tour.fromJson and Trip.imageCandidates prioritize images over cover_image_url',
+  test(
+      'Tour.fromJson and Trip.imageCandidates prioritize images over cover_image_url',
       () {
     final tour = Tour.fromJson({
       'id': 9,

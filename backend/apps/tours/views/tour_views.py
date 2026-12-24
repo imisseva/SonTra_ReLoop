@@ -2,6 +2,7 @@ import logging
 import os
 from django.core.cache import cache
 from django.db import DatabaseError
+from django.db.models import OuterRef, Subquery
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -14,6 +15,7 @@ from ..services.tour_cache import (
     build_slug_cache_key,
 )
 from ..services.tour_service import TourService
+from ..models.tour_models import Checkpoints
 from ..serializers.tour_serializers import (
     TourCreateSerializer,
     TourScheduleCreateSerializer,
@@ -620,26 +622,34 @@ class GuideScheduleListView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsGuide]
 
     def get(self, request):
-        schedules = list(
-            GuideTripService.assigned_schedules(request.user.id).order_by(
-                'departure_date', 'start_time',
-            )
-        )
-        summaries = GuideTripService.attendance_summaries_for_schedules([s.id for s in schedules])
+        from apps.payments.services.booking_expiry import expire_unpaid_bookings
+        expire_unpaid_bookings()
+        first_checkpoint = Checkpoints.objects.filter(route__tour_id=OuterRef('tour_id')).order_by(
+            'order_index', 'id',
+        ).values('name')[:1]
+        schedules = list(GuideTripService.assigned_schedules(request.user.id).annotate(
+            first_location=Subquery(first_checkpoint),
+        ).order_by('departure_date', 'start_time'))
+        schedule_ids = [schedule.id for schedule in schedules]
+        paid_counts = GuideTripService.paid_guest_counts(schedule_ids)
+        attendance = GuideTripService.attendance_summaries(schedule_ids)
         data = [{
             'id': schedule.id,
             'tour_id': schedule.tour_id,
             'tour_title': schedule.tour.title,
+            'cover_image_url': schedule.tour.cover_image_url,
+            'images': schedule.tour.images,
+            'first_location': schedule.first_location,
             'departure_date': schedule.departure_date,
             'start_time': schedule.start_time,
             'end_time': schedule.end_time,
-            'booked_count': schedule.booked_count,
+            'booked_count': paid_counts.get(schedule.id, 0),
             'max_capacity': schedule.max_capacity,
             'status': schedule.status,
             'actual_started_at': schedule.actual_started_at,
             'actual_ended_at': schedule.actual_ended_at,
             'special_notes': schedule.special_notes,
-            **summaries.get(schedule.id, {'participant_count': 0, 'present_count': 0}),
+            **attendance.get(schedule.id, {'participant_count': 0, 'present_count': 0}),
         } for schedule in schedules]
         return Response({'status': 'success', 'data': data}, status=status.HTTP_200_OK)
 
