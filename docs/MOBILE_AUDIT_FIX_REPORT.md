@@ -34,9 +34,8 @@ Mã sửa nằm trên nhánh `fix_mobierror`, gồm commit `206dc57` cho bản s
 ## Đăng nhập Facebook
 
 - Web và Flutter gửi token của người dùng tới cùng endpoint `POST /api/v1/accounts/facebook/`. Django kiểm tra token thuộc App ID đã cấu hình, đối chiếu người dùng với hồ sơ từ Meta và tạo phiên SonTra ReLoop. Flutter Web tải sẵn SDK trên màn đăng nhập và đăng ký. [Web Auth Service](../web/src/features/auth/api/authService.js) · [Flutter Social Auth](../mobile/lib/auth/data/services/social_auth_service.dart) · [Django OAuth](../backend/apps/accounts/services/oauth_service.py)
-- Meta đã chấp nhận App Secret của app `1741111640521083` khi cấp app access token. Django tải được cấu hình local và trả `400` khi nhận token người dùng không hợp lệ. Phép thử này xác nhận bước cấu hình backend và nhánh từ chối token.
-- Nên đổi App Secret trước khi triển khai production vì giá trị cũ đã được gửi trong cuộc trò chuyện. Cập nhật giá trị mới trong biến môi trường của Django sau khi đổi.
-- Meta hiện chỉ liệt kê nền tảng Web cho app này. Để xác nhận đăng nhập thật trên Android, đăng ký package `com.example.son_tra_trail_quest` và key hash của bản Android trong Meta, lưu `FACEBOOK_CLIENT_TOKEN` vào `mobile/android/local.properties`, build lại APK rồi đăng nhập với tài khoản kiểm thử. [Hướng dẫn cấu hình](../mobile/README.md)
+- Đã kiểm tra đăng nhập Facebook trên giả lập Android bằng app Meta `1741111640521083`. APK sử dụng package `com.sontra.reloop`, activity `com.sontra.reloop.MainActivity` và key hash đã đăng ký trong Meta. Sau khi xác nhận quyền truy cập, ứng dụng mở trang chủ và các endpoint đăng nhập, tải hồ sơ đều trả `200 OK`.
+- Android dùng `FACEBOOK_CLIENT_TOKEN` và Django dùng `FACEBOOK_APP_SECRET`. Đặt hai giá trị trong cấu hình cục bộ tương ứng trước khi build APK hoặc khởi động Django. [Hướng dẫn cấu hình](../mobile/README.md)
 
 ## Kiểm thử và phần còn lại
 
