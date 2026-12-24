@@ -18,29 +18,8 @@ class Command(BaseCommand):
         local_now = timezone.localtime(now)
 
         # 1. Nhả chỗ các đơn pending đã hết hold_minutes (expires_at <= now)
-        expired_orders = Orders.objects.filter(
-            payment_status='pending',
-            expires_at__isnull=False,
-            expires_at__lte=now,
-        )
-        expired_count = 0
-        for order in expired_orders:
-            with transaction.atomic():
-                locked_order = Orders.objects.select_for_update().filter(id=order.id).first()
-                if not locked_order or locked_order.payment_status != 'pending':
-                    continue
-                locked_order.payment_status = 'failed'
-                locked_order.save(update_fields=['payment_status', 'updated_at'])
-                ov_list = list(OrderVendors.objects.select_for_update().filter(order=locked_order))
-                c_ids = []
-                for ov in ov_list:
-                    if ov.status != 'cancelled':
-                        ov.status = 'cancelled'
-                        ov.cancellation_reason = 'Hết thời gian giữ chỗ (hold_minutes).'
-                        ov.save(update_fields=['status', 'cancellation_reason', 'updated_at'])
-                        c_ids.extend(_release_booking_slots(ov))
-                restore_unpaid_booking_benefits(locked_order, ov_list, campaign_item_ids=c_ids)
-                expired_count += 1
+        from apps.payments.services.booking_expiry import expire_unpaid_bookings
+        expired_count = expire_unpaid_bookings(now=now)
 
         # 2. Tới giờ chốt, tour shared có booked_count < min_pax -> tự hủy & tạo thông báo
         cancelled_schedules = 0

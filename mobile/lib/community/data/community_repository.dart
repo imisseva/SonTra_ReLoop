@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../auth/data/services/auth_session.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 import '../domain/entities/community_post.dart';
 import '../domain/repositories/community_repository.dart';
 
@@ -14,7 +15,7 @@ class CommunityRepositoryImpl implements CommunityRepository {
   final http.Client? _client;
 
   Future<CommunityPost> toggleLike(CommunityPost post) async {
-    final send = _client?.post ?? http.post;
+    final send = ApiClient.using(_client).post;
     final response = await send(
       Uri.parse('${Appconfig.communityPostsUrl}${post.id}/like/'),
       headers: AuthSession.headers,
@@ -33,7 +34,7 @@ class CommunityRepositoryImpl implements CommunityRepository {
 
   Future<CommunityComment> addComment(int postId, String content) async {
     if (content.trim().isEmpty) throw Exception('Vui lòng nhập bình luận.');
-    final send = _client?.post ?? http.post;
+    final send = ApiClient.using(_client).post;
     final response = await send(
       Uri.parse('${Appconfig.communityPostsUrl}$postId/comments/'),
       headers: AuthSession.headers,
@@ -48,7 +49,7 @@ class CommunityRepositoryImpl implements CommunityRepository {
 
   @override
   Future<List<CommunityPost>> getPosts() async {
-    final get = _client?.get ?? http.get;
+    final get = ApiClient.using(_client).get;
     final response = await get(
       Uri.parse(Appconfig.communityPostsUrl),
       headers: AuthSession.headers,
@@ -74,20 +75,16 @@ class CommunityRepositoryImpl implements CommunityRepository {
       request.files.add(http.MultipartFile.fromBytes('image', image,
           filename: 'community-photo'));
     }
-    final client = _client ?? http.Client();
-    try {
-      final response = await client
-          .send(request)
-          .then(http.Response.fromStream)
-          .timeout(const Duration(seconds: 35));
-      final data = _read(response, 'Không thể gửi bài viết. Vui lòng thử lại.');
-      if (data is! Map<String, dynamic>) {
-        throw Exception('Máy chủ chưa xác nhận bài viết.');
-      }
-      return CommunityPost.fromJson(data);
-    } finally {
-      if (_client == null) client.close();
+    final client = ApiClient.using(_client);
+    final response = await client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 35));
+    final data = _read(response, 'Không thể gửi bài viết. Vui lòng thử lại.');
+    if (data is! Map<String, dynamic>) {
+      throw Exception('Máy chủ chưa xác nhận bài viết.');
     }
+    return CommunityPost.fromJson(data);
   }
 
   dynamic _read(http.Response response, String fallback) {

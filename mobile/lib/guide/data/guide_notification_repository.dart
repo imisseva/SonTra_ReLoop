@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../../auth/data/services/auth_session.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 import '../domain/trip.dart';
 
 class GuideNotification {
@@ -21,9 +22,8 @@ class GuideNotification {
   factory GuideNotification.fromJson(Json json) {
     final unreadRaw = json['is_unread'];
     final readRaw = json['is_read'];
-    final isUnread = unreadRaw is bool
-        ? unreadRaw
-        : (readRaw is bool ? !readRaw : false);
+    final isUnread =
+        unreadRaw is bool ? unreadRaw : (readRaw is bool ? !readRaw : false);
     return GuideNotification(
       id: text(json['id']),
       category: text(json['category']),
@@ -71,10 +71,10 @@ class GuideNotificationFeed {
 }
 
 class GuideNotificationRepository {
-  GuideNotificationRepository({http.Client? client})
-      : _client = client ?? http.Client();
+  GuideNotificationRepository({http.Client? client}) : _injected = client;
 
-  final http.Client _client;
+  final http.Client? _injected;
+  ApiClient get _client => ApiClient.using(_injected);
 
   Future<GuideNotificationFeed> fetch() async {
     try {
@@ -148,5 +148,5 @@ class GuideNotificationRepository {
     }
   }
 
-  void close() => _client.close();
+  void close() => _injected?.close();
 }

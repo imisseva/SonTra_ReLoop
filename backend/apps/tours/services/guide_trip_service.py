@@ -1,7 +1,7 @@
 import datetime
 from django.db import transaction
 from django.utils import timezone
-from django.db.models import Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from apps.orders.models.order_models import OrderVendors
 from ..models.field_event import TripFieldEvent
 
@@ -14,6 +14,18 @@ from ..models.tour_models import (
 
 
 class GuideTripService:
+    @staticmethod
+    def paid_guest_counts(schedule_ids):
+        from django.db.models import Sum
+        from apps.orders.models import OrderItems
+        rows = OrderItems.objects.filter(
+            tour_schedule_id__in=schedule_ids, item_type='tour',
+            order_vendor__order__payment_status='paid',
+        ).exclude(order_vendor__status__in=('cancelled', 'waiting_payment')).exclude(
+            order_vendor__refund_status='refunded',
+        ).values('tour_schedule_id').annotate(total=Sum('quantity'))
+        return {row['tour_schedule_id']: row['total'] or 0 for row in rows}
+
     @staticmethod
     def _departure_window_status(schedule, now=None):
         """Return 'too_early' if schedule hasn't reached its departure day/window."""
@@ -79,33 +91,24 @@ class GuideTripService:
         ).prefetch_related('attendance_logs')
 
     @classmethod
-    def attendance_summary(cls, schedule):
-        participants = list(cls.get_participants(schedule))
-        present = 0
-        for person in participants:
-            departure = next((log for log in person.attendance_logs.all() if log.attendance_stage == 'departure'), None)
-            if departure and departure.participant_status in {'present', 'late'}:
-                present += 1
-        return {'participant_count': len(participants), 'present_count': present}
-
-    @classmethod
-    def attendance_summaries_for_schedules(cls, schedule_ids):
-        ids = [sid for sid in schedule_ids if sid]
-        summaries = {sid: {'participant_count': 0, 'present_count': 0} for sid in ids}
-        if not ids:
-            return summaries
-        participants = list(
-            cls.confirmed_participants()
-            .filter(tour_schedule_id__in=ids)
-            .prefetch_related('attendance_logs')
+    def attendance_summaries(cls, schedule_ids):
+        latest_departure = TourAttendanceLogs.objects.filter(
+            participant_id=OuterRef('pk'), attendance_stage='departure',
+        ).order_by('-confirmed_at', '-id').values('participant_status')[:1]
+        counts = cls.confirmed_participants().filter(
+            tour_schedule_id__in=schedule_ids,
+        ).annotate(departure_status=Subquery(latest_departure)).order_by().values(
+            'tour_schedule_id',
+        ).annotate(
+            participant_count=Count('pk'),
+            present_count=Count('pk', filter=Q(departure_status__in=('present', 'late'))),
         )
-        for person in participants:
-            summary = summaries.setdefault(person.tour_schedule_id, {'participant_count': 0, 'present_count': 0})
-            summary['participant_count'] += 1
-            departure = next((log for log in person.attendance_logs.all() if log.attendance_stage == 'departure'), None)
-            if departure and departure.participant_status in {'present', 'late'}:
-                summary['present_count'] += 1
-        return summaries
+        return {
+            row['tour_schedule_id']: {
+                'participant_count': row['participant_count'], 'present_count': row['present_count'],
+            }
+            for row in counts
+        }
 
     @classmethod
     @transaction.atomic

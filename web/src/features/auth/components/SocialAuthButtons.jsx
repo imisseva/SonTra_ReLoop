@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useGoogleLogin, useGoogleOAuth } from '@react-oauth/google'
 import { authService } from '../api/authService'
 
@@ -6,6 +6,10 @@ export function SocialAuthButtons({ onAuthenticated, onError, disabled = false }
   const [provider, setProvider] = useState('')
   const { clientId, scriptLoadedSuccessfully } = useGoogleOAuth()
   const googleConfigured = Boolean(clientId?.trim())
+
+  useEffect(() => {
+    authService.preloadFacebook().catch(() => {})
+  }, [])
 
   const handleSuccess = async (loginMethod, token) => {
     setProvider(loginMethod)

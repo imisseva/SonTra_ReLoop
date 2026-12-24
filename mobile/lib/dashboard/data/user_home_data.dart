@@ -1,10 +1,11 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/storage/private_cache.dart';
 
 import '../../auth/data/services/auth_session.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 import '../../guide/domain/trip.dart';
 
 class UserChatGroupSummary {
@@ -80,21 +81,17 @@ class UserChatGroupsRepository {
 
   final http.Client? _client;
 
-  static String _seenKey(int scheduleId) {
-    final userPart = (AuthSession.userEmail ?? AuthSession.userName ?? 'user')
-        .trim()
-        .toLowerCase();
-    return 'chat_group_seen_${userPart}_$scheduleId';
-  }
+  static String _seenKey(String owner, int scheduleId) =>
+      'chat_seen_v2_${owner}_$scheduleId';
 
   static Future<void> markGroupSeen(
       int scheduleId, String lastMessageAt) async {
-    if (scheduleId <= 0) return;
+    final owner = AuthSession.userId;
+    if (owner == null || scheduleId <= 0) return;
     try {
-      final prefs = await SharedPreferences.getInstance();
       final marker =
           lastMessageAt.trim().isNotEmpty ? lastMessageAt.trim() : 'seen';
-      await prefs.setString(_seenKey(scheduleId), marker);
+      await PrivateCache.write(_seenKey(owner, scheduleId), marker);
     } catch (_) {
       // Ignore storage failures in test or restricted environments.
     }
@@ -104,7 +101,9 @@ class UserChatGroupsRepository {
     if (AuthSession.accessToken == null || AuthSession.accessToken!.isEmpty) {
       return const UserChatGroupsSnapshot();
     }
-    final client = _client ?? http.Client();
+    final owner = AuthSession.userId;
+    final session = AuthSession.generation;
+    final client = ApiClient.using(_client);
     try {
       final response = await client
           .get(
@@ -113,17 +112,16 @@ class UserChatGroupsRepository {
           )
           .timeout(const Duration(seconds: 15));
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        if (response.statusCode == 403) {
+          return const UserChatGroupsSnapshot(
+              error: 'Bạn không có quyền xem phòng chat đoàn.');
+        }
         return const UserChatGroupsSnapshot(
           error: 'Không thể tải phòng chat đoàn.',
         );
       }
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       final rawList = records(decoded is Map ? decoded['data'] : decoded);
-
-      SharedPreferences? prefs;
-      try {
-        prefs = await SharedPreferences.getInstance();
-      } catch (_) {}
 
       final now = DateTime.now();
       final active = <UserChatGroupSummary>[];
@@ -142,9 +140,16 @@ class UserChatGroupsRepository {
         if (apiUnread != null) {
           hasUnread = apiUnread > 0;
         } else if (lastMessage.isNotEmpty) {
-          final seenMarker = prefs?.getString(_seenKey(scheduleId));
-          final currentMarker = lastMessageAt.isNotEmpty ? lastMessageAt : lastMessage;
-          hasUnread = seenMarker != currentMarker;
+          String? seenMarker;
+          if (owner != null) {
+            try {
+              seenMarker = await PrivateCache.read(_seenKey(owner, scheduleId));
+            } catch (_) {
+              // Without a read marker, show the latest message as unread.
+            }
+          }
+          hasUnread =
+              seenMarker != (lastMessageAt.isEmpty ? 'seen' : lastMessageAt);
           unreadCount = hasUnread ? 1 : 0;
         }
 
@@ -174,6 +179,9 @@ class UserChatGroupsRepository {
         }
       }
 
+      if (session != AuthSession.generation) {
+        return const UserChatGroupsSnapshot();
+      }
       return UserChatGroupsSnapshot(
         activeGroups: active,
         historyGroups: history,
@@ -183,8 +191,6 @@ class UserChatGroupsRepository {
       return const UserChatGroupsSnapshot(
         error: 'Chưa thể kết nối phòng chat đoàn.',
       );
-    } finally {
-      if (_client == null) client.close();
     }
   }
 }

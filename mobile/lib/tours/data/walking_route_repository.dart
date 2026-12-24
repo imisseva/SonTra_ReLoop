@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 
 class WalkingRouteRepository {
   const WalkingRouteRepository(
@@ -25,10 +26,10 @@ class WalkingRouteRepository {
       'points': jsonEncode(points),
       if (preview) 'mode': 'preview',
     });
+    final api = ApiClient.using(client, authenticated: false);
     late http.Response response;
     for (var attempt = 0; attempt < 3; attempt++) {
-      response = await (client?.get ?? http.get)(uri)
-          .timeout(const Duration(seconds: 18));
+      response = await api.get(uri).timeout(const Duration(seconds: 18));
       if (!const [429, 502, 503, 504].contains(response.statusCode) ||
           attempt == 2) {
         break;

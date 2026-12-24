@@ -1,12 +1,33 @@
-class Appconfig {
-  // Android Emulator maps 10.0.2.2 to the host machine.
-  static const String ipAddress = '10.0.2.2';
-  static const String port = '8000';
-  static const String googleServerClientId =
-      '549328711371-3h10tp4lqkb1gpbfb0c8so2ql2gph28i.apps.googleusercontent.com';
+import 'package:flutter/foundation.dart';
 
-  static String get baseUrl => const String.fromEnvironment('API_BASE_URL',
-      defaultValue: 'http://$ipAddress:$port');
+class Appconfig {
+  static const googleServerClientId =
+      String.fromEnvironment('GOOGLE_CLIENT_ID');
+  static const facebookAppId = String.fromEnvironment('FACEBOOK_APP_ID',
+      defaultValue: '1741111640521083');
+  static const _apiOrigin = String.fromEnvironment('API_BASE_URL');
+  static const _debugHosts = {'10.0.2.2', 'localhost', '127.0.0.1'};
+
+  static bool allowsLocalHttp(Uri uri) =>
+      kDebugMode && uri.scheme == 'http' && _debugHosts.contains(uri.host);
+
+  static String get baseUrl {
+    final value =
+        _apiOrigin.isEmpty && kDebugMode ? 'http://10.0.2.2:8000' : _apiOrigin;
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        (uri.path.isNotEmpty && uri.path != '/') ||
+        (uri.scheme != 'https' && !allowsLocalHttp(uri))) {
+      throw StateError(
+          'Cấu hình API_BASE_URL phải là một origin HTTPS hợp lệ.');
+    }
+    return uri.origin;
+  }
+
   static String get apiBaseUrl => '$baseUrl/api/v1';
   static String get accountsBaseUrl => '$apiBaseUrl/accounts';
   static String get toursBaseUrl => '$apiBaseUrl/tours';
@@ -36,6 +57,12 @@ class Appconfig {
   static String get payosCreateUrl => '$paymentsBaseUrl/payos/create-link/';
   static String get vnpayCreateUrl => '$paymentsBaseUrl/vnpay/create-payment/';
   static String get vnpayReturnUrl => '$paymentsBaseUrl/vnpay/return/';
+  static String get vnpayCallbackOrigin {
+    const configured = String.fromEnvironment('VNPAY_RETURN_ORIGIN');
+    if (configured.isNotEmpty) return configured;
+    return kDebugMode ? 'http://localhost:5173' : baseUrl;
+  }
+
   static String vnpayStatusUrl(int id) => '$paymentsBaseUrl/vnpay/status/$id/';
   static String scheduleChatUrl(int id) => '$toursBaseUrl/field/$id/chat/';
   static String payosStatusUrl(int code) =>
@@ -46,7 +73,5 @@ class Appconfig {
   static String get registerUrl => '$accountsBaseUrl/register/';
   static String get profileUrl => '$accountsBaseUrl/me/';
   static String get googleLoginUrl => '$accountsBaseUrl/google/';
-  // The Android Facebook SDK reads its App ID and Client Token from
-  // android/app/src/main/res/values/strings.xml.
   static String get facebookLoginUrl => '$accountsBaseUrl/facebook/';
 }

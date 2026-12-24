@@ -45,7 +45,8 @@ class _TripDetailPageState extends State<TripDetailPage>
     _refresh();
     _refreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
       if (!_busy &&
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          ModalRoute.of(context)?.isCurrent == true) {
         _refresh(quiet: true);
       }
     });
@@ -63,7 +64,10 @@ class _TripDetailPageState extends State<TripDetailPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh(quiet: true);
+    if (state == AppLifecycleState.resumed &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      _refresh(quiet: true);
+    }
   }
 
   Future<void> _refresh({bool quiet = false}) async {
@@ -71,7 +75,7 @@ class _TripDetailPageState extends State<TripDetailPage>
     _refreshing = true;
     try {
       final detail = await _repo.detail(id);
-      final count = (await _repo.pending()).length;
+      final count = await _pendingCount();
       if (!mounted) return;
       final previous = _detail;
       if (widget.guide && previous != null && !detail.cached) {
@@ -96,9 +100,18 @@ class _TripDetailPageState extends State<TripDetailPage>
         if (mounted) setState(() => _sharing = false);
       }
     } catch (e) {
-      if (mounted && (!quiet || _detail == null)) {
+      final denied =
+          e is TripApiException && (e.statusCode == 403 || e.statusCode == 404);
+      if (mounted && (!quiet || denied || _detail == null)) {
         setState(() {
-          _error = '$e';
+          if (denied) {
+            _detail = null;
+            _sharing = false;
+            _locationTimer?.cancel();
+          }
+          _error = e is TripApiException
+              ? e.message
+              : 'Không tải được thông tin chuyến đi.';
           _loading = false;
         });
       }
@@ -122,9 +135,21 @@ class _TripDetailPageState extends State<TripDetailPage>
     } catch (e) {
       _message('$e');
     } finally {
-      final count = (await _repo.pending()).length;
-      if (mounted) setState(() => _pending = count);
-      if (mounted) setState(() => _busy = false);
+      final count = await _pendingCount();
+      if (mounted) {
+        setState(() {
+          _pending = count;
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  Future<int> _pendingCount() async {
+    try {
+      return (await _repo.pending()).length;
+    } catch (_) {
+      return _pending;
     }
   }
 
@@ -390,7 +415,8 @@ class _TripDetailPageState extends State<TripDetailPage>
   Future<void> _uploadPosition() async {
     if (_sendingPosition ||
         !_sharing ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
     _sendingPosition = true;
@@ -398,13 +424,21 @@ class _TripDetailPageState extends State<TripDetailPage>
       final p = await Geolocator.getCurrentPosition(
               desiredAccuracy: LocationAccuracy.high)
           .timeout(const Duration(seconds: 10));
-      if (!_sharing || !mounted) return;
-      final checkpoint = await _repo.position(id, {
-        'latitude': p.latitude,
-        'longitude': p.longitude,
-        'accuracy': p.accuracy,
-        'captured_at': p.timestamp.toUtc().toIso8601String()
-      });
+      if (!mounted ||
+          !_sharing ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      final checkpoint = await _repo.position(
+          id,
+          {
+            'latitude': p.latitude,
+            'longitude': p.longitude,
+            'accuracy': p.accuracy,
+            'captured_at': p.timestamp.toUtc().toIso8601String()
+          },
+          consent: _sharing);
       if (mounted) setState(() => _locationError = null);
       if (checkpoint != null) {
         _message('Đã điểm danh tại $checkpoint.');
@@ -597,17 +631,15 @@ class _TripDetailPageState extends State<TripDetailPage>
         _info('Báo cáo chuyến đi', text(trip.json['trip_report'])),
       if (widget.guide && !trip.closed && !trip.active) ...[
         FilledButton.icon(
-            onPressed: _busy ||
-                    detail.cached ||
-                    _pending > 0 ||
-                    !trip.canStartAt()
-                ? null
-                : () async {
-                    if (await _confirm('Bắt đầu chuyến đi?',
-                        'Kiểm tra điểm danh từng người, kể cả khách vắng hoặc hủy. Đoàn đã sẵn sàng xuất phát?')) {
-                      await _run(() => _repo.start(id));
-                    }
-                  },
+            onPressed:
+                _busy || detail.cached || _pending > 0 || !trip.canStartAt()
+                    ? null
+                    : () async {
+                        if (await _confirm('Bắt đầu chuyến đi?',
+                            'Kiểm tra điểm danh từng người, kể cả khách vắng hoặc hủy. Đoàn đã sẵn sàng xuất phát?')) {
+                          await _run(() => _repo.start(id));
+                        }
+                      },
             icon: const Icon(Icons.play_arrow),
             label: const Text('Bắt đầu chuyến đi')),
         if (!trip.canStartAt())

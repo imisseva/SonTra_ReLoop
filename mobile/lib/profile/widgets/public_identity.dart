@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/constants/app_config.dart';
+import '../../core/utils/media_url.dart';
 
 class IdentityAvatar extends StatelessWidget {
   const IdentityAvatar({super.key, this.url, this.radius = 20});
@@ -8,7 +8,7 @@ class IdentityAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = url?.trim() ?? '';
+    final value = resolveMediaUrl(url);
     return ClipOval(
       child: SizedBox(
         width: radius * 2,
@@ -16,7 +16,7 @@ class IdentityAvatar extends StatelessWidget {
         child: value.isEmpty
             ? _fallback()
             : Image.network(
-                Uri.parse(Appconfig.baseUrl).resolve(value).toString(),
+                value,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => _fallback(),
               ),

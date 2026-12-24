@@ -40,20 +40,11 @@ class GuideDashboardPage extends StatefulWidget {
   State<GuideDashboardPage> createState() => _GuideDashboardPageState();
 }
 
-class _TourPreviewMeta {
-  const _TourPreviewMeta({this.imageUrls = const [], this.locationName});
-
-  final List<String> imageUrls;
-  final String? locationName;
-}
-
 class _GuideDashboardPageState extends State<GuideDashboardPage> {
   late final TripRepository _repository =
       widget.tripRepository ?? TripRepository();
   late final GuideNotificationRepository _notificationRepository =
       widget.notificationRepository ?? GuideNotificationRepository();
-  late final TourRepository _tourRepository =
-      widget.tourRepository ?? const TourRepositoryImpl();
   late final UserChatGroupsRepository _chatGroupsRepository =
       widget.chatGroupsRepository ?? const UserChatGroupsRepository();
 
@@ -66,13 +57,12 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
   bool _chatLoading = false;
 
   int _filter = 0; // 0: Sắp đi, 1: Đang đi, 2: Lịch sử
-  int _selectedTab = 0; // 0: Tổng quan, 1: Dẫn đoàn, 2: Lịch trình, 3: Tài khoản
+  int _selectedTab =
+      0; // 0: Tổng quan, 1: Dẫn đoàn, 2: Lịch trình, 3: Tài khoản
   int _pendingCount = 0;
 
   GuideNotificationFeed _notifications = GuideNotificationFeed.empty;
   UserChatGroupsSnapshot _chatSnapshot = const UserChatGroupsSnapshot();
-  final Map<int, _TourPreviewMeta> _tourMetaCache = {};
-  final Set<int> _tourMetaLoading = {};
 
   @override
   void initState() {
@@ -92,13 +82,6 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
         _loadError = null;
         _initialLoading = false;
       });
-      if (widget.guide) {
-        final nearest = _pickNearestTrip(trips);
-        if (nearest != null) _ensureTourMeta(nearest);
-        for (final trip in trips.take(8)) {
-          _ensureTourMeta(trip);
-        }
-      }
     }).catchError((Object error) {
       if (!mounted) return;
       setState(() {
@@ -137,38 +120,6 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
     if (mounted) {
       final refreshed = await _chatGroupsRepository.fetch();
       if (mounted) setState(() => _chatSnapshot = refreshed);
-    }
-  }
-
-  Future<void> _ensureTourMeta(Trip trip) async {
-    final tourId = trip.tourId;
-    if (tourId <= 0 ||
-        _tourMetaCache.containsKey(tourId) ||
-        _tourMetaLoading.contains(tourId)) {
-      return;
-    }
-    _tourMetaLoading.add(tourId);
-    try {
-      final tour = await _tourRepository.getTour(tourId);
-      final checkpoints = [...tour.checkpoints]
-        ..sort((a, b) => a.order.compareTo(b.order));
-      final firstLocation =
-          checkpoints.isNotEmpty ? checkpoints.first.name : null;
-      final images = <String>[
-        for (final url in [...tour.images, tour.imageUrl])
-          if (url.trim().isNotEmpty) url.trim(),
-      ];
-      if (!mounted) return;
-      setState(() {
-        _tourMetaCache[tourId] = _TourPreviewMeta(
-          imageUrls: images.toSet().toList(),
-          locationName: firstLocation,
-        );
-      });
-    } catch (_) {
-      // Silent fallback to bundled Son Tra image and default location label.
-    } finally {
-      _tourMetaLoading.remove(tourId);
     }
   }
 
@@ -312,7 +263,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
       context,
       MaterialPageRoute<void>(
         builder: (_) => GuideTrailMapExplorerPage(
-          tourRepository: _tourRepository,
+          tourRepository: widget.tourRepository ?? const TourRepositoryImpl(),
         ),
       ),
     );
@@ -513,13 +464,8 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
     final completedCount = trips.where((t) => t.closed).length;
     final totalAssignedCount = trips.length;
     final nearestTrip = _pickNearestTrip(trips);
-    final meta =
-        nearestTrip != null ? _tourMetaCache[nearestTrip.tourId] : null;
-    final imageUrls = <String>{
-      if (nearestTrip != null) ...nearestTrip.imageCandidates,
-      if (meta != null) ...meta.imageUrls,
-    }.toList();
-    final locationName = meta?.locationName;
+    final imageUrls = nearestTrip?.imageCandidates ?? const <String>[];
+    final locationName = nearestTrip?.locationName;
     final hasCachedData = trips.any((t) => t.json['cached'] == true);
 
     return RefreshIndicator(
@@ -622,18 +568,17 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
   }
 
   Widget _buildLeadingTab() {
-    final trips = (_loadedTrips ?? const <Trip>[])
-        .where((t) => !t.closed)
-        .toList()
-      ..sort((a, b) {
-        if (a.active != b.active) return a.active ? -1 : 1;
-        final da = a.startDateTime;
-        final db = b.startDateTime;
-        if (da == null && db == null) return a.id.compareTo(b.id);
-        if (da == null) return 1;
-        if (db == null) return -1;
-        return da.compareTo(db);
-      });
+    final trips =
+        (_loadedTrips ?? const <Trip>[]).where((t) => !t.closed).toList()
+          ..sort((a, b) {
+            if (a.active != b.active) return a.active ? -1 : 1;
+            final da = a.startDateTime;
+            final db = b.startDateTime;
+            if (da == null && db == null) return a.id.compareTo(b.id);
+            if (da == null) return 1;
+            if (db == null) return -1;
+            return da.compareTo(db);
+          });
 
     return RefreshIndicator(
       color: GuideColors.primary,
@@ -918,13 +863,8 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
     String? actionLabel,
     bool showSecondaryDetail = false,
   }) {
-    final meta = _tourMetaCache[trip.tourId];
-    final rawUrls = <String>{
-      ...trip.imageCandidates,
-      if (meta != null) ...meta.imageUrls,
-    };
     final resolvedUrls = <String>[
-      for (final raw in rawUrls)
+      for (final raw in trip.imageCandidates)
         if (resolveGuideImageUrl(raw) case final url?) url,
     ];
     final statusBadge = trip.closed
@@ -934,8 +874,9 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
             : ('Sắp diễn ra', GuideColors.mint, GuideColors.primary);
     final totalMembers =
         trip.participantCount > 0 ? trip.participantCount : trip.bookedCount;
-    final progressRatio =
-        totalMembers > 0 ? (trip.presentCount / totalMembers).clamp(0.0, 1.0) : 0.0;
+    final progressRatio = totalMembers > 0
+        ? (trip.presentCount / totalMembers).clamp(0.0, 1.0)
+        : 0.0;
 
     return Container(
       decoration: BoxDecoration(
@@ -967,7 +908,8 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                       child: SizedBox(
                         width: 72,
                         height: 72,
-                        child: GuideTripImage(urls: resolvedUrls, compact: true),
+                        child:
+                            GuideTripImage(urls: resolvedUrls, compact: true),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -1238,16 +1180,14 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
                   }
                   final all = snapshot.data ?? [];
                   final now = DateTime.now();
-                  final trips = all
-                      .where((trip) {
-                        final inHistory = trip.isInHistoryAt(now);
-                        return switch (_filter) {
-                          0 => !trip.active && !inHistory,
-                          1 => trip.active && !inHistory,
-                          _ => inHistory,
-                        };
-                      })
-                      .toList();
+                  final trips = all.where((trip) {
+                    final inHistory = trip.isInHistoryAt(now);
+                    return switch (_filter) {
+                      0 => !trip.active && !inHistory,
+                      1 => trip.active && !inHistory,
+                      _ => inHistory,
+                    };
+                  }).toList();
                   return RefreshIndicator(
                     onRefresh: _refresh,
                     child: ListView(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../auth/data/services/auth_session.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 import '../../profile/widgets/public_identity.dart';
 import '../domain/trip.dart';
 import 'schedule_chat_page.dart';
@@ -15,7 +16,7 @@ class ChatGroupsPage extends StatefulWidget {
 }
 
 class _ChatGroupsPageState extends State<ChatGroupsPage> {
-  late final _client = widget.client ?? http.Client();
+  late final _client = ApiClient.using(widget.client);
   late Future<List<Json>> _groups = _load();
   String _query = '';
   bool _history = false;
@@ -37,12 +38,6 @@ class _ChatGroupsPageState extends State<ChatGroupsPage> {
     try {
       await future;
     } catch (_) {}
-  }
-
-  @override
-  void dispose() {
-    if (widget.client == null) _client.close();
-    super.dispose();
   }
 
   @override

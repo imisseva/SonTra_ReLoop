@@ -1571,6 +1571,8 @@ class TourService:
             raise ValueError('Vui lòng đăng nhập lại để đặt tour.')
 
         tour_id = booking_data.get('tour_id')
+        from apps.payments.services.booking_expiry import expire_unpaid_bookings
+        expire_unpaid_bookings()
         raw_schedule_items = booking_data.get('schedule_items')
         normalized_items = []
         if raw_schedule_items:
@@ -1902,7 +1904,7 @@ class TourService:
             customer_name = booking_data.get('customer_name', customer.name)
             customer_phone = booking_data.get('customer_phone', customer.phone)
             active_cfg = get_active_pricing_config(at_time=now)
-            hold_mins = int(active_cfg.get('hold_minutes', 15))
+            hold_mins = min(15, max(1, int(active_cfg.get('hold_minutes', 15))))
             order = Orders.objects.create(
                 customer=customer,
                 order_code=f"ORD-2026-TK{rand_code}",

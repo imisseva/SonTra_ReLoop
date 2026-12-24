@@ -8,7 +8,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google'
 import { MemoryRouter } from 'react-router-dom'
 import { createServer } from 'vite'
 
-let server, SocialAuthButtons, authService, renderer, script, sdkOptions
+let server, SocialAuthButtons, authService, renderer, script, facebookScript, sdkOptions
 let initializationCount, popupCount
 const originalWindow = globalThis.window
 const originalDocument = globalThis.document
@@ -30,6 +30,7 @@ beforeEach(() => {
   popupCount = 0
   sdkOptions = null
   script = null
+  facebookScript = null
   globalThis.window = { google: { accounts: { oauth2: {
     initTokenClient(options) {
       initializationCount++
@@ -41,7 +42,10 @@ beforeEach(() => {
   globalThis.document = {
     createElement: () => ({}),
     body: {
-      appendChild(element) { script = element },
+      appendChild(element) {
+        if (element.src?.includes('connect.facebook.net')) facebookScript = element
+        else script = element
+      },
       removeChild() {},
     },
   }
@@ -49,6 +53,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => renderer?.unmount())
+  facebookScript?.onerror?.()
   renderer = null
   globalThis.window = originalWindow
   globalThis.document = originalDocument
@@ -67,6 +72,31 @@ function social(props = {}) {
 
 const googleButton = () => renderer.root.findAllByType('button').find(button =>
   button.children.some(child => typeof child === 'string' && child.includes('Google')))
+
+test('Facebook initializes the configured app and passes the user token to the backend', async () => {
+  let initialized, receivedToken, authenticated
+  const original = authService.loginWithFacebookToken
+  authService.loginWithFacebookToken = async token => {
+    receivedToken = token
+    return { user: { role: 'customer' } }
+  }
+  try {
+    mount(social({ onAuthenticated: result => { authenticated = result } }))
+    window.FB = {
+      init: options => { initialized = options },
+      login: callback => callback({ authResponse: { accessToken: 'meta-test-token' } }),
+    }
+    window.fbAsyncInit()
+    assert.equal(initialized.appId, '1741111640521083')
+    const facebook = renderer.root.findAllByType('button').find(button =>
+      button.children.includes('Facebook'))
+    await act(async () => { await facebook.props.onClick() })
+    assert.equal(receivedToken, 'meta-test-token')
+    assert.equal(authenticated.user.role, 'customer')
+  } finally {
+    authService.loginWithFacebookToken = original
+  }
+})
 
 test('missing Google client ID never initializes OAuth when the SDK loads', () => {
   mount(social())

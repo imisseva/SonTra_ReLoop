@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../auth/data/services/auth_session.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 import '../domain/entities/booking.dart';
 
 class BookingRepository {
@@ -29,7 +30,7 @@ class BookingRepository {
       });
 
   Future<BookingResult> createBooking(BookingRequest request) async {
-    final post = _client?.post ?? http.post;
+    final post = ApiClient.using(_client).post;
     final response = await post(Uri.parse(Appconfig.bookingUrl),
         headers: AuthSession.headers,
         body: jsonEncode({
@@ -54,7 +55,7 @@ class BookingRepository {
   }
 
   Future<Map<String, dynamic>> createPaymentLink(int orderId) async {
-    final post = _client?.post ?? http.post;
+    final post = ApiClient.using(_client).post;
     final response = await post(Uri.parse(Appconfig.payosCreateUrl),
             headers: AuthSession.headers,
             body: jsonEncode({'order_id': orderId}))
@@ -66,7 +67,7 @@ class BookingRepository {
   }
 
   Future<String> checkPayment(int orderCode) async {
-    final get = _client?.get ?? http.get;
+    final get = ApiClient.using(_client).get;
     final response = await get(Uri.parse(Appconfig.payosStatusUrl(orderCode)),
             headers: AuthSession.headers)
         .timeout(const Duration(seconds: 15));
@@ -77,7 +78,7 @@ class BookingRepository {
   }
 
   Future<Map<String, dynamic>> vnpayStatus(int orderId) async {
-    final get = _client?.get ?? http.get;
+    final get = ApiClient.using(_client).get;
     final response = await get(Uri.parse(Appconfig.vnpayStatusUrl(orderId)),
             headers: AuthSession.headers)
         .timeout(const Duration(seconds: 15));
@@ -92,7 +93,7 @@ class BookingRepository {
 
   Future<Map<String, dynamic>> _postData(
       String url, Map<String, dynamic> body) async {
-    final post = _client?.post ?? http.post;
+    final post = ApiClient.using(_client).post;
     final response = await post(Uri.parse(url),
             headers: AuthSession.headers, body: jsonEncode(body))
         .timeout(const Duration(seconds: 20));

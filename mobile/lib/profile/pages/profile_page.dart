@@ -76,14 +76,18 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _handleLogout() async {
-    AuthSession.clear();
-    if (!mounted) return;
     if (widget.onLogout != null) {
       widget.onLogout!();
       return;
     }
+    try {
+      await AuthSession.signOut();
+    } catch (_) {
+      // The in-memory session is already cleared.
+    }
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginPage()),
+      MaterialPageRoute(builder: (_) => const LoginPage(restoreSession: false)),
       (_) => false,
     );
   }
@@ -301,7 +305,8 @@ class _ProfilePageState extends State<ProfilePage> {
                               child: _EcoBadgeTile(
                                 icon: Icons.delete_sweep_outlined,
                                 label: 'Chiến binh\nRác sạch',
-                                unlocked: (num.tryParse('$totalTrash') ?? 0) > 0,
+                                unlocked:
+                                    (num.tryParse('$totalTrash') ?? 0) > 0,
                               ),
                             ),
                             const SizedBox(width: 10),

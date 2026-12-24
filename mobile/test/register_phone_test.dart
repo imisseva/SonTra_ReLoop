@@ -102,7 +102,7 @@ void main() {
     expect(find.byType(LoginPage), findsOneWidget);
     expect(find.byType(TextFormField), findsNWidgets(2));
     expect(find.text('Số điện thoại liên hệ'), findsNothing);
-    expect(find.text('Ghi nhớ mật khẩu'), findsOneWidget);
+    expect(find.text('Ghi nhớ đăng nhập'), findsOneWidget);
   });
 
   testWidgets('registration rejects invalid phone before submitting',

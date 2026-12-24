@@ -5,6 +5,7 @@ import 'package:http_parser/http_parser.dart';
 
 import '../../auth/data/services/auth_session.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 import '../domain/entities/mission.dart';
 import '../domain/repositories/mission_repository.dart';
 
@@ -15,10 +16,12 @@ class MissionRepositoryImpl implements MissionRepository {
 
   @override
   Future<List<Mission>> getMissions() async {
-    final response = await (_client ?? http.Client()).get(
-      Uri.parse('${Appconfig.challengingBaseUrl}/missions/'),
-      headers: AuthSession.headers,
-    );
+    final response = await ApiClient.using(_client)
+        .get(
+          Uri.parse('${Appconfig.challengingBaseUrl}/missions/'),
+          headers: AuthSession.headers,
+        )
+        .timeout(const Duration(seconds: 15));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception('Không thể tải danh sách nhiệm vụ.');
     }
@@ -57,14 +60,11 @@ class MissionRepositoryImpl implements MissionRepository {
           'proof_file', proofPath,
           contentType: MediaType('image', png ? 'png' : 'jpeg')));
     }
-    final client = _client ?? http.Client();
-    final http.Response response;
-    try {
-      response = await http.Response.fromStream(await client.send(request))
-          .timeout(const Duration(seconds: 30));
-    } finally {
-      if (_client == null) client.close();
-    }
+    final client = ApiClient.using(_client);
+    final response = await client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 30));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(_message(response.body, 'Không thể xác thực nhiệm vụ.'));
     }

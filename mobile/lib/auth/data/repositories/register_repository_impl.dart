@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../../../core/constants/app_config.dart';
+import '../../../core/network/api_client.dart';
 import '../../domain/entities/register_credentials.dart';
 import '../../domain/repositories/register_repository.dart';
 
@@ -17,7 +18,7 @@ class RegisterRepositoryImpl implements RegisterRepository {
   Future<void> register(RegisterCredentials credentials) async {
     late final http.Response response;
     try {
-      final post = _client?.post ?? http.post;
+      final post = ApiClient.using(_client, authenticated: false).post;
       response = await post(
         Uri.parse(Appconfig.registerUrl),
         headers: const {'Content-Type': 'application/json'},

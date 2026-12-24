@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../core/constants/app_config.dart';
+import '../../core/network/api_client.dart';
 import '../../auth/data/services/auth_session.dart';
 import '../domain/entities/tour.dart';
 import '../domain/entities/tour_reviews.dart';
@@ -54,7 +55,7 @@ class TourRepositoryImpl implements TourRepository {
 
   Future<http.Response> _get(Uri uri) async {
     try {
-      final get = _client?.get ?? http.get;
+      final get = ApiClient.using(_client).get;
       final response = await get(uri, headers: AuthSession.headers)
           .timeout(const Duration(seconds: 15));
       if (response.statusCode == 401 || response.statusCode == 403) {

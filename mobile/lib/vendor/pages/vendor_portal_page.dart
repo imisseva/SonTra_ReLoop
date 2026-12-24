@@ -1,6 +1,8 @@
-import '../../profile/widgets/public_identity.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+
+import '../../core/network/api_client.dart';
+import '../../profile/widgets/public_identity.dart';
 import '../../chat/pages/chat_sheet.dart';
 import '../data/vendor_repository_impl.dart';
 import '../domain/vendor_repository.dart';
@@ -8,6 +10,18 @@ import 'vendor_action_form.dart';
 import 'vendor_route_editor.dart';
 import 'vendor_revenue_chart.dart';
 import 'vendor_guide_detail_page.dart';
+
+String _vendorError(Object error, String fallback) {
+  if (error is SessionExpired) return error.toString();
+  if (error is VendorPermissionDenied) {
+    return 'Bạn không có quyền thực hiện thao tác này.';
+  }
+  return fallback;
+}
+
+bool _isForegroundRoute(BuildContext context) =>
+    WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+    ModalRoute.of(context)?.isCurrent == true;
 
 class VendorPortalPage extends StatefulWidget {
   const VendorPortalPage({super.key, required this.onLogout, this.repository});
@@ -43,6 +57,7 @@ class _VendorPortalPageState extends State<VendorPortalPage>
     'flash-sales/vendor/registrations/'
   ];
   int _tab = 0, _revision = 0;
+  bool _requestInFlight = false;
   String _period = '3m', _search = '', _status = 'all';
   dynamic _data;
   String? _error;
@@ -54,13 +69,19 @@ class _VendorPortalPageState extends State<VendorPortalPage>
     WidgetsBinding.instance.addObserver(this);
     _load();
     _timer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (_tab == 7) _load(quiet: true);
+      if (mounted && _tab == 7 && _isForegroundRoute(context)) {
+        _load(quiet: true);
+      }
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _load(quiet: true);
+    if (mounted &&
+        state == AppLifecycleState.resumed &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      _load(quiet: true);
+    }
   }
 
   @override
@@ -72,6 +93,8 @@ class _VendorPortalPageState extends State<VendorPortalPage>
   }
 
   Future<void> _load({bool quiet = false}) async {
+    if (quiet && _requestInFlight) return;
+    _requestInFlight = true;
     final revision = ++_revision;
     if (!quiet) {
       setState(() {
@@ -97,9 +120,12 @@ class _VendorPortalPageState extends State<VendorPortalPage>
       if (mounted && revision == _revision) {
         setState(() {
           _loading = false;
-          _error = '$e';
+          if (e is VendorPermissionDenied) _data = null;
+          _error = _vendorError(e, 'Không tải được dữ liệu đối tác.');
         });
       }
+    } finally {
+      if (revision == _revision) _requestInFlight = false;
     }
   }
 
@@ -127,8 +153,8 @@ class _VendorPortalPageState extends State<VendorPortalPage>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(_vendorError(e, 'Không lưu được thay đổi.'))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -265,7 +291,10 @@ class _VendorPortalPageState extends State<VendorPortalPage>
         }
       }
       if (schedules.isEmpty) {
-        throw Exception('Vui lòng mở chuyến khởi hành trước khi tạo đơn.');
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Vui lòng mở chuyến khởi hành trước khi tạo đơn.'),
+        ));
+        return;
       }
       final result = await showDialog<VendorRecord>(
           context: context,
@@ -296,8 +325,8 @@ class _VendorPortalPageState extends State<VendorPortalPage>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(_vendorError(e, 'Không lưu được đơn đặt.'))));
       }
     }
   }
@@ -328,8 +357,9 @@ class _VendorPortalPageState extends State<VendorPortalPage>
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content:
+                Text(_vendorError(e, 'Không phân công được hướng dẫn viên.'))));
       }
     }
   }
@@ -341,8 +371,11 @@ class _VendorPortalPageState extends State<VendorPortalPage>
       final sessions = vendorRecords(vendorRecord(_data)['sessions']);
       final published = tours.where((t) => t['status'] == 'published').toList();
       if (sessions.isEmpty || published.isEmpty) {
-        throw Exception(
-            'Cần có phiên nhận đăng ký và trải nghiệm đã xuất bản.');
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content:
+              Text('Cần có phiên nhận đăng ký và trải nghiệm đã xuất bản.'),
+        ));
+        return;
       }
       await _action(
           'Đăng ký Flash Sale', 'flash-sales/vendor/register-item/', const {
@@ -366,8 +399,8 @@ class _VendorPortalPageState extends State<VendorPortalPage>
           });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(_vendorError(e, 'Không đăng ký được Flash Sale.'))));
       }
     }
   }
@@ -934,7 +967,9 @@ class _VendorTripChatPageState extends State<VendorTripChatPage> {
   void initState() {
     super.initState();
     _load();
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _load());
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted && !_sending && _isForegroundRoute(context)) _load();
+    });
   }
 
   @override
@@ -959,7 +994,12 @@ class _VendorTripChatPageState extends State<VendorTripChatPage> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) {
+        setState(() {
+          if (e is VendorPermissionDenied) _data = {};
+          _error = _vendorError(e, 'Không tải được tin nhắn đoàn.');
+        });
+      }
     } finally {
       _loading = false;
     }
@@ -979,7 +1019,10 @@ class _VendorTripChatPageState extends State<VendorTripChatPage> {
       if (mounted) _input.clear();
       await _load();
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) {
+        setState(() => _error =
+            _vendorError(e, 'Không gửi được tin nhắn. Vui lòng thử lại.'));
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }

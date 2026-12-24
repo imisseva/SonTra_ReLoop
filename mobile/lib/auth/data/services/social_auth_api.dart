@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../core/network/api_client.dart';
 import 'auth_session.dart';
 
 class SocialAuthApi {
@@ -13,7 +14,7 @@ class SocialAuthApi {
   Future<String?> exchangeToken(String url, String token) async {
     final http.Response response;
     try {
-      final post = client?.post ?? http.post;
+      final post = ApiClient.using(client, authenticated: false).post;
       response = await post(
         Uri.parse(url),
         headers: const {
