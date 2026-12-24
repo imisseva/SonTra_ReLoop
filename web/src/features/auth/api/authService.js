@@ -195,6 +195,23 @@ export const authService = {
     }
   },
 
+  // Confirm Password Reset
+  async resetPassword(uid, token, newPassword) {
+    try {
+      const response = await api.post('/accounts/reset-password/', {
+        uid,
+        token,
+        new_password: newPassword,
+      })
+      return response.data
+    } catch (error) {
+      if (error.response && error.response.data) {
+        throw error.response.data
+      }
+      throw { message: 'Không thể đặt lại mật khẩu. Vui lòng thử lại.' }
+    }
+  },
+
   // Logout Handler
   logout() {
     return clearAuthSession()

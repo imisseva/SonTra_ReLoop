@@ -1,22 +1,39 @@
+import logging
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.throttling import ScopedRateThrottle
-from django.core.mail import send_mail
 from django.conf import settings
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.db.models import Count, Q
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 
+from common.email_service import build_password_reset_email, send_email
 from common.permissions import IsSystemAdmin
 from ..services.auth_service import AuthService
 from ..services.token_service import TokenService
 from ..repositories.user_repository import UserRepository
 from ..serializers.auth_serializers import (
     RegisterSerializer, LoginSerializer, SocialOAuthSerializer,
-    TokenRefreshSerializer, ForgotPasswordSerializer,
+    TokenRefreshSerializer, ForgotPasswordSerializer, ResetPasswordSerializer,
     UserProfileSerializer, UserProfileUpdateSerializer
 )
 from ..models.user_models import Users
+
+logger = logging.getLogger(__name__)
+
+
+class UsersPasswordResetTokenGenerator(PasswordResetTokenGenerator):
+    """Token generator adapted for custom Users model using password_hash."""
+
+    def _make_hash_value(self, user, timestamp):
+        return f"{user.pk}{user.password_hash or ''}{user.status}{timestamp}"
+
+
+password_reset_token_generator = UsersPasswordResetTokenGenerator()
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
@@ -107,21 +124,57 @@ class ForgotPasswordView(APIView):
 
         user = UserRepository.get_by_email(email)
         if user:
-            send_mail(
-                subject='Sơn Trà REloop - Hướng dẫn khôi phục mật khẩu',
-                message=(
-                    f'Xin chào {user.name or email},\n\n'
-                    'Hệ thống đã ghi nhận yêu cầu đặt lại mật khẩu cho tài khoản của bạn. '
-                    'Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này.'
-                ),
-                from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'no-reply@sontrareloop.vn'),
-                recipient_list=[email],
-                fail_silently=True,
-            )
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = password_reset_token_generator.make_token(user)
+            frontend_base = getattr(settings, 'FRONTEND_BASE_URL', 'http://localhost:5173').rstrip('/')
+            reset_url = f"{frontend_base}/reset-password?uid={uid}&token={token}"
+            subject, text_body, html_body = build_password_reset_email(user, reset_url)
+            sent, err = send_email(email, subject, text_body, html_body=html_body)
+            if not sent:
+                logger.warning('Failed to send password reset email to user %s: %s', user.pk, err)
 
         return Response({
-            'message': 'Đã ghi nhận yêu cầu. Hãy kiểm tra hộp thư của bạn để tiếp tục.'
+            'message': 'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi liên kết đặt lại mật khẩu. Vui lòng kiểm tra hộp thư của bạn.'
         }, status=status.HTTP_200_OK)
+
+
+class ResetPasswordView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_forgot_password'
+
+    def post(self, request):
+        serializer = ResetPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        uid = serializer.validated_data['uid'].strip()
+        token = serializer.validated_data['token'].strip()
+        new_password = serializer.validated_data['new_password']
+
+        user = None
+        try:
+            user_id = int(force_str(urlsafe_base64_decode(uid)))
+            user = UserRepository.get_by_id(user_id)
+        except (TypeError, ValueError, OverflowError):
+            user = None
+
+        if not user or not password_reset_token_generator.check_token(user, token):
+            return Response(
+                {'detail': 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.set_password(new_password)
+        if isinstance(user.raw_user_meta_data, dict) and user.raw_user_meta_data.get('must_change_password'):
+            meta = dict(user.raw_user_meta_data)
+            meta['must_change_password'] = False
+            user.raw_user_meta_data = meta
+        user.save()
+
+        return Response(
+            {'message': 'Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.'},
+            status=status.HTTP_200_OK,
+        )
 
 
 class UserProfileView(APIView):

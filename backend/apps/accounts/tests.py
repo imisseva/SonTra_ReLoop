@@ -665,3 +665,102 @@ class EmailAndFirstLoginPasswordTests(SimpleTestCase):
         self.assertFalse(user.raw_user_meta_data['must_change_password'])
         self.assertFalse(resp_ok.data['user']['must_change_password'])
         self.assertTrue(user.check_password('NewStrongPass456!'))
+
+
+class PasswordResetFlowTests(SimpleTestCase):
+    @patch('apps.accounts.views.auth_views.send_email')
+    @patch('apps.accounts.views.auth_views.UserRepository.get_by_email')
+    def test_forgot_password_sends_reset_link_via_email_service(self, get_by_email, mock_send_email):
+        from apps.accounts.models import Users
+        from apps.accounts.views.auth_views import ForgotPasswordView
+
+        user = Users(id=12, name='Nguyen Van A', email='user@example.com', status='active')
+        user.set_password('OldPass123!')
+        get_by_email.return_value = user
+        mock_send_email.return_value = (True, None)
+
+        req = APIRequestFactory().post('/api/v1/accounts/forgot-password/', {'email': 'USER@example.com'}, format='json')
+        resp = ForgotPasswordView.as_view()(req)
+
+        self.assertEqual(resp.status_code, 200)
+        mock_send_email.assert_called_once()
+        to_email, subject, text_body = mock_send_email.call_args[0]
+        html_body = mock_send_email.call_args[1]['html_body']
+        self.assertEqual(to_email, 'user@example.com')
+        self.assertIn('Đặt lại mật khẩu', subject)
+        self.assertIn('/reset-password?uid=', text_body)
+        self.assertIn('/reset-password?uid=', html_body)
+
+    @patch('apps.accounts.views.auth_views.send_email')
+    @patch('apps.accounts.views.auth_views.UserRepository.get_by_email')
+    def test_forgot_password_unknown_email_returns_200_without_sending(self, get_by_email, mock_send_email):
+        from apps.accounts.views.auth_views import ForgotPasswordView
+
+        get_by_email.return_value = None
+        req = APIRequestFactory().post('/api/v1/accounts/forgot-password/', {'email': 'none@example.com'}, format='json')
+        resp = ForgotPasswordView.as_view()(req)
+
+        self.assertEqual(resp.status_code, 200)
+        mock_send_email.assert_not_called()
+
+    @patch('apps.accounts.views.auth_views.UserRepository.get_by_id')
+    def test_reset_password_updates_password_and_invalidates_token_reuse(self, get_by_id):
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        from apps.accounts.models import Users
+        from apps.accounts.views.auth_views import ResetPasswordView, password_reset_token_generator
+
+        user = Users(
+            id=15,
+            name='Tester',
+            email='tester@example.com',
+            status='active',
+            raw_user_meta_data={'must_change_password': True},
+        )
+        user.set_password('OldPass123!')
+        user.save = Mock()
+        get_by_id.return_value = user
+
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = password_reset_token_generator.make_token(user)
+
+        req = APIRequestFactory().post('/api/v1/accounts/reset-password/', {
+            'uid': uid,
+            'token': token,
+            'new_password': 'NewStrongPass456!',
+        }, format='json')
+        resp = ResetPasswordView.as_view()(req)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(user.check_password('NewStrongPass456!'))
+        self.assertFalse(user.raw_user_meta_data['must_change_password'])
+        user.save.assert_called_once()
+
+        # Reusing the same token must fail because password_hash changed
+        req_reuse = APIRequestFactory().post('/api/v1/accounts/reset-password/', {
+            'uid': uid,
+            'token': token,
+            'new_password': 'AnotherPass789!',
+        }, format='json')
+        resp_reuse = ResetPasswordView.as_view()(req_reuse)
+        self.assertEqual(resp_reuse.status_code, 400)
+
+    @patch('apps.accounts.views.auth_views.UserRepository.get_by_id')
+    def test_reset_password_rejects_invalid_token(self, get_by_id):
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        from apps.accounts.models import Users
+        from apps.accounts.views.auth_views import ResetPasswordView
+
+        user = Users(id=16, name='Tester', email='tester@example.com', status='active')
+        user.set_password('OldPass123!')
+        get_by_id.return_value = user
+
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        req = APIRequestFactory().post('/api/v1/accounts/reset-password/', {
+            'uid': uid,
+            'token': 'invalid-token',
+            'new_password': 'NewStrongPass456!',
+        }, format='json')
+        resp = ResetPasswordView.as_view()(req)
+        self.assertEqual(resp.status_code, 400)

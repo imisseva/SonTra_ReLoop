@@ -144,3 +144,52 @@ def build_vendor_approval_email(vendor, temp_password=None, login_url=None):
     )
 
     return subject, text_body, html_body
+
+
+def build_password_reset_email(user, reset_url):
+    """
+    Build subject, plain-text, and HTML content for password reset email.
+    """
+    display_name = (getattr(user, 'name', None) or getattr(user, 'email', None) or 'Quý khách').strip()
+    subject = '[Sơn Trà REloop] Đặt lại mật khẩu tài khoản của bạn'
+
+    text_body = (
+        f'Xin chào {display_name},\n\n'
+        'Hệ thống Sơn Trà REloop vừa nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn.\n\n'
+        f'Vui lòng truy cập đường dẫn sau để tạo mật khẩu mới:\n{reset_url}\n\n'
+        'Liên kết này chỉ sử dụng được một lần và sẽ tự động hết hạn sau thời gian quy định.\n'
+        'Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email này.\n\n'
+        'Trân trọng,\nĐội ngũ Sơn Trà REloop'
+    )
+
+    html_body = (
+        '<div style="font-family:Segoe UI,Arial,sans-serif;background:#f5f7f6;padding:24px;">'
+        '<div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #dfe6e2;border-radius:16px;overflow:hidden;">'
+        '<div style="background:#19392D;color:#ffffff;padding:22px 26px;">'
+        '<div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;opacity:0.85;">Sơn Trà REloop · Bảo mật tài khoản</div>'
+        '<h1 style="margin:6px 0 0;font-size:20px;line-height:1.3;">Yêu cầu đặt lại mật khẩu</h1>'
+        '</div>'
+        '<div style="padding:24px 26px;color:#1f2933;font-size:14px;line-height:1.6;">'
+        f'<p style="margin-top:0;">Xin chào <strong>{escape(display_name)}</strong>,</p>'
+        '<p>Hệ thống đã ghi nhận yêu cầu đặt lại mật khẩu cho tài khoản Sơn Trà REloop của bạn. '
+        'Nhấn vào nút bên dưới để thiết lập mật khẩu mới:</p>'
+        '<div style="margin:22px 0;text-align:center;">'
+        f'<a href="{escape(reset_url)}" style="display:inline-block;background:#19392D;color:#ffffff;'
+        'text-decoration:none;font-weight:700;padding:12px 26px;border-radius:10px;font-size:14px;">'
+        'Đặt lại mật khẩu'
+        '</a>'
+        '</div>'
+        '<div style="background:#f3f7f4;border:1px solid #cfe0d5;border-radius:10px;padding:12px 14px;font-size:12px;color:#52605a;word-break:break-all;">'
+        'Nếu nút không hoạt động, hãy sao chép đường dẫn sau vào trình duyệt:<br/>'
+        f'<a href="{escape(reset_url)}" style="color:#19392D;">{escape(reset_url)}</a>'
+        '</div>'
+        '<p style="margin:16px 0 0;color:#52605a;font-size:13px;">'
+        'Liên kết chỉ có hiệu lực cho <strong>1 lần sử dụng</strong>. Nếu bạn không yêu cầu đặt lại mật khẩu, vui lòng bỏ qua email này.'
+        '</p>'
+        '<p style="margin:18px 0 0;color:#52605a;font-size:13px;">Trân trọng,<br/>Đội ngũ Sơn Trà REloop</p>'
+        '</div>'
+        '</div>'
+        '</div>'
+    )
+
+    return subject, text_body, html_body

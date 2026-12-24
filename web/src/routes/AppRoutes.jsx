@@ -9,6 +9,7 @@ import { trackPageView } from '../utils/analytics'
 
 const AuthPortalPage = lazy(() => import('../features/auth/pages/AuthPortalPage'))
 const ForgotPasswordPage = lazy(() => import('../features/auth/pages/ForgotPasswordPage'))
+const ResetPasswordPage = lazy(() => import('../features/auth/pages/ResetPasswordPage'))
 const PayPalReturnPage = lazy(() => import('../features/payments/pages/PayPalReturnPage'))
 const VNPayReturnPage = lazy(() => import('../features/payments/pages/VNPayReturnPage'))
 const DashboardPage = lazy(() => import('../features/dashboard/pages/DashboardFigmaPage'))
@@ -88,6 +89,7 @@ export default function AppRoutes() {
       <Route path="/login" element={<AuthPortalPage />} />
       <Route path="/register" element={<AuthPortalPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/payment/paypal/return" element={<PayPalReturnPage />} />
       <Route path="/payment/paypal/cancel" element={<PayPalReturnPage />} />
       <Route path="/payment/vnpay/return" element={<VNPayReturnPage />} />

@@ -1,7 +1,7 @@
 from django.urls import path
 from .views.auth_views import (
     RegisterView, LoginView, GoogleOAuthView, FacebookOAuthView,
-    TokenRefreshView, ForgotPasswordView, UserProfileView,
+    TokenRefreshView, ForgotPasswordView, ResetPasswordView, UserProfileView,
     AdminUserListView, AdminUserToggleStatusView
 )
 from .views.staff_views import StaffManagementView
@@ -13,6 +13,7 @@ urlpatterns = [
     path('login/', LoginView.as_view(), name='login'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('forgot-password/', ForgotPasswordView.as_view(), name='forgot_password'),
+    path('reset-password/', ResetPasswordView.as_view(), name='reset_password'),
     path('google/', GoogleOAuthView.as_view(), name='google_oauth'),
     path('facebook/', FacebookOAuthView.as_view(), name='facebook_oauth'),
     path('me/', UserProfileView.as_view(), name='user_profile'),
