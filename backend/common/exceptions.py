@@ -1,7 +1,12 @@
+import logging
+
 from django.conf import settings
 from rest_framework.views import exception_handler
 from rest_framework.response import Response
 from rest_framework import status
+
+logger = logging.getLogger(__name__)
+
 
 def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
@@ -14,6 +19,15 @@ def custom_exception_handler(exc, context):
         }
         response.data = custom_data
     else:
+        view = context.get('view')
+        request = context.get('request')
+        logger.exception(
+            "Unhandled API exception on %s %s (%s)",
+            getattr(request, 'method', '?'),
+            getattr(request, 'path', '?'),
+            view.__class__.__name__ if view else 'unknown',
+            exc_info=exc,
+        )
         detail = str(exc) if getattr(settings, 'DEBUG', False) else 'Đã xảy ra lỗi hệ thống nội bộ.'
         response = Response(
             {

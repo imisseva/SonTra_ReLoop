@@ -1,7 +1,10 @@
 import hashlib
 import json
+import logging
 
 from django.core.cache import cache
+
+logger = logging.getLogger(__name__)
 
 TOUR_CACHE_TTL_SECONDS = 60
 _VERSION_KEY = 'tours:public:version'
@@ -21,16 +24,20 @@ def get_tour_cache_version():
 def invalidate_public_tour_cache(tour_id=None, slug=None):
     """Bump public tour cache version and delete optional detail/slug keys."""
     try:
-        version = cache.incr(_VERSION_KEY)
-    except ValueError:
-        version = get_tour_cache_version() + 1
-        cache.set(_VERSION_KEY, version, timeout=None)
+        try:
+            version = cache.incr(_VERSION_KEY)
+        except ValueError:
+            version = get_tour_cache_version() + 1
+            cache.set(_VERSION_KEY, version, timeout=None)
 
-    if tour_id is not None:
-        cache.delete(build_detail_cache_key(tour_id, version=version))
-    if slug:
-        cache.delete(build_slug_cache_key(slug, version=version))
-    return version
+        if tour_id is not None:
+            cache.delete(build_detail_cache_key(tour_id, version=version))
+        if slug:
+            cache.delete(build_slug_cache_key(slug, version=version))
+        return version
+    except Exception:
+        logger.warning("Failed to invalidate public tour cache", exc_info=True)
+        return None
 
 
 def build_list_cache_key(difficulty=None, search=None, tour_type=None, limit=None, *, version=None):

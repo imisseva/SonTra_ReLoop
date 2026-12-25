@@ -121,7 +121,7 @@ def restore_unpaid_booking_benefits(order, order_vendors, campaign_item_ids=None
         }
         uv_ids.discard(None)
         if uv_ids:
-            UserVouchers.objects.select_for_update().filter(
+            UserVouchers.objects.filter(
                 id__in=uv_ids,
                 status='used',
                 voucher__effective_to__gte=now,
