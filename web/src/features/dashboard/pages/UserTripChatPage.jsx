@@ -1698,11 +1698,6 @@ export const UserTripChatPage = () => {
                     <span>Gửi</span>
                   </button>
                 </form>
-
-                <div className="tc-composer-hint">
-                  <span>Enter để gửi · Shift + Enter để xuống dòng</span>
-                  <span>Hỗ trợ ảnh JPG, PNG, WebP (tối đa 8 MB)</span>
-                </div>
               </div>
             </div>
           </>

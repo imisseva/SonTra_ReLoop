@@ -352,11 +352,11 @@ class AdminUserToggleStatusView(APIView):
         if user.id == request.user.id:
             return Response({'error': 'Không thể tự khóa tài khoản quản trị đang đăng nhập.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        new_status = 'locked' if user.status == 'active' else 'active'
+        new_status = 'banned' if user.status == 'active' else 'active'
         user.status = new_status
         user.save(update_fields=['status'])
 
-        status_text = 'ĐÃ KHÓA' if new_status == 'locked' else 'ĐÃ MỞ KHÓA'
+        status_text = 'ĐÃ KHÓA' if new_status == 'banned' else 'ĐÃ MỞ KHÓA'
         return Response({
             'success': True,
             'message': f'{status_text} tài khoản {user.email} thành công!',

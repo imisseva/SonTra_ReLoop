@@ -103,7 +103,10 @@ const UsersListView = ({ users, loading, onRefresh, onToggleStatus }) => {
             </thead>
             <tbody>
               {filtered.map((user) => {
-                const isLocked = user.status === "locked" || user.status === "inactive";
+                const isLocked =
+                  user.status === "banned" ||
+                  user.status === "locked" ||
+                  user.status === "inactive";
                 return (
                   <tr key={user.id}>
                     <td>
@@ -449,7 +452,10 @@ export default function UserManagementPage() {
         alert(`Lỗi: ${data?.error || "Không thể đổi trạng thái"}`);
       }
     } catch (err) {
-      const errMsg = err.response?.data?.error || err.response?.data?.message;
+      const rawError = err.response?.data?.error;
+      const errMsg =
+        (typeof rawError === "string" ? rawError : rawError?.detail) ||
+        err.response?.data?.message;
       alert(errMsg ? `Lỗi: ${errMsg}` : "Không thể kết nối tới Backend!");
     }
   };

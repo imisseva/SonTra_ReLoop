@@ -467,6 +467,17 @@ class RBACPermissionTests(SimpleTestCase):
             resp = AdminUserToggleStatusView.as_view()(req, pk=5)
         self.assertEqual(resp.status_code, 400)
 
+    def test_admin_toggle_status_uses_banned_enum_value(self):
+        admin = SimpleNamespace(id=5, role='system_admin', is_authenticated=True)
+        target = MagicMock(id=33, email='target@example.com', status='active')
+        req = self.factory.post('/api/v1/accounts/users/33/toggle-status/')
+        force_authenticate(req, user=admin)
+        with patch('apps.accounts.views.auth_views.Users.objects.get', return_value=target):
+            resp = AdminUserToggleStatusView.as_view()(req, pk=33)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['new_status'], 'banned')
+        target.save.assert_called_once_with(update_fields=['status'])
+
 
 class IDORAndCommunitySecurityTests(SimpleTestCase):
     def setUp(self):

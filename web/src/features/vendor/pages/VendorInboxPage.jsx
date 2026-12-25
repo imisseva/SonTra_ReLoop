@@ -236,10 +236,6 @@ export const VendorInboxPage = () => {
                     <p className="text-xs font-semibold text-[var(--sr-text-primary)] truncate">
                       {trip.tour_title}
                     </p>
-                    <p className="text-xs text-[var(--sr-text-muted)] truncate mt-0.5">
-                      {trip.scheduled_date_formatted || trip.date_formatted || trip.scheduled_date} ·{" "}
-                      {trip.total_guests ?? 0} khách
-                    </p>
                   </div>
                   {trip.unread_count > 0 && (
                     <span className="sr-badge sr-badge-moss shrink-0">{trip.unread_count}</span>
@@ -427,15 +423,6 @@ export const VendorInboxPage = () => {
               <div key={p.id || idx} className="sr-kv-row flex-col !items-start gap-0.5">
                 <span className="font-semibold text-[var(--sr-text-primary)]">
                   {p.name || p.customer_name}
-                </span>
-                <span className="text-xs text-[var(--sr-text-muted)]">
-                  {[
-                    p.order_code,
-                    p.guests_count ? `${p.guests_count} khách` : null,
-                    p.checkin_status,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
                 </span>
               </div>
             ))

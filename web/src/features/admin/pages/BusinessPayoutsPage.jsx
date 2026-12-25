@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
-import { BarChart3, Building2, ChevronDown, ChevronUp, CircleDollarSign, Download, Info, Landmark, RefreshCw, RotateCcw, WalletCards, X } from "lucide-react";
+import { BarChart3, Building2, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, Info, Landmark, RefreshCw, RotateCcw, WalletCards, X } from "lucide-react";
 import { api } from "../../../lib/axios";
 import { useAppQuery } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
@@ -39,7 +39,7 @@ const BATCH_STATUS_OPTIONS = [
 ];
 
 export default function BusinessPayoutsPage() {
-  const [actionMsg, setActionMsg] = useState("");
+  const [statusPopup, setStatusPopup] = useState(null);
   const [actionError, setActionError] = useState("");
   const [tab, setTab] = useState("pending");
   const [search, setSearch] = useState("");
@@ -123,7 +123,6 @@ export default function BusinessPayoutsPage() {
     e.preventDefault();
     if (!refundModal || processingRefund) return;
     setProcessingRefund(true);
-    setActionMsg("");
     setActionError("");
     try {
       const { row, decision } = refundModal;
@@ -132,11 +131,15 @@ export default function BusinessPayoutsPage() {
         admin_note: refundNote.trim(),
         ...(decision === "approve" && refundAmount.trim() ? { amount: refundAmount.trim() } : {}),
       };
-      const res = await api.post(`/payments/refunds/${row.order_vendor_id}/process/`, payload);
-      setActionMsg(res.data?.provider_mode?.endsWith("_mock")
-        ? "Đã ghi nhận hoàn tiền mô phỏng. Chưa chuyển tiền."
-        : res.data?.message || "Đã xử lý hoàn tiền thành công.");
+      await api.post(`/payments/refunds/${row.order_vendor_id}/process/`, payload);
       setRefundModal(null);
+      setStatusPopup({
+        title: decision === "approve" ? "Đã hoàn tiền" : "Đã từ chối hoàn tiền",
+        message:
+          decision === "approve"
+            ? "Đã xử lý hoàn tiền thành công."
+            : "Đã từ chối yêu cầu hoàn tiền.",
+      });
       refreshAll();
     } catch (err) {
       setActionError(extractErrorMessage(err, "Không thể xử lý yêu cầu hoàn tiền."));
@@ -223,11 +226,13 @@ export default function BusinessPayoutsPage() {
   async function simulatePayoutBatch() {
     if (simulatingPayout) return;
     setSimulatingPayout(true);
-    setActionMsg("");
     setActionError("");
     try {
-      const res = await api.post("/payments/payouts/execute/");
-      setActionMsg(res.data?.message || "Đã tạo bảng kê payout mô phỏng. Chưa chuyển tiền thật.");
+      await api.post("/payments/payouts/execute/");
+      setStatusPopup({
+        title: "Đã đối soát",
+        message: "Đã thực hiện đối soát và tạo bảng kê thành công.",
+      });
       refreshAll();
     } catch (err) {
       setActionError(extractErrorMessage(err, "Không thể tạo bảng kê payout mô phỏng."));
@@ -240,7 +245,6 @@ export default function BusinessPayoutsPage() {
     <AdminPageShell aria-busy={loading}>
       <AdminPageHeader
         title="Đối soát sổ cái & Quyết toán đối tác"
-        subtitle="Tổng hợp bút toán đơn đặt đã thanh toán, khấu trừ quỹ bảo tồn 10% và phí nền tảng trước giải ngân"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -297,20 +301,6 @@ export default function BusinessPayoutsPage() {
             onClick={() => setActionError("")}
             className="sr-btn sr-btn-sm sr-btn-ghost"
             aria-label="Đóng thông báo lỗi"
-          >
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
-      {actionMsg && (
-        <div role="status" className="sr-callout sr-callout-moss justify-between items-center">
-          <span>{actionMsg}</span>
-          <button
-            type="button"
-            onClick={() => setActionMsg("")}
-            className="sr-btn sr-btn-sm sr-btn-ghost"
-            aria-label="Đóng thông báo"
           >
             <X size={14} />
           </button>
@@ -840,6 +830,46 @@ export default function BusinessPayoutsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {statusPopup && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="payout-status-popup-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setStatusPopup(null);
+          }}
+          className="sr-modal-backdrop motion-backdrop-enter"
+        >
+          <div className="sr-modal-panel p-6 gap-4 motion-modal-enter" style={{ maxWidth: "26rem" }}>
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--sr-border)]">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 size={18} className="text-[var(--sr-accent)]" aria-hidden="true" />
+                <h2 id="payout-status-popup-title" className="sr-h2 m-0">
+                  {statusPopup.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStatusPopup(null)}
+                aria-label="Đóng thông báo"
+                className="sr-btn sr-btn-sm sr-btn-ghost"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className="m-0 text-sm text-[var(--sr-text-primary)]">{statusPopup.message}</p>
+            <div className="flex justify-end pt-2 border-t border-[var(--sr-border)]">
+              <button
+                type="button"
+                onClick={() => setStatusPopup(null)}
+                className="sr-btn sr-btn-sm sr-btn-primary"
+              >
+                Đóng
+              </button>
+            </div>
           </div>
         </div>
       )}
