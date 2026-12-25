@@ -1,6 +1,9 @@
+import logging
 from decimal import Decimal, InvalidOperation
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 from apps.orders.models import OrderItems, OrderVendors
 from apps.payments.models import LedgerEntries, PaymentTransactions
@@ -391,25 +394,38 @@ def process_admin_refund(order_vendor_id, decision, admin_note='', amount_vnd=No
             entry_type='sale',
         ).first()
         if sale_entry:
-            LedgerEntries.objects.get_or_create(
-                order_vendor=ov,
-                entry_type='reversal',
-                defaults={
-                    'gross_amount': sale_entry.gross_amount,
-                    'platform_fee': sale_entry.platform_fee,
-                    'conservation_fund': Decimal('0'),  # Loại khỏi quỹ bảo tồn
-                    'vendor_net_amount': sale_entry.vendor_net_amount,
-                    'gateway_fee': sale_entry.gateway_fee,
-                    'platform_discount': sale_entry.platform_discount,
-                    'rates_snapshot': {
-                        **(sale_entry.rates_snapshot or {}),
-                        'reversed': True,
-                        'excluded_from_conservation': True,
-                    },
-                    'reversed_entry': sale_entry,
-                    'payout_status': 'on_hold',
-                },
-            )
+            reversal_snapshot = {
+                **(sale_entry.rates_snapshot or {}),
+                'reversed': True,
+                'excluded_from_conservation': True,
+            }
+            try:
+                with transaction.atomic():
+                    LedgerEntries.objects.get_or_create(
+                        order_vendor=ov,
+                        entry_type='reversal',
+                        defaults={
+                            'gross_amount': sale_entry.gross_amount,
+                            'platform_fee': sale_entry.platform_fee,
+                            'conservation_fund': Decimal('0'),  # Loại khỏi quỹ bảo tồn
+                            'vendor_net_amount': sale_entry.vendor_net_amount,
+                            'gateway_fee': sale_entry.gateway_fee,
+                            'platform_discount': sale_entry.platform_discount,
+                            'rates_snapshot': reversal_snapshot,
+                            'reversed_entry': sale_entry,
+                            'payout_status': 'on_hold',
+                        },
+                    )
+            except IntegrityError:
+                # Legacy DB schema may enforce UNIQUE(order_vendor_id) on ledger_entries
+                logger.warning(
+                    "Could not insert reversal ledger entry for order_vendor_id=%s; marking sale entry on_hold",
+                    ov.id,
+                    exc_info=True,
+                )
+                sale_entry.payout_status = 'on_hold'
+                sale_entry.rates_snapshot = reversal_snapshot
+                sale_entry.save(update_fields=['payout_status', 'rates_snapshot', 'updated_at'])
 
         if paid_tx_id:
             locked_tx = PaymentTransactions.objects.select_for_update().filter(pk=paid_tx_id).first()
