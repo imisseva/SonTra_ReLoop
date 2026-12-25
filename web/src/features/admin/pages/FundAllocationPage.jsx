@@ -21,8 +21,8 @@ import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
 const CATEGORY_OPTIONS = [
   { value: "wildlife_protection", label: "Cứu hộ & bảo vệ voọc chà vá chân nâu" },
   { value: "reforestation", label: "Trồng rừng và phục hồi sinh thái" },
-  { value: "rescue_equipment", label: "Trang thiết bị cứu hộ & tuần tra" },
-  { value: "eco_trash_program", label: "Thu gom & tái chế rác thải Eco-Trash" },
+  { value: "patrol_equipment", label: "Trang thiết bị cứu hộ & tuần tra" },
+  { value: "clean_up", label: "Thu gom & tái chế rác thải Eco-Trash" },
   { value: "community_support", label: "Hỗ trợ cộng đồng địa phương và tình nguyện" },
 ];
 
@@ -97,8 +97,8 @@ export default function FundAllocationPage() {
       return;
     }
 
-    const amountNum = parseFloat(form.allocated_amount.replace(/\D/g, ""));
-    if (!amountNum || amountNum <= 0) {
+    const amountNum = Number(String(form.allocated_amount).replace(/[^\d]/g, ""));
+    if (!Number.isFinite(amountNum) || amountNum <= 0) {
       alert("Số tiền giải ngân không hợp lệ!");
       return;
     }

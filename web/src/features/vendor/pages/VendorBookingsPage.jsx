@@ -25,45 +25,6 @@ import {
   toDateKey,
 } from "../components/DepartureCalendar";
 
-const AVAILABLE_EXPERIENCES = [
-  {
-    id: 1,
-    name: "Trekking đỉnh Bàn Cờ - ngắm hoàng hôn",
-    price: 450000,
-    duration: "4.5 giờ",
-    level: "Trung bình",
-    location: "Bán đảo Sơn Trà",
-    timeSlots: ["06:00 - 10:30", "14:30 - 18:30"],
-  },
-  {
-    id: 2,
-    name: "Khám phá rừng cây đa ngàn năm Sơn Trà",
-    price: 400000,
-    duration: "3.5 giờ",
-    level: "Dễ",
-    location: "Rừng nguyên sinh Bãi Bắc",
-    timeSlots: ["07:30 - 11:00", "13:30 - 17:00"],
-  },
-  {
-    id: 3,
-    name: "Chinh phục Mũi Nghê - đón bình minh sớm",
-    price: 550000,
-    duration: "5 giờ",
-    level: "Thử thách",
-    location: "Mũi Nghê - Ghềnh đá",
-    timeSlots: ["05:00 - 09:30"],
-  },
-  {
-    id: 4,
-    name: "Ghềnh Bàng - lặn biển ngắm san hô & nhặt rác",
-    price: 350000,
-    duration: "4 giờ",
-    level: "Trung bình",
-    location: "Bãi Ghềnh Bàng",
-    timeSlots: ["08:00 - 12:00", "13:30 - 17:30"],
-  },
-];
-
 const STATUS_OPTIONS = [
   { value: "all", label: "Tất cả trạng thái" },
   { value: "waiting_confirmation", label: VENDOR_LABELS.STATUS_WAITING },
@@ -147,7 +108,7 @@ export const VendorBookingsPage = () => {
   const experiences = useMemo(() => {
     const rawTours = toursQuery.data;
     if (!Array.isArray(rawTours) || rawTours.length === 0) {
-      return AVAILABLE_EXPERIENCES;
+      return [];
     }
     return rawTours.map((t) => {
       const slots = Array.from(
@@ -218,11 +179,11 @@ export const VendorBookingsPage = () => {
     try {
       await api.patch(`/vendors/bookings/${bookingId}/status/`, { status: newStatus });
     } catch (err) {
-      if (err?.response) {
-        showToast(err.response?.data?.message || "Không thể cập nhật trạng thái đơn trên máy chủ.");
-        return;
-      }
-      // Local fallback when offline
+      showToast(
+        err?.response?.data?.message ||
+          "Không thể cập nhật trạng thái đơn trên máy chủ. Vui lòng thử lại."
+      );
+      return;
     }
 
     setBookings((prev) =>
@@ -257,17 +218,23 @@ export const VendorBookingsPage = () => {
 
   const selectedExp =
     experiences.find((e) => String(e.id) === String(newOrder.experience_id)) ||
-    experiences[0];
+    experiences[0] ||
+    null;
   const isIndividualExp = selectedExp?.tour_type === "individual";
   const effectiveChildrenCount = isIndividualExp ? 0 : Number(newOrder.children_count) || 0;
+  const selectedPrice = Number(selectedExp?.price || 0);
   const calculatedTotal =
-    Number(newOrder.adults_count) * selectedExp.price +
-    Math.round(effectiveChildrenCount * selectedExp.price * 0.7);
+    Number(newOrder.adults_count) * selectedPrice +
+    Math.round(effectiveChildrenCount * selectedPrice * 0.7);
   const esgContribution = Math.round(calculatedTotal * 0.1);
 
   const handleCreateOrderSubmit = async (e) => {
     e.preventDefault();
     if (submittingOrder) return;
+    if (!selectedExp) {
+      showToast("Chưa có trải nghiệm nào để tạo đơn. Vui lòng tạo trải nghiệm trước.");
+      return;
+    }
     if (!newOrder.customer_name.trim() || !newOrder.customer_phone.trim()) {
       showToast("Vui lòng nhập họ tên và số điện thoại khách hàng.");
       return;
@@ -372,7 +339,7 @@ export const VendorBookingsPage = () => {
     label: `${exp.name} (${formatMoney(exp.price)})`,
   }));
 
-  const slotOptions = selectedExp.timeSlots.map((slot) => ({
+  const slotOptions = (selectedExp?.timeSlots || ["06:00 - 10:30"]).map((slot) => ({
     value: slot,
     label: slot,
   }));

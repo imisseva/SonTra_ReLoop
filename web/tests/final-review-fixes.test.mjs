@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { createServer as createHttpServer } from 'node:http'
 import React from 'react'
 import TestRenderer, { act } from 'react-test-renderer'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import axios from 'axios'
 import { QueryClient } from '@tanstack/react-query'
 import { createServer } from 'vite'
 
@@ -22,8 +23,12 @@ let UserDashboardLayout
 let ProfilePage
 let MarketplaceFigmaPage
 let CertificateModal
+let ProtectedRoute
+let BookingsPage
+let PayPalReturnPage
 let originalApiGet
 let originalLogout
+let originalAxiosPost
 
 const originalWindow = globalThis.window
 const originalDocument = globalThis.document
@@ -109,9 +114,13 @@ before(async () => {
   ;({ default: ProfilePage } = await server.ssrLoadModule('/src/features/dashboard/pages/ProfilePage.jsx'))
   ;({ default: MarketplaceFigmaPage } = await server.ssrLoadModule('/src/features/dashboard/pages/MarketplaceFigmaPage.jsx'))
   ;({ default: CertificateModal } = await server.ssrLoadModule('/src/features/dashboard/components/CertificateModal.jsx'))
+  ;({ default: ProtectedRoute } = await server.ssrLoadModule('/src/routes/ProtectedRoute.jsx'))
+  ;({ default: BookingsPage } = await server.ssrLoadModule('/src/features/dashboard/pages/BookingsPage.jsx'))
+  ;({ default: PayPalReturnPage } = await server.ssrLoadModule('/src/features/payments/pages/PayPalReturnPage.jsx'))
 
   originalApiGet = axiosMod.api.get
   originalLogout = authServiceMod.default.logout
+  originalAxiosPost = axios.post
 })
 
 beforeEach(() => {
@@ -163,6 +172,9 @@ afterEach(async () => {
   }
   if (authServiceMod) {
     authServiceMod.default.logout = originalLogout
+  }
+  if (originalAxiosPost) {
+    axios.post = originalAxiosPost
   }
   if (queryClientMod?.appQueryClient) {
     queryClientMod.appQueryClient.clear()
@@ -541,4 +553,221 @@ test('CertificateModal exits loading state cleanly when fetchMyCertificates reje
   const text = collectText(renderer.root)
   assert.doesNotMatch(text, /Đang tải chứng nhận/)
   assert.match(text, /chưa có chứng nhận điện tử/i)
+})
+
+function makeJwt(expOffsetSeconds) {
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')
+  const payload = Buffer.from(
+    JSON.stringify({ user_id: 77, role: 'customer', exp: Math.floor(Date.now() / 1000) + expOffsetSeconds })
+  ).toString('base64url')
+  return `${header}.${payload}.sig`
+}
+
+test('ProfileFigmaPage loads profile via authService without ReferenceError', async () => {
+  let profileCalls = 0
+  axiosMod.api.get = async (url) => {
+    if (url === '/accounts/me/') {
+      profileCalls += 1
+      return { status: 200, data: { id: 77, name: 'Eco Profile', email: 'eco77@example.com', role: 'customer' } }
+    }
+    return { status: 200, data: { results: [] } }
+  }
+
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/dashboard/profile'] },
+            React.createElement(
+              UserEcoContextMod.UserEcoProvider,
+              null,
+              React.createElement(ProfileFigmaPage)
+            )
+          )
+        )
+      )
+    )
+    await flushAsync(40)
+  })
+
+  assert.equal(profileCalls, 1)
+  assert.match(collectText(renderer.root), /Eco Profile/)
+})
+
+test('ProtectedRoute refreshes expired access token instead of hanging on loading screen', async () => {
+  const expiredAccess = makeJwt(-60)
+  const freshAccess = makeJwt(600)
+  const validRefresh = makeJwt(3600)
+  localStorage.setItem('access_token', expiredAccess)
+  localStorage.setItem('refresh_token', validRefresh)
+  localStorage.setItem('user_info', JSON.stringify({ id: 77, role: 'customer' }))
+
+  let refreshCalls = 0
+  axios.post = async (url, body) => {
+    if (url.endsWith('/accounts/token/refresh/')) {
+      refreshCalls += 1
+      assert.equal(body.refresh, validRefresh)
+      return { data: { access: freshAccess } }
+    }
+    throw new Error(`Unexpected post: ${url}`)
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/dashboard/home'] },
+          React.createElement(
+            Routes,
+            null,
+            React.createElement(
+              Route,
+              { element: React.createElement(ProtectedRoute, { allowedRoles: ['customer'] }) },
+              React.createElement(Route, {
+                path: '/dashboard/home',
+                element: React.createElement('div', null, 'Protected Content OK'),
+              })
+            )
+          )
+        )
+      )
+    )
+    await flushAsync(40)
+  })
+
+  assert.equal(refreshCalls, 1)
+  assert.equal(localStorage.getItem('access_token'), freshAccess)
+  assert.match(collectText(renderer.root), /Protected Content OK/)
+})
+
+test('MarketplaceFigmaPage formats reference_type and DD/MM/YYYY ledger dates without Invalid Date', async () => {
+  axiosMod.api.get = async (url) => {
+    if (url === '/gamification/points-ledger/') {
+      return {
+        status: 200,
+        data: {
+          results: [
+            {
+              id: 11,
+              points_change: 150,
+              reason: 'Hoàn thành nhiệm vụ xanh',
+              reference_type: 'challenge_completion',
+              created_at: '25/12/2026 10:30',
+            },
+          ],
+        },
+      }
+    }
+    if (url === '/gamification/rewards/' || url === '/gamification/my-vouchers/' || url === '/gamification/my-certificates/') {
+      return { status: 200, data: { results: [] } }
+    }
+    return { status: 200, data: { results: [] } }
+  }
+
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/dashboard/marketplace'] },
+            React.createElement(
+              UserEcoContextMod.UserEcoProvider,
+              null,
+              React.createElement(MarketplaceFigmaPage)
+            )
+          )
+        )
+      )
+    )
+    await flushAsync(40)
+  })
+
+  const text = collectText(renderer.root)
+  assert.match(text, /Nhiệm vụ xanh/)
+  assert.match(text, /25\/12\/2026/)
+  assert.doesNotMatch(text, /Invalid Date/)
+})
+
+test('CertificateModal selects the requested initialCertificateId when opened', async () => {
+  axiosMod.api.get = async (url) => {
+    if (url === '/gamification/my-certificates/') {
+      return {
+        status: 200,
+        data: {
+          results: [
+            { id: 1, certificate_code: 'CERT-001', challenge_title: 'First Cert', customer_name: 'Eco', issued_date: '20/12/2026', reward_points: 50 },
+            { id: 2, certificate_code: 'CERT-002', challenge_title: 'Second Cert', customer_name: 'Eco', issued_date: '21/12/2026', reward_points: 90 },
+          ],
+        },
+      }
+    }
+    return { status: 200, data: { results: [] } }
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/dashboard/profile'] },
+          React.createElement(CertificateModal, { isOpen: true, onClose() {}, initialCertificateId: 2 })
+        )
+      )
+    )
+    await flushAsync(30)
+  })
+
+  const text = collectText(renderer.root)
+  assert.match(text, /Second Cert/)
+})
+
+test('PayPalReturnPage links paid orders to /dashboard/bookings', async () => {
+  axiosMod.api.get = async (url) => {
+    if (url.includes('/payments/paypal/status/')) {
+      return {
+        status: 200,
+        data: {
+          data: {
+            order_code: 'ORD-PAYPAL-1',
+            payment_status: 'paid',
+            amount_vnd: 450000,
+            amount_usd: '18.00',
+            fx_vnd_per_usd: 25000,
+          },
+        },
+      }
+    }
+    return { status: 200, data: {} }
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ['/payment/paypal/return?order_id=12'] },
+          React.createElement(PayPalReturnPage)
+        )
+      )
+    )
+    await flushAsync(30)
+  })
+
+  const links = renderer.root.findAll((node) => node.props?.to === '/dashboard/bookings')
+  assert.equal(links.length, 1)
 })

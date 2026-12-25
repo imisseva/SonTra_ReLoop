@@ -659,20 +659,9 @@ class VendorService:
                     price_at_sale_time=total_price
                 )
 
-            # Create ledger entry using standard 5% platform fee + 10% conservation fund
             if order.payment_status == 'paid':
-                gross = total_price
-                plat_fee = (gross * Decimal('0.05')).quantize(Decimal('0.01'))
-                fund = (gross * Decimal('0.10')).quantize(Decimal('0.01'))
-                net = gross - plat_fee - fund
-                LedgerEntries.objects.create(
-                    order_vendor=ov,
-                    gross_amount=gross,
-                    platform_fee=plat_fee,
-                    conservation_fund=fund,
-                    vendor_net_amount=net,
-                    payout_status='recorded'
-                )
+                from apps.payments.services.payment_settlement import record_sale_ledger_entry
+                record_sale_ledger_entry(ov)
 
             guests_label = f"{adults} người lớn" + (f", {children} trẻ em" if children > 0 else "")
             return {
@@ -732,6 +721,14 @@ class VendorService:
                 from apps.tours.models import TourSchedules
                 from apps.flash_sales.models import CampaignItems
 
+                order_obj = getattr(ov, 'order', None)
+                shipping = getattr(order_obj, 'shipping_address', None) or {}
+                payment_method = str(shipping.get('payment_method') or '').lower()
+                is_online_gateway = payment_method in ('payos', 'vnpay', 'paypal')
+
+                if new_status in ('confirmed', 'completed') and is_online_gateway and getattr(order_obj, 'payment_status', None) != 'paid':
+                    raise ValueError('Đơn đặt chỗ thanh toán trực tuyến chưa hoàn tất thanh toán.')
+
                 if previous_status == 'cancelled' and new_status != 'cancelled':
                     for item in OrderItems.objects.filter(order_vendor=ov):
                         qty = max(1, int(item.quantity or 1))
@@ -755,9 +752,14 @@ class VendorService:
                                 ci.save(update_fields=['sold_quantity', 'updated_at'])
 
                 ov.status = new_status
-                ov.save(update_fields=['status', 'updated_at'])
+                update_fields = ['status', 'updated_at']
+                if new_status == 'completed':
+                    ov.completed_at = ov.completed_at or timezone.now()
+                    update_fields.append('completed_at')
+                ov.save(update_fields=update_fields)
 
                 if new_status == 'cancelled' and previous_status != 'cancelled':
+                    released_campaign_ids = []
                     for item in OrderItems.objects.filter(order_vendor=ov):
                         qty = max(1, int(item.quantity or 1))
                         if getattr(item, 'tour_schedule_id', None):
@@ -773,6 +775,23 @@ class VendorService:
                             if ci:
                                 ci.sold_quantity = max(0, (ci.sold_quantity or 0) - qty)
                                 ci.save(update_fields=['sold_quantity', 'updated_at'])
+                                released_campaign_ids.append(ci.id)
+
+                    if order_obj and getattr(order_obj, 'payment_status', None) != 'paid':
+                        from apps.payments.services.payment_settlement import restore_unpaid_booking_benefits
+                        restore_unpaid_booking_benefits(
+                            order_obj,
+                            [ov],
+                            campaign_item_ids=released_campaign_ids,
+                        )
+                    elif (
+                        order_obj
+                        and getattr(order_obj, 'payment_status', None) == 'paid'
+                        and is_online_gateway
+                        and getattr(ov, 'refund_status', 'none') == 'none'
+                    ):
+                        ov.refund_status = 'requested'
+                        ov.save(update_fields=['refund_status', 'updated_at'])
 
                 return {
                     'id': str(ov.id),

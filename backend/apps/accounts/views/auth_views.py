@@ -165,10 +165,11 @@ class ResetPasswordView(APIView):
             )
 
         user.set_password(new_password)
-        if isinstance(user.raw_user_meta_data, dict) and user.raw_user_meta_data.get('must_change_password'):
-            meta = dict(user.raw_user_meta_data)
+        meta = dict(user.raw_user_meta_data) if isinstance(user.raw_user_meta_data, dict) else {}
+        meta['token_version'] = TokenService.get_token_version(user) + 1
+        if meta.get('must_change_password'):
             meta['must_change_password'] = False
-            user.raw_user_meta_data = meta
+        user.raw_user_meta_data = meta
         user.save()
 
         return Response(
@@ -292,7 +293,8 @@ class AdminUserListView(APIView):
             display_name = (
                 (vendor_info.get('brand_name') if vendor_info else None)
                 or u.name
-                or u.email.split('@')[0]
+                or (u.email.split('@')[0] if u.email else '')
+                or f'Người dùng #{u.id}'
             )
             avatar_url = (
                 (vendor_info.get('logo_url') if vendor_info else None)

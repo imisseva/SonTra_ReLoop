@@ -62,43 +62,48 @@ def confirm_transaction_payment(payment, provider_data=None, protect_lifecycle=F
                         body=f'Nhiệm vụ bắt buộc "{mission.title}" đã được thêm vào chuyến đi của bạn.',
                         challenge=mission, challenge_attempt=attempt,
                     )
-            from apps.tours.services.pricing_engine import (
-                calculate_ledger_split,
-                get_active_pricing_config,
-            )
-            cfg = get_active_pricing_config()
-            vendor_obj = getattr(vendor_order, 'vendor', None)
-            p_rate = (
-                vendor_obj.commission_rate
-                if vendor_obj and getattr(vendor_obj, 'commission_rate', None) is not None
-                else cfg['platform_rate']
-            )
-            c_rate = cfg['conservation_rate']
-            price_vendor_net = Decimal(
-                vendor_order.price_vendor_net
-                if getattr(vendor_order, 'price_vendor_net', None)
-                else vendor_order.subtotal
-            )
-            split = calculate_ledger_split(
-                price_vendor_net=price_vendor_net,
-                platform_rate=p_rate,
-                conservation_rate=c_rate,
-                gateway_fee=Decimal('0'),
-                platform_discount=Decimal(getattr(vendor_order, 'platform_discount', 0) or 0),
-            )
-            LedgerEntries.objects.get_or_create(
-                order_vendor=vendor_order,
-                entry_type='sale',
-                defaults={
-                    **split,
-                    'payout_status': 'recorded',
-                },
-            )
+            record_sale_ledger_entry(vendor_order)
         from apps.tours.services.chat_welcome_service import trigger_welcome_for_order
         transaction.on_commit(
             lambda oid=order.id: trigger_welcome_for_order(Orders.objects.filter(pk=oid).first())
         )
         return order
+
+
+def record_sale_ledger_entry(vendor_order):
+    """Create or reuse the canonical sale LedgerEntries split for a paid vendor order."""
+    from apps.tours.services.pricing_engine import (
+        calculate_ledger_split,
+        get_active_pricing_config,
+    )
+    cfg = get_active_pricing_config()
+    vendor_obj = getattr(vendor_order, 'vendor', None)
+    p_rate = (
+        vendor_obj.commission_rate
+        if vendor_obj and getattr(vendor_obj, 'commission_rate', None) is not None
+        else cfg['platform_rate']
+    )
+    c_rate = cfg['conservation_rate']
+    price_vendor_net = Decimal(
+        vendor_order.price_vendor_net
+        if getattr(vendor_order, 'price_vendor_net', None)
+        else vendor_order.subtotal
+    )
+    split = calculate_ledger_split(
+        price_vendor_net=price_vendor_net,
+        platform_rate=p_rate,
+        conservation_rate=c_rate,
+        gateway_fee=Decimal('0'),
+        platform_discount=Decimal(getattr(vendor_order, 'platform_discount', 0) or 0),
+    )
+    return LedgerEntries.objects.get_or_create(
+        order_vendor=vendor_order,
+        entry_type='sale',
+        defaults={
+            **split,
+            'payout_status': 'recorded',
+        },
+    )
 
 
 def restore_unpaid_booking_benefits(order, order_vendors, campaign_item_ids=None):

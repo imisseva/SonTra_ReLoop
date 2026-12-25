@@ -28,6 +28,7 @@ def revenue_report(period, start_date=None, end_date=None):
         start = timezone.make_aware(datetime(now.year, month, 1))
         end = now
     entries = list(LedgerEntries.objects.filter(
+        entry_type='sale',
         created_at__gte=start, created_at__lte=end,
         order_vendor__order__payment_status='paid',
     ).exclude(order_vendor__status='cancelled').select_related('order_vendor__vendor'))
@@ -70,7 +71,7 @@ def revenue_report(period, start_date=None, end_date=None):
     result['tours_breakdown'] = sorted(tours.values(), key=lambda row: row['revenue'], reverse=True)
     order_ids = {entry.order_vendor.order_id for entry in entries}
     previous_start = start - (end - start)
-    previous = LedgerEntries.objects.filter(created_at__gte=previous_start, created_at__lt=start, order_vendor__order__payment_status='paid').exclude(order_vendor__status='cancelled')
+    previous = LedgerEntries.objects.filter(entry_type='sale', created_at__gte=previous_start, created_at__lt=start, order_vendor__order__payment_status='paid').exclude(order_vendor__status='cancelled')
     previous_gross = sum((entry.gross_amount for entry in previous), Decimal('0'))
     vendors = {}
     for entry in entries:

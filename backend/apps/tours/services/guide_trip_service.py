@@ -261,13 +261,15 @@ class GuideTripService:
                 if p.order_item_id and p.order_item.order_vendor_id
             }
             if order_vendor_ids:
+                now = timezone.now()
                 OrderVendors.objects.filter(
                     id__in=order_vendor_ids,
                 ).exclude(
                     status__in=['cancelled', 'completed'],
                 ).update(
                     status='completed',
-                    updated_at=timezone.now(),
+                    completed_at=now,
+                    updated_at=now,
                 )
             TripFieldEvent.objects.filter(schedule_id=schedule.id, kind='position').delete()
             return schedule, 'finished', []

@@ -344,7 +344,7 @@ class VendorCompanyProfileView(APIView):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def _get_vendor(self, request):
-        if request.user.role != 'vendor_admin':
+        if request.user.role not in ('vendor_admin', 'vendor'):
             raise PermissionDenied('Tài khoản không có quyền truy cập cổng đối tác.')
         vendor = Vendors.objects.filter(
             user_id=request.user.id, deleted_at__isnull=True,
@@ -432,7 +432,7 @@ class VendorGuidesView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def _require_vendor(self, request):
-        if request.user.role != 'vendor_admin':
+        if request.user.role not in ('vendor_admin', 'vendor'):
             raise PermissionDenied('Chỉ tài khoản đối tác mới được quản lý hướng dẫn viên.')
 
     def get(self, request):
@@ -496,7 +496,7 @@ class VendorDashboardView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        if request.user.role != 'vendor_admin':
+        if request.user.role not in ('vendor_admin', 'vendor'):
             raise PermissionDenied('Tài khoản không có quyền truy cập cổng đối tác.')
         vendor = Vendors.objects.filter(
             user_id=request.user.id, deleted_at__isnull=True,
@@ -534,7 +534,7 @@ class VendorBookingsListView(APIView):
         search_filter = request.query_params.get('search')
         date_filter = request.query_params.get('date')
 
-        is_vendor = request.user.role == 'vendor_admin'
+        is_vendor = request.user.role in ('vendor_admin', 'vendor')
         vendor_id = _get_owned_vendor_id(request.user) if is_vendor else request.query_params.get('vendor_id')
 
         data = VendorService.get_vendor_bookings(
@@ -558,7 +558,7 @@ class VendorBookingCreateView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsVendorOrBQL]
 
     def post(self, request):
-        vendor_id = _get_owned_vendor_id(request.user) if request.user.role == 'vendor_admin' else request.data.get('vendor_id')
+        vendor_id = _get_owned_vendor_id(request.user) if request.user.role in ('vendor_admin', 'vendor') else request.data.get('vendor_id')
         try:
             booking = VendorService.create_vendor_booking(request.data, vendor_id=vendor_id)
             return Response({
@@ -588,7 +588,7 @@ class VendorBookingStatusUpdateView(APIView):
                 "message": "Trường 'status' là bắt buộc."
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        vendor_id = _get_owned_vendor_id(request.user) if request.user.role == 'vendor_admin' else None
+        vendor_id = _get_owned_vendor_id(request.user) if request.user.role in ('vendor_admin', 'vendor') else None
         try:
             updated = VendorService.update_booking_status(booking_id, new_status, vendor_id=vendor_id)
         except ValueError as exc:

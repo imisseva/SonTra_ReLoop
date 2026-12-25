@@ -194,7 +194,10 @@ class ConservationFundSecurityTests(SimpleTestCase):
             resp = ConservationFundAdminView.as_view()(req)
 
         self.assertEqual(resp.status_code, 200)
-        ledger_qs.filter.assert_called_once_with(order_vendor__order__payment_status='paid')
+        ledger_qs.filter.assert_called_once_with(
+            entry_type='sale',
+            order_vendor__order__payment_status='paid',
+        )
         self.assertEqual(ledger_qs.exclude.call_count, 2)
         self.assertEqual(resp.data['total_fund_accumulated'], int(BASE_CONSERVATION_GRANT) + 1000000)
 

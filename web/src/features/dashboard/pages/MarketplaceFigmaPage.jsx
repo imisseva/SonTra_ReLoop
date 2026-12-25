@@ -21,6 +21,30 @@ import CertificateModal from "../components/CertificateModal";
 
 const formatVnd = (value) => `${Math.round(Number(value || 0)).toLocaleString("vi-VN")}đ`;
 
+const LEDGER_SOURCE_LABELS = {
+  challenge_completion: "Nhiệm vụ xanh",
+  reward_redemption: "Đổi ưu đãi",
+  booking_points_discount: "Giảm giá đặt tour",
+  booking_points_refund: "Hoàn điểm hủy đơn",
+  conservation_donation: "Quyên góp bảo tồn",
+  trash_submission: "Thu gom Eco-Trash",
+};
+
+const formatLedgerSource = (entry) => {
+  if (entry?.source) return entry.source;
+  const ref = String(entry?.reference_type || "").trim();
+  return LEDGER_SOURCE_LABELS[ref] || (ref || "Hệ thống");
+};
+
+const formatLedgerDate = (value) => {
+  if (!value) return "Gần đây";
+  const raw = String(value).trim();
+  const ddmmyyyy = raw.match(/^(\d{2}\/\d{2}\/\d{4})/);
+  if (ddmmyyyy) return ddmmyyyy[1];
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleDateString("vi-VN");
+};
+
 const isVoucherExpired = (voucher) => {
   if (!voucher?.effective_to) return false;
   const ts = new Date(voucher.effective_to).getTime();
@@ -118,6 +142,7 @@ export default function MarketplaceFigmaPage() {
   const ledger = Array.isArray(ledgerQuery.data) ? ledgerQuery.data : [];
   const certificates = Array.isArray(certsQuery.data) ? certsQuery.data : [];
   const [certModalOpen, setCertModalOpen] = useState(false);
+  const [selectedCertId, setSelectedCertId] = useState(null);
   const loading =
     rewardsQuery.isPending &&
     vouchersQuery.isPending &&
@@ -719,7 +744,10 @@ export default function MarketplaceFigmaPage() {
           {certificates.length > 0 && (
             <button
               type="button"
-              onClick={() => setCertModalOpen(true)}
+              onClick={() => {
+                setSelectedCertId(null);
+                setCertModalOpen(true);
+              }}
               className="sr-btn sr-btn-secondary sr-btn-sm"
             >
               Xem &amp; In PDF
@@ -753,7 +781,10 @@ export default function MarketplaceFigmaPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setCertModalOpen(true)}
+                    onClick={() => {
+                      setSelectedCertId(cert.id);
+                      setCertModalOpen(true);
+                    }}
                     className="sr-btn sr-btn-primary sr-btn-sm flex-1"
                   >
                     Xem &amp; In PDF
@@ -802,11 +833,9 @@ export default function MarketplaceFigmaPage() {
                       <td className="font-medium text-[var(--sr-text-primary)]">
                         {entry.description || entry.reason || "Giao dịch RE-Points"}
                       </td>
-                      <td className="sr-hide-mobile">{entry.source || "Hệ thống"}</td>
+                      <td className="sr-hide-mobile">{formatLedgerSource(entry)}</td>
                       <td className="sr-hide-mobile sr-tabular">
-                        {entry.created_at
-                          ? new Date(entry.created_at).toLocaleDateString("vi-VN")
-                          : "Gần đây"}
+                        {formatLedgerDate(entry.created_at)}
                       </td>
                       <td
                         className={`font-semibold sr-tabular ${
@@ -823,7 +852,11 @@ export default function MarketplaceFigmaPage() {
           </div>
         )}
       </section>
-      <CertificateModal isOpen={certModalOpen} onClose={() => setCertModalOpen(false)} />
+      <CertificateModal
+        isOpen={certModalOpen}
+        onClose={() => setCertModalOpen(false)}
+        initialCertificateId={selectedCertId}
+      />
     </div>
   );
 }

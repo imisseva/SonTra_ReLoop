@@ -5,6 +5,7 @@ import { useAppQuery, useSyncedQueryState } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import ProfileEditModal from "../components/ProfileEditModal";
 import CertificateModal from "../components/CertificateModal";
+import authService from "../../auth/api/authService";
 import rewardService from "../../../services/rewardService";
 import { useUserEco } from "../../../context/UserEcoContext";
 import { PageHeader } from "../../../components/ui/SaasPrimitives";
@@ -69,6 +70,7 @@ export default function ProfileFigmaPage() {
   const loadingProfile = profileQuery.isPending && !user;
   const [editOpen, setEditOpen] = useState(false);
   const [certsOpen, setCertsOpen] = useState(false);
+  const [selectedCertId, setSelectedCertId] = useState(null);
   const badges = Array.isArray(badgesQuery.data) ? badgesQuery.data : [];
   const badgesLoading = badgesQuery.isPending && badgesQuery.data === undefined;
   const certificates = Array.isArray(certificatesQuery.data) ? certificatesQuery.data : [];
@@ -296,7 +298,10 @@ export default function ProfileFigmaPage() {
                 {certificates.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setCertsOpen(true)}
+                    onClick={() => {
+                      setSelectedCertId(null);
+                      setCertsOpen(true);
+                    }}
                     className="sr-btn sr-btn-secondary sr-btn-sm"
                   >
                     Xem &amp; tải
@@ -320,7 +325,10 @@ export default function ProfileFigmaPage() {
                   <button
                     key={cert.id}
                     type="button"
-                    onClick={() => setCertsOpen(true)}
+                    onClick={() => {
+                      setSelectedCertId(cert.id);
+                      setCertsOpen(true);
+                    }}
                     className="rounded-xl border border-[var(--sr-accent-border)] bg-[var(--sr-accent-soft)] p-3.5 flex flex-col items-center text-center gap-2 cursor-pointer hover:brightness-95 transition-all"
                   >
                     <span className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-[var(--sr-accent)] text-white">
@@ -362,7 +370,11 @@ export default function ProfileFigmaPage() {
         currentUser={user}
         onProfileUpdated={handleUpdated}
       />
-      <CertificateModal isOpen={certsOpen} onClose={() => setCertsOpen(false)} />
+      <CertificateModal
+        isOpen={certsOpen}
+        onClose={() => setCertsOpen(false)}
+        initialCertificateId={selectedCertId}
+      />
     </div>
   );
 }

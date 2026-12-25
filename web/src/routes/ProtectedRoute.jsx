@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { clearAuthSession } from '../lib/axios'
@@ -61,6 +61,7 @@ export function getStoredSession() {
 export default function ProtectedRoute({ allowedRoles = [], redirectTo = '/login' }) {
   const location = useLocation()
   const [refreshStatus, setRefreshStatus] = useState('idle') // 'idle' | 'refreshing' | 'failed'
+  const refreshingRef = useRef(false)
   const token = localStorage.getItem('access_token')
   const refreshToken = localStorage.getItem('refresh_token')
   const user = (() => {
@@ -79,8 +80,9 @@ export default function ProtectedRoute({ allowedRoles = [], redirectTo = '/login
   )
 
   useEffect(() => {
-    if (!accessExpired || !hasValidRefresh || refreshStatus !== 'idle') return undefined
+    if (!accessExpired || !hasValidRefresh || refreshStatus !== 'idle' || refreshingRef.current) return undefined
     let active = true
+    refreshingRef.current = true
     setRefreshStatus('refreshing')
     axios
       .post(`${API_BASE_URL}/accounts/token/refresh/`, { refresh: refreshToken })
@@ -96,10 +98,14 @@ export default function ProtectedRoute({ allowedRoles = [], redirectTo = '/login
         void clearAuthSession()
         setRefreshStatus('failed')
       })
+      .finally(() => {
+        refreshingRef.current = false
+      })
     return () => {
       active = false
+      refreshingRef.current = false
     }
-  }, [accessExpired, hasValidRefresh, refreshToken, refreshStatus])
+  }, [accessExpired, hasValidRefresh, refreshToken])
 
   const shouldClearExpired = accessExpired && (!hasValidRefresh || refreshStatus === 'failed')
   const role = user?.role || tokenPayload?.role

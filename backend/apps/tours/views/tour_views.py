@@ -1,5 +1,6 @@
 import logging
 import os
+from django.conf import settings
 from django.core.cache import cache
 from django.db import DatabaseError
 from django.db.models import OuterRef, Subquery
@@ -173,7 +174,7 @@ class VendorTourListView(APIView):
 
     def get(self, request):
         role = getattr(request.user, 'role', '')
-        if role == 'vendor_admin':
+        if role in ('vendor_admin', 'vendor'):
             vendor = Vendors.objects.filter(user_id=request.user.id, deleted_at__isnull=True).first()
             if vendor is None:
                 return Response({'status': 'error', 'message': 'Tài khoản chưa có hồ sơ đơn vị.'}, status=status.HTTP_403_FORBIDDEN)
@@ -190,7 +191,7 @@ class VendorTourListView(APIView):
         }, status=status.HTTP_200_OK)
 
     def post(self, request):
-        if not request.user.is_authenticated or getattr(request.user, 'role', '') != 'vendor_admin':
+        if not request.user.is_authenticated or getattr(request.user, 'role', '') not in ('vendor_admin', 'vendor'):
             return Response({'status': 'error', 'message': 'Chỉ tài khoản vendor mới được tạo tour.'}, status=status.HTTP_403_FORBIDDEN)
         serializer = TourCreateSerializer(data=request.data)
         if not serializer.is_valid():
@@ -232,7 +233,7 @@ class VendorTourImageUploadView(APIView):
 
     def post(self, request):
         role = getattr(request.user, 'role', '')
-        if role not in ('vendor_admin', 'system_admin', 'staff'):
+        if role not in ('vendor_admin', 'vendor', 'system_admin', 'staff'):
             return Response(
                 {'status': 'error', 'message': 'Bạn không có quyền tải ảnh trải nghiệm.'},
                 status=status.HTTP_403_FORBIDDEN,
@@ -276,7 +277,7 @@ class VendorTourScheduleCreateView(APIView):
             return Response({'message': 'Không tìm thấy tour của đơn vị bạn.'}, status=404)
         guide_id = request.data.get('guide_id')
         if guide_id not in (None, ''):
-            if not request.user.is_authenticated or getattr(request.user, 'role', '') != 'vendor_admin':
+            if not request.user.is_authenticated or getattr(request.user, 'role', '') not in ('vendor_admin', 'vendor'):
                 return Response({
                     'status': 'error',
                     'message': 'Chỉ tài khoản đơn vị tổ chức mới được phân công hướng dẫn viên.',
@@ -657,7 +658,9 @@ class GuideScheduleListView(APIView):
 class GuideScheduleParticipantsView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsGuide]
 
-    def get(self, request, schedule_id):
+    def get(self, request, schedule_id, participant_id=None):
+        if participant_id is not None:
+            return Response({'status': 'error', 'message': 'Phương thức GET không hỗ trợ chi tiết thành viên.'}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
         schedule = GuideTripService.get_assigned_schedule(request.user.id, schedule_id)
         if not schedule:
             return Response({'status': 'error', 'message': 'Không tìm thấy chuyến được phân công.'}, status=status.HTTP_404_NOT_FOUND)
@@ -675,7 +678,9 @@ class GuideScheduleParticipantsView(APIView):
             'data': TourParticipantSerializer(participants, many=True).data,
         }, status=status.HTTP_200_OK)
 
-    def patch(self, request, schedule_id, participant_id):
+    def patch(self, request, schedule_id, participant_id=None):
+        if participant_id is None:
+            return Response({'status': 'error', 'message': 'Thiếu mã thành viên cần cập nhật.'}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
         schedule = GuideTripService.get_assigned_schedule(request.user.id, schedule_id)
         if not schedule:
             return Response({'status': 'error', 'message': 'Không tìm thấy chuyến được phân công.'}, status=status.HTTP_404_NOT_FOUND)

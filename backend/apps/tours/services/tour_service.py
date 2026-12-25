@@ -230,14 +230,18 @@ class TourService:
         t_avg = float(tour_obj.avg_rating) if t_reviews > 0 else 0.0
         vendor = getattr(tour_obj, 'vendor', None)
         raw_tour_type = getattr(tour_obj, 'tour_type', None)
-        if raw_tour_type in ('individual', 'family', 'corporate'):
+        if raw_tour_type in ('shared', 'private', 'family', 'group', 'organized', 'individual', 'corporate'):
             tour_type = raw_tour_type
         else:
             cap = int(tour_obj.max_capacity or 0)
             tour_type = 'individual' if cap <= 4 else ('family' if cap <= 12 else 'corporate')
         tour_type_labels = {
-            'individual': 'Cá nhân',
+            'shared': 'Tour ghép đoàn',
+            'private': 'Tour riêng',
             'family': 'Gia đình',
+            'group': 'Nhóm (6–15 khách)',
+            'organized': 'Đoàn tổ chức',
+            'individual': 'Cá nhân',
             'corporate': 'Doanh nghiệp',
         }
         return {
@@ -251,7 +255,7 @@ class TourService:
             'price_formatted': f"{int(tour_obj.price):,} đ".replace(',', '.'),
             'max_capacity': tour_obj.max_capacity,
             'tour_type': tour_type,
-            'tour_type_label': tour_type_labels.get(tour_type, 'Cá nhân'),
+            'tour_type_label': tour_type_labels.get(tour_type, 'Tour ghép đoàn'),
             'difficulty_level': tour_obj.difficulty_level,
             'difficulty_label': diff_labels.get(tour_obj.difficulty_level, 'Trung bình'),
             'duration_hours': float(tour_obj.duration_hours),
@@ -286,7 +290,11 @@ class TourService:
         qs = cls._tours_with_relations().filter(status='published', deleted_at__isnull=True, is_expired=False).order_by('-id')
         if difficulty and difficulty != 'all':
             qs = qs.filter(difficulty_level=difficulty)
-        if tour_type and tour_type in ('individual', 'family', 'corporate'):
+        if tour_type == 'individual':
+            qs = qs.filter(tour_type__in=['individual', 'shared', 'private'])
+        elif tour_type == 'corporate':
+            qs = qs.filter(tour_type__in=['corporate', 'group', 'organized'])
+        elif tour_type in ('shared', 'private', 'family', 'group', 'organized'):
             qs = qs.filter(tour_type=tour_type)
         if search:
             qs = qs.filter(Q(title__icontains=search) | Q(description__icontains=search))
@@ -791,8 +799,8 @@ class TourService:
             if ov.status == 'cancelled':
                 raise ValueError('Không thể hoàn thành đơn đặt chỗ đã hủy.')
             if ov.status != 'completed':
-                if ov.status != 'confirmed' and ov.order.payment_status != 'paid':
-                    raise ValueError('Chỉ có thể xác nhận hoàn thành đối với đơn đã xác nhận / thanh toán.')
+                if ov.status != 'confirmed' or ov.order.payment_status != 'paid':
+                    raise ValueError('Chỉ có thể xác nhận hoàn thành đối với đơn đã xác nhận và thanh toán.')
                 ov.status = 'completed'
                 ov.completed_at = timezone.now()
                 ov.save(update_fields=['status', 'completed_at', 'updated_at'])
@@ -2059,8 +2067,15 @@ class TourService:
                 from apps.payments.services.payos_service import PayOSService
                 from apps.payments.models.payment_models import PaymentTransactions
                 payos_order_code = int(f"{order.id}{random.randint(100, 999)}")
-                payos_items = (
-                    [
+                is_deposit_charge = int(charge_amount) != int(grand_total) and deposit_percent is not None
+                if is_deposit_charge:
+                    payos_items = [{
+                        "name": f"Coc {int(deposit_percent)}% {tour_obj.title}"[:50],
+                        "quantity": 1,
+                        "price": int(charge_amount),
+                    }]
+                elif flash_breakdown and children == 0:
+                    payos_items = [
                         {
                             "name": f"{tour_obj.title[:38]} ({b['label']})"[:50],
                             "quantity": int(b['quantity']),
@@ -2068,12 +2083,11 @@ class TourService:
                         }
                         for b in flash_breakdown
                     ]
-                    if flash_breakdown and children == 0
-                    else [{"name": tour_obj.title[:50], "quantity": 1, "price": int(grand_total)}]
-                )
+                else:
+                    payos_items = [{"name": tour_obj.title[:50], "quantity": 1, "price": int(charge_amount)}]
                 payos_res = PayOSService.create_payment_link(
                     order_code=payos_order_code,
-                    amount=grand_total,
+                    amount=int(charge_amount),
                     description=f"Tour {tour_obj.id} #{rand_code}",
                     items=payos_items
                 )
@@ -2083,7 +2097,7 @@ class TourService:
                         order=order,
                         payment_gateway='payos',
                         transaction_code=str(payos_order_code),
-                        amount=Decimal(grand_total),
+                        amount=Decimal(charge_amount),
                         status='pending',
                         raw_response=payos_data
                     )

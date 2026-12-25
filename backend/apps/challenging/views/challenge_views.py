@@ -186,11 +186,33 @@ class MissionCompleteView(APIView):
             longitude = request.data.get('longitude')
             gps_accuracy = request.data.get('gps_accuracy_m')
 
-            checkpoint_link = ChallengeCheckpoints.objects.filter(
-                challenge=challenge,
-                is_required=True,
-            ).select_related('checkpoint').order_by('order_index').first()
+            checkpoint_link = None
             checkin_log = None
+            if latitude and longitude:
+                qs = ChallengeCheckpoints.objects.filter(
+                    challenge=challenge,
+                    is_required=True,
+                ).select_related('checkpoint').order_by('order_index')
+                try:
+                    checkpoint_links = list(qs)
+                except TypeError:
+                    first_cp = qs.first()
+                    checkpoint_links = [first_cp] if first_cp else []
+
+                raw_cp_id = request.data.get('checkpoint_id')
+                if raw_cp_id is not None and str(raw_cp_id).strip().isdigit():
+                    target_cp_id = int(str(raw_cp_id).strip())
+                    checkpoint_link = next((c for c in checkpoint_links if c.checkpoint_id == target_cp_id), None)
+                if checkpoint_link is None and checkpoint_links:
+                    approved_cp_ids = set(CheckinLogs.objects.filter(
+                        challenge_attempt=attempt,
+                        is_valid=True,
+                        review_status__in=['auto_approved', 'approved'],
+                    ).values_list('checkpoint_id', flat=True))
+                    checkpoint_link = next(
+                        (c for c in checkpoint_links if c.checkpoint_id not in approved_cp_ids),
+                        checkpoint_links[0],
+                    )
             if checkpoint_link and latitude and longitude:
                 checkpoint = checkpoint_link.checkpoint
                 try:
@@ -203,21 +225,30 @@ class MissionCompleteView(APIView):
                     return Response({'error': 'Tọa độ GPS không hợp lệ.'}, status=status.HTTP_400_BAD_REQUEST)
                 within_radius = distance <= float(checkpoint.radius_tolerance_m or 100)
                 review_status = 'auto_approved' if within_radius else 'pending_review'
-                checkin_log, _ = CheckinLogs.objects.get_or_create(
+                checkin_defaults = {
+                    'latitude': lat_dec,
+                    'longitude': lng_dec,
+                    'gps_accuracy_m': acc_dec,
+                    'distance_from_checkpoint_m': Decimal(str(round(distance, 2))),
+                    'is_mock_location': False,
+                    'is_flagged_for_manual_review': not within_radius,
+                    'photo_url': None,
+                    'is_valid': within_radius,
+                    'review_status': review_status,
+                }
+                checkin_log, created_log = CheckinLogs.objects.get_or_create(
                     challenge_attempt=attempt,
                     checkpoint=checkpoint,
-                    defaults={
-                        'latitude': lat_dec,
-                        'longitude': lng_dec,
-                        'gps_accuracy_m': acc_dec,
-                        'distance_from_checkpoint_m': Decimal(str(round(distance, 2))),
-                        'is_mock_location': False,
-                        'is_flagged_for_manual_review': not within_radius,
-                        'photo_url': None,
-                        'is_valid': within_radius,
-                        'review_status': review_status,
-                    },
+                    defaults=checkin_defaults,
                 )
+                if not created_log and not getattr(checkin_log, 'is_valid', False):
+                    for field_name, field_val in checkin_defaults.items():
+                        if field_name != 'photo_url':
+                            setattr(checkin_log, field_name, field_val)
+                    checkin_log.save(update_fields=[
+                        'latitude', 'longitude', 'gps_accuracy_m', 'distance_from_checkpoint_m',
+                        'is_mock_location', 'is_flagged_for_manual_review', 'is_valid', 'review_status',
+                    ])
 
             if challenge.mission_type == 'checkin_gps':
                 required = ChallengeCheckpoints.objects.filter(challenge=challenge, is_required=True).count()
@@ -370,7 +401,7 @@ class MissionReviewView(APIView):
                 attempt = ChallengeAttempts.objects.select_for_update().select_related('challenge', 'customer').get(id=pk, status='pending_review')
             except ChallengeAttempts.DoesNotExist:
                 return Response({'error': 'Không tìm thấy minh chứng đang chờ duyệt.'}, status=status.HTTP_404_NOT_FOUND)
-            submission = attempt.trash_submissions.select_for_update().first()
+            submission = attempt.trash_submissions.select_for_update().order_by('-id').first()
             if decision == 'rejected':
                 attempt.status = 'rejected'; attempt.save(update_fields=['status', 'updated_at'])
                 if submission: submission.status = 'rejected'; submission.rejection_reason = request.data.get('reason', ''); submission.save(update_fields=['status', 'rejection_reason'])

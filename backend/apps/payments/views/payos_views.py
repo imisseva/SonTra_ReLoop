@@ -115,19 +115,8 @@ def confirm_order_payment(payos_order_code, transaction_data=None):
                         challenge=mission, challenge_attempt=attempt,
                     )
 
-            gross_amount = Decimal(order_vendor.subtotal)
-            platform_fee = (gross_amount * Decimal('0.05')).quantize(Decimal('1'))
-            conservation_fund = (gross_amount * Decimal('0.10')).quantize(Decimal('1'))
-            LedgerEntries.objects.get_or_create(
-                order_vendor=order_vendor,
-                defaults={
-                    'gross_amount': gross_amount,
-                    'platform_fee': platform_fee,
-                    'conservation_fund': conservation_fund,
-                    'vendor_net_amount': gross_amount - platform_fee - conservation_fund,
-                    'payout_status': 'recorded',
-                }
-            )
+            from apps.payments.services.payment_settlement import record_sale_ledger_entry
+            record_sale_ledger_entry(order_vendor)
 
         locked_pt.status = 'paid'
         if transaction_data:

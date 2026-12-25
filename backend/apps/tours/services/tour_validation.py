@@ -241,7 +241,7 @@ def validate_booking_steps(
     tour_type = getattr(tour, 'tour_type', 'shared')
 
     # Step 1: SCHEDULE_CLOSED
-    if getattr(tour, 'status', None) != 'published' or getattr(schedule, 'status', None) != 'open':
+    if getattr(tour, 'status', None) != 'published' or getattr(schedule, 'status', None) not in ('open', 'almost_full'):
         raise TourValidationError(
             'SCHEDULE_CLOSED',
             'Lịch khởi hành không mở bán hoặc tour đang tạm ngưng.',

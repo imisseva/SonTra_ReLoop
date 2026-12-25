@@ -503,7 +503,7 @@ export default function BookingsPage() {
                         navigate(
                           activeItem.payment_method === "vnpay"
                             ? `/payment/vnpay/return?order_id=${activeItem.order_id}`
-                            : `/payment/paypal/cancel?order_id=${activeItem.order_id}`
+                            : `/payment/paypal/return?order_id=${activeItem.order_id}`
                         )
                       }
                     >

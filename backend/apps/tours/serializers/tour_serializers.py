@@ -74,11 +74,15 @@ class TourListSerializer(serializers.ModelSerializer):
 
     def get_tour_type_label(self, obj):
         labels = {
-            'individual': 'Cá nhân',
+            'shared': 'Tour ghép đoàn',
+            'private': 'Tour riêng',
             'family': 'Gia đình',
+            'group': 'Nhóm (6–15 khách)',
+            'organized': 'Đoàn tổ chức',
+            'individual': 'Cá nhân',
             'corporate': 'Doanh nghiệp',
         }
-        return labels.get(getattr(obj, 'tour_type', 'individual'), 'Cá nhân')
+        return labels.get(getattr(obj, 'tour_type', 'shared'), 'Tour ghép đoàn')
 
     def get_price_formatted(self, obj):
         return f"{int(obj.price):,} đ".replace(',', '.')
@@ -117,11 +121,15 @@ class TourDetailSerializer(serializers.ModelSerializer):
 
     def get_tour_type_label(self, obj):
         labels = {
-            'individual': 'Cá nhân',
+            'shared': 'Tour ghép đoàn',
+            'private': 'Tour riêng',
             'family': 'Gia đình',
+            'group': 'Nhóm (6–15 khách)',
+            'organized': 'Đoàn tổ chức',
+            'individual': 'Cá nhân',
             'corporate': 'Doanh nghiệp',
         }
-        return labels.get(getattr(obj, 'tour_type', 'individual'), 'Cá nhân')
+        return labels.get(getattr(obj, 'tour_type', 'shared'), 'Tour ghép đoàn')
 
     def get_price_formatted(self, obj):
         return f"{int(obj.price):,} đ".replace(',', '.')

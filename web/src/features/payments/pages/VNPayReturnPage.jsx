@@ -53,6 +53,12 @@ export default function VNPayReturnPage() {
   }, [orderId, txnRef, params, validOrder]);
 
   useEffect(() => {
+    const syncAuth = () => setSignedIn(Boolean(localStorage.getItem('access_token')));
+    window.addEventListener('storage', syncAuth);
+    return () => window.removeEventListener('storage', syncAuth);
+  }, []);
+
+  useEffect(() => {
     pendingRequest.current = false;
     const timer = setTimeout(() => verify(), 0);
     return () => {

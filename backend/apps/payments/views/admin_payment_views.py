@@ -26,6 +26,7 @@ def _get_conservation_fund_totals():
     # Chỉ tính đóng góp quỹ bảo tồn từ các đơn hàng đã thanh toán thành công và chưa hủy/hoàn tiền.
     total_from_tours = (
         LedgerEntries.objects.filter(
+            entry_type='sale',
             order_vendor__order__payment_status='paid',
         )
         .exclude(order_vendor__status__in=['cancelled', 'waiting_payment'])
@@ -64,7 +65,10 @@ class ConservationFundAdminView(APIView):
                     'reforestation': 'Trồng Rừng & Cây Bản Địa',
                     'wildlife_protection': 'Cứu Hộ Động Vật Hoang Dã (Voọc)',
                     'clean_up': 'Thu Gom Rác & Làm Sạch Bãi Biển',
+                    'eco_trash_program': 'Thu Gom Rác & Làm Sạch Bãi Biển',
                     'patrol_equipment': 'Trang Thiết Bị Tuần Tra Rừng',
+                    'rescue_equipment': 'Trang Thiết Bị Tuần Tra Rừng',
+                    'community_support': 'Hỗ Trợ Cộng Đồng Địa Phương',
                 }.get(alloc.category, 'Bảo Tồn Sinh Thái'),
                 'allocated_amount': int(alloc.allocated_amount),
                 'allocated_amount_formatted': f"{int(alloc.allocated_amount):,} VNĐ".replace(',', '.'),

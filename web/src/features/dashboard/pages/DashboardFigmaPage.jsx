@@ -50,13 +50,25 @@ const getDifficultyLabel = (level, fallback = "Trung bình") => {
 };
 
 const TOUR_TYPE_TAGS = {
-  individual: "Cho cá nhân",
+  shared: "Tour ghép đoàn",
+  private: "Tour riêng",
   family: "Cho gia đình",
+  group: "Nhóm (6–15 khách)",
+  organized: "Đoàn tổ chức",
+  individual: "Cho cá nhân",
   corporate: "Cho doanh nghiệp",
 };
 
 const getTourTypeMeta = (rawTourType, maxCapacity) => {
-  const normalized = ["individual", "family", "corporate"].includes(rawTourType)
+  const normalized = [
+    "shared",
+    "private",
+    "family",
+    "group",
+    "organized",
+    "individual",
+    "corporate",
+  ].includes(rawTourType)
     ? rawTourType
     : maxCapacity > 0 && maxCapacity <= 4
       ? "individual"
@@ -65,7 +77,7 @@ const getTourTypeMeta = (rawTourType, maxCapacity) => {
         : "corporate";
   return {
     type: normalized,
-    tag: TOUR_TYPE_TAGS[normalized] || "Cho cá nhân",
+    tag: TOUR_TYPE_TAGS[normalized] || "Tour ghép đoàn",
   };
 };
 

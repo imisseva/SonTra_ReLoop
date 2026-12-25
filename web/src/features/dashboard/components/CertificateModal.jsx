@@ -3,7 +3,7 @@ import { Award, CheckCircle2, ExternalLink, Printer, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import rewardService from "../../../services/rewardService";
 
-export default function CertificateModal({ isOpen, onClose }) {
+export default function CertificateModal({ isOpen, onClose, initialCertificateId = null }) {
   const [certificates, setCertificates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(null);
@@ -18,7 +18,11 @@ export default function CertificateModal({ isOpen, onClose }) {
         if (!active) return;
         const list = Array.isArray(items) ? items : [];
         setCertificates(list);
-        setSelected(list[0] || null);
+        const preferred =
+          initialCertificateId != null
+            ? list.find((c) => String(c.id) === String(initialCertificateId))
+            : null;
+        setSelected(preferred || list[0] || null);
       })
       .catch((error) => {
         console.warn("Could not fetch certificates:", error);
@@ -32,7 +36,7 @@ export default function CertificateModal({ isOpen, onClose }) {
     return () => {
       active = false;
     };
-  }, [isOpen]);
+  }, [isOpen, initialCertificateId]);
 
   if (!isOpen) return null;
 

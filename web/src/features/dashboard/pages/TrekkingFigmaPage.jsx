@@ -85,13 +85,19 @@ const DIFFICULTY_OPTIONS = [
 ];
 const TOUR_TYPE_OPTIONS = [
   { value: "all", label: "Tất cả loại tour" },
-  { value: "individual", label: "Cá nhân" },
+  { value: "shared", label: "Tour ghép đoàn" },
+  { value: "private", label: "Tour riêng" },
   { value: "family", label: "Gia đình" },
-  { value: "corporate", label: "Doanh nghiệp" },
+  { value: "group", label: "Nhóm (6–15 khách)" },
+  { value: "organized", label: "Đoàn tổ chức (16+ khách)" },
 ];
 const TOUR_TYPE_LABELS = {
-  individual: "Cá nhân",
+  shared: "Tour ghép đoàn",
+  private: "Tour riêng",
   family: "Gia đình",
+  group: "Nhóm (6–15 khách)",
+  organized: "Đoàn tổ chức",
+  individual: "Cá nhân",
   corporate: "Doanh nghiệp",
 };
 const SORT_OPTIONS = [
@@ -663,8 +669,14 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
       if (flashOnly) {
         return Boolean(tour.campaign_item_id);
       }
-      if (tourTypeFilter !== "all" && tour.tour_type !== tourTypeFilter) {
-        return false;
+      if (tourTypeFilter !== "all") {
+        if (tourTypeFilter === "individual") {
+          if (!["individual", "shared", "private"].includes(tour.tour_type)) return false;
+        } else if (tourTypeFilter === "corporate") {
+          if (!["corporate", "group", "organized"].includes(tour.tour_type)) return false;
+        } else if (tour.tour_type !== tourTypeFilter) {
+          return false;
+        }
       }
       if (["easy", "moderate", "challenging"].includes(filter)) {
         return tour.difficulty_level === filter;

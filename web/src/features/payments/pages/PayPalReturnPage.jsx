@@ -34,6 +34,11 @@ export default function PayPalReturnPage() {
     }
   }, [orderId, providerId, validOrder]);
   useEffect(() => {
+    const syncAuth = () => setSignedIn(Boolean(localStorage.getItem('access_token')));
+    window.addEventListener('storage', syncAuth);
+    return () => window.removeEventListener('storage', syncAuth);
+  }, []);
+  useEffect(() => {
     pendingRequest.current = false;
     // Avoid duplicate initial captures during React StrictMode's mount/cleanup probe.
     const timer = setTimeout(() => check(!cancelledReturn), 0);
@@ -83,7 +88,7 @@ export default function PayPalReturnPage() {
           <button disabled={busy || expired} onClick={resume} className="bg-[#356B55] text-white px-4 py-3 rounded-xl text-sm font-semibold disabled:opacity-40">Tiếp tục thanh toán</button>
           <button disabled={busy} onClick={cancelOrder} className="border border-red-200 text-red-800 px-4 py-3 rounded-xl text-sm">Hủy đơn và trả chỗ</button>
         </>}
-        <Link to={paid ? '/dashboard/profile' : '/dashboard/trekking'} className="bg-[#356B55] text-white px-4 py-3 rounded-xl text-sm font-semibold">{paid ? 'Xem chuyến đi của tôi' : 'Về danh sách tour'}</Link>
+        <Link to={paid ? '/dashboard/bookings' : '/dashboard/trekking'} className="bg-[#356B55] text-white px-4 py-3 rounded-xl text-sm font-semibold">{paid ? 'Xem chuyến đi của tôi' : 'Về danh sách tour'}</Link>
         {paid && <button onClick={() => window.print()} className="border border-[#E5EAE5] px-4 py-3 rounded-xl text-sm">In biên nhận</button>}
       </div>
     </section>
