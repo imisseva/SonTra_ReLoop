@@ -5,7 +5,6 @@ import { useChat } from "../../../hooks/useChat";
 import { difficultyLabel } from "../../../lib/chatMessage";
 import AssistantParts from "../components/AssistantParts";
 import TourDraftCard from "../components/TourDraftCard";
-import { AdminPageShell } from "../../../features/admin/components/AdminPageShell";
 import { usePageTitle } from "../../../context/PageTitleContext";
 
 const TOUR_CARD_FALLBACK_IMAGE = "/images/trails/dinh-ban-co.jpg";
@@ -316,9 +315,5 @@ export default function ReLoopAssistantPage() {
     </div>
   );
 
-  return isAdminRoute ? (
-    <AdminPageShell className="admin-assistant-shell">{assistantContent}</AdminPageShell>
-  ) : (
-    assistantContent
-  );
+  return assistantContent;
 }

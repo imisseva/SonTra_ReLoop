@@ -1,4 +1,5 @@
 import React from 'react'
+import './DynamicChartRenderer.css'
 import {
   Area,
   AreaChart,
@@ -169,7 +170,7 @@ export default function DynamicChartRenderer({ chart }) {
     <figure className="reloop-chart-card" role="img" aria-label={model.title || 'Biểu đồ số liệu'}>
       {model.title && <figcaption className="reloop-chart-title">{model.title}</figcaption>}
       {model.description && <p className="reloop-chart-desc">{model.description}</p>}
-      <div className="reloop-chart-canvas">
+      <div className="reloop-chart-canvas" style={{ width: '100%', height: 240, minWidth: 0 }}>
         <ResponsiveContainer width="100%" height="100%">
           {model.type === 'pie' ? <PieChartView model={model} /> : <AxisChart model={model} />}
         </ResponsiveContainer>
