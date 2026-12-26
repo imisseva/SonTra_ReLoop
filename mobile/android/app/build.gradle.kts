@@ -17,8 +17,12 @@ fun oauthSetting(name: String): String? = providers.environmentVariable(name).or
 
 val facebookAppId = oauthSetting("FACEBOOK_APP_ID") ?: "1741111640521083"
 val facebookClientToken = oauthSetting("FACEBOOK_CLIENT_TOKEN").orEmpty()
+val googleWebClientId = oauthSetting("GOOGLE_CLIENT_ID")
 require(facebookAppId.matches(Regex("[0-9]+"))) { "FACEBOOK_APP_ID must be numeric." }
 require(facebookClientToken.matches(Regex("[a-zA-Z0-9]*"))) { "Invalid FACEBOOK_CLIENT_TOKEN format." }
+require(googleWebClientId == null || googleWebClientId.matches(Regex("[a-zA-Z0-9_-]+\\.apps\\.googleusercontent\\.com"))) {
+    "GOOGLE_CLIENT_ID must be a single Google Web OAuth client ID."
+}
 
 android {
     namespace = "com.sontra.reloop"
@@ -46,6 +50,9 @@ android {
         resValue("string", "facebook_client_token", facebookClientToken)
         resValue("string", "fb_login_protocol_scheme", "fb$facebookAppId")
         manifestPlaceholders["facebookSdkEnabled"] = facebookClientToken.isNotEmpty()
+        if (googleWebClientId != null) {
+            resValue("string", "default_web_client_id", googleWebClientId)
+        }
     }
 
     buildTypes {
