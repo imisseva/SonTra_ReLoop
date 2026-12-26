@@ -95,6 +95,23 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'core.wsgi.application'
 
+def resolve_conn_max_age(db_host='', db_port='', raw_conn_max_age='', is_testing=False):
+    """Release PgBouncer/Supabase pooler connections after each request unless overridden."""
+    if is_testing:
+        return 0
+    clean_age = str(raw_conn_max_age or '').strip()
+    if clean_age:
+        return max(0, int(clean_age))
+    host = str(db_host or '').strip().lower()
+    port = str(db_port or '').strip()
+    if port == '6543' or 'pooler.supabase.com' in host:
+        return 0
+    return 60
+
+
+_DB_HOST = os.getenv('DB_HOST', '127.0.0.1')
+_DB_PORT = os.getenv('DB_PORT', '5432')
+
 # Database Settings for Supabase PostgreSQL
 DATABASES = {
     'default': {
@@ -102,11 +119,16 @@ DATABASES = {
         'NAME': os.getenv('DB_NAME', 'postgres'),
         'USER': os.getenv('DB_USER', 'postgres'),
         'PASSWORD': os.getenv('DB_PASSWORD', ''),
-        'HOST': os.getenv('DB_HOST', '127.0.0.1'),
-        'PORT': os.getenv('DB_PORT', '5432'),
-        # Reuse connections for 60s by default (with health checks + disabled
-        # server-side cursors so it works safely with Supabase PgBouncer).
-        'CONN_MAX_AGE': 0 if _IS_TESTING else int(os.getenv('DB_CONN_MAX_AGE', '60')),
+        'HOST': _DB_HOST,
+        'PORT': _DB_PORT,
+        # Default to 0 when connecting via Supabase PgBouncer so slots are
+        # returned immediately after each request instead of hitting EMAXCONNSESSION.
+        'CONN_MAX_AGE': resolve_conn_max_age(
+            _DB_HOST,
+            _DB_PORT,
+            os.getenv('DB_CONN_MAX_AGE', ''),
+            _IS_TESTING,
+        ),
         'CONN_HEALTH_CHECKS': True,
         'DISABLE_SERVER_SIDE_CURSORS': True,
         'OPTIONS': {

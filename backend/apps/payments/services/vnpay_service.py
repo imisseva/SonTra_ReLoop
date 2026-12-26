@@ -131,6 +131,32 @@ def payment_summary(payment):
     }
 
 
+def _parse_vnp_dt(raw_dt):
+    text = str(raw_dt or '').strip()
+    if len(text) != 14 or not text.isdigit():
+        return None
+    try:
+        return datetime.strptime(text, '%Y%m%d%H%M%S').replace(tzinfo=VN_TZ)
+    except ValueError:
+        return None
+
+
+def _is_reusable_pending(payment, order, resolved_bank_code, now_vn):
+    if not payment or payment.status != 'pending':
+        return False
+    meta = payment.raw_response if isinstance(payment.raw_response, dict) else {}
+    if meta.get('cancelled') or meta.get('needs_review') or not meta.get('payment_url'):
+        return False
+    if Decimal(payment.amount or 0) != Decimal(order.grand_total or 0):
+        return False
+    if 'bank_code' in meta and str(meta.get('bank_code') or '') != resolved_bank_code:
+        return False
+    exp_dt = _parse_vnp_dt(meta.get('expire_date'))
+    if not exp_dt or exp_dt <= now_vn + timedelta(seconds=60):
+        return False
+    return True
+
+
 def create_checkout(user, order_id, client_ip='127.0.0.1', bank_code=None):
     tmn_code, hash_secret, payment_url, _, frontend_url = _credentials()
     resolved_bank_code = (
@@ -140,8 +166,22 @@ def create_checkout(user, order_id, client_ip='127.0.0.1', bank_code=None):
     with transaction.atomic():
         order = Orders.objects.select_for_update().get(pk=owned_order(user, order_id).pk)
         ensure_payable(order)
-        payment = PaymentTransactions.objects.filter(order=order, payment_gateway='vnpay').first()
+        existing_txs = list(
+            PaymentTransactions.objects.select_for_update()
+            .filter(order=order, payment_gateway='vnpay')
+            .order_by('-id')
+        )
+        for tx in existing_txs:
+            tx_meta = tx.raw_response if isinstance(tx.raw_response, dict) else {}
+            if tx.status == 'paid' or tx_meta.get('needs_review'):
+                raise ValidationError('Giao dịch này đã được thanh toán hoặc đang đối soát.')
+
         now_vn = datetime.now(VN_TZ)
+        latest = existing_txs[0] if existing_txs else None
+        if _is_reusable_pending(latest, order, resolved_bank_code, now_vn):
+            latest.order = order
+            return payment_summary(latest)
+
         expire_vn = (
             order.expires_at.astimezone(VN_TZ)
             if order.expires_at and order.expires_at > timezone.now()
@@ -174,28 +214,22 @@ def create_checkout(user, order_id, client_ip='127.0.0.1', bank_code=None):
 
         meta = {
             'txn_ref': txn_ref,
+            'bank_code': resolved_bank_code,
             'create_date': create_date,
             'expire_date': expire_date,
             'payment_url': checkout_url,
             'cancelled': False,
         }
-        if not payment:
-            payment = PaymentTransactions.objects.create(
-                order=order,
-                payment_gateway='vnpay',
-                transaction_code=txn_ref,
-                amount=order.grand_total,
-                status='pending',
-                raw_response=meta,
-            )
-        else:
-            existing_meta = dict(payment.raw_response or {})
-            if payment.status == 'paid' or existing_meta.get('needs_review'):
-                raise ValidationError('Giao dịch này đã được thanh toán hoặc đang đối soát.')
-            payment.transaction_code = txn_ref
-            payment.status = 'pending'
-            payment.raw_response = {**existing_meta, **meta}
-            payment.save(update_fields=['transaction_code', 'status', 'raw_response', 'updated_at'])
+        # Always insert a new transaction record so previously issued URLs keep their
+        # transaction_code in DB if a customer completes an earlier checkout tab.
+        payment = PaymentTransactions.objects.create(
+            order=order,
+            payment_gateway='vnpay',
+            transaction_code=txn_ref,
+            amount=order.grand_total,
+            status='pending',
+            raw_response=meta,
+        )
 
         payment.order = order
         return payment_summary(payment)
@@ -379,6 +413,11 @@ def cancel_checkout(user, order_id):
         order.save(update_fields=['payment_status', 'updated_at'])
 
         if payment:
+            PaymentTransactions.objects.filter(
+                order=order,
+                payment_gateway='vnpay',
+                status='pending',
+            ).exclude(pk=payment.pk).update(status='failed')
             payment.status = 'failed'
             payment.raw_response = {**meta, 'cancelled': True}
             payment.save(update_fields=['status', 'raw_response', 'updated_at'])

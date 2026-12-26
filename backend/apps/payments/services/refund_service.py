@@ -38,6 +38,22 @@ def _detect_gateway(order, paid_tx=None):
     return shipping.get('payment_method') or 'payos'
 
 
+def _max_refundable_vnd(ov, paid_tx=None):
+    """Cap refundable amount by what the customer actually paid (handles deposit orders)."""
+    order_subtotal = Decimal(ov.subtotal or 0)
+    paid_cap = (
+        Decimal(paid_tx.amount)
+        if paid_tx is not None and paid_tx.amount is not None
+        else Decimal(ov.order.grand_total or 0)
+    )
+    if ov.deposit_amount is not None and Decimal(ov.deposit_amount) > 0:
+        deposit = Decimal(ov.deposit_amount)
+        return min(deposit, paid_cap) if paid_cap > 0 else deposit
+    if paid_cap > 0 and order_subtotal > 0:
+        return min(order_subtotal, paid_cap)
+    return paid_cap if paid_cap > 0 else order_subtotal
+
+
 def customer_refund_block_reason(booking, tour_item):
     if booking.order.payment_status != 'paid':
         return 'Chỉ có thể yêu cầu hoàn tiền cho đơn đã thanh toán.'
@@ -166,6 +182,11 @@ def list_admin_refunds():
         tx = tx_by_order.get(order.id)
         gateway = _detect_gateway(order, tx)
         meta = tx.raw_response if tx and isinstance(tx.raw_response, dict) else {}
+        max_refundable = _max_refundable_vnd(ov, tx if tx and tx.status == 'paid' else None)
+        is_deposit = bool(
+            (ov.deposit_amount is not None and Decimal(ov.deposit_amount) > 0)
+            or (max_refundable > 0 and Decimal(ov.subtotal or 0) > max_refundable)
+        )
 
         rows.append({
             'id': ov.id,
@@ -180,6 +201,10 @@ def list_admin_refunds():
             'scheduled_date': ov.scheduled_date.strftime('%d/%m/%Y') if ov.scheduled_date else '',
             'subtotal': int(ov.subtotal or 0),
             'subtotal_formatted': f"{int(ov.subtotal or 0):,} VNĐ".replace(',', '.'),
+            'max_refundable_amount': int(max_refundable),
+            'max_refundable_formatted': f"{int(max_refundable):,} VNĐ".replace(',', '.'),
+            'is_deposit': is_deposit,
+            'deposit_percent': float(ov.deposit_percent) if ov.deposit_percent is not None else None,
             'refunded_amount': int(ov.refunded_amount or 0),
             'refunded_amount_formatted': f"{int(ov.refunded_amount or 0):,} VNĐ".replace(',', '.'),
             'status': ov.status,
@@ -277,7 +302,7 @@ def process_admin_refund(order_vendor_id, decision, admin_note='', amount_vnd=No
                 'message': f'Đã từ chối yêu cầu hoàn tiền cho đơn #{ov.order.order_code}.',
             }
 
-        max_refundable = Decimal(ov.subtotal or 0)
+        max_refundable = _max_refundable_vnd(ov, paid_tx)
         if amount_vnd is not None and str(amount_vnd).strip() != '':
             try:
                 refund_vnd = Decimal(str(amount_vnd))

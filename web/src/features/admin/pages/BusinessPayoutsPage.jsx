@@ -115,7 +115,7 @@ export default function BusinessPayoutsPage() {
     setActionMsg("");
     setActionError("");
     setRefundModal({ row, decision });
-    setRefundAmount(String(row.subtotal || ""));
+    setRefundAmount(String(row.max_refundable_amount ?? row.subtotal ?? ""));
     setRefundNote("");
   };
 
@@ -526,7 +526,18 @@ export default function BusinessPayoutsPage() {
                                 )}
                               </td>
                               <td className="sr-tabular font-semibold">
-                                {money(row.refund_status === "refunded" ? row.refunded_amount : row.subtotal)}
+                                <div>
+                                  {money(
+                                    row.refund_status === "refunded"
+                                      ? row.refunded_amount
+                                      : (row.max_refundable_amount ?? row.subtotal)
+                                  )}
+                                </div>
+                                {row.is_deposit && (
+                                  <div className="text-[11px] font-normal text-[var(--sr-text-muted)]">
+                                    Đã thu cọc / Tổng {money(row.subtotal)}
+                                  </div>
+                                )}
                               </td>
                               <td>
                                 <span
@@ -770,12 +781,15 @@ export default function BusinessPayoutsPage() {
                 <div className="sr-field">
                   <label htmlFor="refund-amount-input" className="sr-field-label">
                     Số tiền hoàn (VNĐ)
+                    {refundModal.row.is_deposit
+                      ? ` — tối đa đã thu cọc ${money(refundModal.row.max_refundable_amount)}`
+                      : ""}
                   </label>
                   <input
                     id="refund-amount-input"
                     type="number"
                     min="1"
-                    max={refundModal.row.subtotal}
+                    max={refundModal.row.max_refundable_amount ?? refundModal.row.subtotal}
                     required
                     value={refundAmount}
                     onChange={(e) => setRefundAmount(e.target.value)}

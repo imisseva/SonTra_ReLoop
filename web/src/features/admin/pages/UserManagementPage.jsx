@@ -31,25 +31,28 @@ const DEPARTMENT_OPTIONS = [
   { value: "Ban Giám Đốc BQL", label: "Ban giám đốc BQL" },
 ];
 
-const UsersListView = ({ users, loading, onRefresh, onToggleStatus }) => {
-  const [searchQuery, setSearchQuery] = useState("");
-
-  const filtered = users.filter((u) => {
-    const q = searchQuery.toLowerCase();
-    return (
-      (u.name && u.name.toLowerCase().includes(q)) ||
-      (u.email && u.email.toLowerCase().includes(q)) ||
-      (u.phone && u.phone.toLowerCase().includes(q))
-    );
-  });
-
+const UsersListView = ({
+  users,
+  totalFiltered,
+  page,
+  totalPages,
+  hasPrevious,
+  hasNext,
+  onPageChange,
+  searchQuery,
+  onSearchChange,
+  loading,
+  isFetching,
+  onRefresh,
+  onToggleStatus,
+}) => {
   return (
     <section className="sr-table-card">
       <div className="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sr-border)]">
         <div className="flex flex-col gap-0.5">
-          <h2 className="sr-h2 m-0">Danh sách tài khoản ({filtered.length})</h2>
+          <h2 className="sr-h2 m-0">Danh sách tài khoản ({totalFiltered})</h2>
           <span className="text-xs text-[var(--sr-text-muted)]">
-            Dữ liệu đồng bộ trực tiếp từ cơ sở dữ liệu hệ thống
+            Dữ liệu đồng bộ trực tiếp từ cơ sở dữ liệu hệ thống (tìm kiếm toàn bộ tài khoản)
           </span>
         </div>
 
@@ -60,7 +63,7 @@ const UsersListView = ({ users, loading, onRefresh, onToggleStatus }) => {
             className="sr-btn sr-btn-sm sr-btn-secondary"
             title="Tải lại danh sách"
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            <RefreshCw size={14} className={loading || isFetching ? "animate-spin" : ""} aria-hidden="true" />
             <span>Tải lại</span>
           </button>
 
@@ -70,7 +73,7 @@ const UsersListView = ({ users, loading, onRefresh, onToggleStatus }) => {
               type="text"
               aria-label="Tìm theo tên, email, SĐT"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Tìm theo tên, email, SĐT..."
             />
           </div>
@@ -81,91 +84,118 @@ const UsersListView = ({ users, loading, onRefresh, onToggleStatus }) => {
         <p role="status" className="p-8 text-center text-sm text-[var(--sr-text-muted)]">
           Đang tải danh sách tài khoản...
         </p>
-      ) : filtered.length === 0 ? (
+      ) : users.length === 0 ? (
         <p className="p-8 text-center text-sm text-[var(--sr-text-muted)]">
           Không tìm thấy tài khoản nào phù hợp với bộ lọc hiện tại.
         </p>
       ) : (
-        <div className="sr-table-scroll">
-          <table className="sr-table">
-            <caption className="sr-only">Danh sách tài khoản người dùng hệ thống</caption>
-            <thead>
-              <tr>
-                <th scope="col">Họ và tên</th>
-                <th scope="col">Email</th>
-                <th scope="col">Số điện thoại</th>
-                <th scope="col">Vai trò</th>
-                <th scope="col">Điểm RE-Points</th>
-                <th scope="col">Ngày đăng ký</th>
-                <th scope="col">Trạng thái</th>
-                <th scope="col">Hành động</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((user) => {
-                const isLocked =
-                  user.status === "banned" ||
-                  user.status === "locked" ||
-                  user.status === "inactive";
-                return (
-                  <tr key={user.id}>
-                    <td>
-                      <div className="flex items-center gap-2.5">
-                        <VendorAvatar
-                          logoUrl={user.avatar_url}
-                          brandName={user.name || "U"}
-                          fallbackText={user.name ? user.name.charAt(0).toUpperCase() : "U"}
-                          alt=""
-                        />
-                        <span className="font-semibold">{user.name || "Người dùng ReLoop"}</span>
-                      </div>
-                    </td>
-                    <td className="text-xs text-[var(--sr-text-secondary)]">
-                      {user.email || "Chưa có"}
-                    </td>
-                    <td className="text-xs text-[var(--sr-text-secondary)]">
-                      {user.phone || "Chưa cung cấp"}
-                    </td>
-                    <td>
-                      <span className="sr-badge sr-badge-neutral">{user.role_label}</span>
-                    </td>
-                    <td className="font-semibold text-[var(--sr-accent-ink)] sr-tabular">
-                      {user.total_eco_points?.toLocaleString("vi-VN") || 0} pts
-                    </td>
-                    <td className="text-xs text-[var(--sr-text-muted)]">{user.created_at}</td>
-                    <td>
-                      <span className={`sr-badge ${!isLocked ? "sr-badge-moss" : "sr-badge-urgent"}`}>
-                        <span className="sr-badge-dot" aria-hidden="true" />
-                        <span>{!isLocked ? "Đang hoạt động" : "Đã khóa"}</span>
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        onClick={() => onToggleStatus(user.id, user.name || user.email, isLocked)}
-                        className={`sr-btn sr-btn-sm ${
-                          !isLocked ? "sr-btn-destructive" : "sr-btn-secondary"
-                        }`}
-                      >
-                        {!isLocked ? (
-                          <>
-                            <Lock size={13} aria-hidden="true" />
-                            <span>Khóa</span>
-                          </>
-                        ) : (
-                          <>
-                            <Unlock size={13} aria-hidden="true" />
-                            <span>Mở khóa</span>
-                          </>
-                        )}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="sr-table-scroll">
+            <table className="sr-table">
+              <caption className="sr-only">Danh sách tài khoản người dùng hệ thống</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Họ và tên</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Số điện thoại</th>
+                  <th scope="col">Vai trò</th>
+                  <th scope="col">Điểm RE-Points</th>
+                  <th scope="col">Ngày đăng ký</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Hành động</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((user) => {
+                  const isLocked =
+                    user.status === "banned" ||
+                    user.status === "locked" ||
+                    user.status === "inactive";
+                  return (
+                    <tr key={user.id}>
+                      <td>
+                        <div className="flex items-center gap-2.5">
+                          <VendorAvatar
+                            logoUrl={user.avatar_url}
+                            brandName={user.name || "U"}
+                            fallbackText={user.name ? user.name.charAt(0).toUpperCase() : "U"}
+                            alt=""
+                          />
+                          <span className="font-semibold">{user.name || "Người dùng ReLoop"}</span>
+                        </div>
+                      </td>
+                      <td className="text-xs text-[var(--sr-text-secondary)]">
+                        {user.email || "Chưa có"}
+                      </td>
+                      <td className="text-xs text-[var(--sr-text-secondary)]">
+                        {user.phone || "Chưa cung cấp"}
+                      </td>
+                      <td>
+                        <span className="sr-badge sr-badge-neutral">{user.role_label}</span>
+                      </td>
+                      <td className="font-semibold text-[var(--sr-accent-ink)] sr-tabular">
+                        {user.total_eco_points?.toLocaleString("vi-VN") || 0} pts
+                      </td>
+                      <td className="text-xs text-[var(--sr-text-muted)]">{user.created_at}</td>
+                      <td>
+                        <span className={`sr-badge ${!isLocked ? "sr-badge-moss" : "sr-badge-urgent"}`}>
+                          <span className="sr-badge-dot" aria-hidden="true" />
+                          <span>{!isLocked ? "Đang hoạt động" : "Đã khóa"}</span>
+                        </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => onToggleStatus(user.id, user.name || user.email, isLocked)}
+                          className={`sr-btn sr-btn-sm ${
+                            !isLocked ? "sr-btn-destructive" : "sr-btn-secondary"
+                          }`}
+                        >
+                          {!isLocked ? (
+                            <>
+                              <Lock size={13} aria-hidden="true" />
+                              <span>Khóa</span>
+                            </>
+                          ) : (
+                            <>
+                              <Unlock size={13} aria-hidden="true" />
+                              <span>Mở khóa</span>
+                            </>
+                          )}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {totalPages > 1 && (
+            <div className="p-4 flex items-center justify-between gap-3 border-t border-[var(--sr-border)] text-xs text-[var(--sr-text-secondary)]">
+              <span>
+                Trang {page} / {totalPages} · Hiển thị {users.length} / {totalFiltered} tài khoản
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!hasPrevious || isFetching}
+                  onClick={() => onPageChange(Math.max(1, page - 1))}
+                  className="sr-btn sr-btn-sm sr-btn-secondary"
+                >
+                  Trang trước
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasNext || isFetching}
+                  onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+                  className="sr-btn sr-btn-sm sr-btn-secondary"
+                >
+                  Trang sau
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </section>
   );
@@ -374,6 +404,9 @@ const StaffAccountFormSection = ({
 
 export default function UserManagementPage() {
   const [activeTab, setActiveTab] = useState("customer");
+  const [page, setPage] = useState(1);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [isSubmittingStaff, setIsSubmittingStaff] = useState(false);
   const [counts, setCounts] = useState({
     customers: 0,
@@ -381,11 +414,38 @@ export default function UserManagementPage() {
     staffs: 0,
   });
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const clean = searchQuery.trim();
+      setDebouncedSearch(clean);
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const handleTabChange = (nextTab) => {
+    setActiveTab(nextTab);
+    setPage(1);
+  };
+
+  const queryParams =
+    page === 1 && !debouncedSearch
+      ? { role: activeTab }
+      : {
+          role: activeTab,
+          page,
+          ...(debouncedSearch ? { search: debouncedSearch } : {}),
+        };
+  const queryKey =
+    page === 1 && !debouncedSearch
+      ? qk.adminUsers(activeTab)
+      : qk.adminUsers(activeTab, { page, search: debouncedSearch });
+
   const usersQuery = useAppQuery({
-    queryKey: qk.adminUsers(activeTab),
+    queryKey,
     enabled: activeTab !== "create",
     queryFn: async ({ signal }) => {
-      const res = await api.get("/accounts/users/", { params: { role: activeTab }, signal });
+      const res = await api.get("/accounts/users/", { params: queryParams, signal });
       if (res.data && Array.isArray(res.data.results)) {
         return res.data;
       }
@@ -409,6 +469,11 @@ export default function UserManagementPage() {
   const isUsersError =
     activeTab !== "create" && usersQuery.isError && usersQuery.data === undefined;
   const users = isUsersError ? [] : usersQuery.data?.results ?? [];
+  const totalFiltered = usersQuery.data?.total_filtered ?? users.length;
+  const totalPages = usersQuery.data?.total_pages ?? 1;
+  const currentPage = usersQuery.data?.page ?? page;
+  const hasPrevious = Boolean(usersQuery.data?.has_previous);
+  const hasNext = Boolean(usersQuery.data?.has_next);
   const loading =
     activeTab !== "create" && usersQuery.isPending && usersQuery.data === undefined;
   const fetchUsers = () => {
@@ -559,7 +624,7 @@ export default function UserManagementPage() {
             <button
               type="button"
               aria-pressed={activeTab === "customer"}
-              onClick={() => setActiveTab("customer")}
+              onClick={() => handleTabChange("customer")}
               className={`sr-segment-btn inline-flex items-center gap-1.5 ${
                 activeTab === "customer" ? "is-selected" : ""
               }`}
@@ -570,7 +635,7 @@ export default function UserManagementPage() {
             <button
               type="button"
               aria-pressed={activeTab === "vendor"}
-              onClick={() => setActiveTab("vendor")}
+              onClick={() => handleTabChange("vendor")}
               className={`sr-segment-btn inline-flex items-center gap-1.5 ${
                 activeTab === "vendor" ? "is-selected" : ""
               }`}
@@ -581,7 +646,7 @@ export default function UserManagementPage() {
             <button
               type="button"
               aria-pressed={activeTab === "staff"}
-              onClick={() => setActiveTab("staff")}
+              onClick={() => handleTabChange("staff")}
               className={`sr-segment-btn inline-flex items-center gap-1.5 ${
                 activeTab === "staff" ? "is-selected" : ""
               }`}
@@ -592,7 +657,7 @@ export default function UserManagementPage() {
             <button
               type="button"
               aria-pressed={activeTab === "create"}
-              onClick={() => setActiveTab("create")}
+              onClick={() => handleTabChange("create")}
               className={`sr-segment-btn inline-flex items-center gap-1.5 ${
                 activeTab === "create" ? "is-selected" : ""
               }`}
@@ -634,7 +699,16 @@ export default function UserManagementPage() {
           )}
           <UsersListView
             users={users}
+            totalFiltered={totalFiltered}
+            page={currentPage}
+            totalPages={totalPages}
+            hasPrevious={hasPrevious}
+            hasNext={hasNext}
+            onPageChange={setPage}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
             loading={loading}
+            isFetching={usersQuery.isFetching}
             onRefresh={fetchUsers}
             onToggleStatus={handleToggleStatus}
           />

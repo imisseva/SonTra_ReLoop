@@ -1,6 +1,8 @@
+import threading
+
 from django.conf import settings
 from django.core.cache import cache
-from django.db import close_old_connections
+from django.db import connections
 from django.http import StreamingHttpResponse
 from rest_framework import permissions, status
 from rest_framework.renderers import BaseRenderer, JSONRenderer
@@ -15,6 +17,8 @@ from apps.flash_sales.services.realtime_stream import (
     get_stream_state,
     wait_for_next_event,
 )
+
+_active_session_fill_lock = threading.Lock()
 
 
 def error_response(exc):
@@ -35,11 +39,19 @@ class ActiveFlashSaleSessionView(APIView):
             if cached is not None:
                 return Response({'status': 'success', 'data': cached})
 
+            with _active_session_fill_lock:
+                cached = cache.get(cache_key)
+                if cached is not None:
+                    return Response({'status': 'success', 'data': cached})
+                data = FlashSaleService.get_active_session()
+                if include_sessions:
+                    data['sessions'] = FlashSaleService.get_public_sessions()
+                cache.set(cache_key, data, timeout=15)
+                return Response({'status': 'success', 'data': data})
+
         data = FlashSaleService.get_active_session()
         if include_sessions:
             data['sessions'] = FlashSaleService.get_public_sessions()
-        if use_cache and cache_key:
-            cache.set(cache_key, data, timeout=15)
         return Response({'status': 'success', 'data': data})
 
 
@@ -59,7 +71,8 @@ class FlashSaleStreamView(APIView):
     renderer_classes = [ServerSentEventRenderer, JSONRenderer]
 
     def get(self, request):
-        close_old_connections()
+        # Release any DB connection acquired before entering the long-lived SSE loop.
+        connections.close_all()
         def event_stream():
             last_version, initial_event = get_stream_state()
             yield format_sse('connected', initial_event)

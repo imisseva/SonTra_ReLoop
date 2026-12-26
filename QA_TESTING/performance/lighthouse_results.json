@@ -1,0 +1,51 @@
+{
+  "timestamp": "2026-12-26T14:53:57.767Z",
+  "target": "http://127.0.0.1:4173 (web/dist prerendered)",
+  "routes": [
+    {
+      "route": "/",
+      "scores": {
+        "performance": 92,
+        "seo": 100,
+        "accessibility": 100,
+        "best_practices": 96
+      },
+      "vitals": {
+        "fcp_ms": 1628,
+        "lcp_ms": 3283,
+        "cls": 0,
+        "tbt_ms": 33
+      }
+    },
+    {
+      "route": "/tour",
+      "scores": {
+        "performance": 89,
+        "seo": 100,
+        "accessibility": 95,
+        "best_practices": 96
+      },
+      "vitals": {
+        "fcp_ms": 1640,
+        "lcp_ms": 3695,
+        "cls": 0,
+        "tbt_ms": 30
+      }
+    },
+    {
+      "route": "/tour/trekking-dinh-ban-co",
+      "scores": {
+        "performance": 88,
+        "seo": 100,
+        "accessibility": 96,
+        "best_practices": 96
+      },
+      "vitals": {
+        "fcp_ms": 1542,
+        "lcp_ms": 3019,
+        "cls": 0.1501,
+        "tbt_ms": 50
+      }
+    }
+  ]
+}

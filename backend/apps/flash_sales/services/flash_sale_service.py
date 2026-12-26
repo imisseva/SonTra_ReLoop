@@ -134,7 +134,13 @@ class FlashSaleService:
     def get_active_session(cls):
         now = timezone.now()
         # The vendor registration deadline does not close the sale for customers.
-        active_campaign_sessions = CampaignSessions.objects.filter(campaign__status='active')
+        active_campaign_sessions = (
+            CampaignSessions.objects.filter(campaign__status='active')
+            .select_related('campaign')
+            .prefetch_related(
+                Prefetch('campaignitems_set', queryset=CampaignItems.objects.select_related('tour', 'vendor'))
+            )
+        )
         live = active_campaign_sessions.filter(start_time__lte=now, end_time__gte=now, status__in=['active', 'upcoming']).order_by('-start_time').first()
         if live:
             cls.maybe_auto_extend_session(live, now)
@@ -144,6 +150,9 @@ class FlashSaleService:
 
         extend_candidate = (
             CampaignSessions.objects.select_related('campaign')
+            .prefetch_related(
+                Prefetch('campaignitems_set', queryset=CampaignItems.objects.select_related('tour', 'vendor'))
+            )
             .filter(
                 campaign__status='active',
                 auto_extend_enabled=True,

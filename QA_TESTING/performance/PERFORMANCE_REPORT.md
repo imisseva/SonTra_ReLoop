@@ -66,3 +66,42 @@ jmeter -n -t QA_TESTING/performance/sontra-web-performance.jmx `
 
 - **Railway (`backend/`):** Set `Root Directory = backend`, attach Railway Redis (`REDIS_URL=${{Redis.REDIS_URL}}`), and set `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, and `FRONTEND_BASE_URL` to your Netlify URL.
 - **Netlify (`web/`):** Uses `web/netlify.toml`; set `VITE_API_BASE_URL` to your Railway HTTPS `/api/v1` endpoint before deploying.
+
+---
+
+## 5. Extended Verification (2026-12-26): Concurrency (10/25/50), Flash Sale `active-session`, Checkout, Check-in GPS & Lighthouse SEO
+
+- **Environment:** Docker Compose (`backend` Gunicorn `--workers 2 --threads 4` + `redis:7-alpine` + `booking-expiry`) connected to Supabase PostgreSQL Transaction Pooler (`DB_PORT=6543`, `CONN_MAX_AGE=0`, `DISABLE_SERVER_SIDE_CURSORS=True`); frontend served from prerendered `web/dist` via `vite preview` (`127.0.0.1:4173`).
+- **Automated scripts & raw outputs:**
+  - `QA_TESTING/performance/run_benchmarks.py` -> `QA_TESTING/performance/benchmark_results.json`
+  - `QA_TESTING/performance/run_lighthouse.mjs` -> `QA_TESTING/performance/lighthouse_results.json`
+
+### 5.1. Concurrent Read & Flash Sale `active-session` Stability (0 HTTP 500 / 0 `EMAXCONNSESSION`)
+
+| Endpoint & Concurrency | Samples | HTTP 200 | HTTP 500 | RPS | Mean (ms) | P50 (ms) | P95 (ms) | Max (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `GET /api/v1/tours/` (c=10, 5 loops) | 50 | 50 | **0** | 133.13 | 72.80 | 17.94 | 361.08 | 362.82 |
+| `GET /api/v1/tours/` (c=25, 4 loops) | 100 | 100 | **0** | 771.92 | 26.68 | 26.64 | 39.19 | 45.26 |
+| `GET /api/v1/tours/` (c=50, 4 loops) | 200 | 200 | **0** | 675.70 | 57.67 | 52.03 | 109.80 | 115.38 |
+| `GET /api/v1/tours/33/` (c=25, 4 loops) | 100 | 100 | **0** | 598.00 | 36.02 | 35.27 | 53.81 | 63.65 |
+| `GET /api/v1/flash-sales/active-session/` (c=10, 5 loops) | 50 | 50 | **0** | 635.76 | 13.08 | 11.90 | 23.30 | 26.20 |
+| `GET /api/v1/flash-sales/active-session/` (c=25, 4 loops) | 100 | 100 | **0** | 760.71 | 26.06 | 27.74 | 38.77 | 42.21 |
+| `GET /api/v1/flash-sales/active-session/` (c=50, 4 loops) | 200 | 200 | **0** | 818.58 | 49.10 | 53.72 | 74.07 | 86.03 |
+| `GET /api/v1/flash-sales/active-session/?include_sessions=true` (c=25, 4 loops) | 100 | 100 | **0** | 773.68 | 26.08 | 27.52 | 39.19 | 56.34 |
+
+### 5.2. Booking Quote, VNPay Checkout & GPS Check-in Latency
+
+| Flow / Endpoint | Workload | Statuses | Mean (ms) | P50 (ms) | P95 (ms) | Max (ms) |
+|---|---|---|---:|---:|---:|---:|
+| `POST /api/v1/orders/booking/quote/` | c=10, 5 loops (50 req) | 50/50 HTTP 200 | 838.21 | 685.41 | 1250.46 | 1323.64 |
+| `POST /api/v1/tours/booking/` (VNPay) | 5 sequential E2E runs | 5/5 HTTP 201 | 1214.02 | 1207.62 | 1265.86 | 1265.86 |
+| `POST /api/v1/payments/vnpay/create-payment/` | 5 sequential E2E runs | 5/5 HTTP 200 | 718.83 | 720.91 | 734.03 | 734.03 |
+| `POST /api/v1/challenging/missions/5/complete/` (GPS Haversine validation) | c=5, 4 loops (20 req, same user row lock) | 20/20 HTTP 400 (0 HTTP 500) | 3963.62 | 4263.95 | 4705.12 | 5108.46 |
+
+### 5.3. Lighthouse Audit (`web/dist` prerendered via headless Edge)
+
+| Route | Performance | SEO | Accessibility | Best Practices | FCP (ms) | LCP (ms) | CLS | TBT (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `/` | 92 | **100** | 100 | 96 | 1628 | 3283 | 0 | 33 |
+| `/tour` | 89 | **100** | 95 | 96 | 1640 | 3695 | 0 | 30 |
+| `/tour/trekking-dinh-ban-co` | 88 | **100** | 96 | 96 | 1542 | 3019 | 0.1501 | 50 |

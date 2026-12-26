@@ -1,0 +1,7194 @@
+=== PDF PAGE 1 ===
+TRƯỜNG ĐẠI HỌC BÁCH KHOA
+KHOA CÔNG NGHỆTHÔNG TIN
+BÁO CÁO ĐỒÁN CHUYÊN NGÀNH
+HỆTHỐNG THÔNG TIN
+ĐỀTÀI:
+HỆTHỐNG HỖTRỢDU LỊCH SINH THÁI
+VÀ TREKKING BỀN VỮNG TẠI BÁN ĐẢO SƠN TRÀ
+NHÓM SINH VIÊN THỰC HIỆN
+Trần Đình Phương Thảo
+MSSV: 102230374
+Dương Phước Thành
+MSSV: 102230373
+Nguyễn Hữu An
+MSSV: 102230226
+Nguyễn Tuấn Phong
+MSSV: 102230260
+Nguyễn Khắc Trí
+MSSV: 102230274
+Giảng viên hướng dẫn: TS. Võ Đức Hoàng
+Đà Nẵng, 11/2026
+
+=== PDF PAGE 2 ===
+i
+PBL06 - Đồán chuyên ngành Hệthống thông tin
+MỤC LỤC
+MỞĐẦU
+1
+0.1. Tổng quan đềtài
+1
+0.2. Mục đích
+1
+0.3. Phương pháp thực hiện
+2
+0.4. Yêu cầu đềtài và kếhoạch thực hiện
+3
+0.5. Phân công nhiệm vụ
+5
+CHƯƠNG 1: CƠ SỞLÝ THUYẾT
+7
+1.1. Thương mại điện tửđa nhà cung cấp và thanh toán trực tuyến
+7
+1.1.1. Mô hình single-vendor và multi-vendor
+7
+1.1.2. Thanh toán qua cổng thanh toán điện tử
+7
+1.2. Kiến trúc REST, xác thực JWT và mô hình MVC
+8
+1.3. Django và Django REST Framework
+9
+1.4. ReactJS và SEO cho ứng dụng một trang
+11
+1.5. Flutter
+12
+1.6. Định vịGPS, geofence và mã QR
+14
+1.7. Mô hình ngôn ngữlớn (LLM), Function Calling và AI Agent
+15
+CHƯƠNG 2: PHÂN TÍCH THIẾT KẾHỆTHỐNG
+17
+2.1. Tổng quan hệthống
+17
+2.1.1. Mô tảhệthống
+17
+2.1.2. Khảo sát hiện trạng và các giải pháp tương tự
+18
+2.1.3. Các vấn đềcần giải quyết
+19
+2.1.4. Phạm vi và mô hình thương mại điện tử
+20
+2.1.5. Mô hình kinh doanh, ràng buộc pháp lý và rủi ro
+21
+
+=== PDF PAGE 3 ===
+ii
+PBL06 - Đồán chuyên ngành Hệthống thông tin
+2.1.6. Các tác nhân tham gia hệthống
+23
+2.2. Phân tích chức năng
+25
+2.2.1. Sơ đồphân rã chức năng
+25
+2.2.2. Sơ đồUse Case và đặc tả
+26
+a) Sơ đồUse Case tổng quát
+26
+b) Đặc tảUse Case chính
+29
+2.2.3. Quy trình nghiệp vụ
+34
+a) Quy trình thực hiện Green Quest
+34
+b) Quy trình duyệt nhà cung cấp, đặt dịch vụvà thanh toán
+36
+2.2.4. Yêu cầu chức năng
+39
+2.2.5. Yêu cầu phi chức năng
+40
+2.2.6. Quy tắc nghiệp vụ
+41
+2.3. Thiết kếhệthống
+44
+2.3.1. Kiến trúc tổng thểvà mô hình MVC
+44
+a) Kiến trúc tổng thểvà giao tiếp REST API
+45
+b) Ánh xạmô hình MVC và góc nhìn kiến trúc doanh nghiệp
+48
+2.3.2. Giải pháp truyền thông và thiết bị
+49
+2.3.3. Thiết kếcơ sởdữliệu
+53
+2.3.4. Sơ đồluồng dữliệu
+64
+2.3.5. Thiết kếluồng xửlý chính
+65
+a) Xác minh check-in và ghi điểm
+65
+b) Đặt dịch vụvà thanh toán
+67
+c) Trợlý ảo AI
+72
+2.3.6. Thống kê và báo cáo
+75
+
+=== PDF PAGE 4 ===
+iii
+PBL06 - Đồán chuyên ngành Hệthống thông tin
+2.3.7. Thiết kếAPI và phân quyền
+77
+2.3.8. Thiết kếgiao diện
+94
+2.3.9. Bảo mật, quyền riêng tư và SEO
+95
+CHƯƠNG 3: TRIỂN KHAI VÀ ĐÁNH GIÁ
+98
+3.1. Môi trường triển khai
+98
+3.2. Kết quảtriển khai
+99
+3.2.1. Tổng hợp trạng thái triển khai
+99
+3.2.2. Đăng nhập, đăng ký và phân quyền
+101
+3.2.3. Safe Trekking – danh sách tuyến và cảnh báo
+104
+3.2.4. Bản đồ, checkpoint
+107
+3.2.5. Green Quest – check-in QR + GPS và duyệt minh chứng
+108
+3.2.6. Điểm thưởng và đổi voucher
+109
+3.2.7. Gian hàng nhà cung cấp và duyệt tin đăng
+112
+3.2.8. Đặt dịch vụvà thanh toán
+114
+3.2.9. Lịch sửgiao dịch
+116
+3.2.10. Báo cáo và thống kê
+118
+3.2.11. Quản trịtuyến, cảnh báo, nhiệm vụ
+121
+3.2.12. Trợlý AI
+124
+3.2.13 Guide
+127
+3.3. Dữliệu thửnghiệm
+129
+3.4. Kiểm thử
+130
+3.5. Đánh giá theo tiêu chí
+134
+3.6. Hướng dẫn cài đặt và chạy lại hệthống
+136
+CHƯƠNG 4: KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
+137
+
+=== PDF PAGE 5 ===
+iv
+PBL06 - Đồán chuyên ngành Hệthống thông tin
+4.1. Kết quảđạt được
+137
+4.2. Hạn chế
+138
+4.3. Hướng phát triển
+139
+TÀI LIỆU THAM KHẢO
+141
+PHỤLỤC
+145
+Phụlục A. KPI dựkiến cho giai đoạn pilot
+145
+Phụlục B. Ma trận truy vết yêu cầu
+146
+Liên kết mã nguồn dựán (GitHub)
+150
+
+=== PDF PAGE 6 ===
+v
+PBL06 - Đồán chuyên ngành Hệthống thông tin
+DANH SÁCH HÌNH ẢNH
+Hình 1. Luồng xửlý yêu cầu trong Django REST Framework theo mô hình MTV10
+Hình 2. Luồng vận hành tổng quát của hệthống
+18
+Hình 3. Sơ đồphân rã chức năng của hệthống SONTRA RELOOP
+25
+Hình 4. Sơ đồUse Case tổng quát
+27
+Hình 5. Quy trình nghiệp vụthực hiện Green Quest
+35
+Hình 6. Quy trình duyệt nhà cung cấp, đặt dịch vụvà thanh toán
+38
+Hình 7. Kiến trúc phân lớp Modular Monolith
+44
+Hình 8. Kiến trúc tổng thểcủa hệthống SONTRA RELOOP
+45
+Hình 9. Sơ đồkhối kết nối và truyền thông của hệthống
+50
+Hình 10. Phân hệtài khoản, Safe Trekking, Green Quest và điểm thưởng
+53
+Hình 11. ERD đềxuất – phân hệnhà cung cấp và thương mại điện tử
+54
+Hình 12. Sơ đồluồng dữliệu mức ngữcảnh
+65
+Hình 13. Lưu đồxác minh check-in và ghi điểm
+66
+Hình 14. Biểu đồtuần tựcheck-in QR + GPS
+67
+Hình 15. Lưu đồđặt dịch vụvà thanh toán
+69
+Hình 16. Biểu đồtuần tựthanh toán qua cổng điện tử
+70
+Hình 17. Sơ đồkhối tổng quan luồng xửlý của trợlý ảo AI
+74
+Hình 18. Biểu đồtuần tựtrợlý ảo AI
+75
+Hình 19. Biểu đồtuần tựlập báo cáo theo kỳ
+76
+Hình 20. Màn hình đăng nhập, đăng ký trên web (a) và app (b)
+103
+Hình 21. Danh sách tuyến được phép và trạng thái tuyến trên web (a) và app (b) 105
+Hình 22. Bản đồtuyến, checkpoint và cảnh báo khu vực cấm trên web (a) và
+app (b)
+107
+
+=== PDF PAGE 7 ===
+vi
+PBL06 - Đồán chuyên ngành Hệthống thông tin
+Hình 23. Giao diện Kiểm duyệt & Giám sát đánh giá của BQL trên Web
+108
+Hình 24. Sổđiểm và đổi voucher trên web (a) và app (b)
+110
+Hình 25. Trang tổng quan Cổng Đối tác (Vendor) trên web (a) và app (b)
+113
+Hình 26. Đặt chỗvà thanh toán qua cổng (sandbox) trên web (a) và app (b)
+115
+Hình 27. Lịch sửgiao dịch trên web (a) và app (b)
+117
+Hình 28. Báo cáo theo ngày, tuần, quý, năm, khoảng thời gian trên web (a) và
+app (b)
+119
+Hình 29. Phản ánh sựcốcủa du khách (a) và thông báo xửlý của BQL trên
+Cộng đồng (b)
+122
+Hình 30. Trang trợlý AI của khách hàng trên web (a) và app (b)
+125
+Hình 31. Trang trợlý AI của vendor
+126
+Hình 32. Trang trợlý AI của ban quản lý
+126
+Hình 33: Giao diện Guide
+128
+Hình 34. Chu trình thửnghiệm – đo lường – cải tiến – mởrộng có điều kiện
+139
+
+=== PDF PAGE 8 ===
+vii
+PBL06 - Đồán chuyên ngành Hệthống thông tin
+DANH SÁCH BẢNG
+Bảng 1. Kiến thức các môn học được áp dụng
+3
+Bảng 2. Ma trận đối chiếu yêu cầu PBL6
+3
+Bảng 3. Kếhoạch và tiến độthực hiện 16 tuần
+5
+Bảng 4. Phân công nhiệm vụ
+5
+Bảng 5. Các khái niệm chính khi tích hợp cổng thanh toán
+7
+Bảng 6. So sánh SONTRA RELOOP với các giải pháp hiện có
+18
+Bảng 7. Vấn đề, bằng chứng và yêu cầu nghiệp vụ
+19
+Bảng 8. Phạm vi hệthống trong PBL6 và trong giai đoạn pilot thực địa
+20
+Bảng 9. Nguồn thu dựkiến
+21
+Bảng 10. Ma trận rủi ro pháp lý, vận hành và biện pháp giảm thiểu
+22
+Bảng 11. Tác nhân và quyền chính
+23
+Bảng 12. Danh sách Use Case
+27
+Bảng 13. Đặc tảUC07 – Thực hiện nhiệm vụxanh bằng GPS hoặc ảnh
+31
+Bảng 14. Đặc tảUC05 – Thanh toán đơn đặt tour
+30
+Bảng 15. Đặc tảUC23 – Xem dashboard, báo cáo và điều hành BQL
+31
+Bảng 16. Đặc tảUC01 – Đăng ký, đăng nhập
+32
+Bảng 17. Đặc tảUC04 – Đặt tour và sửdụng ưu đãi
+32
+Bảng 18. Đặc tảUC17–UC18 – Duyệt đối tác và xuất bản tour
+33
+Bảng 19. Yêu cầu chức năng
+39
+Bảng 20. Yêu cầu phi chức năng
+40
+Bảng 21. Quy tắc nghiệp vụ
+41
+Bảng 22. Các thành phần lưu trữ, giao tiếp và dịch vụtích hợp của hệthống
+47
+Bảng 23. Ánh xạthành phần MVC
+48
+
+=== PDF PAGE 9 ===
+viii
+PBL06 - Đồán chuyên ngành Hệthống thông tin
+Bảng 24. Bốn góc nhìn kiến trúc doanh nghiệp
+48
+Bảng 25. Thành phần, thiết bịvà tham số
+50
+Bảng 26. Bảng kê chi phí
+52
+Bảng 27. Thực thểcơ sởdữliệu theo nhóm nghiệp vụ
+54
+Bảng 28. Cổng thanh toán
+70
+Bảng 29. Trạng thái đơn và điều kiện chuyển trạng thái
+71
+Bảng 30. Chỉsốthống kê và quyết định hỗtrợ
+76
+Bảng 31. Quy ước kỳbáo cáo
+76
+Bảng 32. Tổng hợp các nhóm API của hệthống
+78
+Bảng 33. Nhóm API Tài khoản & Phân quyền
+79
+Bảng 34. Nhóm API Đối tác & Điều phối
+80
+Bảng 35. Nhóm API Tour, Đặt chỗ, Thực địa & HDV
+82
+Bảng 36. Nhóm API Thanh toán, Quỹbảo tồn & Báo cáo
+85
+Bảng 37. Nhóm API Green Quest & Gamification
+88
+Bảng 38. Nhóm API Flash Sales
+91
+Bảng 39. Nhóm API Cộng đồng, Sựcố& AI Agent
+92
+Bảng 40. Danh mục màn hình theo giao diện
+94
+Bảng 41. Nguy cơ bảo mật và biện pháp thiết kế
+95
+Bảng 42. Danh mục SEO cho trang công khai
+96
+Bảng 43. Công cụvà framework
+98
+Bảng 44. Trạng thái triển khai
+99
+Bảng 45. Dữliệu mẫu dùng đểchạy thử
+129
+Bảng 46. Test case tiêu biểu
+130
+Bảng 47. Tiêu chí, độđo và kết quả
+134
+
+=== PDF PAGE 10 ===
+ix
+PBL06 - Đồán chuyên ngành Hệthống thông tin
+Bảng 48. Các bước dựng lại hệthống
+136
+Bảng 49. Mức đáp ứng yêu cầu PBL6
+137
+Bảng 50. Lộtrình phát triển dựkiến trong tương lai
+139
+Bảng A.1. KPI thửnghiệm
+145
+Bảng B.1. Truy vết từyêu cầu PBL6 đến chức năng, Use Case và test case
+146
+
+=== PDF PAGE 11 ===
+x
+PBL06 - Đồán chuyên ngành Hệthống thông tin
+DANH MỤC TỪVIẾT TẮT
+Viết tắt
+Nghĩa đầy đủ
+API
+Application Programming Interface – giao diện lập trình ứng dụng
+BPMN
+Business Process Model and Notation – ký hiệu mô hình quy trình
+nghiệp vụ
+BQL
+Ban Quản lý bán đảo Sơn Trà và các bãi biển du lịch Đà Nẵng
+BR / BRL
+Business Requirement / Business Rule – yêu cầu nghiệp vụ/ quy tắc
+nghiệp vụ
+CSDL
+Cơ sởdữliệu
+CSR
+Corporate Social Responsibility – trách nhiệm xã hội doanh nghiệp
+DFD
+Data Flow Diagram – sơ đồluồng dữliệu
+ERD
+Entity Relationship Diagram – sơ đồthực thể– liên kết
+FR / NFR
+Functional / Non-functional Requirement – yêu cầu chức năng / phi
+chức năng
+GPS
+Global Positioning System – hệthống định vịtoàn cầu
+IPN
+Instant Payment Notification – thông báo kết quảthanh toán từcổng
+JWT
+JSON Web Token
+MVC / MTV
+Model – View – Controller / Model – Template – View
+MVP
+Minimum Viable Product – sản phẩm khảdụng tối thiểu
+PBL
+Project-Based Learning – học tập dựa trên dựán
+QR
+Quick Response code – mã phản hồi nhanh
+RBAC
+Role-Based Access Control – phân quyền theo vai trò
+SEO
+Search Engine Optimization – tối ưu hóa công cụtìm kiếm
+TMĐT
+Thương mại điện tử
+UC
+Use Case – ca sửdụng
+
+=== PDF PAGE 12 ===
+1
+MỞĐẦU
+0.1. Tổng quan đềtài
+Du lịch trải nghiệm thiên nhiên tại Đà Nẵng đang tăng nhanh; năm 2025 thành
+phốđón hơn 17,3 triệu lượt khách [12], [13]. Bán đảo Sơn Trà là điểm đến nổi bật
+nhưng đồng thời là khu bảo tồn thiên nhiên, nơi chỉmột sốtuyến tham quan được
+phép hoạt động. Trong khi đó, thông tin tham quan còn phân tán trên báo chí và mạng
+xã hội, nơi các tour trekking tựphát vào rừng đặc dụng vẫn được quảng bá [4], [5].
+Từthực tếđó, nhóm xây dựng SONTRA RELOOP – nền tảng thương mại điện
+tửđa nhà cung cấp cho du lịch sinh thái có trách nhiệm tại Sơn Trà. Điểm khác biệt
+của hệthống là gắn giao dịch với thông tin tham quan đã được xác nhận: du khách
+xem tuyến được phép và cảnh báo (Safe Trekking), tham gia nhiệm vụxanh đểtích
+điểm đổi ưu đãi (Green Quest), và đặt dịch vụcủa nhà cung cấp đã được duyệt, thanh
+toán trực tuyến.
+Sản phẩm gồm Website cho du khách, cổng nhà cung cấp, trang quản trịvà ứng
+dụng di động, dùng chung một hệthống máy chủ. Trang quản trịcung cấp báo cáo
+thống kê theo ngày, tuần, quý, năm và khoảng thời gian tùy chọn, giúp đơn vịvận
+hành theo dõi giao dịch và hoạt động xanh đểđịnh hướng phát triển. Trong phạm vi
+đồán, thanh toán được thực hiện ởmôi trường thửnghiệm (sandbox).
+0.2. Mục đích
+Đềtài hướng tới ba nhóm người dùng với mục đích cụthể:
+– Du khách: có một kênh tập trung, đáng tin cậy đểbiết tuyến nào được
+phép, tình trạng đường và khu vực cần tránh; được ghi nhận khi tham
+gia hoạt động bảo vệmôi trường.
+– Nhà cung cấp dịch vụđủđiều kiện: có kênh niêm yết, nhận đơn, thanh
+toán và đối soát trực tuyến.
+
+=== PDF PAGE 13 ===
+2
+– Ban Quản lý và quản trịviên nền tảng: truyền đạt cảnh báo kịp thời,
+kiểm soát nội dung được công khai và có báo cáo theo kỳđểra quyết
+định.
+Mục tiêu cụthể:
+– Đáp ứng các chức năng: đăng nhập và phân quyền, thanh toán điện tử,
+lịch sửgiao dịch, báo cáo ngày/tuần/quý/năm/khoảng thời gian.
+– Hoàn thành các luồng cốt lõi Safe Trekking và Green Quest trên cảWeb
+và Mobile.
+– Có bộtest case cho các luồng rủi ro cao và kết quảchạy thực tế.
+0.3. Phương pháp thực hiện
+Đềtài được thực hiện qua các bước:
+– Khảo sát hiện trạng: tìm hiểu quy định của Ban Quản lý bán đảo Sơn Trà
+và các giải pháp tương tự.
+– Tìm hiểu cơ sởlý thuyết và công nghệ: thương mại điện tửđa nhà cung
+cấp, thanh toán trực tuyến, REST, Django, ReactJS, Flutter, GPS và mã
+QR.
+– Phân tích và thiết kếhệthống: Use Case, BPMN, yêu cầu chức năng,
+ERD, DFD, sơ đồtuần tự.
+– Cài đặt hệthống theo hai vòng lặp; quản lý mã nguồn bằng Git/GitHub,
+quản lý task bằng Trello và Jira.
+– Kiểm thửtheo test case, đánh giá theo tiêu chí và hoàn thiện báo cáo.
+Hệthống được phát triển theo hai phần Front-end (Website ReactJS, ứng dụng
+Flutter) và Back-end (Django REST API). Bảng dưới đây tóm tắt kiến thức các môn
+học được vận dụng.
+
+=== PDF PAGE 14 ===
+3
+Bảng 1. Kiến thức các môn học được áp dụng
+Môn học
+Nội dung áp dụng trong đồán
+Mục
+Công nghệphần mềm
+Quy trình theo tuần, quản lý yêu cầu, kiểm
+thử, quản lý mã nguồn
+0.4, 3.1, 3.4
+Phân tích và thiết kếhướng
+đối tượng
+Tác nhân, Use Case, Sequence, mô hình MVC 2.1.6–2.2.2,
+2.3.1, 2.3.5
+Lập trình mạng
+REST, HTTPS, JWT, callback thanh toán
+2.3.2,
+2.3.5,
+2.3.7
+Kiến trúc doanh nghiệp
+Bốn góc nhìn kinh doanh, dữliệu, ứng dụng,
+công nghệ[24]; BPMN
+2.2.3, 2.3.1
+Cơ sởhệthống thông tin
+ERD, DFD, thống kê, hỗtrợra quyết định
+2.3.3,
+2.3.4,
+2.3.6
+0.4. Yêu cầu đềtài và kếhoạch thực hiện
+Bảng 2 đối chiếu từng yêu cầu của đềtài với nội dung báo cáo. Bảng này là căn
+cứđểkiểm tra mức độđáp ứng ởmục 4.1.
+Bảng 2. Ma trận đối chiếu yêu cầu PBL6
+Yêu cầu PBL6
+Cách đáp ứng
+Mục
+Trạng
+thái
+Có báo cáo, slides, mã nguồn
+Bảng 48
+3.6
+Đạt
+Nhóm 4–5 sinh viên
+5 thành viên, Bảng
+phân công
+Đầu báo cáo
+Đạt
+Đềtài TMĐT của doanh nghiệp; qua
+GVHD
+Nền
+tảng
+multi-
+vendor trải nghiệm
+xanh
+2.1.4, 2.1.5
+Đạt
+Áp dụng kiến thức các môn học
+Bảng 1
+0.4
+Đạt
+Website + App di động
+ReactJS, Flutter
+2.3.1, 2.3.8
+Đạt
+
+=== PDF PAGE 15 ===
+4
+Yêu cầu PBL6
+Cách đáp ứng
+Mục
+Trạng
+thái
+Web Admin và Web End-user
+Giao
+diện
+Web
+(Admin,
+Vendor,
+User)
+2.3.8, 3.2
+Đạt
+Thống kê, phân tích theo tiêu chí,
+định hướng chiến lược
+Bộ
+chỉ
+số,
+dashboard
+2.3.6
+Đạt
+Front-end tối thiểu Bootstrap (ưu
+tiên React/Vue/Angular)
+ReactJS + Tailwind
+CSS
+3.1
+Đạt
+Login, phân quyền, kết nối CSDL
+JWT,
+RBAC,
+CSDL quan hệ
+2.1.6, 2.3.7
+Đạt
+Áp dụng mô hình MVC
+Ánh
+xạ
+MVC
+(Bảng 23)
+2.3.1
+Đạt
+Tài liệu kỹthuật: đặc tả, thiết kế
+Chương
+2
+(phân
+tích, thiết kế)
+2.2, 2.3
+Đạt
+Công cụquản lý mã nguồn, task
+Git/GitHub, Trello,
+Jira
+3.1
+Đạt
+Website chuẩn SEO
+Danh mục SEO
+2.3.9
+Đạt
+Thanh toán: VN (VNPay, OnePay,
+Payoo,
+MoMo…)
+và
+quốc
+tế
+(PayPal, Stripe)
+PayOS
+(VietQR),
+VNPay + PayPal
+(sandbox)
+2.3.5
+Đạt
+Multi-vendor (khuyến khích)
+Cổng nhà cung cấp,
+duyệt vendor
+2.1.5, 2.2.3
+Đạt
+Giỏhàng (tùy loại hình)
+Đặt tour trực tiếp
+theo lịch (giỏhàng
+gom nhiều lượt đặt
+là hướng mởrộng)
+2.3.5
+Đạt
+Lịch sửgiao dịch (bắt buộc)
+Màn hình lịch sử,
+bảng giao dịch
+2.3.5, 3.2
+Đạt
+Báo cáo ngày, tuần, quý, năm, từ
+ngày đến ngày (bắt buộc)
+Bộ
+lọc
+kỳ
+dùng
+chung
+2.3.6, 3.2
+Đạt
+Thời gian tuần 1–16
+Bảng 3
+0.4
+Đạt
+
+=== PDF PAGE 16 ===
+5
+Thời gian thực hiện từtuần 1 đến tuần 16. Bảng 3 trình bày kếhoạch và tiến độ
+thực hiện; các giai đoạn đều hoàn thành đúng kếhoạch.
+Bảng 3. Kếhoạch và tiến độthực hiện 16 tuần
+Giai đoạn
+Tuần (đề
+xuất)
+Kết quảchính
+Tuần thực tế
+Khảo sát, phân tích
+nghiệp vụ
+1–3
+Khảo sát, pain point, Use Case,
+BPMN, yêu cầu
+Đúng kếhoạch
+Thiết kếhệthống
+3–5
+Kiến trúc, ERD, API, Thiết kế
+Figma
+Đúng kếhoạch
+Xây dựng vòng 1
+5–9
+Tài
+khoản,
+Safe
+Trekking,
+Green Quest
+Đúng kếhoạch
+Xây dựng vòng 2
+9–12
+Vendor, đặt chỗ, thanh toán
+sandbox, báo cáo
+Đúng kếhoạch
+Kiểm thử, hoàn thiện
+12–14
+Chạy test case, sửa lỗi, SEO,
+bảo mật
+Đúng kếhoạch
+Báo cáo, bảo vệ
+14–16
+Báo cáo, slides, demo
+Đúng kếhoạch
+0.5. Phân công nhiệm vụ
+Bảng 4. Phân công nhiệm vụ
+STT
+Thành viên
+Vai trò
+Công việc
+Tựđánh
+giá
+1
+Trần Đình Phương
+Thảo
+(trưởng
+nhóm)
+UI/UX Designer
+&
+Business
+Analyst
+Điều phối, khảo sát, phân tích
+yêu cầu, User Flow, Use
+Case, thiết kếFigma
+Đã
+hoàn
+thành
+2
+Dương
+Phước
+Thành
+Mobile
+Developer
+Ứng dụng Flutter, GPS, bản
+đồtrekking, quét QR, thông
+báo an toàn
+Đã
+hoàn
+thành
+
+=== PDF PAGE 17 ===
+6
+STT
+Thành viên
+Vai trò
+Công việc
+Tựđánh
+giá
+3
+Nguyễn Hữu An
+Backend & API
+/
+Chatbot
+Developer
+Thiết
+kế
+CSDL,
+RESTful
+API, logic hệthống, chatbot
+AI, tích hợp dữliệu
+Đã
+hoàn
+thành
+4
+Nguyễn
+Tuấn
+Phong
+Web Developer,
+Full-Stack
+Giao diện website, các trang
+chức năng, quản lý nội dung,
+kết nối API
+Đã
+hoàn
+thành
+5
+Nguyễn Khắc Trí
+Tester
+&
+Frontend
+Support
+Kiểm thửWeb/Mobile, báo
+lỗi, hỗtrợFrontend, tài liệu
+kiểm thử
+Đã
+hoàn
+thành
+
+=== PDF PAGE 18 ===
+7
+CHƯƠNG 1: CƠ SỞLÝ THUYẾT
+1.1. Thương mại điện tửđa nhà cung cấp và thanh toán trực tuyến
+1.1.1. Mô hình single-vendor và multi-vendor
+Thương mại điện tửlà việc tiến hành hoạt động mua bán hàng hóa, dịch vụqua
+phương tiện điện tửvà mạng Internet [31], [32]. Theo sốlượng người bán, ứng dụng
+thương mại điện tửchia thành hai loại: single-vendor – một doanh nghiệp bán sản
+phẩm của chính mình; và multi-vendor (sàn, marketplace) – nhiều nhà cung cấp cùng
+niêm yết trên một nền tảng do bên thứba vận hành [31].
+Trong mô hình multi-vendor, nền tảng đảm nhận các chức năng dùng chung:
+định danh và duyệt nhà cung cấp, kiểm duyệt tin đăng, giỏhàng/đặt chỗ, thanh toán,
+đối soát, đánh giá và báo cáo. Mỗi nhà cung cấp chỉquản lý dữliệu của mình (tin
+đăng, lịch, đơn, doanh thu). Với SONTRA RELOOP, bước duyệt có thêm điều kiện
+nghiệp vụđặc thù: dịch vụphải gắn với tuyến hoặc điểm đã được cơ quan quản lý
+công bố.
+1.1.2. Thanh toán qua cổng thanh toán điện tử
+Cổng thanh toán (payment gateway) là dịch vụtrung gian giữa website bán hàng,
+ngân hàng và tổchức thẻ. Các cổng phổbiến trong nước (như PayOS/VietQR, VNPay)
+hay quốc tế(như PayPal, Stripe) đều dùng chung một mô hình: hệthống bán hàng
+tạo yêu cầu thanh toán, người dùng xác nhận trên trang hoặc mã QR của cổng, sau đó
+cổng báo kết quảvềhệthống. Trong phạm vi mã nguồn SONTRA RELOOP hiện tại,
+hệthống tích hợp PayOS (VietQR), VNPay Sandbox và PayPal Sandbox (chưa tích
+hợp Stripe hay MoMo).
+Bảng 5. Các khái niệm chính khi tích hợp cổng thanh toán
+Khái niệm
+Ý nghĩa
+Áp dụng trong hệthống
+Redirect / Return
+URL
+Địa chỉcổng chuyển người dùng về
+sau khi thanh toán
+Chỉdùng đểhiển thịkết quả,
+không dùng đểxác nhận đơn
+
+=== PDF PAGE 19 ===
+8
+Khái niệm
+Ý nghĩa
+Áp dụng trong hệthống
+IPN / Webhook
+Cổng gọi trực tiếp tới máy chủhệ
+thống đểbáo kết quả, độc lập với
+trình duyệt
+Căn cứduy nhất đểchuyển
+đơn sang PAID
+Chữ
+ký
+số
+(checksum)
+Chuỗi băm có khóa bí mật (HMAC)
+gắn kèm dữliệu, chứng minh dữliệu
+do cổng gửi và không bịsửa
+Kiểm tra chữký, mã đơn, số
+tiền trước khi ghi giao dịch
+Idempotency
+Xửlý nhiều lần cùng một thông báo
+cho kết quảnhư một lần
+Callback lặp không tạo giao
+dịch trùng
+Sandbox
+Môi trường thửnghiệm của cổng,
+không trừtiền thật
+Toàn bộthanh toán trong
+phạm vi PBL6
+1.2. Kiến trúc REST, xác thực JWT và mô hình MVC
+REST (Representational State Transfer) là phong cách kiến trúc cho hệthống
+phân tán do R. T. Fielding đềxuất [18], với các ràng buộc chính: tách client – server,
+giao tiếp không trạng thái (mỗi yêu cầu tựmang đủthông tin), tài nguyên được định
+danh bằng URI và thao tác qua các phương thức HTTP chuẩn (GET đọc, POST tạo,
+PUT/PATCH cập nhật, DELETE xóa). Nhờkhông trạng thái, cùng một API phục vụ
+được cảWebsite và ứng dụng di động.
+JWT (JSON Web Token, chuẩn RFC 7519 [25]) là chuỗi mã hóa gồm ba phần
+header.payload.signature, trong đó payload chứa các thông tin xác nhận (claims) như
+định danh người dùng, vai trò, thời điểm hết hạn và signature bảo đảm tính toàn vẹn,
+chống giảmạo dữliệu. Hệthống sửdụng cơ chếxác thực JWT tích hợp với Supabase
+Auth (SupabaseJWTAuthentication), cấp phát access token ngắn hạn kèm refresh
+token dài hạn đểlàm mới phiên làm việc; máy chủbackend chỉcần xác minh chữký
+token mà không phải lưu trạng thái phiên trong bộnhớ. Kết hợp với cơ chếkiểm soát
+truy cập theo vai trò (RBAC), mỗi điểm cuối API đều kiểm tra vai trò từtoken và
+ràng buộc quyền sởhữu dữliệu theo từng đối tượng người dùng.
+
+=== PDF PAGE 20 ===
+9
+MVC (Model – View – Controller) tách ứng dụng thành dữliệu và nghiệp vụ
+(Model), giao diện (View) và bộđiều phối yêu cầu (Controller). Django dùng biến
+thểMTV (Model – Template – View), trong đó "View" của Django đóng vai trò
+Controller và "Template" đóng vai trò View [19]. Khi giao diện tách thành ứng dụng
+React/Flutter gọi API, Template gần như chỉcòn dùng cho trang quản trị.
+1.3. Django và Django REST Framework
+Django là web framework mã nguồn mởviết bằng Python, cung cấp sẵn các
+thành phần thường dùng: ORM ánh xạlớp Python sang bảng cơ sởdữliệu, cơ chế
+migration quản lý thay đổi lược đồ, hệthống xác thực và phân quyền, trang quản trị
+tựsinh, middleware và các biện pháp bảo vệmặc định trước SQL injection, XSS,
+CSRF [19]. Django REST Framework (DRF) mởrộng Django đểxây dựng REST
+API với serializer (kiểm tra và chuyển đổi dữliệu JSON), ViewSet và router (sinh
+nhóm endpoint), lớp permission, phân trang và giới hạn tần suất [26]. Hình 1 minh
+họa luồng xửlý một yêu cầu API.
+
+=== PDF PAGE 21 ===
+10
+Hình 1. Luồng xửlý yêu cầu trong Django REST Framework theo mô hình MTV
+Nhóm lựa chọn nền tảng Django và DRF vì mức độphù hợp cao với kiến trúc
+Modular Monolith của hệthống: toàn bộnghiệp vụđược phân tách gọn gàng thành 9
+ứng dụng con (Django apps) độc lập (accounts, vendors, tours, orders, payments,
+challenging, gamification, flash_sales, cms_chatbot) nhưng dùng chung một cơ sởdữ
+liệu PostgreSQL; cơ chếgiao dịch nguyên tử(transaction.atomic()) kết hợp khóa mức
+
+=== PDF PAGE 22 ===
+11
+dòng (select_for_update()) của Django ORM đảm bảo tính nhất quán dữliệu (ACID)
+và xửlý lũy đẳng cho các nghiệp vụnhạy cảm như giữchỗđặt tour, trừsuất Flash
+Sale thời gian thực, phân tách doanh thu và ghi sổcái điểm thưởng. Nhờđó, nhóm
+có thểtập trung xây dựng bộREST API chuẩn hóa cho các cổng giao diện React tách
+biệt, đồng thời vẫn tận dụng được trang quản trịDjango Admin có sẵn như một công
+cụkiểm tra dữliệu nền khi phát triển.
+1.4. ReactJS và SEO cho ứng dụng một trang
+ReactJS là thư viện JavaScript dùng đểxây dựng giao diện web theo mô hình
+thành phần (component), cho phép chia giao diện thành từng khối nhỏđộc lập, dễ
+bảo trì và tái sửdụng [22]. Mỗi thành phần nhận dữliệu đầu vào (props) đểhiển thị
+và tựquản lý trạng thái hoạt động riêng (state). Khi dữliệu thay đổi, React sửdụng
+cây DOM ảo (Virtual DOM) đểso sánh và chỉcập nhật đúng phần giao diện bịthay
+đổi thay vì tải lại toàn bộtrang, giúp trải nghiệm người dùng phản hồi nhanh và mượt
+mà hơn [22].
+Tuy nhiên, với các ứng dụng một trang (Single Page Application – SPA) chạy
+theo cơ chếkết xuất phía trình duyệt (Client-Side Rendering), tệp HTML trảvềban
+đầu gần như rỗng trước khi JavaScript được tải và thực thi, gây hạn chếcho công cụ
+tìm kiếm khi thu thập dữliệu. Đểkhắc phục, kỹthuật tiền kết xuất (Pre-rendering /
+Server-Side Rendering -SSR) tạo sẵn mã HTML hoàn chỉnh cho các đường dẫn công
+khai ngay tại bước build, kết hợp thẻmeta, Open Graph, dữliệu có cấu trúc JSON-
+LD và sitemap.xml nhằm tối ưu khảnăng lập chỉmục SEO.
+Trong đồán Sơn Trà Reloop, phần giao diện web được xây dựng bằng React
+18 kết hợp công cụVite, đồng thời áp dụng vite build --ssr và script tiền kết xuất
+(prerender.mjs) đểsinh HTML tĩnh chuẩn SEO cho các trang công khai (/, /tour,
+/partner, /tour/:slug). Đểhoàn thiện giao diện và luồng xửlý, nhóm sửdụng các thư
+viện chính sau:
+
+=== PDF PAGE 23 ===
+12
++
+Thiết kếgiao diện: Sửdụng Tailwind CSS cùng các thành phần giao diện
+tựxây dựng (không dùng Bootstrap hay MUI), kết hợp thư viện biểu tượng
+(lucide-react), bản đồ(Leaflet) và biểu đồ(Recharts).
++
+Chuyển trang (định tuyến): Sửdụng react-router-dom (React Router) để
+điều hướng ngay trên trình duyệt mà không cần tải lại trang, kết hợp cơ chế
+bảo vệtuyến (ProtectedRoute) đểtách biệt rõ 3 khu vực sửdụng: du khách,
+đối tác và ban quản lý.
++
+Quản lý trạng thái và giao tiếp API: Nhóm sửdụng Hooks và Context API
+của React (như quản lý thông tin phiên đăng nhập, điểm thưởng, dữliệu
+đối tác) cho trạng thái cục bộ, kết hợp Axios và TanStack React Query để
+gọi REST API, đồng bộvà lưu đệm (cache) dữliệu từmáy chủmột cách
+hiệu quả.
+1.5. Flutter
+Flutter là bộcông cụphát triển ứng dụng di động đa nền tảng do Google phát
+triển, sửdụng ngôn ngữlập trình Dart. Từmột bộmã nguồn duy nhất, Flutter có thể
+đóng gói thành ứng dụng chạy trên cảAndroid và iOS. Giao diện trong Flutter được
+lắp ghép từcác thành phần có sẵn (widget) và được tựvẽtrực tiếp lên màn hình nên
+hiển thịđồng nhất trên nhiều dòng điện thoại khác nhau. Ngoài ra, tính năng tải lại
+nhanh (hot reload) giúp lập trình viên xem ngay thay đổi giao diện trong lúc viết code
+mà không cần chạy lại toàn bộứng dụng [23].
+Đểsửdụng các tính năng phần cứng như định vịGPS, máy ảnh hay lưu trữtrên
+điện thoại, ứng dụng kết hợp hệsinh thái thư viện mởrộng (package) của Flutter [27].
+Trong dựán, ứng dụng di động sửdụng các thư viện thực tếsau:
+-
+Định vịvà xin quyền vịtrí: Sửdụng thư viện geolocator đểkiểm tra trạng thái
+GPS, xin quyền truy cập vịtrí theo phiên, cập nhật tọa độngười dùng theo thời
+gian thực và tính khoảng cách giữa các điểm. Khi khách đang đi tour trên app,
+hệthống tựđộng nhận diện đã tới điểm dừng (checkpoint) khi khoảng cách
+
+=== PDF PAGE 24 ===
+13
+nằm trong bán kính 50 m. Ởphía máy chủ, mỗi điểm dừng được cấu hình bán
+kính cho phép mặc định 30 m (hoặc 100 m nếu chưa thiết lập riêng) đểtựđộng
+duyệt lượt check-in. Riêng với chếđộdẫn đoàn của hướng dẫn viên, vịtrí được
+gửi mỗi 30 giây khi mởmàn hình chuyến đi (chỉxét các vịtrí cập nhật trong
+2 phút với sai sốtối đa 100 m), và hướng dẫn viên có thểchỉnh ngưỡng cảnh
+báo đi lạc đoàn từ100 m đến 1.000 m (mặc định 300 m).
+-
+Hiển thịbản đồ: Nhóm không dùng thư viện bản đồnặng bên ngoài mà tải trực
+tiếp các mảnh bản đồnền của OpenStreetMap (tile.openstreetmap.org) kết hợp
+tựvẽlộtrình và vịtrí các thành viên lên trên [30]. Hiện tại bản đồnền cần có
+kết nối mạng đểtải; khi mất sóng trên núi, người dùng vẫn xem được toàn bộ
+thông tin chuyến đi và danh sách các điểm dừng đã lưu tạm trước đó.
+-
+Xửlý mã QR và chụp ảnh xác thực: Nhóm sửdụng thư viện qr_flutter đểtạo
+và hiển thịmã QR thanh toán VietQR từdữliệu có chữký bảo mật do cổng
+PayOS trảvềqua máy chủ. Ởphiên bản hiện tại, ứng dụng chưa tích hợp tính
+năng quét mã QR trực tiếp bằng camera tại điểm dừng; thay vào đó, người
+dùng xác thực nhiệm vụvà điểm dừng bằng tọa độGPS kết hợp chụp ảnh minh
+chứng trực tiếp thông qua thư viện image_picker.
+-
+Lưu
+dữ
+liệu
+ngoại
+tuyến
+và
+kết
+nối
+máy
+chủ:
+Nhóm
+dùng
+flutter_secure_storage (kết hợp shared_preferences, cho tuỳchọn thông
+thường) đểlưu an toàn phiên đăng nhập, bộnhớđệm dữliệu chuyến đi (trong
+vòng 24 giờ) và hàng đợi các thao tác điểm danh, thông báo hay gửi tín hiệu
+SOS khi mất mạng (mỗi thao tác gắn một mã duy nhất đểtránh gửi trùng khi
+đồng bộlại). Việc trao đổi dữliệu và gửi ảnh minh chứng với máy chủbackend
+được thực hiện thông qua thư viện http (kèm http_parser), kết hợp
+google_sign_in
+và
+flutter_facebook_auth
+cho
+đăng
+nhập
+OAuth,
+webview_flutter đểmởcổng thanh toán VNPAY và url_launcher đểgọi điện
+hỗtrợcho hướng dẫn viên.
+
+=== PDF PAGE 25 ===
+14
+1.6. Định vịGPS, geofence và mã QR
+Định vịGPS xác định tọa độthiết bịdựa trên tín hiệu vệtinh. Độchính xác
+trên điện thoại phụthuộc vào sốvệtinh thu được, độche phủcủa tán cây rừng, địa
+hình dốc và các công trình xung quanh; trong khu vực rừng rậm như bán đảo Sơn Trà,
+sai sốđịnh vịthường lớn hơn đáng kểso với ngoài trời trống trải. Vì vậy, bên cạnh
+việc ghi nhận sai sốGPS tại thời điểm gửi lên, hệthống chỉdùng các vịtrí có sai số
+tối đa 100 m cho tính năng theo dõi đoàn và cấu hình bán kính chấp nhận check-in ở
+mức thực tế(30 m mặc định trên dữliệu điểm dừng, 50 m khi nhận diện đến điểm
+dừng trên ứng dụng di động và tối đa 100 m dựphòng trên máy chủ).
+Khoảng cách d giữa vịtrí người dùng và điểm dừng trên mặt cầu được hệthống
+tính bằng công thức Haversine [30]:�
+�= 2�. arcsin
+���2 ∆�
+2
++ ����1. ����2. ���2 ∆λ
+2
+Trong đó φ là vĩ độ, λ là kinh độ(radian), R ≈6.371 km là bán kính Trái Đất.
+Check-in hợp lệkhi d nhỏhơn bán kính cho phép của checkpoint.
+Geofence là ranh giới địa lý ảo (thường có dạng hình tròn quanh một tọa độtâm
+hoặc hình đa giác) dùng đểso sánh với vịtrí hiện tại của thiết bịnhằm phát hiện khi
+người dùng đi vào hoặc đi ra khỏi vùng quy định. Cơ chếvùng tròn (circular geofence)
+hiện được áp dụng cho hai mục đích chính: (1) xác định vùng hợp lệquanh các điểm
+dừng trekking đểmởkhóa check-in, và (2) thiết lập ngưỡng cảnh báo thành viên đi
+tách đoàn cho hướng dẫn viên trong phạm vi tùy chỉnh từ100 m đến 1.000 m (mặc
+định 300 m). Việc mởrộng geofence đểcảnh báo khi du khách đi gần các khu vực
+cấm hoặc vùng nguy hiểm sẽđược xem xét trong giai đoạn phát triển tiếp theo.
+Mã QR là mã vạch hai chiều theo chuẩn ISO/IEC 18004 [27], hỗtrợbốn mức
+sửa lỗi L, M, Q, H (khôi phục được khoảng 7%, 15%, 25%, 30% dữliệu bịche hoặc
+hư hỏng), rất phù hợp cho vé điện tửhoặc bảng chỉdẫn đặt ngoài trời dễbám bẩn.
+Do mã QR tĩnh dễbịchụp ảnh và sao chép lại, nguyên tắc an toàn là mã hóa chuỗi
+
+=== PDF PAGE 26 ===
+15
+định danh kèm chữký bảo mật phía máy chủvà đối chiếu chéo với tọa độGPS tại
+điểm dừng. Trong phiên bản hiện tại, mã QR được ứng dụng ởkhâu hiển thịthông
+tin vé điện tửvà thanh toán qua cổng PayOS (VietQR), còn khâu xác thực tại điểm
+dừng trên điện thoại thực hiện bằng tọa độGPS kết hợp ảnh chụp minh chứng.
+1.7. Mô hình ngôn ngữlớn (LLM), Function Calling và AI Agent
+Mô hình ngôn ngữlớn (Large Language Model – LLM) là mô hình học sâu dựa
+trên kiến trúc Transformer (Vaswani et al., 2017), được huấn luyện trên khối dữliệu
+văn bản khổng lồđểhọc phân bốngôn ngữvà có khảnăng sinh văn bản tựnhiên ở
+nhiều tác vụkhác nhau. Nhờcơ chếhọc ngữcảnh quy mô lớn, các mô hình như
+GPT‑3 (Brown et al., 2020) cho thấy khảnăng "few‑shot learning": chỉcần một vài
+ví dụmẫu trong prompt là mô hình có thểthực hiện tác vụmới mà không cần tinh
+chỉnh lại tham số. Trong dựán Son Tra ReLoop, trợlý ảo ReLoop sửdụng mô hình
+ngôn ngữDeepSeek thông qua API cho lớp suy luận và điều phối, kết hợp Role Intent
+Guard dùng quy tắc từkhóa và Gemini Embeddings (gemini-embedding-001) để
+kiểm tra phạm vi câu hỏi theo vai trò trước khi gọi mô hình; tri thức nghiệp vụthực
+tế(tour, tuyến, checkpoint, doanh thu…) được truy vấn trực tiếp từcơ sởdữliệu của
+hệthống.
+Prompt Engineering là kỹthuật thiết kếlời nhắc (prompt) nhằm điều khiển hành
+vi của LLM mà không thay đổi tham sốmô hình. Trong đó, System Prompt (lời nhắc
+hệthống) được dùng đểđịnh hình vai trò, giới hạn phạm vi tư vấn và áp đặt các ràng
+buộc an toàn cho toàn bộhội thoại. Trong dựán, System Prompt định nghĩa ReLoop
+là "trợlý du lịch Sơn Trà", yêu cầu mô hình chỉtrảlời dựa trên nội dung người dùng
+hoặc kết quảtruy vấn từcông cụ(tool), không tựbịa giá tour, lịch khởi hành, sốchỗ
+trống hay chính sách, và không thực hiện đặt tour, sửa dữliệu hay giao dịch. Đối với
+từng nhóm người dùng, hệthống áp dụng các prompt chuyên biệt: prompt cho du
+khách (tư vấn tuyến trekking), prompt cho đối tác lữhành (phân tích doanh thu, đơn
+đặt) và prompt cho Ban Quản lý (tra cứu, phân tích sốliệu vận hành) kèm các policy
+ràng buộc riêng.
+
+=== PDF PAGE 27 ===
+16
+Function Calling / Tool Calling và Structured Output cho phép LLM không chỉ
+sinh văn bản tựdo mà còn đềxuất lời gọi hàm (tool) với tham sốdạng JSON có cấu
+trúc; backend sẽthực thi hàm đó và trảkết quảngược lại cho mô hình (Schick et al.,
+2023). Cơ chếnày giúp mô hình "nối" vào dữliệu và nghiệp vụthực của hệthống
+thay vì suy diễn từtrí nhớnội tại — vốn dễgây sai lệch thông tin (ảo giác). Trong dự
+án, mỗi tool (ví dụsearch_tours, search_tours_by_health, get_revenue_report) được
+đăng ký trong một allowlist theo vai trò; mô hình chỉđược gọi các tool trong danh
+sách được cấp, tham sốđược backend kiểm tra lại, và truy vấn thực tếđược thực hiện
+bởi tầng dịch vụ(service) chứkhông phải bởi mô hình. Đồng thời, phản hồi của mô
+hình được ràng buộc trảvềStructured Output: hệthống yêu cầu mô hình trảJSON
+gồm phần văn bản (text) và phần biểu đồ(chart), sau đó backend xác thực và chuẩn
+hóa trước khi trảvềgiao diện, đảm bảo dữliệu nhất quán thay vì văn bản tựdo khó
+kiểm soát.
+Kiến trúc AI Agent là sựkết hợp giữa LLM, một bộcông cụ(tool
+registry/dispatcher) và các dịch vụnghiệp vụ, trong đó mô hình đóng vai trò "bộnão"
+lập kếhoạch và ra quyết định gọi công cụ, còn hệthống chịu trách nhiệm thực thi,
+kiểm soát và truy xuất dữliệu (Yao et al., 2023; Wang et al., 2023). Vòng lặp hoạt
+động của agent gồm nhiều lượt: mô hình đềxuất lời gọi tool →backend thực thi →
+kết quảđược đưa lại vào hội thoại →mô hình tiếp tục suy luận cho đến khi đưa ra
+câu trảlời cuối, với các giới hạn chặt vềsốlượt và sốlần gọi tool nhằm tránh vòng
+lặp vô hạn. Đặc biệt, kiến trúc này tích hợp cơ chếHuman‑in‑the‑loop: đối với các
+thao tác có khảnăng ghi dữliệu, AI Agent không được tựý lưu trực tiếp; thay vào đó
+hệthống tạo một bản nháp (draft) có cấu trúc đểngười dùng xem trước, và chỉkhi
+người dùng phê duyệt (approve) bằng một token xác nhận có chữký thì bản ghi mới
+được lưu chính thức. Cách tiếp cận này giúp kiểm soát rủi ro sai lệch thông tin và bảo
+đảm con người luôn là chủthểra quyết định cuối cùng trước khi dữliệu đi vào hệ
+thống.
+
+=== PDF PAGE 28 ===
+17
+CHƯƠNG 2: PHÂN TÍCH THIẾT KẾHỆTHỐNG
+2.1. Tổng quan hệthống
+2.1.1. Mô tảhệthống
+SONTRA RELOOP là nền tảng hỗtrợdu lịch sinh thái có trách nhiệm tại bán
+đảo Sơn Trà, kết nối du khách với thông tin tham quan đã được xác nhận, với các
+hoạt động bảo vệmôi trường và với dịch vụcủa các nhà cung cấp đủđiều kiện. Hệ
+thống gồm Website (End-user, Admin, cổng nhà cung cấp) và ứng dụng di động,
+dùng chung một backend và một cơ sởdữliệu tập trung.
+Hệthống tuân theo ba nguyên tắc thiết kế: chỉđăng tuyến, điểm, nhiệm vụtrong
+phạm vi được cơ quan quản lý cho phép; mọi thông tin ghi rõ nguồn và thời điểm cập
+nhật; chỉthu dữliệu vịtrí khi người dùng đồng ý và ởmức tối thiểu.
+Hình 2 minh hoạluồng vận hành tổng quát gồm 8 bước của hệthống Sơn Trà
+Reloop: đối tác đã được duyệt đăng tải thông tin tour và dịch vụxanh; BQL kiểm
+duyệt nội dung trước khi công bốchính thức trên nền tảng; du khách tra cứu thông
+tin, đặt trải nghiệm và tham gia thực hiện các nhiệm vụbảo vệmôi trường; kết quả
+thực hiện được hệthống/BQL xác minh đểghi nhận điểm thưởng RE-Points và cho
+phép du khách quy đổi thành voucher hoặc ưu đãi bền vững.
+
+=== PDF PAGE 29 ===
+18
+Hình 2. Luồng vận hành tổng quát của hệthống
+Quy ước trạng thái dùng thống nhất trong báo cáo: Đã hoàn thành (chạy được,
+có minh chứng ởmục 3.2), Đang phát triển, Chưa triển khai, Định hướng tương
+lai.
+2.1.2. Khảo sát hiện trạng và các giải pháp tương tự
+Bảng 6. So sánh SONTRA RELOOP với các giải pháp hiện có
+Giải pháp
+Điểm mạnh
+Hạn chếvới bối cảnh
+Sơn Trà
+Khác biệt của
+SONTRA RELOOP
+Danang
+FantastiCity (ứng
+dụng du lịch Đà
+Nẵng) [14], [15]
+Nội
+dung
+điểm
+đến
+toàn
+thành
+phố,
+nhật
+ký
+chuyến
+đi,
+chatbot hỏi đáp
+Thiên vềthông tin điểm
+đến chung; chưa chuyên
+sâu vềan toàn tuyến và
+chưa có nhiệm vụxanh
+được kiểm chứng
+Tập trung một khu
+bảo
+tồn;
+cảnh
+báo
+theo
+tuyến;
+Green
+Quest có xác minh
+Kiểm tra vùng hạn
+chế
+bằng
+geofence
+theo
+tuyến
+(AllTrails,
+Komoot, Wikiloc)
+[16]
+Cơ
+sở
+dữ
+liệu
+tuyến
+lớn,
+theo
+dõi GPS; bản đồ
+ngoại
+tuyến
+thường thuộc gói
+trảphí
+Tuyến chủyếu do người
+dùng đóng góp; chưa có
+cơ chếxác nhận theo quy
+định của BQL Sơn Trà; có
+thểhiển thịtuyến không
+được phép
+Chỉhiển thịtuyến đã
+công bố, ghi nguồn và
+thời điểm cập nhật;
+geofence
+cảnh
+báo
+khu vực cấm
+
+=== PDF PAGE 30 ===
+19
+Giải pháp
+Điểm mạnh
+Hạn chếvới bối cảnh
+Sơn Trà
+Khác biệt của
+SONTRA RELOOP
+Mạng xã hội, hội
+nhóm
+(TikTok,
+Facebook)
+Dễtiếp cận; nhiều
+trải nghiệm thực
+tế
+Thông tin rải rác, khó
+kiểm chứng; có thểquảng
+bá tuyến hoặc tour trái
+phép
+Một nguồn tập trung,
+có kiểm duyệt; dùng
+mạng xã hội làm kênh
+dẫn người dùng
+Kênh
+thông
+tin
+của BQL (thông
+báo,
+biển
+báo,
+trạm kiểm soát)
+Có thẩm quyền;
+kiểm soát tại hiện
+trường
+Thông tin chủyếu qua
+báo chí và biển báo; chưa
+có công cụcá nhân hóa,
+ngoại tuyến
+Bổtrợkênh chính
+thức: đưa thông báo
+tới người dùng trước
+và trong hành trình
+Nền tảng đặt trải
+nghiệm, tour trực
+tuyến
+(Klook,
+Traveloka
+Xperience)
+Kho dịch vụlớn;
+thanh
+toán
+trực
+tuyến và đánh giá
+tích hợp
+Không kiểm soát tuyến
+được phép trong khu bảo
+tồn; không có nhiệm vụ
+xanh
+Chỉniêm yết dịch vụ
+của đơn vịđủđiều
+kiện, gắn với tuyến
+được phép
+Từđối chiếu trên, chưa thấy giải pháp nào kết hợp đồng thời bốn khía cạnh:
+thông tin an toàn đã được xác nhận theo tuyến, hành vi xanh có kiểm chứng, giao
+dịch với nhà cung cấp đủđiều kiện và dữliệu tổng hợp cho đơn vịquản lý.
+2.1.3. Các vấn đềcần giải quyết
+Bảng 7. Các vấn đềthực tếvà yêu cầu nghiệp vụ
+Mã
+Vấn đề
+Yêu cầu nghiệp vụ
+P01
+Thông tin tuyến, quy định phân tán,
+khó kiểm chứng
+BR-01 Cung cấp thông tin tuyến được
+phép, có nguồn và thời điểm cập nhật
+P02
+Điều kiện tuyến thay đổi nhanh
+(đóng/mởdo thời tiết)
+BR-02 Cảnh báo và trạng thái tuyến kịp
+thời
+P03
+Du khách đi lạc, mất sóng
+BR-03 Bản đồngoại tuyến, checkpoint
+P04
+Hành vi du lịch có trách nhiệm khó
+ghi nhận, kiểm chứng
+BR-04 Ghi nhận và truy vết hoạt động
+xanh
+P05
+Thiếu động lực tham gia bảo vệmôi
+trường
+BR-05 Cơ chếđiểm, phần thưởng do đối
+tác tài trợ
+
+=== PDF PAGE 31 ===
+20
+Mã
+Vấn đề
+Yêu cầu nghiệp vụ
+P06
+Giao dịch với nhà cung cấp rời rạc,
+khó đối soát, dễgặp đơn vịkhông đủ
+điều kiện
+BR-06 Đặt dịch vụcủa đơn vịđã duyệt,
+thanh toán điện tử, lịch sửgiao dịch
+P07
+Dữliệu phân tán, thiếu báo cáo hỗtrợ
+quyết định
+BR-07 Báo cáo theo ngày, tuần, quý,
+năm, khoảng thời gian
+P08
+Lo ngại quyền riêng tư khi dùng GPS BR-08 Đồng ý rõ ràng, tối thiểu hóa dữ
+liệu vịtrí
+P09
+Thiếu kênh phản ánh sựcố
+BR-09 Tiếp nhận phản ánh sựcố
+2.1.4. Phạm vi và mô hình thương mại điện tử
+Đối chiếu yêu cầu của học phần với giới hạn pháp lý trong khu bảo tồn, nhóm
+chọn mô hình multi-vendor cho “trải nghiệm xanh hợp lệ”: nhà cung cấp phải được
+duyệt hồsơ; mỗi tin đăng gắn với tuyến, điểm đã công bốhoặc nằm ngoài rừng đặc
+dụng. Với đặc thù dịch vụđặt theo lịch khởi hành và giới hạn sốlượng người tham
+gia, hệthống triển khai luồng đặt chỗtrực tiếp theo từng tour và lịch khởi hành trước
+khi thanh toán trong môi trường sandbox; giỏhàng gom nhiều lượt đặt/ nhiều nhà
+cung cấp. Phạm vi các phân hệchính nêu ởbảng 8; mức độhoàn thành chi tiết của
+từng tính năng được tổng hợp tại Bảng 44 (mục 3.2.1)
+Bảng 8. Phạm vi hệthống trong PBL6 và trong giai đoạn pilot thực địa
+Phân hệ
+Nội dung
+Tài khoản & phân quyền
+Đăng ký, đăng nhập, phân quyền RBAC, đồng ý chia sẻ
+dữliệu
+Safe Trekking
+Danh mục tuyến được phép, cảnh báo, bản đồlộtrình
+(lưu đệm thông tin ngoại tuyến), checkpoint, kiểm tra
+geofence
+Green Quest
+Nhiệm vụ, check-in GPS, minh chứng, sổcái điểm,
+voucher, huy hiệu
+
+=== PDF PAGE 32 ===
+21
+Phân hệ
+Nội dung
+Thương mại điện tử
+Gian hàng đối tác (vendor), tin đăng, đặt chỗ, giỏhàng
+tour, thanh toán (sandbox), lịch sửgiao dịch, flash sale
+(giỏhàng gom nhiều lượt là phần mởrộng)
+Báo cáo & thống kê
+Thống kê 5 kỳ(ngày, tuần, tháng/quý, năm, khoảng thời
+gian); dashboard, xuất CSV
+Cộng đồng & trợlý
+Bảng tin cộng đồng, bảng xếp hạng, trợlý Reloop
+(chatbot)
+2.1.5. Mô hình kinh doanh, ràng buộc pháp lý và rủi ro
+SONTRA RELOOP được định vịlà nền tảng trung gian nhiều phía theo hướng
+multi-vendor: các nhà cung cấp đủđiều kiện (doanh nghiệp lữhành, đơn vịtổchức
+trải nghiệm xanh; hướng tới mởrộng cho hộkinh doanh và nghệnhân khi triển khai
+Eco-marketplace) niêm yết dịch vụtrên một hệthống thống nhất; du khách đặt chỗ
+và thanh toán trực tuyến; quản trịviên hệthống và Ban Quản lý (BQL) kiểm duyệt
+nội dung, theo dõi vận hành. Dòng tiền giao dịch được hạch toán trên sổcái theo cơ
+chếtách tỷlệdoanh thu (cấu hình mặc định là 85% cho nhà cung cấp, 10% cho Quỹ
+bảo tồn và 5% phí nền tảng). Dữliệu vận hành phục vụhai nhóm ra quyết định chính:
+nhà cung cấp (lượt đặt, doanh thu, đối soát) và BQL (lượng khách, mức độtham gia
+hoạt động xanh, sựcốtuyến và phân bổQuỹbảo tồn). Các nguồn thu dựkiến khi
+thương mại hóa được tổng hợp ởbảng sau.
+Bảng 9. Nguồn thu dựkiến
+Nguồn thu
+Mô tả
+Điều kiện / trạng thái
+Tài trợCSR cho
+Green Quest
+Doanh nghiệp tài trợphần thưởng,
+nhiệm vụđểgắn thương hiệu với
+hoạt động môi trường
+Ưu tiên giai đoạn đầu (đang
+ởmức đềxuất, chưa ký kết
+đối tác)
+Hoa hồng đặt trải
+nghiệm
+Đềxuất 8–15% trên giá trịđơn khi
+vận hành thương mại (bản sandbox
+đang cấu hình 5% phí nền tảng)
+Chỉvới đơn vịđủđiều kiện,
+tuyến được phép, sau khi có
+chấp
+thuận
+(chưa
+kiểm
+chứng thương mại)
+
+=== PDF PAGE 33 ===
+22
+Nguồn thu
+Mô tả
+Điều kiện / trạng thái
+Phí niêm yết ưu tiên Mô hình Freemium: niêm yết cơ bản
+miễn phí, thu phí vịtrí hiển thịnổi
+bật
+Dựkiến ởgiai đoạn mởrộng
+Phí giới thiệu lưu
+trú, ẩm thực
+Liên kết giới thiệu dịch vụbổtrợ
+ngoài tuyến trekking
+Nguồn thu mởrộng ởgiai
+đoạn sau; chưa triển khai
+Đểđánh giá tính khảthi ban đầu, nhóm xây dựng kịch bản minh hoạcho giai
+đoạn thí điểm với quy mô 30 – 200 lượt đặt (giá trịtrung bình giảđịnh 100.000 –
+250.000đ /lượt và biên độhoa hồng 8 – 15%): doanh thu hoa hồng ước tính chỉđạt
+khoảng 240.000đ đến 7.500.000đ, chưa đủbù chi phí vận hành hạtầng và kiểm duyệt.
+Do đó, mục tiêu trọng tâm của giai đoạn thửnghiệm là kiểm chứng quy trình nghiệp
+vụvà mức độsẵn sàng tham gia của các bên, chưa đặt nặng bài toán lợi nhuận.
+Bảng 10. Ma trận rủi ro pháp lý, vận hành và biện pháp giảm thiểu
+Rủi ro
+Mức độ
+Biện pháp giảm thiểu rủi ro
+Quảng
+bá
+hoặc
+dẫn
+khách
+vào
+rừng
+đặc
+dụng khi chưa được
+phép [4]
+Cao
+Chỉđăng ba tuyến đã công bố; quản trịviên
+duyệt mọi tin đăng (BRL-08, BRL-09);
+điều khoản đối tác cam kết tuân thủ
+Người dùng tìm đến
+khu
+vực
+cấm,
+nguy
+hiểm
+Cao
+Không đặt checkpoint ởkhu vực nhạy
+cảm; điểm thưởng chỉởđiểm được phép
+An toàn và thời tiết
+Cao
+Cập nhật trạng thái tuyến từBQL; tựđộng
+ngừng nhận đặt chỗmới khi tuyến/tour tạm
+đóng (BRL-10); lưu đệm thông tin chuyến
+đi và hàng đợi SOS ngoại tuyến; hiển thị
+đầu mối khẩn cấp
+
+=== PDF PAGE 34 ===
+23
+Rủi ro
+Mức độ
+Biện pháp giảm thiểu rủi ro
+Dữliệu cá nhân và vịtrí
+GPS
+Trung bình – Cao
+Thu thập trên cơ sởđồng ý rõ ràng; chỉlưu
+tọa độrời rạc tại checkpoint hoặc ghi đè
+tạm thời khi bật theo dõi hành trình và xóa
+sau chuyến đi (BRL-11); hỗtrợxóa mềm
+và định hướng hoàn thiện xóa dữliệu theo
+Luật
+91/2025/QH15
+và
+Nghị
+định
+356/2025/NĐ-CP [2], [3]
+Gian lận đểlấy điểm
+Trung bình
+Đối chiếu booking hợp lệ, tọa độGPS theo
+bán kính Haversine và chống cộng trùng
+lượt hoàn thành (BRL-01, BRL-02, BRL-
+04); ảnh minh chứng do BQL kiểm duyệt
+(mởrộng thêm QR tại trạm và giới hạn
+điểm/ngày)
+Giảmạo kết quảthanh
+toán
+Trung bình
+Xác thực chữký callback, đối chiếu mã
+đơn và sốtiền, xửlý idempotent
+2.1.6. Các tác nhân tham gia hệthống
+Bảng 11. Tác nhân và quyền chính
+Tác nhân
+Đặc điểm
+Quyền và giới hạn đã đối chiếu
+Khách
+(chưa
+đăng
+nhập)
+Chưa có phiên JWT
+Xem trang giới thiệu và danh sách/chi
+tiết tour công khai; đăng ký tài khoản.
+API quản trị, đặt tour và dữliệu cá nhân
+vẫn yêu cầu xác thực.
+Du khách (End-user)
+Vai trò customer
+Quản lý hồsơ; đặt tour theo lịch, thanh
+toán và xem đơn của mình; nộp minh
+chứng nhiệm vụ, đổi voucher, đánh giá
+sau chuyến đi và tham gia cộng đồng.
+Không được gọi API quản trịhoặc đọc
+đơn của người khác.
+
+=== PDF PAGE 35 ===
+24
+Tác nhân
+Đặc điểm
+Quyền và giới hạn đã đối chiếu
+Nhà cung cấp (Vendor)
+Vai trò vendor_admin;
+hồsơ vendor phải được
+duyệt
+Quản lý tour, lịch, hướng dẫn viên, đơn
+và báo cáo thuộc đơn vị; gửi tour chờ
+BQL duyệt, đăng ký Flash Sale với tour
+đã xuất bản. Không tựduyệt tour hoặc
+sửa dữliệu vendor khác.
+Hướng dẫn viên / người
+tổchức
+Vai trò guide; gắn với
+vendor và lịch được
+phân công
+Xem đoàn, danh sách khách, điểm
+danh, bắt đầu/kết thúc chuyến đi và
+chat theo lịch. Quyền điều phối chuyến
+đi không đồng nghĩa với quyền duyệt
+vendor, thanh toán hay hoàn tiền.
+Quản trịviên (BQL /
+nền tảng)
+Vai trò staff
+Được truy cập các API cho IsBQL:
+duyệt tour/vendor theo chức năng được
+cấp, xửlý sựcốvà duyệt minh chứng.
+Các API dùng IsSystemAdmin vẫn từ
+chối staff.
+Quản trịviên hệthống
+Vai trò system_admin
+Thực hiện quyền BQL và các chức
+năng quản trịtài khoản, phân bổquỹ,
+quyết toán/hoàn tiền được giới hạn cho
+system_admin. Tài khoản bịkhóa
+không được xác thực bằng JWT.
+Cổng thanh toán
+Hệ
+thống
+ngoài:
+PayOS
+(VietQR),
+VNPay
+Sandbox,
+PayPal Sandbox
+Tạo/tra cứu yêu cầu và trảkết quảthanh
+toán. Backend chỉxác nhận sau kiểm
+tra chữký (HMAC-SHA256 PayOS,
+HMAC-SHA512 VNPay, xác minh
+webhook/API PayPal), mã đơn, sốtiền
+và tính lặp. Chưa tích hợp MoMo hay
+Stripe trong bản mã hiện tại.
+Dịch vụbản đồ, thời tiết
+và định danh
+Google
+Maps
+trên
+Web; OpenStreetMap
+trên
+Mobile;
+Google/Facebook
+OAuth;
+DeepSeek
+API.
+Cung cấp dữliệu hoặc xác thực bên
+ngoài; không tựquyết định quyền
+nghiệp vụ. Mất mạng, thiếu khóa hoặc
+giới hạn dịch vụphải được xửlý như
+lỗi phụthuộc, không coi là giao dịch đã
+hoàn tất.
+
+=== PDF PAGE 36 ===
+25
+2.2. Phân tích chức năng
+2.2.1. Sơ đồphân rã chức năng
+Hình 3 phân rã hệthống thành tám nhóm chức năng: (1) tài khoản và phân quyền;
+(2) trekking và an toàn; (3) nhiệm vụvà điểm thưởng; (4) đặt tour và giao dịch; (5)
+báo cáo và tài chính bảo tồn; (6) quản trịBQL và nghiệp vụStaff; (7) vận hành đối
+tác và hướng dẫn viên; (8) cộng đồng, giao tiếp và trợlý AI. Đây là cách nhóm chức
+năng ởmức nghiệp vụ.
+Hình 3. Sơ đồphân rã chức năng của hệthống SONTRA RELOOP
+Tám nhóm chức năng bao quát thêm liên hệkhẩn cấp, vận hành HDV,
+hủy/hoàn tiền, quyên góp điểm bảo tồn, xửlý sựcố, chat đoàn và trợlý AI. “Danh
+mục tuyến” là danh mục do hệthống quản lý; trạng thái hiển thịkhông thay thếthủ
+tục xác nhận của cơ quan có thẩm quyền.
+
+=== PDF PAGE 37 ===
+26
+2.2.2. Sơ đồUse Case và đặc tả
+a) Sơ đồUse Case tổng quát
+Hình 4 thểhiện 29 nhóm Use Case trong một ranh giới hệthống. Du khách sử
+dụng UC01–UC11; đối tác sửdụng UC12–UC16; BQL/Staff sửdụng các nghiệp vụ
+chung UC17–UC23; quản trịhệthống có thêm UC24–UC25; hướng dẫn viên sửdụng
+UC26–UC29. Staff và system_admin cùng kếthừa vai trò nghiệp vụBQL, nhưng
+quyền quản lý tài khoản và tài chính nhạy cảm thuộc system_admin. Sơ đồkhông
+dùng quan hệinclude bắt buộc giữa nhiệm vụxanh với GPS hoặc đặt tour với thanh
+toán: nhiệm vụcó thểyêu cầu GPS hoặc ảnh, còn đặt chỗđược tạo trước khi hoàn tất
+thanh toán.
+
+=== PDF PAGE 38 ===
+27
+Hình 4. Sơ đồUse Case tổng quát
+Bảng 12. Danh sách Use Case
+Mã
+Tên Use Case
+Tác nhân chính
+UC01
+Đăng ký/đăng nhập, khôi phục mật khẩu
+Khách, các vai trò; OAuth
+UC02
+Xem danh mục tour, tuyến và trải nghiệm
+Khách, du khách
+UC03
+Hồsơ, liên hệkhẩn cấp và đồng ý dữliệu
+Du khách
+
+=== PDF PAGE 39 ===
+28
+Mã
+Tên Use Case
+Tác nhân chính
+UC04
+Đặt tour và sửdụng ưu đãi
+Du khách
+UC05
+Thanh toán đơn đặt tour
+Du
+khách,
+cổng
+VNPay/PayPal
+UC06
+Xem đơn/giao dịch, hủy và yêu cầu hoàn tiền Du khách
+UC07
+Thực hiện nhiệm vụxanh bằng GPS hoặc
+ảnh
+Du khách
+UC08
+Điểm/huy hiệu, voucher và quyên góp bảo
+tồn
+Du khách
+UC09
+Chuyến đi, chia sẻGPS, hỗtrợ/SOS
+Du khách
+UC10
+Đánh giá tour/HDV, báo cáo sựcố
+Du khách
+UC11
+Cộng đồng, thông báo BQL, chat và AI
+Du khách, dịch vụLLM
+UC12
+Hồsơ đối tác, quản lý tour và lộtrình
+Đối tác lữhành
+UC13
+Quản lý lịch khởi hành và đơn đặt
+Đối tác lữhành
+UC14
+Quản lý HDV và phân công chuyến
+Đối tác lữhành
+UC15
+Đăng ký Flash Sale, doanh thu và đối soát
+Đối tác lữhành
+UC16
+Phản hồi đánh giá, hộp thư và AI đối tác
+Đối tác lữhành, dịch vụLLM
+UC17
+Thẩm định, duyệt hồsơ đối tác
+BQL/Staff, system_admin
+UC18
+Duyệt tour và nội dung lộtrình
+BQL/Staff, system_admin
+UC19
+Quản lý nhiệm vụ, duyệt minh chứng, ghi
+điểm
+BQL/Staff, system_admin
+UC20
+Quản lý chiến dịch/phiên và tour Flash Sale
+BQL/Staff, system_admin
+UC21
+Kiểm duyệt bài cộng đồng và đánh giá
+BQL/Staff, system_admin
+UC22
+Xửlý sựcốvà công bốthông báo BQL
+BQL/Staff, system_admin
+UC23
+Dashboard/ESG, báo cáo, thống kê quỹ, điều
+hành và AI
+BQL/Staff,
+system_admin;
+LLM
+UC24
+Quản lý người dùng và tài khoản nhân viên
+system_admin
+UC25
+Đối soát/chi trả, hoàn tiền và phân bổquỹ
+system_admin
+
+=== PDF PAGE 40 ===
+29
+Mã
+Tên Use Case
+Tác nhân chính
+UC26
+Xem chuyến, quản lý thành viên, điểm danh
+Hướng dẫn viên
+UC27
+Bắt đầu/kết thúc chuyến, ghi báo cáo
+Hướng dẫn viên
+UC28
+GPS, cảnh báo tách đoàn, SOS/liên hệkhẩn
+cấp
+Hướng dẫn viên
+UC29
+Thông báo chuyến đi và chat đoàn
+Hướng dẫn viên
+b) Đặc tảUse Case chính
+Bảng 13. Đặc tảUC07 – Thực hiện nhiệm vụxanh bằng GPS hoặc ảnh
+Thuộc tính
+Nội dung
+Tác nhân
+Du khách; backend xác minh checkpoint; staff/admin duyệt ảnh khi
+cần.
+Mục đích
+Ghi nhận GPS hoặc ảnh minh chứng theo loại nhiệm vụ; chỉhoàn
+thành và cấp điểm khi đủđiều kiện. Quét và xác minh QR checkpoint
+chưa thuộc luồng triển khai hiện tại.
+Tiền điều kiện
+JWT hợp lệ; nhiệm vụđang mở, đã được duyệt và chưa hoàn thành
+hoặc chờduyệt. Với checkin_gps, booking phải đã thanh toán, thuộc
+du khách và đúng tour; với eco_action, phải có ảnh minh chứng hợp
+lệ.
+Luồng chính
+1. Du khách chọn nhiệm vụvà gửi GPS/ảnh theo yêu cầu. 2. Backend
+xác thực, khóa dữliệu liên quan và kiểm tra booking. 3. Với nhiệm
+vụGPS, lấy/tạo log checkpoint và đếm các checkpoint hợp lệ. 4. Nếu
+đủđiều kiện, đánh dấu completed, ghi points_ledger, huy hiệu và
+chứng nhận; với eco_action, lưu pending_review đểBQL/Staff quyết
+định. 5. Client hiển thịkết quảtừAPI.
+Luồng thay thế
+Booking không hợp lệ, tọa độlỗi hoặc chưa đủcheckpoint bắt buộc:
+trảlỗi và rollback, không cộng điểm. Log trùng được lấy lại, không
+tạo thêm; lượt đã hoàn thành hoặc đang chờduyệt không được nhận
+thưởng lặp. API hiện chỉchọn checkpoint bắt buộc đầu tiên, nên chưa
+hỗtrợđầy đủluồng lưu tiến độqua nhiều checkpoint trong các lần
+gọi độc lập.
+
+=== PDF PAGE 41 ===
+30
+Thuộc tính
+Nội dung
+Hậu điều kiện
+checkin_logs/challenge_attempts và ledger nhất quán theo loại nhiệm
+vụ; eco_action chưa được coi là nhận điểm khi mới HTTP 202.
+Quy tắc
+TC-QUEST-01..04, TC-PRV-0; áp dụng BRL-01, BRL-02, BRL-04.
+Luồng quét QR tại trạm và lưu tiến độqua nhiều checkpoint độc lập
+thuộc phạm vi hoàn thiện ởgiai đoạn sau.
+Bảng 14. Đặc tảUC05 – Thanh toán đơn đặt tour
+Thuộc tính
+Nội dung
+Tác nhân
+Du khách; VNPay hoặc PayPal Sandbox.
+Mục đích
+Thực hiện thanh toán trực tuyến cho đơn đặt tour qua cổng thanh toán
+và chỉxác nhận đơn khi có kết quảđối soát hợp lệ
+Tiền điều kiện
+Đơn thuộc du khách; trạng thái pending; còn thời hạn thanh toán và
+chưa bịhủy. Phương thức thanh toán phải phù hợp với đơn.
+Luồng chính
+1. Backend tạo yêu cầu/link hoặc PayPal order.
+2. Du khách xác nhận tại cổng.
+3. Backend nhận callback/IPN hoặc tra cứu API của cổng.
+4. Đối chiếu chữký/nhà cung cấp, mã đơn và sốtiền.
+5. Kiểm tra tính lặp và thời hạn giữchỗ; ghi nhận khoản thu. Chỉxác
+nhận đơn đối tác, ghi ledger và gán nhiệm vụnếu đơn còn đủđiều
+kiện.
+6. Kết quảxuất hiện trong lịch sửcủa chủđơn. PayPal lưu VND ở
+amount và snapshot USD/tỷgiá trong raw_response.
+Luồng thay thế
+Khách phải xác nhận hủy đơn chưa thu tiền đểtrảchỗvà khôi phục
+ưu đãi; quay vềhoặc bấm hủy trên cổng chưa tựhủy đơn. Kết quả
+chưa thu tiền/thất bại không xác nhận chuyến. Nếu tiền đến sau hạn
+hoặc đơn đã được trảqua giao dịch khác, ghi nhận khoản thu kèm
+needs_review và không thực hiện fulfillment lại. Callback không hợp
+lệkhông được thay đổi trạng thái đơn.
+Hậu điều kiện
+Giao dịch được cập nhật theo kết quảđã xác thực. Chỉđơn được
+fulfillment hợp lệmới được ghi ledger doanh thu và gán nhiệm vụ;
+khoản thu cần đối soát không tựxác nhận chuyến. Các cổng thanh
+toán sửdụng môi trường Sandbox.
+
+=== PDF PAGE 42 ===
+31
+Thuộc tính
+Nội dung
+Quy tắc
+TC-PAY-01..05; áp dụng BRL-06. Toàn bộgiao dịch trong phiên bản
+hiện tại sửdụng môi trường Sandbox, tách biệt với giao dịch tiền thật.
+Bảng 15. Đặc tảUC23 – Xem dashboard, báo cáo và điều hành BQL
+Thuộc tính
+Nội dung
+Tác nhân
+BQL/Staff xem báo cáo được cấp quyền; đối tác xem doanh thu của
+đơn vịmình qua UC15. Quản lý chi trảvà phân bổquỹthuộc UC25
+của system_admin.
+Mục đích
+Cung cấp sốliệu tổng hợp, biểu đồvà báo cáo theo kỳphục vụđiều
+hành cho Ban Quản lý (và doanh thu theo đơn vịcho đối tác qua
+UC15)
+Luồng chính
+1. Người dùng mởdashboard/báo cáo và chọn kỳđược API hỗtrợ. 2.
+Backend xác định đơn vịtừtài khoản đã xác thực. 3. Kiểm tra tham
+sốthời gian và tổng hợp đơn/ledger đủđiều kiện. 4. Trảbảng và chỉ
+sốcho giao diện. 5. Đối chiếu kỳtrước hoặc xuất file nếu màn hình
+tương ứng hỗtrợ.
+Luồng thay thế
+Kỳkhông hỗtrợhoặc khoảng ngày không hợp lệ: báo lỗi. Không có
+dữliệu: trảdanh sách/chỉsốrỗng. Không cho chọn vendor_id khác
+đểvượt phạm vi tài khoản.
+Tiền điều kiện
+Tài khoản đã đăng nhập hợp lệvới vai trò staff, system_admin (hoặc
+vendor_admin cho báo cáo đơn vị)
+Hậu điều kiện
+Dữliệu thống kê được trảvềđúng phạm vịquyền và kỳthời gian yêu
+cầu; không làm thay đổi dữliệu giao dịch gốc
+Quy tắc
+TC-RPT-01..03; áp dụng kiểm soát phạm vi theo tài khoản và chuẩn
+tham sốkỳbáo cáo. Việc đối chiếu đầy đủcả5 kỳtrên một bộdữliệu
+chuẩn thuộc phạm vi kiểm thửmởrộng.
+
+=== PDF PAGE 43 ===
+32
+Bảng 16. Đặc tảUC01 – Đăng ký, đăng nhập
+Thuộc tính
+Nội dung
+Tác nhân
+Khách đăng ký; customer/vendor_admin/guide/staff/system_admin
+đăng nhập.
+Mục đích
+Tạo tài khoản du khách, xác thực bằng mật khẩu hoặc OAuth được
+cấu hình và duy trì phiên theo quyền.
+Tiền điều kiện
+Dịch vụAPI sẵn sàng; tài khoản đăng nhập còn hoạt động. Không
+yêu cầu người dùng phải chưa có phiên trước mọi thao tác
+refresh/logout.
+Luồng chính
+1. Nhập thông tin. 2. Backend kiểm tra dữliệu, băm mật khẩu và ép
+vai trò đăng ký công khai là customer. 3. Đăng nhập hợp lệtrả
+access/refresh JWT. 4. Client lưu phiên và chuyển đến giao diện theo
+vai trò. 5. API kiểm tra token và quyền ởtừng request; client dùng
+refresh token khi cần.
+Luồng thay thế
+Email trùng/tài khoản khóa/token giảhoặc hết hạn: từchối. Không
+dùng refresh token thay access token. Google thiếu Client ID: không
+khởi tạo OAuth và vẫn giữform email; OAuth phải xác minh token
+với nhà cung cấp.
+Hậu điều kiện
+Tài khoản và phiên đăng nhập được cấp đúng vai trò; các trường hợp
+xác thực lỗi không làm phát sinh phiên quản trị.
+Quy tắc
+TC-AUTH-01..04; mật khẩu băm PBKDF2, không dùng refresh
+token thay access token, từchối tài khoản bịkhóa và xác minh token
+OAuth với nhà cung cấp.
+Bảng 17. Đặc tảUC04 – Đặt tour và sửdụng ưu đãi
+Thuộc tính
+Nội dung
+Tác nhân
+Du khách đã đăng nhập.
+Mục đích
+Chọn một tour/lịch khởi hành, sốkhách và tạo đơn chờthanh toán;
+không mô tảgiỏhàng nhiều vendor nếu chưa có mã triển khai.
+Tiền điều kiện
+Lịch còn mở, chưa đến giờkhởi hành và còn đủchỗ; tour/ưu đãi được
+phép tham gia; sốkhách, giá dựkiến và thông tin liên hệhợp lệ.
+
+=== PDF PAGE 44 ===
+33
+Thuộc tính
+Nội dung
+Luồng chính
+1. Xem tour và chọn lịch. 2. Nhập sốkhách và thông tin liên hệ. 3.
+Chọn phương thức thanh toán, voucher hoặc điểm giảm giá. 4.
+Backend khóa lịch/Flash Sale, kiểm tra sức chứa và giá hiện hành. 5.
+Tạo Orders, OrderVendors, OrderItems và người tham gia; giữchỗ,
+đặt pending và expires_at sau 15 phút. 6. Client tiếp tục UC05 khi
+khách thanh toán.
+Luồng thay thế
+Hết chỗ/lịch đóng hoặc đã khởi hành: từchối, không tăng
+booked_count. Giá Flash Sale đã đổi: HTTP 409 đểkhách xác nhận
+lại. Tạo cổng bịtimeout: giữnguyên ID giao dịch đểretry/đối soát;
+không tựcoi là paid. Hết hạn giữchỗphải được đối soát trước khi
+giải phóng.
+Hậu điều kiện
+Đơn của người đăng nhập được tạo cùng chi tiết lịch và khách; chưa
+ghi ledger doanh thu khi đơn đang pending. Chức năng giỏhàng gom
+nhiều lượt đặt là hướng mởrộng của FR-16.
+Quy tắc
+TC-BOOK-01..03, TC-PAY-02; áp dụng BRL-05 và giữchỗ15 phút
+trước khi hủy đơn quá hạn.
+Bảng 18. Đặc tảUC17–UC18 – Duyệt đối tác và xuất bản tour
+Thuộc tính
+Nội dung
+Tác nhân
+BQL/Staff hoặc system_admin thực hiện duyệt; đối tác nhận kết quả.
+Mục đích
+Bảo đảm chỉnhà cung cấp hợp lệvà tin đăng đúng quy định mới được
+hiển thịcông khai
+Tiền điều kiện
+Quản trịviên đã đăng nhập; có hồsơ vendor hoặc tin đăng ởtrạng
+thái chờduyệt
+Luồng chính
+1. BQL mởhồsơ đối tác hoặc tour đang chờduyệt. 2. Xem thông tin
+doanh nghiệp, nội dung tour, lộtrình, checkpoint, giá và lịch. 3. Đối
+chiếu thủcông các yêu cầu nghiệp vụ. 4. Duyệt hồsơ đểkích hoạt tài
+khoản; chỉduyệt xuất bản tour khi đối tác approved và tài khoản
+active. 5. Hệthống ghi người duyệt, thời điểm và gửi thông báo kết
+quả.
+
+=== PDF PAGE 45 ===
+34
+Thuộc tính
+Nội dung
+Luồng thay thế
+Hồsơ đối tác có thểchuyển need_info hoặc rejected, kèm lý do. Tour
+bịtừchối phải có lý do; khi đối tác chỉnh sửa, tour có thểtrởlại
+pending_approval. Khi vendor tạo tour, backend tựđộng kiểm tra
+circular
+geofence
+bằng
+Haversine
+theo
+allowed_routes.restricted_geofences
+và
+mùa
+mở
+tuyến
+(season_windows), tuy nhiên chưa dùng bản đồđa giác GIS/Polygon
+nên BQL vẫn thẩm định thủcông.
+Hậu điều kiện
+Trạng thái hồsơ/tin đăng được cập nhật kèm lịch sửduyệt
+Quy tắc
+TC-VEN-01..03; áp dụng BRL-08, BRL-09 (kiểm tra circular
+geofence, mùa mởtuyến và thẩm định thủcông trước khi công khai)
+2.2.3. Quy trình nghiệp vụ
+a) Quy trình thực hiện Green Quest
+Hình 5 mô hình hóa nghiệp vụGreen Quest giữa du khách, hệthống và bên tổ
+chức/BQL: công bốnhiệm vụ, nhận yêu cầu, xác minh và ghi nhận phần thưởng.
+Trong phiên bản triển khai, nhiệm vụcheckin_gps đối chiếu tọa độvới checkpoint;
+nhiệm vụeco_action gửi ảnh đểBQL/Staff duyệt trước khi cấp điểm. Bước xác minh
+mã QR trong mô hình là phương án mởrộng, chưa phải thao tác đã triển khai. GPS
+chỉhỗtrợxác định vịtrí tiếp cận nhiệm vụ, không tựchứng minh đầy đủhành vi bảo
+vệmôi trường.
+
+=== PDF PAGE 46 ===
+35
+Hình 5. Quy trình nghiệp vụthực hiện Green Quest
+
+=== PDF PAGE 47 ===
+36
+b) Quy trình duyệt nhà cung cấp, đặt dịch vụvà thanh toán
+Ởkhâu thẩm định đối tác và tin đăng (triển khai trên Cổng đối tác và Web
+Admin), quy trình thực tếgồm 2 lớp kiểm duyệt liên tiếp:
+-
+Duyệt hồsơ đối tác: đơn vịlữhành gửi thông tin doanh nghiệp, thông tin liên
+hệ, mã giấy phép kinh doanh và tệp giấy phép theo biểu mẫu. Ởtầng giao diện
+Web (/partner/onboarding), người dùng bắt buộc tải tệp giấy phép (tối đa 5
+MB, lưu trên bucket riêng vendor-licenses của Supabase) trước khi nộp; trong
+khi ởtầng Backend API (VendorRegisterSerializer), trường license_file_url
+được giữtùy chọn (optional) đểhỗtrợlinh hoạt khi kiểm thửhoặc tích hợp.
+BQL có thểphê duyệt đểkích hoạt tài khoản, yêu cầu bổsung hoặc từchối
+kèm lý do.
+-
+Duyệt tour: đối tác tạo nội dung trải nghiệm, giá, lịch, lộtrình và checkpoint
+rồi gửi duyệt. Khi vendor tạo tour, hệthống tựđộng kiểm tra circular geofence
+bằng
+công
+thức
+Haversine
+đối
+chiếu
+checkpoint
+với
+allowed_routes.restricted_geofences
+và
+kiểm
+tra
+mùa
+tuyến
+(season_windows); tuy nhiên hệthống chưa sửdụng bản đồđa giác
+GIS/Polygon đầy đủvà chưa bật cảnh báo vùng cấm GPS thời gian thực cho
+du khách ngoài thực địa, do đó BQL vẫn xem xét và đối chiếu thủcông trước
+khi xuất bản khi đơn vịsởhữu đã được duyệt và còn hoạt động.
+Ởkhâu đặt chỗvà thanh toán (trên Web End-user và Mobile):
+-
+Du khách chọn trải nghiệm trekking, lịch khởi hành, sốlượng khách (có thể
+áp dụng voucher hoặc đổi điểm đểgiảm giá), sau đó xác nhận đơn.
+-
+Hệthống tạo đơn ởtrạng thái chờthanh toán, trừtạm sốchỗtrên lịch khởi
+hành và giữchỗtrong thời hạn 15 phút, rồi chuyển hướng sang cổng thanh
+toán.
+-
+Backend xác thực nguồn, mã giao dịch, sốtiền/loại tiền và trạng thái cổng.
+Khi chờtrong hạn, hệthống cập nhật paid /confirmed, ghi ledger theo tỷlệ5%
+
+=== PDF PAGE 48 ===
+37
+phí nền tảng – 10% quỹbảo tồn – 85% phần của đối tác, gán nhiệm vụbắt
+buộc và gửi thông báo. Giao dịch thất bại hoặc khách quay lại từcổng không
+tựđộng hủy ngay; việc trảchỗvà khôi phục voucher/điểm giảm giá được thực
+hiện khi khách chủđộng hủy đơn chưa thu tiền, hoặc khi tác vụnền xửlý đơn
+quá hạn giữchỗ15 phút chạy kiểm tra (vẫn bảo toàn chỗnếu đã phát sinh giao
+dịch thu tiền chờđối soát). Khoản thu muộn hoặc thu trùng được ghi nhận kèm
+cờcần đối soát, chưa tựxác nhận chuyến.
+
+=== PDF PAGE 49 ===
+38
+Hình 6. Quy trình duyệt nhà cung cấp, đặt dịch vụvà thanh toán
+Sau khi đơn được xác nhận, đối tác tiếp nhận đơn và phân công HDV. HDV điểm
+danh, bắt đầu/kết thúc chuyến và ghi báo cáo; du khách theo dõi đơn, nhiệm vụ, chat
+đoàn và gửi đánh giá sau chuyến. Báo cáo tài chính được tổng hợp từledger; thao tác
+chi trảhiện chỉtạo bảng kê mô phỏng, không tựchuyển tiền.
+
+=== PDF PAGE 50 ===
+39
+2.2.4. Yêu cầu chức năng
+Bảng 19. Yêu cầu chức năng
+Mã
+Yêu cầu
+FR-01
+Đăng ký, đăng nhập (email/mật khẩu; Google tùy chọn), đăng xuất, làm mới
+token
+FR-02
+Quản lý hồsơ, đổi mật khẩu, quản lý đồng ý chia sẻvịtrí và yêu cầu xóa dữ
+liệu
+FR-03
+Phân quyền theo vai trò: khách chưa đăng nhập, customer, vendor_admin,
+guide, staff và system_admin; tách quyền quản lý tài khoản và tài chính nhạy
+cảm cho system_admin.
+FR-04
+Quản lý danh mục tuyến/tour: mô tả, độkhó, thời gian, lộtrình, checkpoint
+và trạng thái phê duyệt.
+FR-05
+Đăng cảnh báo và trạng thái tuyến (mở/đóng/hạn chế); thông báo đẩy tới
+người dùng liên quan
+FR-06
+Hiển thịbản đồvà checkpoint; lưu tạm dữliệu chuyến đi đểtra cứu khi mất
+mạng. Đóng gói bản đồnền ngoại tuyến là yêu cầu mởrộng.
+FR-07
+Theo dõi vịtrí có đồng ý, cảnh báo tách đoàn và hỗtrợliên hệkhẩn cấp;
+cảnh báo geofence vùng cấm chưa thuộc phần đã triển khai.
+FR-08
+Quản lý và hiển thịnhiệm vụxanh gắn với tuyến, checkpoint được phép.
+FR-09
+Check-in GPS theo tour, chống ghi nhận trùng; QR checkpoint là yêu cầu
+mởrộng, chưa có luồng quét/xác minh hiện tại.
+FR-10
+Nộp và duyệt ảnh minh chứng nhiệm vụ.
+FR-11
+Sổcái điểm bất biến, tỷlệquy đổi theo phiên bản; huy hiệu, chứng nhận.
+FR-12
+Quản lý và đổi voucher do đối tác tài trợ.
+FR-13
+Đăng ký vendor, nộp hồsơ; quản trịviên duyệt vendor và tin đăng.
+FR-14
+Vendor quản lý tin đăng, lịch, sốchỗ, giá, flash sale; xem đơn của mình.
+FR-15
+Tìm kiếm, lọc, xem chi tiết dịch vụtrải nghiệm/tour (trang công khai chuẩn
+SEO).
+FR-16
+Đặt chỗcho tour/lịch, tạo đơn và giữchỗcó thời hạn; giỏhàng gom nhiều
+lượt đặt là yêu cầu chưa triển khai đầy đủ.
+
+=== PDF PAGE 51 ===
+40
+Mã
+Yêu cầu
+FR-17
+Thanh toán qua ít nhất một cổng trong nước (VNPay) và một cổng quốc tế
+(PayPal Sandbox).
+FR-18
+Lịch sửgiao dịch cho du khách, vendor, quản trịviên.
+FR-19
+Đánh giá dịch vụsau khi sửdụng.
+FR-20
+Báo cáo theo ngày, tuần, tháng/quý, năm và từngày đến ngày.
+FR-21
+Dashboard chỉsốchiến lược, so sánh kỳ, xuất file.
+FR-22
+Phản ánh sựcốkèm vịtrí, ảnh; quản trịviên xửlý.
+FR-23
+Bảng tin cộng đồng, bảng xếp hạng Eco-Hero.
+FR-24
+Trợlý Reloop (chatbot) trảlời câu hỏi vềtuyến, gợi ý tuyến, hỗtrợchức
+năng.
+2.2.5. Yêu cầu phi chức năng
+Bảng 20. Yêu cầu phi chức năng
+Mã
+Nhóm
+Yêu cầu
+NFR-01
+Hiệu năng
+Mục tiêu thửnghiệm: trung bình ≤500 ms, p95 ≤1.000 ms cho
+API đọc ởmột client cho API đọc ởmức một client (tải đồng
+thời và API ghi thuộc phạm vi kiểm thửmởrộng)
+NFR-02
+Bảo mật
+Mật khẩu băm, access JWT có hạn; RBAC và scope theo đối
+tượng. Khóa cổng chỉởbackend, triển khai thật phải dùng
+HTTPS.
+NFR-03
+Toàn
+vẹn
+giao dịch
+Không cộng điểm/ghi ledger/thực hiện fulfillment hai lần; giữ
+chỗvà Flash Sale được kiểm tra trong transaction.
+NFR-04
+Quyền
+riêng tư
+Chỉthu GPS khi cấp quyền/đồng ý theo phiên; kiểm tra thời
+điểm vịtrí và không đọc dữliệu của người khác.
+NFR-05
+Khảdụng
+ngoại
+tuyến
+Dữliệu chuyến đi đã cache có thểtra cứu khi mất sóng; bản đồ
+nền vẫn cần mạng đểtải ảnh tile.
+NFR-06
+Khảnăng
+sửdụng
+Tiếng Việt, bốcục Web thích ứng, lỗi biểu mẫu rõ; luồng
+nghiệp vụkhông được báo thành công khi API thất bại.
+
+=== PDF PAGE 52 ===
+41
+Mã
+Nhóm
+Yêu cầu
+NFR-07
+SEO
+Mục tiêu Lighthouse SEO ≥90 cho trang công khai; cần meta,
+URL và khảnăng lập chỉmục được kiểm chứng.
+NFR-08
+Bảo
+trì,
+mởrộng
+Tách
+module
+accounts/tours/orders/payments/challenging/gamification/ven
+dors/flash_sales/cms_chatbot; có test hồi quy.
+NFR-09
+Tương
+thích
+Web build với React 18/Vite 5; Mobile theo ràng buộc Dart
+trong pubspec. Phạm vi triển khai tương ứng với các môi
+trường đã kiểm chứng thực tế
+NFR-10
+Pin và dữ
+liệu
+GPS bật theo phiên/tính năng; xửlý từchối quyền, GPS tắt và
+timeout; không suy diễn kiểm thửpin từmã nguồn.
+2.2.6. Quy tắc nghiệp vụ
+Bảng 21. Quy tắc nghiệp vụ
+Mã
+Quy tắc
+Hiện thực
+BRL-01
+Mỗi lượt thực hiện thuộc một người
+dùng và một nhiệm vụ; điểm chỉđược
+cộng một lần cho mỗi lượt hoàn thành
+Phân hệthửthách kiểm tra ràng buộc
+duy nhất theo từng lượt tham gia
+(challenge_attempts) và đối chiếu sổ
+cái points_ledger trước khi ghi bút
+toán cộng điểm (áp dụng cho cả
+duyệt tựđộng và duyệt thủcông).
+BRL-02
+Sổcái điểm chỉthêm bản ghi, không
+sửa hoặc xóa; điều chỉnh bằng bút
+toán đảo
+Bảng points_ledger chỉcho phép
+thêm mới các dòng biến động điểm
+âm/dương từdịch vụđổi quà, đặt
+tour và quyên góp quỹ, đồng thời
+đồng
+bộ
+số
+dư
+tại
+users.total_eco_points.
+BRL-03
+Tỷlệquy đổi điểm theo phiên bản
+hiệu lực tại thời điểm hoàn thành;
+điểm cá nhân và điểm nhóm tính riêng
+Hệthống đã xây dựng bảng phiên
+bản tỷlệpoint_rate_versions và lưu
+ảnh chụp tỷlệ(rate_snapshot) trên
+sổcái; hiện luồng hoàn thành thử
+thách đang lấy trực tiếp điểm thưởng
+cấu hình trên từng nhiệm vụvà chưa
+tách cơ chếtính điểm nhóm.
+
+=== PDF PAGE 53 ===
+42
+Mã
+Quy tắc
+Hiện thực
+BRL-04
+Nhiệm vụGPS chỉhoàn tất khi
+booking hợp lệvà đã đủcheckpoint
+bắt buộc được chấp thuận; kiểm tra
+QR checkpoint là phần mởrộng.
+Backend
+tính
+khoảng
+cách
+Haversine
+và
+đối
+chiếu
+radius_tolerance_m khi tạo log. Log
+trùng được lấy lại; nếu chưa đủ
+checkpoint
+bắt
+buộc,
+giao
+dịch
+rollback và không cộng điểm. API
+hiện chọn checkpoint bắt buộc đầu
+tiên, nên luồng lưu tiến độnhiều
+checkpoint còn cần hoàn thiện.
+BRL-05
+Voucher chỉđổi khi đủđiểm, còn hạn
+và còn sốlượng
+Dịch vụđổi thưởng kiểm tra đồng
+thời
+khung
+thời
+gian
+hiệu
+lực
+(effective_from – effective_to), số
+lượng đã đổi so với tổng phát hành
+và sốdư điểm khảdụng của người
+dùng trong cùng một giao dịch
+nguyên tử.
+BRL-06
+Đơn chỉchuyển PAID khi cổng báo
+thành công và callback hợp lệ(chữký,
+mã đơn, sốtiền)
+PayOS xác minh chữký webhook
+HMAC-SHA256 và tra cứu trạng
+thái; VNPay xác minh tham số
+Return/IPN bằng HMAC-SHA512;
+PayPal xác minh webhook và đối
+chiếu capture/chi tiết đơn qua API.
+Sau đó backend kiểm tra sốtiền,
+định danh, tính lặp và vòng đời đơn
+trước khi xác nhận chuyến.
+BRL-07
+Hệthống chỉghi nhận sốtiền phải trả
+vendor; việc chuyển tiền do đơn vị
+thanh toán được cấp phép thực hiện
+Ledger doanh thu được ghi khi đơn
+được xác nhận hợp lệtheo tỷlệ85%
+đối tác, 10% quỹbảo tồn và 5% phí
+nền tảng. Quản trịhệthống xem các
+khoản cần đối soát; thao tác execute
+hiện tạo bảng kê chi trảmô phỏng,
+chưa chuyển tiền và chưa cập nhật
+trạng thái đã chi.
+
+=== PDF PAGE 54 ===
+43
+Mã
+Quy tắc
+Hiện thực
+BRL-08
+Chỉquản trịviên được đăng cảnh báo
+an toàn; vendor phải được duyệt trước
+khi đăng tin
+Phân hệcộng đồng giới hạn quyền
+tạo bài cảnh báo (bql_alert) cho quản
+trịviên và cán bộBan Quản lý; luồng
+kiểm duyệt dịch vụchặn xuất bản
+nếu nhà cung cấp chưa đạt trạng thái
+approved.
+BRL-09
+Tin đăng chỉcông khai khi gắn với
+tuyến/điểm được phép hoặc nằm
+ngoài rừng đặc dụng và đã được duyệt
+Khi vendor tạo tour, backend đã
+kiểm tra circular geofence bằng
+Haversine
+theo
+allowed_routes.restricted_geofences
+và kiểm tra season_windows, từ
+khóa hạn chế; trước khi chuyển trạng
+thái công khai (published), quản trị
+viên BQL kiểm duyệt thủcông do
+chưa
+có
+bộ
+kiểm
+tra
+đa
+giác
+GIS/Polygon và chưa có cảnh báo
+GPS vùng cấm thời gian thực ngoài
+thực địa.
+BRL-10
+Khi tuyến chuyển trạng thái "đóng",
+tựđộng khóa đặt chỗmới và thông
+báo cho đơn đã đặt
+Khi tour chuyển sang trạng thái tạm
+đình chỉ(suspended), luồng đặt chỗ
+tựđộng loại khỏi danh sách mởbán;
+tuy nhiên cơ chếtựđộng gửi thông
+báo hàng loạt tới các đơn hiện hữu
+chưa được kích hoạt.
+BRL-11
+Chỉlưu tọa độtại thời điểm check-in,
+không lưu vết liên tục, trừkhi người
+dùng bật theo dõi hành trình
+Bảng checkin_logs chỉghi nhận tọa
+độrời rạc tại từng trạm mốc; luồng
+giám sát thực địa yêu cầu xác nhận
+đồng thuận (consent), ghi đè vịtrí cũ
+khi cập nhật và tựđộng xóa dữliệu
+GPS sau khi kết thúc chuyến đi.
+BRL-12
+AI Agent không được phép tựđộng
+ghi hoặc sửa đổi trực tiếp dữliệu trên
+các bảng nghiệp vụchính.
+Mọi yêu cầu thay đổi dữliệu do AI
+Agent sinh ra phải được tạo ởtrạng
+thái
+bản
+nháp
+xem
+trước
+(draft/preview) và chỉđược lưu vào
+cơ sởdữliệu sau khi có xác nhận phê
+duyệt từngười dùng có thẩm quyền.
+
+=== PDF PAGE 55 ===
+44
+2.3. Thiết kếhệthống
+2.3.1. Kiến trúc tổng thểvà mô hình MVC
+Nhóm chọn kiến trúc Modular Monolith: một backend Django/DRF được tổ
+chức thành 9 Django app là accounts, vendors, tours, orders, payments, challenging,
+gamification, flash_sales và cms_chatbot. Các app cùng chạy trong ứng dụng
+backend và dùng chung PostgreSQL; chức năng báo cáo nằm trong các mô-đun
+nghiệp vụliên quan, không phải một Django app Reports độc lập.
+Hình 7. Kiến trúc phân lớp Modular Monolith
+Hình 7 bổsung các kênh React cho du khách, đối tác và BQL/Staff cùng ứng
+dụng Flutter. Ngoài PostgreSQL dùng chung,
+hệthống tích hợp OAuth
+Google/Facebook, cổng thanh toán VNPay/PayPal, DeepSeek Chat và Gemini
+
+=== PDF PAGE 56 ===
+45
+Embeddings (Intent Guard); ảnh có thểlưu ởbackend hoặc tải trực tiếp từWeb lên
+Supabase Storage khi bucket đã cấu hình. Các khối mô-đun là thành phần trong cùng
+backend, không phải các microservice triển khai độc lập.
+a) Kiến trúc tổng thểvà giao tiếp REST API
+Hình 8 thểhiện bức tranh kiến trúc tổng thểvà cơ chếgiao tiếp REST API của
+hệthống SONTRA RELOOP theo mô hình Modular Monolith kết hợp tách biệt tầng
+trình diễn (Web/Mobile) với tầng máy chủứng dụng và các dịch vụtích hợp ngoài.
+Mọi tác nhân đều truy cập qua hai kênh giao diện dùng chung một backend Django
+REST Framework và một cơ sởdữliệu PostgreSQL trên nền tảng Supabase.
+Hình 8. Kiến trúc tổng thểcủa hệthống SONTRA RELOOP
+Phân tích các tầng thành phần và vai trò theo sơ đồ:
+
+=== PDF PAGE 57 ===
+46
+
+Tầng người dùng: Gồm 5 vai trò Khách hàng, Hướng dẫn viên, Đối tác, Ban
+Quản lý và Quản trịhệthống.
+
+Ứng dụng web (React · Vite): Phục vụcổng du khách, đối tác và quản trị
+BQL. Giao tiếp qua REST API/JSON, cập nhật tồn kho Flash Sale theo thời
+gian thực qua SSE, và tải ảnh trực tiếp lên Supabase Storage.
+
+Ứng dụng di động (Flutter · Dart ): Phục vụchủyếu cho du khách và hướng
+dẫn viên (đồng thời hỗtrợcổng thao tác cho đối tác) thông qua REST
+API/JSON (hiện chưa mởkênh SSE), tích hợp bản đồOpenStreetMap, định
+vịGPS và lưu đệm ngoại tuyến cho thông tin chuyến đi.
+
+Máy chủứng dụng (Django REST Framework): Cung cấp API thống nhất
+dưới tiền tố/api/v1/, đảm nhận xác thực JWT/phiên đăng nhập, phân quyền
+RBAC, kiểm tra dữliệu đầu vào và chuẩn hóa phản hồi.
+
+9 module nghiệp vụ(Django apps): Tài khoản, Đối tác, Tour và lịch khởi
+hành, Đặt tour, Thanh toán, Flash Sale, Thửthách, Điểm thưởng, và Nội dung
+& chatbot. Các module dùng chung lớp hạtầng Django ORM, quản lý giao
+dịch nguyên tử, bộnhớđệm và dịch vụgửi email.
+
+AI/Trợlý Reloop: Hoạt động như một lớp điều phối tách biệt bên cạnh lõi
+nghiệp vụ, gồm các thành phần AI Agent/Điều phối, Role Intent Guard (Kiểm
+soát ý định truy vấn theo vai trò), Tool nghiệp vụvà khâu Kiểm duyệt & Chuẩn
+hóa. Khối AI không truy cập trực tiếp cơ sởdữliệu mà chỉtrao đổi dữliệu qua
+các tool nghiệp vụcủa backend theo đúng quyền hạn, đồng thời mọi đềxuất
+thay đổi dữliệu đều phải qua bước xem trước và xác nhận của người dùng có
+thẩm quyền.
+
+Hạtầng lưu trữ& dịch vụngoài: Lưu trữdữliệu tập trung bằng nền tảng
+PostgreSQL (Supabase) và tệp ảnh/hồsơ trên Supabase Storage; sửdụng
+Redis làm bộnhớđệm và hàng đợi, kết hợp Worker nền tựđộng hủy các
+đơn giữchỗquá hạn và đóng gói triển khai bằng Docker. Ởlớp kết nối
+ngoài,
+hệ
+thống
+tích
+hợp
+cổng
+thanh
+toán
+VNPay
+và
+PayPal
+
+=== PDF PAGE 58 ===
+47
+(IPN/Webhook), gọi API Deepseek và Google Embeddings cho trợlý AI,
+dùng Google Maps / OSRM/ OpenStreetMap cho bản đồ- định vị,
+Google/Facebook OAuth cho xác thực, cùng Google Apps Script gửi email
+duyệt hồsơ và bàn giao tài khoản đối tác.
+Bảng 22. Các thành phần lưu trữ, giao tiếp và dịch vụtích hợp của hệthống
+Thành phần
+Vai trò & giao thức
+Supabase Storage
+Lưu trữảnh tour và tệp người dùng (HTTPS).
+PostgreSQL
+(Supabase)
+CSDL quan hệlưu tài khoản, tour, đơn hàng, giao dịch và sổcái.
+Bộnhớđệm
+Lưu tạm token xác thực và kết quảtuyến đường đi bộ.
+Cổng thanh toán
+Xửlý thanh toán và đối soát bất đồng bộ(IPN/Webhook).
+Dịch vụngoài (AI &
+Tìm đường)
+Tích hợp API HTTPS với AI và dịch vụbản đồ.
+Google Apps Script
+Gửi email duyệt hồsơ và bàn giao tài khoản đối tác (HTTPS POST).
+Các luồng giao tiếp kỹthuật chính trong hệthống:
++
+Luồng giao tiếp REST API chuẩn: Ứng dụng khách (Web/Mobile) gửi yêu
+cầu qua giao thức HTTPS kèm mã xác thực JWT tới máy chủ. Hệthống tiến
+hành xác thực, phân quyền theo vai trò, xửlý nghiệp vụvà truy xuất cơ sởdữ
+liệu PostgreSQL (áp dụng cơ chếgiao dịch nguyên tửvà khóa dòng cho các
+thao tác giữchỗ, trừsuất) trước khi trảvềdữliệu JSON chuẩn hóa.
++
+Luồng cập nhật thời gian thực (SSE – Flash Sale): Khi sốlượng suất Flash
+Sale thay đổi, máy chủchủđộng đẩy sựkiện tới các trình duyệt Web đang mở
+kết nối thời gian thực, giúp giao diện tựđộng cập nhật tồn kho mà không cần
+tải lại trang.
++
+Luồng thanh toán và đối soát bất đồng bộ: Máy chủkhởi tạo giao dịch thanh
+toán sang cổng thanh toán (VNPay/PayPal) và nhận kết quảđối soát thông qua
+
+=== PDF PAGE 59 ===
+48
+kênh giao tiếp máy chủ–máy chủ(Webhook/IPN). Hệthống xác minh tính
+hợp lệcủa chữký và sốtiền giao dịch trước khi cập nhật trạng thái đơn hàng.
++
+Luồng lưu trữtệp và email vận hành: Ứng dụng Web tải trực tiếp hình ảnh
+lên dịch vụlưu trữđám mây (Supabase Storage) và chỉgửi đường dẫn tham
+chiếu vềmáy chủAPI. Khi Ban Quản lý phê duyệt hồsơ đối tác, máy chủgọi
+dịch vụGoogle Apps Script đểtựđộng gửi email bàn giao tài khoản.
+b) Ánh xạmô hình MVC và góc nhìn kiến trúc doanh nghiệp
+Vềyêu cầu áp dụng mô hình MVC, Django theo biến thểMTV tương đương
+MVC vềphân tách trách nhiệm [19]. Do giao diện tách thành ứng dụng gọi API, đây
+là MVC phân tách qua API, không phải MVC kết xuất phía máy chủ(Bảng 23).
+Bảng 23. Ánh xạthành phần MVC
+Thành phần
+MVC
+Trong SONTRA RELOOP
+Model
+Django models, ORM/repository, truy vấn SQL và PostgreSQL trên
+Supabase; dữliệu được dùng chung giữa các mô-đun.
+Controller
+Django REST Framework views, serializers, lớp nghiệp vụ(services)
+của từng module.
+View
+React cho Web du khách, cổng đối tác, BQL/Staff; Flutter cho ứng
+dụng di động của du khách, đối tác và HDV.
+Theo góc nhìn kiến trúc doanh nghiệp [24], hệthống được mô tảởbốn lớp trong
+Bảng 24, cho thấy mối liên hệtừquy trình nghiệp vụ(Hình 5, 6) đến công nghệ.
+Bảng 24. Bốn góc nhìn kiến trúc doanh nghiệp
+Góc nhìn
+Nội dung
+Kinh doanh
+Quy trình thông tin an toàn, Green Quest, duyệt vendor, đặt dịch vụ;
+các bên: du khách, vendor, BQL, đối tác tài trợ
+Dữliệu
+Người dùng, tuyến, checkpoint, nhiệm vụ, check-in, sổcái điểm,
+voucher, tin đăng, đơn, giao dịch, phản hồi (Hình 10, 11)
+
+=== PDF PAGE 60 ===
+49
+Góc nhìn
+Nội dung
+Ứng dụng
+accounts, vendors, tours, orders, payments, challenging, gamification,
+flash_sales và cms_chatbot; dùng chung REST API và cơ sởdữliệu.
+Công nghệ
+Django + DRF, React 18 + Vite, Flutter, PostgreSQL trên Supabase,
+VNPay/PayPal Sandbox, JWT; Google Maps qua Leaflet trên Web,
+OpenStreetMap trên Mobile; DeepSeek cho trợlý AI.
+2.3.2. Giải pháp truyền thông và thiết bị
+Ứng dụng di động Flutter và website ReactJS giao tiếp với máy chủbackend
+Django thông qua giao thức HTTP/HTTPS theo kiến trúc REST, trao đổi dữliệu định
+dạng JSON [18]. Khi du khách thực hiện check-in hoặc nhiệm vụxanh tại điểm dừng,
+ứng dụng Flutter lấy tọa độGPS (kinh độ, vĩ độ, sai số) kết hợp ảnh chụp minh chứng
+gửi lên backend qua multipart/form-data hoặc JSON đểxác minh bán kính hợp lệvà
+lưu vào cơ sởdữliệu. Với thanh toán đặt tour, backend tạo yêu cầu thanh toán có chữ
+ký bảo mật, ứng dụng mởcổng thanh toán tương ứng (VNPay Sandbox hoặc PayPal
+Sandbox trên Web), sau đó backend tiếp nhận và đối soát qua URL trảvềvà callback
+bất đồng bộ.
+
+=== PDF PAGE 61 ===
+50
+Hình 9. Sơ đồkhối kết nối và truyền thông của hệthống
+Bảng 25. Thành phần, thiết bịvà tham số
+Thành phần
+Vai trò và nguyên tắc
+Đầu vào / đầu ra, tham số
+Điện thoại
+(GPS)
+Cung cấp tọa độđểđối chiếu vịtrí với điểm dừng và theo dõi đoàn
+trekking
+Thư viện: geolocator.
+Vào: tín hiệu GPS. Ra: kinh độ, vĩ độ, sai số(accuracy), thời điểm ghi
+nhận. Tham số: bán kính check-in 50 m trên app (30 m mặc định trên
+dữliệu điểm dừng, dựphòng 100 m trên backend); ngưỡng cảnh báo
+tách đoàn 100–1.000 m (mặc định 300 m), chỉxét vịtrí có sai số≤
+100 m trong 2 phút.
+
+=== PDF PAGE 62 ===
+51
+Thành phần
+Vai trò và nguyên tắc
+Đầu vào / đầu ra, tham số
+Camera thiết bị
+Chụp ảnh minh chứng thực địa cho nhiệm vụxanh và điểm dừng
+Thư viện: image_picker
+Vào: thao tác chụp từcamera. Ra: tệp ảnh minh chứng (tối đa 8 MB
+trên backend) gửi kèm tọa độGPS.
+Cổng thanh toán
+Xửlý thanh toán trực tuyến
+nội địa và quốc tế, đối soát
+kết quảgiao dịch tựđộng
+Hệthống tích hợp 2 cổng thanh toán
+gồm VNPay Sandbox (thanh toán
+VND từ10.000đ) và PayPal Sandbox
+(quy đổi VND sang USD). Khi đặt
+dịch vụ, hệthống tạo giao dịch và giữ
+chỗtrong 15 phút, sau đó khởi tạo mã
+QR hoặc liên kết thanh toán tương
+ứng. Kết quảđược xác nhận thông
+qua Webhook, IPN hoặc kiểm tra
+trạng thái giao dịch. Toàn bộcác
+cổng hiện hoạt động ởchếđộthử
+nghiệm (Sandbox), chưa xác minh
+khảnăng giao dịch bằng tiền thật.
+Máy chủứng
+dụng & CSDL
+Chạy backend Django xửlý
+nghiệp vụ, phân quyền JWT
+và lưu trữdữliệu
+Công nghệ: Django 5.2+ + Django
+REST Framework + PostgreSQL
+(Supabase). Vào: yêu cầu REST
+(JSON / multipart). Ra: JSON. Cấu
+hình thửnghiệm: chạy cục bộ
+(localhost:8000) kết nối Supabase
+PostgreSQL.
+
+=== PDF PAGE 63 ===
+52
+Thành phần
+Vai trò và nguyên tắc
+Đầu vào / đầu ra, tham số
+Dịch vụbản đồ
+& lưu ngoại
+tuyến
+Hiển thịnền bản đồtuyến
+trekking và lưu tạm dữliệu
+chuyến đi khi mất sóng
+Web hiển thịảnh nền Google Maps
+qua leaflet/react-leaflet. Mobile mặc
+định tải ảnh nền OpenStreetMap
+(tile.openstreetmap.de và dựphòng
+tile.openstreetmap.org), rồi tựvẽ
+tuyến/checkpoint. Ngoại tuyến: lưu
+đệm dữliệu chuyến đi và hàng đợi
+thao tác bằng flutter_secure_storage
+(kèm shared_preferences cho tùy
+chọn thông thường); chưa đóng gói
+ảnh nền bản đồđểchạy offline hoàn
+toàn.
+Bảng 26. Bảng kê chi phí
+Hạng mục
+Mô tả
+Chi phí (VNĐ)
+Máy chủ, hosting & CSDL Backend Django chạy cục bộtrên
+máy phát triển (localhost); cơ sởdữ
+liệu PostgreSQL dùng gói miễn phí
+của Supabase (Free tier)
+0 VNĐ
+Tên
+miền,
+chứng
+chỉ
+HTTPS
+Chưa đăng ký tên miền thương mại
+0 VNĐ
+In
+và
+lắp
+mã
+QR
+checkpoint
+Chưa in ấn và lắp đặt bảng mã QR
+ngoài thực địa (phiên bản hiện tại chỉ
+là chụp ảnh xác thực)
+0 VNĐ
+Tài khoản cổng thanh toán
+(sandbox)
+Tài
+khoản
+thử
+nghiệm
+VNPay
+Sandbox và PayPal Sandbox (miễn
+phí cho mục đích phát triển và kiểm
+thử)
+0 VNĐ
+Dịch vụbản đồ
+Bản đồnền Google Maps (trên Web)
+và
+OpenStreetMap
+(tile.openstreetmap.org) (trên điện
+thoại) sửdụng nguồn dữliệu mở
+miễn phí ởmức thửnghiệm
+0 VNĐ
+
+=== PDF PAGE 64 ===
+53
+Hạng mục
+Mô tả
+Chi phí (VNĐ)
+Tổng cộng
+Tổng chi phí triển khai thực tếtrong
+giai đoạn đồán (thửnghiệm)
+0 VNĐ
+2.3.3. Thiết kếcơ sởdữliệu
+Đểđảm bảo tính trực quan khi trình bày, mô hình thực thể– liên kết (ERD)
+được chia thành hai sơ đồtheo nhóm phân hệchức năng (hai bảng trung tâm là users
+và tours xuất hiện ởcảhai sơ đồđểthểhiện mối liên kết xuyên suốt):
+-
+Hình 10: Phân hệTài khoản, Lộtrình Safe Trekking, Green Quest và Điểm
+thưởng.
+-
+Hình 11: Phân hệNhà cung cấp, Thương mại điện tử, Thanh toán, Flash Sale
+và Cộng đồng.
+Hình 10. Phân hệtài khoản, Safe Trekking, Green Quest và điểm thưởng
+
+=== PDF PAGE 65 ===
+54
+Hình 11. ERD đềxuất – phân hệnhà cung cấp và thương mại điện tử
+Bảng 27. Thực thểcơ sởdữliệu theo nhóm nghiệp vụ
+Nhóm
+nghiệp vụ
+Tên bảng
+Khóa
+chính
+Khóa ngoại
+chính
+Ràng
+buộc
+Unique
+Vai trò nghiệp vụ
+Tài khoản,
+Thông báo
+& Đối tác
+(D1)
+users
+id
+auth_id
+(auth.users)
+auth_id,
+qr_token
+Lưu trữđịnh danh
+tài khoản (customer,
+vendor_admin,
+guide,
+system_admin,
+staff), chỉsốthểlực
+và
+tổng
+điểm
+total_eco_points.
+
+=== PDF PAGE 66 ===
+55
+Nhóm
+nghiệp vụ
+Tên bảng
+Khóa
+chính
+Khóa ngoại
+chính
+Ràng
+buộc
+Unique
+Vai trò nghiệp vụ
+staffs
+id
+user_id,
+created_by_ad
+min_id
+user_id,
+employee
+_code
+Quản lý hồsơ cán bộ
+Ban Quản lý Sơn
+Trà, phòng ban và
+danh sách quyền hạn
+thao
+tác
+(permissions).
+vendors
+id
+user_id,
+verified_by_a
+dmin_id
+user_id
+Quản lý thông tin
+pháp lý, loại hình
+đối
+tác
+(vendor_type), tỷlệ
+hoa
+hồng
+(commission_rate)
+và trạng thái thẩm
+định.
+guides
+id
+vendor_id,
+user_id
+user_id
+Quản lý hồsơ hướng
+dẫn
+viên
+thuộc
+Vendor (sốthẻhành
+nghề, ngoại ngữ, số
+năm kinh nghiệm).
+notifications
+id
+user_id,
+challenge_id,
+challenge_atte
+mpt_id
+—
+Lưu trữthông báo hệ
+thống
+gửi
+người
+dùng
+(giao
+nhiệm
+vụ, kết quảduyệt
+check-in,
+cộng
+điểm, đổi quà).
+notification_u
+ser_states
+id
+user_id
+—
+Theo dõi trạng thái
+đã đọc (is_read) và
+ẩn
+thông
+báo
+(is_dismissed) theo
+từng khóa thông báo
+của người dùng.
+
+=== PDF PAGE 67 ===
+56
+Nhóm
+nghiệp vụ
+Tên bảng
+Khóa
+chính
+Khóa ngoại
+chính
+Ràng
+buộc
+Unique
+Vai trò nghiệp vụ
+Tuyến
+đường,
+Lịch trình
+& Safe
+Trekking
+(D2)
+tours
+id
+vendor_id,
+approved_by_
+admin_id,
+suspended_by
+_admin_id
+slug
+Danh
+mục
+tour
+trekking,
+độ
+khó
+(difficulty_level),
+chính sách hủy, giá
+niêm
+yết
+và
+quy
+trình duyệt/gỡtour
+vi phạm.
+routes
+id
+tour_id
+tour_id
+Thông tin kỹthuật
+tuyến đường 1–1 của
+tour
+(tọa
+độ
+đầu/cuối, cựly, độ
+cao
+tích
+lũy,
+tệp
+GPX).
+allowed_route
+s
+id
+—
+code
+Danh
+mục
+tuyến
+trekking chuẩn được
+phép khai thác, kèm
+khung
+mùa
+mở
+tuyến
+(season_windows)
+và
+vùng
+cấm
+geofence
+(restricted_geofence
+s).
+cancellation_p
+olicy
+id
+—
+code
+Quy định bộquy tắc
+hủy đơn và tỷlệ
+hoàn tiền theo loại
+hình tour.
+
+=== PDF PAGE 68 ===
+57
+Nhóm
+nghiệp vụ
+Tên bảng
+Khóa
+chính
+Khóa ngoại
+chính
+Ràng
+buộc
+Unique
+Vai trò nghiệp vụ
+pricing_config
+id
+—
+config_ke
+y,
+effective_
+from
+Lưu cấu hình động
+theo thời điểm hiệu
+lực cho tỷlệphân bổ
+doanh thu (5% sàn,
+10% quỹbảo tồn),
+bậc giá trẻem/nhóm,
+thời gian giữchỗvà
+giá sàn.
+checkpoints
+id
+route_id
+—
+Các điểm mốc dừng
+check-in trên tuyến,
+bán kính sai sốGPS,
+thời gian dừng tối
+thiểu và yêu cầu ảnh.
+tour_schedule
+s
+id
+tour_id,
+guide_id
+—
+Quản lý lịch khởi
+hành
+cụ
+thể
+(ngày/giờxuất phát,
+sức
+chứa
+max_capacity,
+số
+chỗ
+đã
+đặt
+booked_count
+và
+báo cáo chuyến đi).
+tour_participa
+nts
+id
+tour_schedule
+_id,
+order_item_id
+—
+Danh sách chi tiết
+từng
+hành
+khách
+tham gia chuyến đi
+kèm thông tin người
+liên hệkhẩn cấp.
+tour_attendanc
+e_logs
+id
+participant_id,
+checkpoint_id,
+confirmed_by
+_guide_id
+—
+Nhật ký điểm danh
+thực địa của HDV
+theo
+từng
+chặng
+(xuất phát, qua trạm
+mốc, vềđích).
+
+=== PDF PAGE 69 ===
+58
+Nhóm
+nghiệp vụ
+Tên bảng
+Khóa
+chính
+Khóa ngoại
+chính
+Ràng
+buộc
+Unique
+Vai trò nghiệp vụ
+trip_field_eve
+nts
+id
+schedule_id,
+user_id,
+participant_id
+request_i
+d
+Ghi nhận sựkiện
+giám sát thực địa,
+tọa độvà yêu cầu hỗ
+trợkhẩn cấp (SOS)
+với
+khóa
+chống
+trùng lặp request_id.
+Nhiệm vụ
+xanh &
+Điểm
+thưởng
+(D3)
+challenges
+id
+tour_id,
+vendor_id,
+approved_by_
+admin_id
+—
+Định
+nghĩa
+thử
+thách (check-in GPS
+hoặc
+hành
+động
+xanh), phạm vi áp
+dụng, giới hạn thời
+gian, điểm thưởng
+và mẫu huy hiệu.
+challenge_che
+ckpoints
+(challen
+ge_id,
+checkpo
+int_id)
+challenge_id,
+checkpoint_id
+(challeng
+e_id,
+checkpoin
+t_id)
+Bảng liên kết nhiều–
+nhiều quy định thứ
+tựvà tính chất bắt
+buộc của các mốc
+trong thửthách.
+challenge_atte
+mpts
+id
+challenge_id,
+customer_id,
+order_vendor_
+id
+—
+Ghi nhận lượt tham
+gia thửthách của du
+khách,
+nguồn
+gán
+(tựđộng theo đơn
+hoặc tựtham gia),
+mã nhóm và liên hệ
+SOS.
+checkin_logs
+id
+challenge_atte
+mpt_id,
+checkpoint_id,
+verified_by_g
+uide_id,
+reviewed_by_
+user_id
+—
+Nhật ký check-in đa
+phương thức (GPS,
+QR, ảnh, HDV), sai
+số
+Haversine,
+cờ
+chống giảlập vịtrí
+và trạng thái kiểm
+duyệt.
+
+=== PDF PAGE 70 ===
+59
+Nhóm
+nghiệp vụ
+Tên bảng
+Khóa
+chính
+Khóa ngoại
+chính
+Ràng
+buộc
+Unique
+Vai trò nghiệp vụ
+certificates
+id
+challenge_atte
+mpt_id,
+customer_id
+challenge
+_attempt_
+id,
+certificate
+_code
+Lưu trữchứng nhận
+điện tử(PDF và mã
+QR xác thực) cấp
+cho du khách hoàn
+thành thửthách.
+badges
+id
+customer_id,
+vendor_id,
+challenge_id
+—
+Lưu danh sách huy
+hiệu sốmà du khách
+mởkhóa được từsàn
+hoặc Vendor.
+eco_trash_sub
+missions
+id
+customer_id,
+staff_id,
+challenge_atte
+mpt_id,
+point_rate_ver
+sion_id
+—
+Nhật ký du khách
+nộp rác tại trạm chân
+núi do nhân viên cân
+đo, phân loại khối
+lượng, ghi tọa độvà
+chụp
+ảnh
+minh
+chứng.
+point_rate_ver
+sions
+id
+—
+—
+Quản lý các phiên
+bản hệsốquy đổi
+điểm xanh theo loại
+rác/hoạt
+động
+và
+khung thời gian hiệu
+lực.
+points_ledger
+id
+user_id,
+vendor_id,
+eco_trash_sub
+mission_id,
+challenge_atte
+mpt_id,
+order_vendor_
+id,
+user_voucher_
+id,
+point_rate_ver
+sion_id
+—
+Sổcái lịch sửbiến
+động điểm thưởng
+(append-only)
+kèm
+ảnh chụp hệsốquy
+đổi (rate_snapshot).
+
+=== PDF PAGE 71 ===
+60
+Nhóm
+nghiệp vụ
+Tên bảng
+Khóa
+chính
+Khóa ngoại
+chính
+Ràng
+buộc
+Unique
+Vai trò nghiệp vụ
+vouchers
+id
+vendor_id,
+applicable_tou
+r_id,
+approved_by_
+admin_id
+code
+Danh mục mã ưu
+đãi/quà
+tặng/quyên
+góp toàn sàn hoặc
+của
+riêng
+Vendor
+dùng
+để
+quy
+đổi
+bằng Eco-Points.
+user_vouchers
+id
+user_id,
+voucher_id,
+gifted_by_use
+r_id
+—
+Quản lý kho voucher
+cá
+nhân
+của
+du
+khách, trạng thái sử
+dụng và lịch sửtrao
+tặng quà giữa người
+dùng.
+voucher_claim
+s
+id
+voucher_id,
+user_id,
+order_vendor_
+id
+—
+Lưu vết lượt nhận/áp
+dụng voucher của du
+khách gắn với sub-
+order và trạng thái
+sửdụng.
+Đặt chỗ,
+TMĐT,
+Flash Sale
+& Tài
+chính (D4)
+products
+id
+vendor_id
+—
+Danh mục sản phẩm
+tái
+chế,
+quà
+lưu
+niệm, thiết bịthuê
+trekking kèm xuất
+xứ, chất liệu, QR
+truy xuất và trạng
+thái duyệt.
+orders
+id
+customer_id
+order_cod
+e
+Đơn hàng gốc khi du
+khách đặt tour/trải
+nghiệm (cấu trúc sẵn
+sàng mởrộng sang
+giỏ
+hàng
+nhiều
+mục), kèm thời hạn
+giữ
+chỗ
+tạm
+thời
+(expires_at)
+và
+thông
+tin
+liên
+hệ/giao nhận.
+
+=== PDF PAGE 72 ===
+61
+Nhóm
+nghiệp vụ
+Tên bảng
+Khóa
+chính
+Khóa ngoại
+chính
+Ràng
+buộc
+Unique
+Vai trò nghiệp vụ
+order_vendors
+id
+order_id,
+vendor_id,
+guide_id,
+user_voucher_
+id
+—
+Sub-order tách riêng
+theo từng Vendor,
+áp
+dụng
+voucher
+riêng,
+phân
+công
+HDV
+và
+quản
+lý
+trạng thái hủy/hoàn
+tiền độc lập.
+order_items
+id
+order_vendor_
+id,
+tour_id,
+product_id,
+campaign_ite
+m_id,
+tour_schedule
+_id
+—
+Chi tiết từng dòng
+tour/sản phẩm trong
+sub-order, gắn lịch
+khởi hành cụthểvà
+lưu vết giá tại thời
+điểm
+bán
+(price_at_sale_time)
+.
+campaigns
+id
+—
+—
+Quản lý chiến dịch
+Flash Sale toàn sàn,
+hạn đăng ký và giới
+hạn sốmục tham gia
+tối đa mỗi Vendor.
+campaign_ses
+sions
+id
+campaign_id
+—
+Quản lý các khung
+giờmởbán trong
+Flash Sale, cấu hình
+gia hạn tựđộng và
+định giá động.
+campaign_ite
+ms
+id
+session_id,
+vendor_id,
+tour_id,
+product_id
+—
+Danh sách tour/sản
+phẩm đăng ký tham
+gia Flash Sale, giá
+khuyến mãi, sốslot
+mởbán và bậc giá
+động (price_tiers).
+
+=== PDF PAGE 73 ===
+62
+Nhóm
+nghiệp vụ
+Tên bảng
+Khóa
+chính
+Khóa ngoại
+chính
+Ràng
+buộc
+Unique
+Vai trò nghiệp vụ
+payment_trans
+actions
+id
+order_id
+—
+Nhật ký giao dịch
+thanh toán qua cổng
+điện
+tử
+(VNPay
+Sandbox
+/
+PayPal
+sandbox)
+ledger_entries
+id
+order_vendor_
+id,
+payout_transa
+ction_id
+order_ven
+dor_id
+Sổ
+cái
+phân tách
+doanh thu tựđộng
+1–1 theo sub-order
+(85% Vendor / 10%
+QuỹBảo tồn / 5%
+phí sàn) và liên kết
+đợt chi trả.
+conservation_
+allocations
+id
+approved_by_
+admin_id,
+recipient_vend
+or_id
+—
+Theo
+dõi
+lịch
+sử
+phân bổ, giải ngân
+QuỹBảo tồn theo
+hạng mục dựán và
+chứng
+từ
+nghiệm
+thu.
+payout_batche
+s
+id
+—
+batch_cod
+e
+Quản lý các đợt tổng
+hợp chi trảđịnh kỳ
+cho
+các
+đối
+tác
+Vendor.
+payout_transa
+ctions
+id
+payout_batch_
+id, vendor_id
+—
+Chi tiết từng giao
+dịch chuyển khoản
+thanh
+toán
+cho
+Vendor trong mỗi
+đợt chi trả.
+Đánh giá,
+Sựcố,
+Cộng đồng
+& AI (D5)
+reviews
+id
+customer_id,
+order_vendor_
+id,
+tour_id,
+product_id,
+vendor_id,
+guide_id
+—
+Lưu trữđánh giá sao
+và nhận xét công
+khai của du khách
+gắn với sub-order đã
+hoàn
+thành
+kèm
+trạng
+thái
+kiểm
+duyệt.
+
+=== PDF PAGE 74 ===
+63
+Nhóm
+nghiệp vụ
+Tên bảng
+Khóa
+chính
+Khóa ngoại
+chính
+Ràng
+buộc
+Unique
+Vai trò nghiệp vụ
+feedbacks
+id
+customer_id,
+order_vendor_
+id, vendor_id,
+tour_id,
+handled_by_st
+aff_id
+—
+Tiếp nhận và xửlý
+phản hồi dịch vụ,
+khiếu nại, báo cáo sự
+cố
+môi
+trường/an
+toàn kèm tọa độGPS
+gửi Vendor/BQL.
+posts
+id
+author_id
+slug
+Quản lý tin tức, cẩm
+nang
+trekking,
+banner, thông báo
+thời tiết và sựkiện
+dọn rác cộng đồng
+(collected_kg).
+trip_chat_mes
+sages
+id
+tour_id,
+sender_id
+—
+Lưu
+trữ
+tin
+nhắn
+phòng chat điều phối
+3 bên (Du khách –
+Vendor
+–
+HDV/BQL)
+theo
+tour và ngày khởi
+hành.
+schedule_chat
+_messages
+id
+schedule_id,
+sender_id
+—
+Lưu trữtin nhắn trao
+đổi trực tiếp trong
+nội bộđoàn theo
+từng mã lịch khởi
+hành (schedule_id).
+chat_histories
+id
+user_id
+—
+Lưu trữlịch sửhội
+thoại
+giữa
+người
+dùng và trợlý AI
+theo
+từng
+phiên
+(session_id).
+chat_feedback
+s
+id
+chat_history_i
+d
+—
+Thu thập đánh giá
+mức
+độ
+hữu
+ích
+(is_helpful) đối với
+câu trảlời của trợlý
+AI.
+
+=== PDF PAGE 75 ===
+64
+Ba nguyên tắc thiết kếdữliệu cốt lõi được áp dụng trong lược đồCSDL hiện tại:
+1. Sổcái điểm thưởng bất biến (Append-only Ledger): Mọi giao dịch cộng/trừ
+điểm xanh đều được ghi nhận thành từng dòng bút toán độc lập trong bảng
+points_ledger (kết hợp đồng bộbộđếm total_eco_points trên bảng users), cho phép
+truy vết minh bạch từng điểm thưởng vềđúng phiếu nộp rác (eco_trash_submissions),
+lượt hoàn thành thửthách (challenge_attempts) hoặc đơn hàng (order_vendors).
+2. Quản lý phiên bản tỷlệquy đổi điểm: Bảng point_rate_versions lưu trữcấu
+hình điểm theo từng loại rác/hoạt động kèm thời gian hiệu lực, đồng thời
+points_ledger lưu bản sao tỷlệtại thời điểm phát sinh (rate_snapshot), đảm bảo việc
+điều chỉnh chính sách điểm không làm sai lệch dữliệu lịch sử.
+3. Tách biệt đơn hàng đa nhà cung cấp với thanh toán và đối soát tài chính: Cấu
+trúc phân cấp orders – order_vendors – order_items cho phép tách đơn theo nhà cung
+cấp (hiện luồng đặt chỗxửlý đặt trực tiếp theo từng tour/lịch; giỏhàng gom nhiều
+tour/vendor là hướng mởrộng) đểquản lý lịch khởi hành (scheduled_date), phân công
+hướng dẫn viên (guide_id) và xửlý hủy/hoàn tiền độc lập; đồng thời tách riêng nhật
+ký giao dịch cổng thanh toán (payment_transactions qua VNPay, PayPal Sandbox;
+chưa tích hợp MoMo và Stripe) và sổcái phân chia doanh thu – QuỹBảo tồn
+(ledger_entries, payout_batches, payout_transactions, conservation_allocations).
+2.3.4. Sơ đồluồng dữliệu
+Hình 12 là sơ đồngữcảnh (DFD mức 0), xác định ranh giới hệthống và sáu
+thực thểngoài. Các kho dữliệu D1–D5 tương ứng với năm nhóm bảng nghiệp vụ
+trình bày tại Bảng 27.
+
+=== PDF PAGE 76 ===
+65
+Hình 12. Sơ đồluồng dữliệu mức ngữcảnh
+2.3.5. Thiết kếluồng xửlý chính
+a) Xác minh check-in và ghi điểm
+Hình 13 thểhiện luồng xác nhận nhiệm vụGPS: xác thực điều kiện, kiểm tra
+booking đã thanh toán đúng người/đúng tour, lấy hoặc tạo lượt thực hiện, đối chiếu
+checkpoint và chỉhoàn thành khi đủđiều kiện. Log trùng không được tạo lại. Nếu
+chưa đủcheckpoint bắt buộc, API rollback cảbản ghi mới, không lưu tiến độmới và
+không cộng điểm; API hiện chọn checkpoint bắt buộc đầu tiên. Nhánh eco_action gửi
+ảnh đểBQL/Staff duyệt được xửlý riêng. Hình 14 mô tảphương án mởrộng check-
+in QR + GPS; các bước quét QR, endpoint /checkins và lưu tiến độtừng checkpoint
+trong hình này chưa phải luồng API đã triển khai.
+
+=== PDF PAGE 77 ===
+66
+Hình 13. Lưu đồxác minh check-in và ghi điểm
+
+=== PDF PAGE 78 ===
+67
+Hình 14. Biểu đồtuần tựcheck-in QR + GPS
+b) Đặt dịch vụvà thanh toán
+Khi du khách xác nhận đặt tour, máy chủthực hiện trọn vẹn quy trình trong một
+giao dịch nguyên tử: khóa tạm thời lịch khởi hành và suất ưu đãi Flash Sale (nếu có)
+đểtránh đặt trùng chỗ, kiểm tra sốlượng chỗcòn trống và cộng trước sốchỗgiữtạm.
+Ngay sau đó, hệthống khởi tạo đơn hàng gốc ởtrạng thái chờthanh toán, tách đơn
+con theo từng nhà cung cấp kèm chi tiết dịch vụvà danh sách hành khách tham gia.
+Thời gian giữchỗtạm thời được áp dụng thống nhất là 15 phút cho các phương thức
+thanh toán trực tuyến đang tích hợp (VietQR, VNPAY Sandbox và PayPal Sandbox).
+Tiếp theo, tùy theo phương thức du khách lựa chọn, hệthống ghi nhận một giao
+dịch thanh toán ởtrạng thái đang chờvà điều hướng sang cổng thanh toán tương ứng:
+
+=== PDF PAGE 79 ===
+68
+-
+Với VNPAY Sandbox, máy chủký sốtham sốthanh toán, chuyển hướng
+du khách tới cổng VNPAY (hoặc WebView trên Mobile), rồi tiếp nhận
+kết quảqua URL trảvềvà thông báo IPN giữa hai máy chủ.
+-
+PayPal Sandbox (Orders API v2): Áp dụng trên giao diện Web; máy chủ
+tựđộng quy đổi tổng tiền từVND sang USD theo tỷgiá cấu hình (mặc
+định 25.000 VND/USD), khởi tạo đơn thanh toán kèm mã định danh
+chống tạo trùng lặp, sau đó xác nhận thu tiền, đối soát trạng thái và tiếp
+nhận thông báo tựđộng (Webhook) từPayPal.
+Đểbảo đảm tính toàn vẹn dữliệu tài chính (quy tắc BRL-06), hệthống chỉxác
+nhận thanh toán thành công khi thỏa mãn đồng thời ba điều kiện:
+-
+Hợp lệnguồn xác thực: Kiểm tra chữký HMAC-SHA512 với
+Return/IPN của VNPay; với PayPal, xác minh webhook và đối chiếu chi
+tiết đơn/capture qua API có xác thực. Trạng thái do trình duyệt tựgửi lên
+không được coi là bằng chứng đã thu tiền.
+-
+Khớp định danh đơn hàng và giao dịch: Mã đơn hàng và mã tham chiếu
+giao dịch phản hồi từcổng thanh toán phải trùng khớp với dữliệu đã
+khởi tạo trên hệthống.
+-
+Khớp chính xác sốtiền và trạng thái thành công: Sốtiền thực thu (theo
+VND hoặc USD đối với PayPal) phải khớp tuyệt đối với giá trịđơn hàng
+đã tạo, đồng thời mã phản hồi từcổng thanh toán xác nhận giao dịch đã
+hoàn tất thành công.
+
+=== PDF PAGE 80 ===
+69
+Hình 15. Lưu đồđặt dịch vụvà thanh toán
+Luồng đặt chỗvà thanh toán qua các cổng thửnghiệm được mô tảtại Hình 15
+và Hình 16: VNPay tạo URL và xác minh Return/IPN; PayPal tạo đơn, capture/tra
+cứu và nhận webhook. Khi callback lặp, backend xửlý idempotent và trảkết quảđã
+
+=== PDF PAGE 81 ===
+70
+có; khi thu muộn hoặc thu trùng, hệthống lưu khoản thu cần đối soát (needs_review)
+mà không xác nhận lại chuyến. Tất cảmới được kiểm chứng ởmôi trường
+sandbox/mock, chưa phải giao dịch tiền thật.
+Hình 16. Biểu đồtuần tựthanh toán qua cổng điện tử
+Bảng 28. Cổng thanh toán
+Cổng
+Phạm vi
+Vai trò
+Trạng thái
+VNPay
+Trong nước
+Thanh toán bằng thẻnội địa, QR Sandbox
+
+=== PDF PAGE 82 ===
+71
+Cổng
+Phạm vi
+Vai trò
+Trạng thái
+PayPal
+Quốc tế
+Thanh toán thẻquốc tếcho du
+khách nước ngoài
+Sandbox
+Bảng 29. Trạng thái đơn và điều kiện chuyển trạng thái
+Trạng thái
+Ý nghĩa nghiệp vụ
+Trạng thái
+kếtiếp
+Điều kiện chuyển
+trạng thái
+orders.payment_stat
+us = 'pending'
+order_vendors.status
+= 'waiting_payment'
+Đơn hàng gốc và các sub-
+order
+tách
+theo
+từng
+Vendor mới khởi tạo, đang
+chờthanh toán.
+(1)
+paid
+/
+confirmed
+(2) Giao dịch
+failed,
+đơn
+vẫn
+chưa
+được
+xác
+nhận
+(3) cancelled
+(1) Đã thu tiền hợp lệ,
+đơn còn pending, phần
+đơn waiting_payment
+và còn hạn giữchỗ.
+(2) Cổng báo chưa
+hoàn tất/thất bại: cập
+nhật giao dịch tương
+ứng, không xác nhận
+đơn đối tác.
+(3) Khách xác nhận
+hủy đơn chưa thu tiền;
+hết hạn không tựcoi là
+đã hủy và đã trảchỗ.
+orders.payment_stat
+us = 'paid'
+order_vendors.status
+= 'confirmed'
+Đã thu tiền và fulfillment
+hợp
+lệ:
+ghi
+payment_transactions, xác
+nhận
+đơn
+đối
+tác,
+ghi
+ledger và gán nhiệm vụ.
+Khoản
+thu
+có
+needs_review chưa đồng
+nghĩa đơn đối tác được
+confirmed.
+(1)
+in_progress
+(2) cancelled
+(1)
+HDV
+bắt
+đầu
+chuyến
+được
+phân
+công theo điều kiện
+nghiệp vụ, không chỉ
+do đồng hồđến ngày
+khởi hành.
+(2) Hủy đơn trước giờ
+khởi hành.
+order_vendors.status
+= 'in_progress'
+Chuyến trekking hoặc dịch
+vụcủa Vendor đang được
+thực hiện thực tế.
+completed
+Hoàn
+tất
+lịch
+trình
+chuyến đi và xác nhận
+kết thúc dịch vụ.
+
+=== PDF PAGE 83 ===
+72
+Trạng thái
+Ý nghĩa nghiệp vụ
+Trạng thái
+kếtiếp
+Điều kiện chuyển
+trạng thái
+order_vendors.status
+= 'completed'
+Chuyến/đơn đã hoàn thành,
+người dùng có thểđánh giá
+khi đủđiều kiện. Báo cáo
+và bảng kê đối soát căn cứ
+ledger đủđiều kiện, không
+mặc định chỉxuất hiện sau
+khi chuyến kết thúc.
+—
+Trạng thái kết thúc
+luồng thực hiện dịch
+vụ.
+payment_transactio
+ns.status = 'failed'
+Giao dịch VNPay báo thất
+bại hoặc giao dịch bịhủy
+theo luồng chưa thu tiền;
+trạng thái giao dịch và
+trạng thái đơn được quản lý
+riêng.
+—
+Kết quảthất bại không
+tựgiải phóng chỗ. Chỉ
+khi xửlý hủy đơn chưa
+thu tiền, hệthống trả
+số
+chỗ/ưu
+đãi
+theo
+ràng
+buộc
+và
+khôi
+phục
+quyền
+lợi
+đã
+dùng.
+order_vendors.status
+= 'cancelled'
+Sub-order bịhủy độc lập
+bởi du khách, Vendor hoặc
+Admin BQL (lưu lý do tại
+cancellation_reason).
+(1)
+refund_status
+= 'requested'
+(2) —
+(1) Đơn đã thanh toán
+trước đó và phát sinh
+yêu cầu hoàn tiền.
+(2)
+Hủy
+khi
+chưa
+thanh toán (kết thúc).
+c) Trợlý ảo AI
+Khi người dùng gửi tin nhắn đến trợlý ảo AI ReLoop, máy chủxửlý yêu cầu
+qua phân hệcms_chatbot theo một pipeline khép kín: trước tiên, hệthống xác thực
+người dùng qua JWT, áp dụng giới hạn tần suất (30 lượt/phút), và chạy bộlọc Role
+Intent Guard (intent_guard.py) gồm 2 lớp — kiểm tra quy tắc từkhóa ngoại phạm vi
+trước, sau đó dùng Gemini Embeddings (gemini-embedding-001) tính độtương đồng
+cosin với bộmẫu theo vai trò (ngưỡng 0,60; mặc định fail-open khi không có khóa
+API) đểtừchối sớm các câu hỏi ngoài phạm vi du lịch Sơn Trà/nghiệp vụvai trò mà
+không tốn lượt gọi LLM. Nếu hợp lệ, hệthống xây dựng ngữcảnh phiên gồm vai trò,
+phạm vi dữliệu đối tác, hồsơ sức khỏe, ghép System Prompt với danh sách công cụ
+
+=== PDF PAGE 84 ===
+73
+theo vai trò, rồi chạy vòng lặp AI Agent dùng mô hình DeepSeek đểgọi công cụ
+tương tác với hệthống, truy vấn dữliệu thật từtầng dịch vụvà chuẩn hóa đầu ra.
+Tùy theo yêu cầu, hệthống rẽtheo hai trường hợp:
+- Hỏi đáp tư vấn (du khách): mô hình trảcâu trảlời cuối cùng kèm dữliệu có
+cấu trúc (văn bản, biểu đồ, thẻtour); hệthống chuẩn hóa phản hồi, lưu cặp hỏi – đáp
+vào chat_histories.
+- Hỗtrợtạo dữliệu vận hành (Vendor/BQL): AI Agent trích xuất tham sốvà
+sinh bản nháp có cấu trúc; bản nháp được trảvềởbước xem trước kèm mã phê duyệt
+có chữký và thời hạn ngắn, chưa ghi vào cơ sởdữliệu. Chỉkhi người dùng rà soát
+và bấm phê duyệt, hệthống xác minh chữký token, quyền và nội dung yêu cầu rồi
+mới ghi bản ghi ởtrạng thái chờduyệt.
+Đểkiểm soát rủi ro sai lệch thông tin, AI Agent không được tựđộng ghi hoặc
+sửa dữliệu trên các bảng nghiệp vụchính; mọi dữliệu do AI sinh ra phải ởtrạng thái
+bản nháp xem trước và chỉđược lưu sau khi có xác nhận phê duyệt từngười dùng có
+thẩm quyền. Đồng thời, hệthống bảo đảm an toàn bằng ba cơ chế:
+- Không lộthông tin nhạy cảm: khóa API, token xác thực và dữliệu cá nhân
+định danh không được đưa vào prompt hay ghi vào log; hồsơ sức khỏe chỉgửi các
+chỉsốtổng hợp (tuổi, BMI, mức thểlực).
+- Kiểm soát phạm vi truy vấn: giới hạn vai trò của agent thông qua lớp Intent
+Guard, mô hình chỉđược gọi công cụtrong danh sách cấp theo vai trò, không có công
+cụtruy vấn tùy ý; dữliệu trảvềchỉgồm các trường công khai đã chuẩn hóa.
+- Ràng buộc câu trảlời: mô hình chỉtrảlời dựa trên nội dung người dùng hoặc
+kết quảcông cụ, không tựsuy diễn giá, lịch khởi hành hay chính sách; phản hồi được
+xác thực theo lược đồcấu trúc trước khi trảvề.
+
+=== PDF PAGE 85 ===
+74
+Hình 17. Sơ đồkhối tổng quan luồng xửlý của trợlý ảo AI
+
+=== PDF PAGE 86 ===
+75
+Hình 18. Biểu đồtuần tựtrợlý ảo AI
+2.3.6. Thống kê và báo cáo
+Hình 19 mô tảtrình tựchọn kỳ, gọi REST API, xác định phạm vi tài khoản,
+tổng hợp dữliệu và trảbáo cáo cho giao diện. Báo cáo doanh thu BQL hỗtrợmonth,
+quarter, year hoặc khoảng ngày tùy chọn tối đa 366 ngày; cổng đối tác hỗtrợ7 ngày,
+30 ngày, 3 tháng và 12 tháng. Vendor chỉxem dữliệu đơn vịmình; BQL/Staff xem
+phạm vi được cấp quyền. Báo cáo lọc ledger của đơn đã thu tiền và loại phần đơn bị
+hủy.
+
+=== PDF PAGE 87 ===
+76
+Hình 19. Biểu đồtuần tựlập báo cáo theo kỳ
+Bảng 30. Chỉsốthống kê và quyết định hỗtrợ
+Nhóm chỉsố
+Chỉsố
+Người dùng
+Quyết định hỗtrợ
+Giao dịch &
+Doanh thu
+Sốđơn đã thanh toán (PAID),
+doanh thu gộp, phí nền tảng,
+quỹbảo tồn, doanh thu ròng
+của vendor, giá trịđơn trung
+bình
+Vendor, Quản
+trịviên (BQL)
+Điều chỉnh lịch mởbán,
+giá tour, flash sale; đối
+soát và giải ngân cho nhà
+cung cấp
+Tác
+động
+sinh
+thái
+(ESG)
+&
+Green Quest
+Sốlượt check-in xanh, tổng
+quãng
+đường
+xanh
+(km),
+lượng rác thu gom được duyệt
+(kg), điểm thưởng lưu hành,
+nhiệm vụhoàn thành
+Quản trịviên
+(BQL)
+Đánh giá hiệu quảbảo
+tồn,
+điều
+chỉnh
+điểm
+thưởng/nhiệm vụ, tổng
+hợp sốliệu báo cáo cho
+cơ quan quản lý
+An
+toàn
+&
+Chất
+lượng
+dịch vụ
+Số
+báo
+cáo
+sự
+cố
+môi
+trường/an toàn đã tiếp nhận và
+xửlý, điểm đánh giá trung
+bình và tỷlệđánh giá 5 sao
+theo tour/vendor
+Quản trịviên
+(BQL), Vendor
+(xem đánh giá
+của mình)
+Ưu tiên xửlý các điểm
+nóng trên tuyến trekking,
+cải thiện chất lượng dịch
+vụ, làm cơ sởxếp hạng
+vendor
+Bảng 31. Quy ước kỳbáo cáo
+Loại kỳ
+Định nghĩa
+Gom nhóm hiển
+thị
+So sánh
+Ngày
+00:00–23:59 theo giờViệt
+Nam (UTC+7)
+Theo giờ
+Ngày liền trước
+
+=== PDF PAGE 88 ===
+77
+Loại kỳ
+Định nghĩa
+Gom nhóm hiển
+thị
+So sánh
+Tuần
+Thứ
+Hai–Chủ
+Nhật
+(theo
+chuẩn ISO 8601) hoặc 7 ngày
+gần nhất trên dashboard
+Theo ngày
+Tuần liền trước
+Tháng
+Từngày 01 đến ngày cuối
+tháng (hoặc 30 ngày gần nhất
+trên dashboard)
+Theo ngày
+Tháng liền trước
+Quý
+Q1: tháng 1–3, Q2: tháng 4–
+6, Q3: tháng 7–9, Q4: tháng
+10–12
+Theo tháng
+Quý liền trước
+Năm
+01/01–31/12 (hoặc 12 tháng
+gần nhất trên dashboard)
+Theo tháng
+Năm liền trước
+Từngày đến
+ngày
+Khoảng thời gian do người
+dùng chọn (bao gồm hai đầu
+mút, tối đa 366 ngày)
+Theo tháng (hoặc
+theo
+ngày
+với
+khoảng ngắn)
+Khoảng liền trước có
+cùng độdài
+Từcác bảng sốliệu và chuỗi thời gian trảvề, Quản trịviên và Vendor có thể
+theo dõi biến động theo từng giai đoạn đểrút ra định hướng điều hành phù hợp, chẳng
+hạn: giảm sốchỗmởbán ởtuyến có nhiều phản ánh sựcố, điều chỉnh mức điểm
+thưởng cho nhiệm vụcó tỷlệtham gia thấp, hoặc ưu tiên hiển thịnhững vendor duy
+trì điểm đánh giá cao và chất lượng phục vụổn định.
+2.3.7. Thiết kếAPI và phân quyền
+REST API sửdụng tiền tố/api/v1/ và phân quyền theo tác nhân ởtừng endpoint.
+Bearer JWT được xác minh bởi SupabaseJWTAuthentication rồi đối chiếu tài khoản
+trong CSDL. VNPay IPN và PayPal webhook là các điểm nhận kết quảgiữa máy chủ,
+mởcho nhà cung cấp gọi nhưng phải xác thực dữliệu. Các vai trò customer,
+vendor_admin, guide, staff và system_admin được kết hợp với kiểm tra quyền sởhữu:
+du khách chỉxem đơn cá nhân, vendor chỉquản lý đơn vịmình, HDV chỉthao tác
+trên chuyến được giao. Staff dùng các nghiệp vụBQL chung; quản lý người dùng,
+payout và phân bổquỹcần system_admin. Sơ đồtổng thểkết nối giữa tầng giao diện,
+
+=== PDF PAGE 89 ===
+78
+máy chủREST API, 9 module nghiệp vụvà các dịch vụtích hợp ngoài được minh
+họa tại Hình 8 và đối chiếu chi tiết tại Bảng 22 (mục 2.3.1).
+Bảng 32. Tổng hợp các nhóm API của hệthống
+Nhóm API
+(Phân hệ)
+Tiền tốđường dẫn
+Phương
+thức
+Chức năng chính
+1. Tài khoản
+& Phân quyền
+/api/v1/accounts/
+GET,
+POST,
+PATCH
+Đăng ký, đăng nhập (JWT,
+OAuth), làm mới/đặt lại mật
+khẩu; hồsơ cá nhân; quản lý
+BQL Staff và khóa tài khoản.
+2. Đối tác &
+Điều phối
+/api/v1/vendors/,
+/api/v1/vendor/dashboard/
+GET,
+POST,
+PATCH,
+DELETE
+Đăng ký & duyệt đối tác;
+dashboard, hồsơ, HDV, tour,
+lịch khởi hành, đơn đặt và
+phòng chat 3 bên.
+3. Tour, Đặt
+chỗ& Thực
+địa
+/api/v1/tours/,
+/api/v1/orders/
+GET,
+POST,
+PATCH,
+DELETE
+Tra cứu, đặt chỗ, đánh giá,
+duyệt tour; gán HDV; theo dõi
+thực địa, xửlý SOS, điểm danh
+& vận hành chuyến.
+4. Thanh toán
+& Quỹbảo tồn
+/api/v1/payments/
+GET,
+POST
+Giao dịch PayOS (VietQR),
+VNPay, PayPal Sandbox (tạo
+giao dịch,
+Return/IPN/Webhook); thông
+tin quỹbảo tồn, báo cáo doanh
+thu, hoàn tiền và bảng kê đối
+soát. Phân bổquỹvà thao tác
+payout thuộc system_admin.
+5. Green
+Quest & Điểm
+thưởng
+/api/v1/challenging/,
+/api/v1/gamification/
+GET,
+POST
+Nhiệm vụxanh, check-in GPS
+& duyệt minh chứng; đổi
+voucher, quyên góp điểm bảo
+tồn, sổcái RE-Points & ESG.
+6. Chiến dịch
+Flash Sales
+/api/v1/flash-sales/
+GET,
+POST,
+PATCH
+Xem phiên & luồng tồn kho
+real-time (SSE); tạo chiến
+dịch/khung giờ, duyệt mục
+sale; đăng ký tour khuyến mãi.
+
+=== PDF PAGE 90 ===
+79
+Nhóm API
+(Phân hệ)
+Tiền tốđường dẫn
+Phương
+thức
+Chức năng chính
+7. Cộng đồng,
+Sựcố& AI
+/api/v1/cms-chatbot/
+GET,
+POST,
+PATCH,
+DELETE
+Bảng tin, tương tác, bảng xếp
+hạng, sựkiện dọn rác, thông
+báo; xửlý sựcố; hội thoại &
+duyệt thao tác AI Agent.
+Bảng 33. Nhóm API Tài khoản & Phân quyền
+Đường dẫn (Endpoint)
+Phương
+thức
+Chức năng nghiệp
+vụ
+Vai trò được
+phép
+/api/v1/accounts/register/
+POST
+Đăng ký tài khoản
+mới
+Công khai
+/api/v1/accounts/login/
+POST
+Đăng nhập, cấp JWT Công khai
+/api/v1/accounts/token/refresh/
+POST
+Làm mới token
+Công khai
+/api/v1/accounts/forgot-password/
+POST
+Yêu cầu đặt lại mật
+khẩu
+Công khai
+/api/v1/accounts/google/
+POST
+Đăng nhập Google
+OAuth
+Công khai
+/api/v1/accounts/facebook/
+POST
+Đăng nhập Facebook
+OAuth
+Công khai
+/api/v1/accounts/me/
+GET,
+PATCH
+Xem, cập nhật hồsơ
+cá nhân
+Đã đăng nhập
+/api/v1/accounts/staffs/
+GET,
+POST
+Danh sách & tạo tài
+khoản BQL Staff
+system_admin
+/api/v1/accounts/users/
+GET
+Danh sách tài khoản
+toàn hệthống
+system_admin
+/api/v1/accounts/users/<int:pk>/toggle-
+status/
+POST
+Khóa / mởkhóa tài
+khoản
+system_admin
+
+=== PDF PAGE 91 ===
+80
+Bảng 34. Nhóm API Đối tác & Điều phối
+Đường dẫn (Endpoint)
+Phương thức
+Chức năng
+nghiệp vụ
+Vai trò được
+phép
+/api/v1/vendors/register/
+POST
+Đăng ký hồsơ đối
+tác mới
+Công khai
+/api/v1/vendors/applications/
+GET
+Danh sách hồsơ
+đối tác
+BQL
+(system_admin,
+staff)
+/api/v1/vendors/applications/s
+tats/
+GET
+Thống kê hồsơ
+đối tác
+BQL
+/api/v1/vendors/applications/
+<int:pk>/
+GET
+Chi tiết hồsơ đối
+tác
+BQL
+/api/v1/vendors/applications/
+<int:pk>/review/
+PATCH
+Duyệt / từchối hồ
+sơ đối tác
+BQL
+/api/v1/vendors/dashboard/
+(và
+/api/v1/vendor/dashboard/)
+GET
+Thống
+kê
+tổng
+quan Vendor
+vendor_admin
+/api/v1/vendors/profile/
+GET
+Hồ
+sơ
+doanh
+nghiệp Vendor
+vendor_admin
+/api/v1/vendors/guides/
+GET, POST
+Quản lý & tạo tài
+khoản HDV
+vendor_admin
+/api/v1/vendors/guide/team/
+GET
+Danh sách HDV
+cùng đơn vị
+guide
+/api/v1/vendors/bookings/
+GET
+Danh sách đơn đặt
+tour của đơn vị
+vendor_admin,
+BQL
+/api/v1/vendors/bookings/cre
+ate/
+POST
+Tạo đơn đặt tour
+vendor_admin,
+BQL
+/api/v1/vendors/bookings/<str
+:booking_id>/status/
+PATCH
+Cập
+nhật
+trạng
+thái đơn đặt
+vendor_admin,
+BQL
+
+=== PDF PAGE 92 ===
+81
+Đường dẫn (Endpoint)
+Phương thức
+Chức năng
+nghiệp vụ
+Vai trò được
+phép
+/api/v1/vendors/tours/
+GET, POST
+Danh sách & tạo
+tour của Vendor
+GET:
+vendor_admin/B
+QL;
+POST:
+vendor_admin
+/api/v1/vendors/tours/<int:pk
+>/
+GET,
+PATCH,
+DELETE
+Chi tiết, sửa, xóa
+tour Vendor
+vendor_admin
+/api/v1/vendors/tours/<int:pk
+>/schedules/
+POST
+Tạo lịch khởi hành
+cho tour
+vendor_admin
+/api/v1/vendors/tours/<int:pk
+>/route-map/
+GET
+Bản
+đồ
+tuyến
+đường
+&
+checkpoint
+Công khai
+/api/v1/vendors/inbox/trips/
+GET
+Danh sách phòng
+chat chuyến đi
+Đã
+đăng
+nhập
+(theo
+quyền
+sở
+hữu)
+/api/v1/vendors/inbox/messag
+es/
+GET, POST
+Đọc
+&
+gửi
+tin
+nhắn chat 3 bên
+Đã
+đăng
+nhập
+(thành viên/BQL)
+/api/v1/vendors/reviews/<int:
+review_id>/reply/
+POST
+Phản hồi đánh giá
+khách hàng
+vendor_admin
+/api/v1/vendors/reviews/
+GET
+Danh sách đánh
+giá
+khách
+hàng
+của đơn vị
+vendor_admin
+/api/v1/vendors/tours/upload-
+image/
+POST
+Tải ảnh minh họa
+tour cho Vendor
+vendor_admin
+/api/v1/vendors/guides/<int:g
+uide_id>/
+GET,
+PATCH,
+DELETE
+Xem,
+cập
+nhật,
+xóa hồsơ HDV
+thuộc đơn vị
+vendor_admin
+/api/v1/vendors/applications/
+<int:pk>/send-approval-
+email/
+POST
+Gửi email thông
+báo duyệt hồsơ
+đối tác
+BQL
+
+=== PDF PAGE 93 ===
+82
+Đường dẫn (Endpoint)
+Phương thức
+Chức năng
+nghiệp vụ
+Vai trò được
+phép
+/api/v1/vendors/applications/
+<int:pk>/license-url/
+GET
+Lấy URL ký tạm
+xem tệp giấy phép
+đối tác
+BQL
+Bảng 35. Nhóm API Tour, Đặt chỗ, Thực địa & HDV
+Đường dẫn (Endpoint)
+Phương thức
+Chức năng nghiệp vụ
+Vai trò
+được
+phép
+/api/v1/tours/
+GET
+Danh
+sách
+tour
+trekking
+Công khai
+/api/v1/tours/<int:pk>/
+GET
+Chi tiết tour & lịch
+khởi hành
+Công khai
+/api/v1/tours/<int:pk>/route-
+map/
+GET
+Bản
+đồ
+tuyến
+&
+checkpoint GPS
+Công khai
+/api/v1/tours/<int:pk>/reviews/
+GET, POST
+Xem & gửi đánh giá
+tour
+GET:
+Công
+khai;
+POST: Đã
+đăng nhập
+/api/v1/tours/booking/
+(alias
+/api/v1/orders/booking/)
+POST
+Đặt chỗtour trekking
+Đã
+đăng
+nhập
+/api/v1/tours/my-bookings/
+(alias
+/api/v1/orders/my-
+bookings/)
+GET
+Lịch sửvé/đơn đặt của
+tôi
+Đã
+đăng
+nhập
+/api/v1/tours/my-
+bookings/<int:booking_id>/com
+plete/
+POST
+Du
+khách xác nhận
+hoàn thành tour
+Đã
+đăng
+nhập
+/api/v1/tours/admin/review-
+queue/
+GET
+Hàng
+đợi
+tour
+chờ
+duyệt
+BQL
+
+=== PDF PAGE 94 ===
+83
+Đường dẫn (Endpoint)
+Phương thức
+Chức năng nghiệp vụ
+Vai trò
+được
+phép
+/api/v1/tours/admin/<int:pk>/
+GET
+Chi tiết tour chờduyệt
+BQL
+/api/v1/tours/admin/<int:pk>/rev
+iew/
+POST
+Duyệt / từchối tour
+BQL
+/api/v1/tours/vendor/schedules/<
+int:schedule_id>/guide/
+PATCH
+Phân công HDV cho
+lịch đi
+vendor_ad
+min
+/api/v1/tours/field/my-trips/
+GET
+Danh sách chuyến thực
+địa của tôi
+Đã
+đăng
+nhập
+/api/v1/tours/field/<int:schedule
+_id>/
+GET,
+POST,
+DELETE
+Theo dõi thực địa, sự
+kiện/SOS, vịtrí
+Đã
+đăng
+nhập
+(thành
+viên/HDV
+)
+/api/v1/tours/field/<int:schedule
+_id>/support/<int:event_id>/
+PATCH
+Xử
+lý
+yêu
+cầu
+hỗ
+trợ/SOS
+guide
+/api/v1/tours/guide/schedules/
+GET
+Lịch trình được giao
+cho HDV
+guide
+/api/v1/tours/guide/schedules/<i
+nt:schedule_id>/participants/
+GET
+Danh sách hành khách
+chuyến đi
+guide
+/api/v1/tours/guide/schedules/<i
+nt:schedule_id>/participants/<in
+t:participant_id>/
+PATCH
+Cập
+nhật
+thông
+tin
+hành khách
+guide
+/api/v1/tours/guide/schedules/<i
+nt:schedule_id>/attendance/
+POST
+Điểm danh thành viên
+guide
+/api/v1/tours/guide/schedules/<i
+nt:schedule_id>/start/
+POST
+Bắt đầu chuyến đi
+guide
+/api/v1/tours/guide/schedules/<i
+nt:schedule_id>/finish/
+POST
+Kết thúc chuyến đi &
+báo cáo
+guide
+
+=== PDF PAGE 95 ===
+84
+Đường dẫn (Endpoint)
+Phương thức
+Chức năng nghiệp vụ
+Vai trò
+được
+phép
+/api/v1/orders/booking/quote/
+POST
+Tính báo giá tạm tính
+(voucher, điểm, trẻem,
+Flash Sale)
+Đã
+đăng
+nhập
+/api/v1/tours/admin/customer-
+reviews/<int:review_id>/modera
+te/
+PATCH
+Ẩn hoặc kiểm duyệt
+đánh giá khách hàng
+BQL
+/api/v1/tours/admin/customer-
+reviews/
+GET
+Danh sách đánh giá cần
+giám sát/kiểm duyệt
+BQL
+/api/v1/tours/my-
+bookings/<int:booking_id>/refu
+nd-request/
+POST
+Du khách gửi yêu cầu
+hoàn tiền đơn đặt
+Đã
+đăng
+nhập
+/api/v1/tours/field/<int:schedule
+_id>/chat/
+GET, POST
+Đọc & gửi tin nhắn
+chat nội bộchuyến đi
+Đã
+đăng
+nhập
+(thành
+viên/HDV
+)
+/api/v1/tours/chat/groups/
+GET
+Danh sách nhóm chat
+theo lịch khởi hành
+Đã
+đăng
+nhập
+/api/v1/tours/walking-route/
+GET
+Lấy tuyến đi bộgợi ý
+qua các điểm tọa độ
+Công khai
+/api/v1/tours/slug/<slug:slug>/
+GET
+Chi tiết tour công khai
+theo đường dẫn slug
+SEO
+Công khai
+Ghi chú: Các đường dẫn /api/v1/tours/vendor/tours/... và /api/v1/tours/inbox/... được
+cấu hình làm đường dẫn định danh thay thế(alias) dùng chung bộxửlý với nhóm
+Vendors.
+
+=== PDF PAGE 96 ===
+85
+Bảng 36. Nhóm API Thanh toán, Quỹbảo tồn & Báo cáo
+Đường dẫn (Endpoint)
+Phươn
+g thức
+Chức
+năng
+nghiệp
+vụ
+Vai trò được
+phép
+/api/v1/payments/paypal/config/
+GET
+Cấu hình
+PayPal
+Client
+Đã đăng nhập
+/api/v1/payments/paypal/create-order/
+POST
+Tạo đơn
+thanh
+toán
+PayPal
+Đã đăng nhập
+/api/v1/payments/paypal/capture/
+POST
+Xác
+nhận thu
+tiền
+PayPal
+Đã đăng nhập
+/api/v1/payments/paypal/status/<int:order_id>/
+GET
+Kiểm tra
+trạng
+thái
+PayPal
+Đã đăng nhập
+/api/v1/payments/paypal/cancel/
+POST
+Hủy
+giao
+dịch
+PayPal
+Đã đăng nhập
+/api/v1/payments/paypal/webhook/
+POST
+Nhận
+webhoo
+k PayPal
+Công
+khai
+(xác thực chữ
+ký)
+/api/v1/payments/vnpay/create-payment/
+POST
+Tạo
+URL
+thanh
+toán
+VNPay
+Đã đăng nhập
+
+=== PDF PAGE 97 ===
+86
+Đường dẫn (Endpoint)
+Phươn
+g thức
+Chức
+năng
+nghiệp
+vụ
+Vai trò được
+phép
+/api/v1/payments/vnpay/status/<int:order_id>/
+GET
+Xem
+trạng
+thái giao
+dịch
+VNPay
+Đã đăng nhập
+/api/v1/payments/vnpay/cancel/
+POST
+Hủy đơn
+VNPay
+chưa thu
+tiền
+Đã đăng nhập
+/api/v1/payments/vnpay/return/
+POST
+Xác
+minh
+tham số
+Return
+VNPay
+Đã đăng nhập
+/api/v1/payments/vnpay/ipn/
+GET
+Nhận
+IPN
+VNPay
+Công
+khai
+(xác
+minh
+HMAC-
+SHA512
+và
+đối
+chiếu
+giao dịch)
+/api/v1/payments/conservation-funds/
+GET
+Quản lý
+Quỹbảo
+tồn
+BQL
+/api/v1/payments/conservation-funds/allocate/
+POST
+Phân bổ
+Quỹbảo
+tồn
+system_admi
+n
+/api/v1/payments/payouts/
+GET
+Danh
+sách đối
+soát chi
+trả
+Vendor
+system_admi
+n
+
+=== PDF PAGE 98 ===
+87
+Đường dẫn (Endpoint)
+Phươn
+g thức
+Chức
+năng
+nghiệp
+vụ
+Vai trò được
+phép
+/api/v1/payments/payouts/execute/
+POST
+Tạo
+bảng kê
+chi
+trả
+mô
+phỏng;
+chưa
+chuyển
+tiền
+system_admi
+n
+/api/v1/payments/reports/revenue/
+GET
+Báo cáo
+doanh
+thu & tài
+chính
+BQL
+/api/v1/payments/refunds/<int:order_vendor_id>/proc
+ess/
+POST
+Phê
+duyệt
+/
+từ
+chối
+hoàn
+tiền cho
+sub-
+order
+system_admi
+n
+/api/v1/payments/refunds/
+GET
+Danh
+sách yêu
+cầu hoàn
+tiền cần
+xửlý
+system_admi
+n
+/api/v1/payments/payos/webhook/
+POST
+Nhận
+webhoo
+k PayOS
+(xác
+minh
+chữ
+ký
+HMAC-
+SHA256
+)
+Công
+khai
+(xác thực chữ
+ký)
+
+=== PDF PAGE 99 ===
+88
+Đường dẫn (Endpoint)
+Phươn
+g thức
+Chức
+năng
+nghiệp
+vụ
+Vai trò được
+phép
+/api/v1/payments/payos/cancel-link/
+POST
+Hủy liên
+kết
+thanh
+toán
+PayOS
+Đã đăng nhập
+/api/v1/payments/payos/check-
+status/<int:order_code>/
+GET
+Kiểm tra
+trạng
+thái
+thanh
+toán
+PayOS
+Đã đăng nhập
+/api/v1/payments/payos/create-link/
+POST
+Tạo liên
+kết
+và
+mã
+VietQR
+PayOS
+Đã đăng nhập
+/api/v1/payments/vnpay/config/
+GET
+Kiểm tra
+cấu hình
+khả
+dụng
+cổng
+VNPay
+Đã đăng nhập
+Bảng 37. Nhóm API Green Quest & Gamification
+Đường dẫn (Endpoint)
+Phươn
+g thức
+Chức năng
+nghiệp vụ
+Vai trò
+được
+phép
+/api/v1/challenging/missions/
+GET
+Danh
+sách
+nhiệm
+vụ
+Green Quest
+Công
+khai
+
+=== PDF PAGE 100 ===
+89
+Đường dẫn (Endpoint)
+Phươn
+g thức
+Chức năng
+nghiệp vụ
+Vai trò
+được
+phép
+/api/v1/challenging/missions/<int:pk>/complete/
+POST
+Check-in
+GPS / nộp
+minh chứng
+Đã
+đăng
+nhập
+/api/v1/challenging/missions/review-queue/
+GET
+Hàng
+đợi
+duyệt minh
+chứng
+BQL
+/api/v1/challenging/missions/attempts/<int:pk>/review/
+POST
+Duyệt / từ
+chối
+minh
+chứng
+BQL
+/api/v1/challenging/staff/dashboard-stats/
+GET
+Thống
+kê
+cho cán bộ
+thực địa
+BQL
+/api/v1/gamification/rewards/
+GET
+Danh
+sách
+voucher
+/
+phần thưởng
+Công
+khai
+/api/v1/gamification/rewards/redeem/
+POST
+Đổi
+RE-
+Points
+lấy
+voucher
+Đã
+đăng
+nhập
+/api/v1/gamification/rewards/donate/
+GET,
+POST
+Xem dựán
+&
+quyên
+góp
+điểm
+bảo tồn
+GET:
+Công
+khai;
+POST:
+Đã
+đăng
+nhập
+/api/v1/gamification/my-vouchers/
+GET
+Danh
+sách
+voucher của
+tôi
+Đã
+đăng
+nhập
+/api/v1/gamification/points-ledger/
+GET
+Sổcái lịch
+sử
+RE-
+Points
+Đã
+đăng
+nhập
+
+=== PDF PAGE 101 ===
+90
+Đường dẫn (Endpoint)
+Phươn
+g thức
+Chức năng
+nghiệp vụ
+Vai trò
+được
+phép
+/api/v1/gamification/stats/
+GET
+Thống
+kê
+chỉsốxanh
+cá nhân
+Đã
+đăng
+nhập
+/api/v1/gamification/admin/esg-metrics/
+GET
+Báo cáo chỉ
+sốESG hệ
+thống
+BQL
+/api/v1/gamification/admin/vouchers/run-winback/
+POST
+Chạy chiến
+dịch
+tặng
+voucher thu
+hút
+khách
+quay lại
+BQL
+/api/v1/gamification/admin/vouchers/<int:pk>/
+PATC
+H,
+DELET
+E
+Cập
+nhật
+hoặc
+gỡ
+voucher
+hệ
+thống
+BQL
+/api/v1/gamification/admin/vouchers/
+GET,
+POST
+Quản lý &
+phát
+hành
+voucher
+hệ
+thống
+BQL
+/api/v1/gamification/certificates/verify/<str:code>/
+GET
+Xác thực mã
+chứng nhận
+điện tửcông
+khai
+Công
+khai
+/api/v1/gamification/my-certificates/
+GET
+Danh
+sách
+chứng nhận
+điện tửcủa
+tôi
+Đã
+đăng
+nhập
+/api/v1/gamification/my-badges/
+GET
+Danh
+sách
+huy hiệu đã
+mở
+khóa
+của tôi
+Đã
+đăng
+nhập
+
+=== PDF PAGE 102 ===
+91
+Đường dẫn (Endpoint)
+Phươn
+g thức
+Chức năng
+nghiệp vụ
+Vai trò
+được
+phép
+/api/v1/challenging/missions/admin/<int:pk>/
+GET,
+PATC
+H,
+DELET
+E
+Xem,
+sửa,
+xóa
+nhiệm
+vụ
+Green
+Quest
+BQL
+/api/v1/challenging/missions/admin/
+GET,
+POST
+Quản
+lý
+danh sách &
+tạo
+nhiệm
+vụ
+Green
+Quest
+BQL
+Bảng 38. Nhóm API Flash Sales
+Đường dẫn (Endpoint)
+Phương thức
+Chức năng nghiệp vụ
+Vai trò được
+phép
+/api/v1/flash-sales/active-
+session/
+GET
+Phiên Flash Sale đang
+diễn ra
+Công khai
+/api/v1/flash-sales/stream/
+GET
+Luồng SSE cập nhật
+tồn kho real-time
+Công khai
+/api/v1/flash-
+sales/admin/campaigns/
+GET, POST
+Danh sách & tạo chiến
+dịch
+BQL
+/api/v1/flash-
+sales/admin/campaigns/<int:ca
+mpaign_id>/status/
+PATCH
+Đổi trạng thái chiến
+dịch
+BQL
+/api/v1/flash-
+sales/admin/sessions/
+POST
+Tạo khung giờFlash
+Sale
+BQL
+/api/v1/flash-
+sales/admin/items/<int:item_id
+>/review/
+PATCH
+Duyệt tour tham gia
+Flash Sale
+BQL
+
+=== PDF PAGE 103 ===
+92
+Đường dẫn (Endpoint)
+Phương thức
+Chức năng nghiệp vụ
+Vai trò được
+phép
+/api/v1/flash-
+sales/vendor/register-item/
+POST
+Đăng ký tour vào Flash
+Sale
+vendor_admin
+/api/v1/flash-
+sales/vendor/registrations/
+GET
+Danh
+sách
+tour
+đã
+đăng ký
+vendor_admin
+Bảng 39. Nhóm API Cộng đồng, Sựcố& AI Agent
+Đường dẫn (Endpoint)
+Phương
+thức
+Chức năng
+nghiệp vụ
+Vai
+trò
+được
+phép
+/api/v1/cms-chatbot/community/posts/
+GET
+Bảng
+tin
+cộng đồng đã
+duyệt
+Công
+khai
+/api/v1/cms-chatbot/community/posts/create/
+POST
+Đăng bài viết
+mới
+Đã
+đăng
+nhập
+/api/v1/cms-
+chatbot/community/posts/<int:post_id>/like/
+POST
+Thích
+/
+bỏ
+thích bài viết
+Đã
+đăng
+nhập
+/api/v1/cms-
+chatbot/community/posts/<int:post_id>/comments/
+POST
+Bình luận bài
+viết
+Đã
+đăng
+nhập
+/api/v1/cms-chatbot/community/leaderboard/
+GET
+Bảng
+xếp
+hạng
+RE-
+Points
+Công
+khai
+/api/v1/cms-chatbot/community/events/
+GET,
+POST
+Xem & tạo sự
+kiện dọn rác
+GET:
+Công
+khai;
+POST:
+BQL
+
+=== PDF PAGE 104 ===
+93
+Đường dẫn (Endpoint)
+Phương
+thức
+Chức năng
+nghiệp vụ
+Vai
+trò
+được
+phép
+/api/v1/cms-chatbot/community/impact-counter/
+GET
+Bộđếm tác
+động
+sinh
+thái
+Công
+khai
+/api/v1/cms-chatbot/community/incidents/
+GET,
+POST
+Gửi & xem
+báo cáo sựcố
+cá nhân
+Đã
+đăng
+nhập
+/api/v1/cms-chatbot/community/notifications/
+GET
+Danh
+sách
+thông báo
+Đã
+đăng
+nhập
+/api/v1/cms-chatbot/community/notifications/mark-
+read/
+POST
+Đánh dấu đã
+đọc
+Đã
+đăng
+nhập
+/api/v1/cms-chatbot/community/notifications/dismiss/
+POST
+Ẩn
+/
+xóa
+thông báo
+Đã
+đăng
+nhập
+/api/v1/cms-chatbot/community/admin/posts/
+GET
+Hàng
+đợi
+kiểm
+duyệt
+bài viết
+BQL
+/api/v1/cms-
+chatbot/community/admin/posts/<int:post_id>/review/ PATCH
+Duyệt
+/
+từ
+chối bài viết
+BQL
+/api/v1/cms-chatbot/incidents/admin/
+GET
+Danh sách sự
+cố
+toàn
+hệ
+thống
+BQL
+/api/v1/cms-
+chatbot/incidents/admin/<str:incident_id>/
+PATCH,
+DELETE
+Xửlý / xóa
+báo cáo sựcốBQL
+/api/v1/cms-chatbot/agent/chat/
+POST
+Trò
+chuyện
+AI
+Agent
+ReLoop
+Đã
+đăng
+nhập
+
+=== PDF PAGE 105 ===
+94
+Đường dẫn (Endpoint)
+Phương
+thức
+Chức năng
+nghiệp vụ
+Vai
+trò
+được
+phép
+/api/v1/cms-chatbot/agent/history/
+GET
+Lịch sửhội
+thoại
+AI
+Agent
+Đã
+đăng
+nhập
+/api/v1/cms-chatbot/agent/admin/preview/
+POST
+Xem
+trước
+thao tác ghi
+AI Agent
+BQL
+/api/v1/cms-chatbot/agent/admin/approve/
+POST
+Phê
+duyệt
+thực thi AI
+Agent
+BQL
+/api/v1/cms-chatbot/agent/sessions/
+GET
+Danh
+sách
+các phiên hội
+thoại
+AI
+Agent của tôi
+Đã
+đăng
+nhập
+/api/v1/cms-
+chatbot/community/images/<uuid:image_id>.jpg
+GET
+Truy
+xuất
+ảnh bài viết
+cộng đồng
+Công
+khai
+2.3.8. Thiết kếgiao diện
+Phong cách thiết kếtối giản, màu xanh rừng trên nền trắng ấm, thống nhất giữa
+Web và Mobile. Bảng 40 liệt kê các màn hình theo từng giao diện; giao diện thực tế
+của hệthống được trình bày ởmục 3.2 (Hình 20–33).
+Bảng 40. Danh mục màn hình theo giao diện
+Giao diện
+Màn hình
+Trạng thái
+Web End-user
+Trang chủgiới thiệu, đăng nhập/đăng ký, Home
+Dashboard, khám phá tuyến, chi tiết dịch vụ, đặt
+chỗ& thanh toán, Green Quest, Rewards, Flash
+sale, Cộng đồng, Trợlý Reloop, Hồsơ, Lịch sử
+giao dịch
+Đã triển khai và chạy
+được; ảnh ởmục 3.2
+
+=== PDF PAGE 106 ===
+95
+Giao diện
+Màn hình
+Trạng thái
+Web Admin
+Dashboard, duyệt đối tác/tour, quản lý nhiệm vụ
+và duyệt minh chứng, kiểm duyệt đánh giá/bài
+viết, xửlý sựcố, báo cáo và AI; system_admin có
+thêm người dùng, chi trảvà phân bổquỹ.
+Đã triển khai và chạy
+được; ảnh ởmục 3.2
+Cổng Vendor
+Hồsơ doanh nghiệp, tour/lộtrình, lịch và đơn đặt,
+HDV/phân công, doanh thu/đối soát, phản hồi
+đánh giá, hộp thư và trợlý AI.
+Đã triển khai và chạy
+được; ảnh ởmục 3.2
+Mobile
+(Flutter)
+Onboarding, Home, Explore, Trail Detail & GPS
+Map,
+Booking,
+Green
+Mission,
+Quest
+Verification,
+Mission
+Complete,
+Rewards,
+Community, Profile
+Đã triển khai và chạy
+được; ảnh ởmục 3.2
+2.3.9. Bảo mật, quyền riêng tư và SEO
+Bảng 41. Nguy cơ bảo mật và biện pháp thiết kế
+Nguy cơ
+Biện pháp thiết kế
+Trạng thái
+Lộthông tin đăng
+nhập
+Băm mật khẩu (PBKDF2 mặc định của
+Django), JWT access token có thời hạn kèm
+refresh token (chặn dùng refresh token đểgọi
+API); sửdụng HTTPS khi triển khai thực tế
+Đã cài đặt (HTTPS
+cấu
+hình
+khi
+deploy)
+Truy cập trái quyền
+Phân
+quyền
+RBAC
+(IsVendor,
+IsBQL,
+IsGuide, IsSystemAdmin) và kiểm tra quyền
+sởhữu dữliệu theo tài khoản/vendor ởtầng
+API và nghiệp vụ
+Đã cài đặt
+SQL injection, XSS,
+CSRF
+Truy vấn qua Django ORM, kiểm tra dữliệu
+vào
+bằng
+serializer,
+cấu
+hình
+CORS
+(CORS_ALLOW_ALL_ORIGINS = False)
+và CSRF theo OWASP [21]
+Đã cài đặt
+Giả
+mạo
+callback
+thanh toán
+Xác thực chữký/checksum (HMAC-SHA256
+PayOS, Verify Webhook PayPal), đối chiếu
+mã đơn và sốtiền, xửlý lũy đẳng (idempotent)
+với khóa select_for_update()
+Đã cài đặt
+
+=== PDF PAGE 107 ===
+96
+Nguy cơ
+Biện pháp thiết kế
+Trạng thái
+Gian lận điểm (quét
+lặp, giảGPS)
+Kiểm
+tra
+trùng
+lặp
+lượt
+tham
+gia
+(challenge_attempts)
+và
+bút
+toán
+(points_ledger)
+trong
+transaction.atomic(),
+tính
+khoảng
+cách
+Haversine
+đối
+chiếu
+radius_tolerance_m của checkpoint, yêu cầu
+ảnh
+minh
+chứng
+chờ
+BQL
+duyệt
+với
+eco_action, và gắn cờis_mock_location /
+is_flagged_for_manual_review
+trên
+checkin_logs.
+Đã cài đặt kiểm tra
+trùng
+lặp,
+Haversine và quy
+trình
+duyệt
+ảnh
+(chưa áp dụng giới
+hạn
+điểm
+theo
+ngày và phát hiện
+mock location từ
+phần cứng thiết bị)
+Dữliệu cá nhân, vị
+trí
+Xin quyền và đồng ý rõ ràng theo phiên
+(consent), thu thập tối thiểu, hỗtrợxóa mềm
+tài
+khoản
+(deleted_at)
+theo
+Luật
+91/2025/QH15 và Nghịđịnh 356/2025/NĐ-
+CP [2], [3]
+Đã cài đặt phần thu
+thập
+theo
+phiên
+(quy trình xóa dữ
+liệu đầu-cuối tiếp
+tục hoàn thiện)
+Lộkhóa bí mật
+Lưu cấu hình và khóa cổng thanh toán trong
+biến môi trường (.env), loại trừkhỏi kho mã
+nguồn qua .gitignore
+Đã cài đặt
+Đối với yêu cầu website chuẩn SEO cho các trang công khai (trang giới thiệu,
+danh sách tuyến và dịch vụ), Bảng 42 trình bày các hạng mục tối ưu hóa đã triển khai
+và mức độkiểm chứng hiện tại.
+Bảng 42. Danh mục SEO cho trang công khai
+Hạng mục
+Nội dung
+Trạng thái
+Tiêu đềvà mô tả
+Thẻtitle, meta description riêng cho từng
+trang
+Đã
+triển
+khai
+(SSR
+prerender gán title, meta
+description và canonical
+riêng cho /, /tour, /partner,
+/tour/:slug, /404)
+URL thân thiện
+Đường dẫn dạng chữ(slug), dễđọc
+Đã triển khai (/tour/:slug
+trên
+Web;
+/api/v1/tours/slug/<slug>/
+trên Backend)
+
+=== PDF PAGE 108 ===
+97
+Hạng mục
+Nội dung
+Trạng thái
+Sitemap,
+robots.txt
+Khai báo trang cho công cụtìm kiếm
+Đã
+triển
+khai
+(scripts/prerender.mjs tự
+động sinh robots.txt và
+sitemap.xml, chặn index
+các cổng nội bộ)
+Kết xuất
+SSR hoặc tiền kết xuất
+Đã triển khai tiền kết xuất
+SSR (vite build --ssr +
+scripts/prerender.mjs)
+cho các trang công khai;
+khu vực dashboard/admin
+chạy SPA
+Dữliệu có cấu
+trúc, Open Graph
+Schema.org
+(TouristTrip/Product),
+thẻ
+OG khi chia sẻ
+Đã
+triển
+khai
+(Open
+Graph, Twitter Card và
+JSON-LD
+TouristTrip,
+Product, FAQPage trên
+trang công khai)
+Ảnh, tốc độ
+Thuộc tính alt, nén ảnh, lazy-load
+Đã
+triển
+khai
+tối
+ưu
+WebP/AVIF
+(optimize-
+images.mjs), preload ảnh
+chính và lazy-load; chưa
+đo điểm Lighthouse thực
+tế
+
+=== PDF PAGE 109 ===
+98
+CHƯƠNG 3: TRIỂN KHAI VÀ ĐÁNH GIÁ
+3.1. Môi trường triển khai
+Bảng 43. Công cụvà framework
+Nhóm
+Công cụ
+Phiên bản / ghi chú
+Backend
+Python,
+Django,
+Django
+REST
+Framework [19]
+Python
+3.13.9;
+Django
+5.2.20
+(>=5.2,<6.0);
+DRF
+3.18.3
+(>=3.15);
+PyJWT
+2.15.1 (>=2.8.0); psycopg2-
+binary 2.9.13 (>=2.9.9).
+Web
+ReactJS [22] + Tailwind CSS
+Node.js
+v24.11.0;
+React
+^18.2.0;
+Vite
+^5.0.0;
+Tailwind CSS ^4.3.3; React
+Router
+^6.22.0;
+Leaflet
+^1.9.4; Recharts ^3.10.1.
+Mobile
+Flutter [23]
+Flutter 3.41.6 / Dart 3.11.4
+(ràng buộc SDK >=3.0.0
+<4.0.0); geolocator ^11.0.0,
+image_picker
+^1.1.2,
+qr_flutter
+^4.1.0,
+webview_flutter
+^4.9.0,
+shared_preferences
+^2.5.2,
+flutter_secure_storage
+^10.3.4,
+google_sign_in
+6.2.2, flutter_facebook_auth
+^7.2.0.
+CSDL
+PostgreSQL (Supabase)
+PostgreSQL trên Supabase
+(môi trường phát triển/pilot);
+manage.py test mặc định kết
+nối PostgreSQL, riêng script
+run_payment_tests.py dùng
+SQLite in-memory.
+Thanh toán
+VNPay, PayPal (Sandbox) [20]
+PayOS
+(VietQR),
+VNPay
+Sandbox, PayPal Sandbox
+(chưa tích hợp MoMo và
+Stripe trong bản mã hiện tại).
+
+=== PDF PAGE 110 ===
+99
+Nhóm
+Công cụ
+Phiên bản / ghi chú
+Chatbot
+Chatbot (Trợlý Reloop)
+DeepSeek
+API
+kết
+hợp
+Gemini
+Embeddings
+cho
+Role Intent Guard; giới hạn
+30 lượt/phút.
+Quản lý mã nguồn,
+task, thiết kế
+Quản lý mã nguồn, task, thiết kế
+Git / GitHub (nhánh chính
+main và các nhánh feat/*,
+feature/*, fix/*), Jira / Trello,
+Figma.
+3.2. Kết quảtriển khai
+3.2.1. Tổng hợp trạng thái triển khai
+Bảng 44. Trạng thái triển khai
+Nhóm chức năng
+Web
+Mobile
+Xác thực, phân quyền
+Có mã; backend test đạt
+Test API xã hội / UI chọn vai
+trò đạt (mock)
+Trekking: tour, tuyến, bản
+đồ, checkpoint và cảnh báo
+tách đoàn
+Có API công khai, lịch và
+bản đồ
+Test API, tour và GPS giảlập
+đạt
+Green
+Quest:
+GPS,
+ảnh
+minh
+chứng,
+điểm
+và
+voucher
+Có API và test nghiệp vụ
+Test nhiệm vụ/GPS đạt; chưa
+nghiệm thu voucher UI
+Duyệt vendor, tin đăng
+Có giao diện BQL và API
+Không phải phạm vi admin
+Mobile
+Đặt dịch vụ, thanh toán, lịch
+sửgiao dịch
+Có
+PayOS
+(mặc
+định),
+VNPay, PayPal; kiểm thử
+mock đạt
+Có PayOS VietQR và VNPay
+qua
+WebView;
+kiểm
+thử
+widget/mock
+đạt,
+chưa
+nghiệm thu E2E Sandbox trên
+thiết bị
+Báo cáo doanh thu theo kỳ
+và dashboard
+Có API/dashboard
+Một phần theo vai trò
+
+=== PDF PAGE 111 ===
+100
+Nhóm chức năng
+Web
+Mobile
+Flash Sale và giá theo tầng
+Có backend và frontend
+4 widget test Flash Sale đạt
+Chuẩn SEO trang công khai Đã
+có
+SSR
+prerender,
+/tour/:slug,
+robots.txt,
+sitemap.xml, JSON-LD (5/5
+test
+đạt);
+chưa
+đo
+Lighthouse
+Không áp dụng
+Cộng đồng, Trợlý Reloop
+Có mã và test API
+Test chat, upload và điều
+hướng đạt (mock)
+Các mục dưới đây mô tảđúng nội dung ảnh chụp đã đưa vào báo cáo. Ảnh Web
+và Mobile chỉđược ghép thành (a), (b) khi thực tếcó đủhai nền tảng; các màn hình
+chỉchụp trên Web được ghi rõ vai trò du khách, đối tác hoặc BQL. Ảnh minh họa
+giao diện không tựthay thếkết quảkiểm thửnghiệp vụ.
+
+=== PDF PAGE 112 ===
+101
+3.2.2. Đăng nhập, đăng ký và phân quyền
+(a)
+
+=== PDF PAGE 113 ===
+102
+
+=== PDF PAGE 114 ===
+103
+(b)
+Hình 20. Màn hình đăng nhập, đăng ký trên web (a) và app (b)
+Hình 20 thểhiện biểu mẫu đăng nhập/đăng ký trên Web và Flutter. Web hỗtrợ
+email/mật khẩu, Google và Facebook; Mobile có lựa chọn vai trò du khách/HDV và
+
+=== PDF PAGE 115 ===
+104
+lối sang cổng đối tác. Backend kiểm tra trạng thái tài khoản, trảaccess/refresh token
+và giới hạn API theo vai trò, thay vì chỉẩn chức năng trên giao diện.
+3.2.3. Safe Trekking – danh sách tuyến và cảnh báo
+(a)
+
+=== PDF PAGE 116 ===
+105
+(b)
+Hình 21. Danh sách tuyến được phép và trạng thái tuyến trên web (a) và app (b)
+Hình 21(a) là danh sách trải nghiệm tại cổng đối tác Web, hiển thịtên tour, trạng
+thái duyệt, độkhó, độdài, thời lượng, sốcheckpoint và giá. Đối tác có thểxem tuyến,
+sửa thông tin, tạm ngưng, quản lý hoặc mởchuyến. Hình 21(b) là danh sách Trekking
+An Toàn trên Mobile đểdu khách tra cứu và lọc tour. Các ảnh thểhiện danh mục tour
+
+=== PDF PAGE 117 ===
+106
+đang có trong hệthống, không phải minh chứng vềviệc cơ quan quản lý đã cấp phép
+pháp lý cho từng tuyến.
+
+=== PDF PAGE 118 ===
+107
+3.2.4. Bản đồ, checkpoint
+(a)
+(b)
+Hình 22. Bản đồtuyến, checkpoint và cảnh báo khu vực cấm trên web (a) và app (b)
+
+=== PDF PAGE 119 ===
+108
+Hình 22(a) hiển thịtuyến Bàn Cờtrên Web với các checkpoint được đánh số,
+đường nối và lựa chọn lớp bản đồGoogle Maps qua Leaflet. Hình 22(b) là bản đồ
+cùng danh sách điểm dừng trên Mobile, sửdụng nền OpenStreetMap. Người dùng có
+thểxem vịtrí, thứtựcheckpoint và thao tác phóng to/thu nhỏ.
+3.2.5. Green Quest – check-in QR + GPS và duyệt minh chứng
+Hình 23. Giao diện Kiểm duyệt & Giám sát đánh giá của BQL trên Web
+Hình 23 trình bày màn hình “Kiểm duyệt & Giám sát đánh giá” của BQL, gồm
+điểm hài lòng trung bình, sốđánh giá chờduyệt, nội dung bịbáo cáo và tuyến có
+điểm dưới ngưỡng. BQL có thểtìm kiếm, lọc theo đối tác, tour và sốsao; đọc nhận
+xét, xem điểm tour/HDV và thực hiện ẩn hoặc xửlý nội dung theo quyền. Đây là giao
+diện kiểm duyệt đánh giá khách hàng, tách với quy trình duyệt ảnh minh chứng nhiệm
+vụxanh ởmô-đun challenging.
+
+=== PDF PAGE 120 ===
+109
+3.2.6. Điểm thưởng và đổi voucher
+(a)
+
+=== PDF PAGE 121 ===
+110
+(b)
+Hình 24. Sổđiểm và đổi voucher trên web (a) và app (b)
+Hình 24 minh họa giao diện quản lý điểm thưởng và voucher dành cho du khách.
+Màn hình hiển thịsốdư RE-Points, các nhóm hoạt động tích lũy điểm, voucher đang
+sởhữu, kho đổi thưởng và lịch sửgiao dịch điểm. Tại thời điểm chụp, tài khoản có 0
+
+=== PDF PAGE 122 ===
+111
+RE-Points và chưa có voucher sởhữu hoặc giao dịch điểm được hiển thị, nên ảnh chủ
+yếu minh họa bốcục quản lý điểm thưởng.
+
+=== PDF PAGE 123 ===
+112
+3.2.7. Gian hàng nhà cung cấp và duyệt tin đăng
+(a)
+(b)
+
+=== PDF PAGE 124 ===
+113
+Hình 25. Trang tổng quan Cổng Đối tác (Vendor) trên web (a) và app (b)
+Hình 25 là trang tổng quan của đối tác, hiển thịbiểu đồdoanh thu, sốđơn theo
+trạng thái, mức hài lòng và danh sách đặt chỗgần đây. Đối tác có thểmởnhanh chức
+năng tạo trải nghiệm, quản lý tour/lịch, HDV, doanh thu/đối soát, đánh giá, hộp thư
+và hồsơ doanh nghiệp. Màn hình này thuộc vai trò vendor_admin; việc duyệt hồsơ
+đối tác và duyệt xuất bản tour được thực hiện tại cổng BQL, không phải ngay trên
+trang tổng quan này.
+
+=== PDF PAGE 125 ===
+114
+3.2.8. Đặt dịch vụvà thanh toán
+(a)
+(b)
+
+=== PDF PAGE 126 ===
+115
+Hình 26. Đặt chỗvà thanh toán qua cổng (sandbox) trên web (a) và app (b)
+Hình 26 minh họa giao diện thanh toán VietQR qua PayOS (hiện là phương
+thức mặc định trên Web và Mobile): mã QR, ngân hàng thụhưởng, tên người nhận,
+sốtài khoản, sốtiền và nội dung chuyển khoản kèm nút sao chép hỗtrợnhập đúng
+thông tin. Hệthống hỗtrợsong song PayOS VietQR, VNPay Sandbox và PayPal
+Sandbox (môi trường thửnghiệm); kết quảthanh toán PayPal Sandbox và danh sách
+đơn đã xác nhận được minh họa ởHình 27.
+
+=== PDF PAGE 127 ===
+116
+3.2.9. Lịch sửgiao dịch
+(a)
+(b)
+
+=== PDF PAGE 128 ===
+117
+Hình 27. Lịch sửgiao dịch trên web (a) và app (b)
+Hình 27 gồm trang kết quảPayPal Sandbox và trang “Đơn đặt của tôi” trên Web.
+Trang kết quảhiển thịmã đơn, giá trịVND, sốUSD, tỷgiá cấu hình và mã giao dịch,
+kèm chức năng in biên nhận. Danh sách đơn hiển thịtour, ngày khởi hành, sốkhách,
+tổng tiền và trạng thái; vùng chi tiết cho phép theo dõi giao dịch, mởphòng chat hoặc
+
+=== PDF PAGE 129 ===
+118
+thực hiện thao tác phù hợp với tình trạng chuyến đi. Trạng thái thành công chỉđược
+hiển thịsau khi backend xác thực khoản thu và đơn không bịgắn cờcần đối soát.
+3.2.10. Báo cáo và thống kê
+(a)
+
+=== PDF PAGE 130 ===
+119
+(b)
+Hình 28. Báo cáo theo ngày, tuần, quý, năm, khoảng thời gian trên web (a) và app (b)
+Hình 28 gồm hai màn hình Web: đối tác xem doanh thu và phần phân bổquỹ
+của đơn vịmình; BQL xem báo cáo kinh doanh và doanh thu toàn hệthống theo phạm
+vi quyền. Giao diện thểhiện chuỗi doanh thu, sốđơn đã thanh toán, giá trịđơn trung
+
+=== PDF PAGE 131 ===
+120
+bình, phân bổtheo sổcái và hiệu quảtừng tour, đồng thời có thao tác xuất CSV ởbáo
+cáo BQL. Báo cáo và bảng kê đối soát là dữliệu ghi sổ; ảnh không thểhiện việc
+chuyển tiền tựđộng cho đối tác.
+
+=== PDF PAGE 132 ===
+121
+3.2.11. Quản trịtuyến, cảnh báo, nhiệm vụ
+(a)
+(b)
+
+=== PDF PAGE 133 ===
+122
+Hình 29. Phản ánh sựcốcủa du khách (a) và thông báo xửlý của BQL trên Cộng đồng (b)
+Hình 29 minh họa hai bước liên quan đến sựcố: du khách chọn loại sựcố, vị
+trí, nhập mô tảvà thêm ảnh đểgửi phản ánh; sau khi BQL cập nhật xửlý, bản tin
+được công bốtrong tab “Thông báo BQL” trên trang Cộng đồng. Bản tin hiển thịmã
+sựcố, trạng thái và nội dung cập nhật đểmọi du khách truy cập cộng đồng có thểtheo
+dõi. Quản lý tuyến và thiết lập nhiệm vụlà các chức năng riêng của cổng BQL, không
+được minh họa bằng hai ảnh này.
+
+=== PDF PAGE 134 ===
+123
+
+=== PDF PAGE 135 ===
+124
+3.2.12. Trợlý AI
+(a)
+
+=== PDF PAGE 136 ===
+125
+(b)
+Hình 30. Trang trợlý AI của khách hàng trên web (a) và app (b)
+
+=== PDF PAGE 137 ===
+126
+Hình 31. Trang trợlý AI của vendor
+Hình 32. Trang trợlý AI của ban quản lý
+Hình 32 minh họa giao diện Trợlý AI dành cho Ban Quản lý trên nền tảng Web, cho
+phép cán bộBQL đặt câu hỏi bằng ngôn ngữtựnhiên đểtra cứu nhanh sốliệu tổng
+hợp, tình hình sựcốtuyến và các chỉsốvận hành. Hệthống tựđộng điều hướng truy
+vấn qua các công cụnghiệp vụtheo đúng phân quyền của BQL và hiển thịkết quả
+kèm bảng biểu hoặc đềxuất xửlý trực quan.
+
+=== PDF PAGE 138 ===
+127
+3.2.13 Guide
+
+=== PDF PAGE 139 ===
+128
+Hình 33. Giao diện Guide
+Hình 33 trình bày giao diện dành cho Hướng dẫn viên (Guide) trên ứng dụng di động
+Flutter, hiển thịdanh sách các chuyến đi được phân công cùng thông tin lịch khởi
+hành và đoàn khách. Từmàn hình này, hướng dẫn viên có thểtheo dõi thành viên,
+thực hiện điểm danh, giám sát vịtrí GPS của đoàn và gửi báo cáo hoặc cảnh báo hỗ
+trợkhi cần thiết.
+
+=== PDF PAGE 140 ===
+129
+3.3. Dữliệu thửnghiệm
+Dữliệu chạy thửhệthống được mô tảởBảng 45. Hệthống không chia tập huấn
+luyện/kiểm thửvì không tựhuấn luyện mô hình học máy riêng: Trợlý ReLoop dùng
+Role Intent Guard (quy tắc từkhóa kết hợp Gemini Embeddings) đểkiểm soát phạm
+vi theo vai trò, sau đó tái sửdụng mô hình ngôn ngữDeepSeek qua API đóng vai trò
+lớp suy luận và điều phối, không phải kho tri thức. Tri thức nghiệp vụđược lấy từcơ
+sởdữliệu của hệthống một cách đúng lúc và đúng quyền thông qua cơ chếgọi tool:
+mô hình chỉnhận system prompt, câu hỏi người dùng và danh sách tool được phép
+theo vai trò; khi cần, mô hình gọi các tool read-only, tool này gọi tới tầng dịch vụ
+(service) đểtruy vấn dữliệu và trảvềkết quảđã chuẩn hóa, không chứa dữliệu nội
+bộhay thông tin cá nhân. Câu trảlời của mô hình được kiểm soát chặt chẽbằng nhiều
+lớp: ràng buộc trong system prompt, allowlist tool theo phân quyền, xác thực và phân
+quyền phía server (theo JWT), kiểm tra schema phản hồi (chuẩn hóa text/chart), giới
+hạn sốvòng lặp và kích thước kết quả, cùng việc ẩn thông tin nhạy cảm khỏi prompt
+và log, đảm bảo trợlý chỉđưa ra câu trảlời đúng dữliệu thật và trong phạm vi được
+cho phép.
+Bảng 45. Dữliệu mẫu dùng đểchạy thử
+Loại dữliệu
+Sốlượng
+Nguồn / cách tạo
+Tuyến được phép
+2 tour published;
+2 route; 4 lịch
+open
+Không đồng nhất sốtour demo với danh mục
+tuyến đã được BQL chính thức cho phép.
+Checkpoint
+10 approved; bán
+kính 30/50 m
+Dữliệu demo trong bảng checkpoints; chưa có
+đối chiếu GPS thực địa trong đợt kiểm tra.
+Nhiệm vụxanh
+0 nhiệm vụ; 0
+attempt; 0 check-
+in
+Nghiệp vụđược kiểm tra bằng fixtures SQLite
+độc lập. Cần Member 2/3 chuẩn bịdữliệu và
+ảnh E2E nếu muốn nghiệm thu trên app.
+Vendor, tin đăng
+1
+vendor
+approved; 2 tour
+công khai
+Dữliệu phục vụphát triển, không xem là xác
+nhận đối tác kinh doanh thật.
+
+=== PDF PAGE 141 ===
+130
+Loại dữliệu
+Sốlượng
+Nguồn / cách tạo
+Đơn và giao dịch thử1 order pending;
+1
+PayOS
+transaction
+pending
+Không có đơn paid trong snapshot. Test
+tạo/capture/hủy/hoàn tiền dùng provider mock,
+không trộn với sốliệu giao dịch thật.
+Tài khoản thửtheo
+vai trò
+396 hàm test_*
+trong
+apps/
+(backend); 49 ca
+Web;
+147
+ca
+Mobile
+Bộtest đầy đủqua manage.py test dùng
+PostgreSQL
+(hiện
+bị
+chặn
+ở
+migration
+0001_challenge_attempt_status_enum trên DB
+sạch). Chỉscript run_payment_tests.py dùng
+SQLite in-memory và tắt migrations đểchạy
+riêng nhóm thanh toán (28 test PayPal, trong đó
+25 ca lỗi thời hạn đặt do fixture ngày cũ so với
+21/12/2026).
+3.4. Kiểm thử
+Bảng 46. Test case tiêu biểu
+Mã
+Tình huống
+Kết quảthực tế
+TC-AUTH-
+01
+Đăng ký công khai, OAuth
+và token
+Đạt
+các
+assertion
+backend:
+PrivilegeEscalationTests,
+GoogleOAuthSecurityTests.
+Kiểm
+tra
+sai/đúng mật khẩu UI đầu-cuối chưa chạy
+riêng.
+TC-AUTH-
+02
+Customer/vendor gọi API
+BQL
+Đạt: RBACPermissionTests và ca phân
+quyền staff/admin của TourReviewTests.
+TC-AUTH-
+03
+Giảvendor_id/customer_id
+đểđọc dữliệu
+Đạt:
+IDORAndCommunitySecurityTests;
+VendorTourSecurityTests;
+VendorTripRosterDbTests.
+TC-AUTH-
+04
+Access hết hạn, token giả
+hoặc
+refresh
+dùng
+thay
+access
+Đạt: TokenAndJWTAuthenticationTests.
+TC-TRK-01
+Đặt
+lịch
+đã
+đóng/đến
+giờ/không đủchỗ
+Đạt: 3 ca BookingTests vềlịch đóng, đã đến
+giờkhởi hành và vượt sức chứa sau khóa.
+
+=== PDF PAGE 142 ===
+131
+Mã
+Tình huống
+Kết quảthực tế
+TC-QUEST-
+01
+Hoàn tất nhiệm vụđủđiều
+kiện
+Đạt
+ca
+ghi
+thưởng/minh
+chứng
+của
+MissionCompletionTests trong môi trường
+mock. QR camera chưa kiểm chứng.
+TC-QUEST-
+02
+Thiếu checkpoint/GPS hợp
+lệ
+Đạt ca thiếu check-in/GPS phải rollback và
+các ca FieldValidationTests.
+TC-QUEST-
+03
+Gửi lại lượt đã hoàn thành
+Đạt ca gửi lặp và hoàn thành lặp qua booking
+khác trong MissionCompletionTests.
+TC-QUEST-
+04
+Lưu tỷlệ/phần thưởng vào
+ledger
+Đạt phần ghi snapshot; chưa có ca đổi phiên
+bản tỷlệrồi hoàn thành trên hệthống chạy
+thật.
+TC-QUEST-
+05
+Đổi voucher thiếu điểm/hết
+suất
+Đạt 2 test RewardRedemptionTests vềkhóa
+bản ghi và hết suất. Hai test gamification còn
+lại kiểm tra quyên góp; chưa xác minh riêng
+đổi voucher thiếu điểm.
+TC-VEN-01
+Vendor tạo tour và BQL
+duyệt
+Đạt: VendorTourSecurityTests và 8 test
+TourReviewTests.
+TC-VEN-02
+Duyệt
+lặp
+hoặc
+từ
+chối
+không lý do
+Đạt ca quyết định lặp/cũ và bắt buộc lý do từ
+chối trong TourReviewTests.
+TC-VEN-03
+Đăng ký Flash Sale đúng
+quyền/tour
+Đạt
+backend:
+VendorFlashSaleRegistrationTests;
+test
+form Web chưa chạy qua do thiếu document
+trong môi trường test.
+TC-BOOK-
+01
+Đặt chỗvà người tham gia
+Đạt:
+BookingTests,
+BookingPrivacyAndLedgerTests
+và
+PayPalTests.
+TC-BOOK-
+02
+Giá tầng Flash Sale thay đổi Đạt ca chia tầng giá và 409 khi giá thay đổi
+trong BookingTests; 3 test pricing Web đạt.
+TC-BOOK-
+03
+Giỏhàng gom nhiều lượt đặt Chưa xác minh: code được kiểm tra thểhiện
+đặt tour trực tiếp; không kết luận đạt yêu cầu
+giỏhàng của FR-16.
+TC-PAY-01
+Capture/IPN thành công và
+lịch sử
+Đạt ca capture/gán nhiệm vụPayPal và
+return/IPN/lịch
+sử
+VNPay
+khi
+mock
+provider. Chưa E2E Sandbox.
+
+=== PDF PAGE 143 ===
+132
+Mã
+Tình huống
+Kết quảthực tế
+TC-PAY-02
+Hủy/timeout và trảgiữchỗ
+Đạt ca hủy PayPal/VNPay và khôi phục
+capture timeout mà không thu lặp trong bộ
+test thanh toán.
+TC-PAY-03
+Webhook/chữký/sốtiền sai
+Đạt PayOSSecurityTests và các ca PayPal
+chặn webhook chưa xác minh; kiểm tra số
+tiền, loại tiền, mã tham chiếu, merchant.
+TC-PAY-04
+Phát lại callback
+Đạt ca replay webhook PayPal và settlement
+PayOS có tính idempotent trong bộtest
+thanh toán.
+TC-PAY-05
+Tiền đến muộn, trùng cổng
+hoặc hoàn tiền
+Đạt các ca PayPal/VNPay refund/review và
+late-money trong bộbackend; không gọi
+payout thật.
+TC-RPT-01
+Vendor xem báo cáo và
+truyền kỳsai
+Đạt 2 ca dùng vendor xác thực và từchối kỳ
+không
+hỗ
+trợ
+trong
+VendorDashboardAccessTests.
+TC-RPT-02
+Đối chiếu 5 loại kỳvà phép
+cộng gốc
+Chưa thực hiện đối chiếu đầu-cuối đủ5 kỳ;
+không ghi đạt chỉtừsựtồn tại dashboard.
+TC-RPT-03
+Quỹchỉtính khoản thanh
+toán đủđiều kiện
+Đạt: ConservationFundSecurityTests và test
+hoàn tiền loại khỏi quỹ.
+TC-PRV-01
+Thiếu
+consent/thời
+điểm
+GPS không hợp lệ
+Đạt ca consent/thời điểm và GPS tương lai
+trong FieldValidationTests. Chưa thửtừchối
+quyền trên thiết bị.
+TC-SEO-01
+SEO trang công khai
+Đạt
+5/5
+test
+SSR/SEO
+tự
+động
+(seo-
+prerender.test.mjs: prerender HTML, meta
+riêng,
+JSON-LD
+TouristTrip/Product/FAQPage,
+404
+noindex, robots.txt/sitemap.xml) và test tối
+ưu WebP/AVIF; chưa chạy đo Lighthouse.
+TC-INT-01
+Hoàn thành nhiệm vụtrên
+Mobile, Web cập nhật
+Chưa chạy trên Mobile/thiết bị; CSDL phát
+triển chưa có nhiệm vụmẫu.
+
+=== PDF PAGE 144 ===
+133
+Mã
+Tình huống
+Kết quảthực tế
+TC-WEB-01
+Component Web hồi quy
+Đạt 44/49 test (node --test tests/*.test.mjs tại
+commit ef80166); 5 test fail đều ởstorage-
+upload.test.mjs do thiếu web/.env khiến
+supabase client là null. Các nhóm review,
+Flash Sale, OAuth, SEO và Markdown đều
+đạt.
+TC-BUILD-
+01
+Build frontend bản main
+Chạy npm run build tại commit ef80166:
+build client + SSR thành công, prerender 7
+route (/, /tour, /partner, 3 tour /tour/:slug,
+/404) và sinh robots.txt/sitemap.xml; bước
+dọn .ssr-build/entry-server.js cuối lệnh gặp
+lỗi EBUSY (khóa tệp Windows).
+TC-LOAD-
+01
+API đọc local một client
+GET tour: 10/10 HTTP 200, TB 248,20 ms;
+p95 260,01 ms. Active-session có HTTP 500
+EMAXCONNSESSION; cần kiểm tra lại.
+TC-
+PROFILE-
+01
+Cập nhật hồsơ và yêu cầu
+riêng tư đầy đủ
+Có mã/profile và test phạm vi. Chưa có bằng
+chứng hoàn chỉnh quy trình đổi mật khẩu/xóa
+dữliệu theo FR-02.
+TC-
+ADMIN-01
+Quản trịtài khoản/sựcố
+đúng quyền
+Đạt
+RBACPermissionTests
+và
+AdminIncidentsDbTests; vẫn cần kiểm tra
+UI trực tiếp với từng vai trò.
+TC-AI-01
+Du khách hỏi đáp vềtuyến
+trekking
+Hệthống gợi ý các tour phù hợp với sức khỏe
+và yêu cầu của du khách
+TC-AI-02
+Vendor tạo nháp tour qua AI
+Agent có kiểm duyệt
+Bước Preview trảvềđầy đủthông tin cấu
+trúc nhưng chưa ghi vào CSDL; sau khi
+Approve, tour được tạo ởtrạng thái chờ
+duyệt
+TC-AI-03
+Từchối truy cập API quản
+trịcủa AI Agent đối với vai
+trò du khách
+Hệthống từchối truy cập, AI agent trảvề
+phản hồi từchối
+
+=== PDF PAGE 145 ===
+134
+3.5. Đánh giá theo tiêu chí
+Bảng 47. Tiêu chí, độđo và kết quả
+Tiêu chí
+Độđo
+Kết quả
+Đúng chức năng
+Backend/Web/Mobile kiểm tra tại nhánh
+main, commit ef80166 (21/12/2026), kết
+hợp
+đối
+chiếu
+QA_TESTING
+(19–
+20/12/2026).
+Mobile:
+147/147
+=
+100% PASS (flutter test,
+dùng mock). Web: 44/49
+PASS,
+5
+FAIL
+ở
+storage-upload.test.mjs
+(do
+thiếu
+web/.env).
+Backend:
+python
+manage.py check đạt (0
+lỗi); phát hiện 396 hàm
+test_* trong mã nguồn
+(351
+test
+ở
+đợt
+QA
+102abfa),
+nhưng
+manage.py test bịchặn ở
+migration
+enum
+PostgreSQL
+trên
+DB
+sạch;
+run_payment_tests.py
+(28 ca PayPal SQLite)
+đạt 3, lỗi 25 do fixture
+ngày cũ. Ma trận QA
+tổng hợp: 34 PASS / 3
+FAIL / 32 BLOCKED
+trên 69 ca.
+Tốc độ
+10 mẫu tuần tự/API, 1 client local; loại
+warm-up; p95 lấy hạng ceil(0,95 × n).
+Không đo checkout/check-in/báo cáo ghi.
+Health
+TB/p95
+2,72/3,52 ms; API tour
+248,20/260,01 ms. Chỉ
+API đọc này đạt ngưỡng
+thửnghiệm. Một API
+Flash Sale bị500 do
+EMAXCONNSESSION
+(pool_size 15); chưa đạt
+nghiệm thu tổng thể.
+
+=== PDF PAGE 146 ===
+135
+Tiêu chí
+Độđo
+Kết quả
+Độchính xác báo
+cáo
+Test scope vendor, kỳsai và lọc ledger đủ
+điều kiện.
+Các ca hiện có đạt; chưa
+có bộsốliệu gốc và phép
+đối chiếu đầy đủ5 kỳđể
+báo sai lệch 0%.
+Bảo mật
+RBAC/JWT, ownership, callback giả, số
+tiền sai, lặp thanh toán/điểm.
+Các ca backend thực thi
+đạt.
+Không
+thay
+thế
+pentest,
+HTTPS
+production
+hoặc
+thử
+đồng thời PostgreSQL.
+SEO
+Lighthouse và kiểm tra khảnăng lập chỉ
+mục trang công khai.
+Đã hoàn thành hạtầng
+SEO
+SSR/prerender,
+slug,
+JSON-LD,
+robots.txt/sitemap.xml
+(5/5 test đạt); chưa chạy
+Lighthouse nên không
+công bốđiểm sốSEO.
+Ổn định
+Kết quảsuite, build và quan sát đọc API
+trong đợt kiểm tra.
+Mobile suite (147/147)
+và Django system check
+đạt; Web còn 5 test
+upload fail do thiếu .env,
+bước dọn .ssr-build gặp
+EBUSY
+sau
+khi
+prerender xong; 1 API
+Flash Sale ghi nhận 500
+EMAXCONNSESSION
+ởđợt đo trước và test DB
+PostgreSQL chưa chạy
+được do thiếu enum.
+Khảnăng sửdụng
+Người dùng thử, sốthao tác, tình huống
+mất mạng/quyền GPS.
+Chưa có khảo sát UX
+hoặc biên bản test thiết
+bị. Các nhánh kiểm tra
+trong code chỉlà bằng
+chứng triển khai, không
+là sốliệu trải nghiệm
+người dùng.
+
+=== PDF PAGE 147 ===
+136
+3.6. Hướng dẫn cài đặt và chạy lại hệthống
+Bảng 48. Các bước dựng lại hệthống
+Bước
+Nội dung
+1
+Chuẩn bịmôi trường (Python, Node, Flutter, CSDL)
+2
+Lấy mã nguồn từkho Git
+3
+Cấu hình biến môi trường và khóa cổng thanh toán sandbox
+4
+Tạo CSDL, chạy migration, nạp dữliệu mẫu
+5
+Chạy backend, Web, Mobile
+6
+Đăng nhập bằng tài khoản thửtheo từng vai trò, chạy các luồng chính
+
+=== PDF PAGE 148 ===
+137
+CHƯƠNG 4: KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
+4.1. Kết quảđạt được
+Trong thời gian thực hiện, đềtài đã đạt được các kết quảsau:
+Vềmặt lý thuyết, nhóm đã tìm hiểu và vận dụng mô hình thương mại điện tửđa
+nhà cung cấp, quy trình tích hợp cổng thanh toán, kiến trúc REST với xác thực JWT,
+mô hình MTV của Django, phát triển giao diện bằng ReactJS và Flutter, kỹthuật xác
+minh vịtrí bằng GPS và mã QR.
+Vềmặt thực tiễn, nhóm đã xây dựng Website React với các cổng du khách, đối
+tác và BQL/Staff, cùng ứng dụng Flutter dùng chung backend Django REST
+Framework và PostgreSQL. Du khách có thểtra cứu tour/tuyến, thực hiện nhiệm vụ
+bằng GPS hoặc gửi ảnh đểduyệt, quản lý điểm/voucher, đặt tour theo lịch, thanh toán
+Sandbox và xem đơn. Đối tác quản lý tour, lịch, đơn, HDV và doanh thu; BQL duyệt
+đối tác/tour, kiểm duyệt nội dung, xửlý sựcốvà xem báo cáo. QR checkpoint, giỏ
+hàng gom nhiều lượt đặt và geofence vùng cấm là các phần chưa được hoàn thiện
+như luồng đã triển khai.
+Bảng 49. Mức đáp ứng yêu cầu PBL6
+Yêu cầu
+Mức đáp ứng
+Website và ứng dụng di động; Web Admin
+và End-user
+Đạt
+Đăng nhập, phân quyền, kết nối CSDL
+Đạt
+Thanh toán điện tử, lịch sửgiao dịch
+Đạt (PayOS VietQR, VNPay, PayPal ở
+mức sandbox/mock)
+Báo cáo ngày, tuần, quý, năm, khoảng thời
+gian
+Đạt
+Thống kê hỗtrợđịnh hướng chiến lược
+Đạt
+Chuẩn SEO
+Đạt phần SSR/prerender, slug, JSON-LD,
+sitemap/robots; chưa đo Lighthouse
+
+=== PDF PAGE 149 ===
+138
+Yêu cầu
+Mức đáp ứng
+Multi-vendor; giỏhàng (tùy loại hình)
+Đạt phần multi-vendor và đặt tour trực tiếp;
+chưa triển khai giỏhàng gom nhiều
+tour/vendor
+MVC; tài liệu đặc tả, thiết kế
+Đạt
+Slides, mã nguồn, quản lý task
+Đạt (GitHub, Trello, Jira)
+Vềphân tích và thiết kế, báo cáo đã xác định vấn đềtừkhảo sát hiện trạng, mô
+hình hóa tác nhân, Use Case, quy trình nghiệp vụ, yêu cầu chức năng và phi chức
+năng, kiến trúc, ERD, luồng dữliệu và các luồng xửlý rủi ro cao (check-in, thanh
+toán, báo cáo). Đối chiếu với yêu cầu ởBảng 49, sản phẩm đáp ứng đầy đủcác chức
+năng bắt buộc (đăng nhập và phân quyền, thanh toán điện tử, lịch sửgiao dịch, báo
+cáo theo kỳ), cùng mô hình đa nhà cung cấp (multi-vendor), luồng đặt tour trực tiếp
+theo lịch khởi hành và trang công khai tối ưu SEO; riêng tính năng giỏhàng gom
+nhiều tour/nhà cung cấp là hướng mởrộng chưa triển khai. Qua đồán, nhóm rút ra
+ba bài học: phân tích ràng buộc pháp lý trước khi thiết kếchức năng; phối hợp nhiều
+thành viên trên cùng một kho mã nguồn; và kiểm thửkỹcác luồng có rủi ro cao như
+thanh toán và check-in.
+4.2. Hạn chế
+– Chưa lấy ý kiến của hướng dẫn viên, đối tác và cơ quan quản lý; chưa
+đánh giá mức sẵn sàng chi trảcủa du khách.
+– Thanh toán chạy ởmôi trường sandbox; chi trảcho vendor chỉởmức
+ghi nhận, không tựđộng chuyển tiền.
+– Chưa có xác nhận bằng văn bản của Ban Quản lý bán đảo Sơn Trà về
+phạm vi tuyến và hoạt động; chưa thửnghiệm thực địa.
+– GPS/checkpoint chỉchứng minh người dùng đã tiếp cận khu vực nhiệm
+vụ, không phải bằng chứng tuyệt đối vềhành vi.
+
+=== PDF PAGE 150 ===
+139
+– Hiệu năng mới được đo một phần trên môi trường local (API đọc, Bảng
+47); chưa kiểm thửtải, chưa đo luồng thanh toán, check-in và chưa đo
+điểm Lighthouse SEO (NFR-01, NFR-07 ởBảng 20).
+4.3. Hướng phát triển
+Lộtrình phát triển (Bảng 50) theo nguyên tắc "tuân thủtrước, mởrộng sau":
+mỗi giai đoạn chỉbắt đầu khi đạt điều kiện chuyển giai đoạn. Chu trình cải tiến được
+minh họa ởHình 34. Các nội dung dưới đây là định hướng, không phải chức năng đã
+hoàn thành.
+Bảng 50. Lộtrình phát triển dựkiến trong tương lai
+Giai đoạn
+Nội dung chính
+0. Kiểm chứng và
+tuân thủ
+Làm việc với BQL; điều chỉnh giao diện theo danh mục tuyến
+1. MVP và pilot
+Safe Trekking; Green Quest quy mô nhỏ; 2–5 đối tác tài trợ
+2. Mởrộng đối tác
+Thêm đối tác voucher; đặt trải nghiệm với đơn vịđủđiều kiện nếu
+được đồng ý
+3. Marketplace và
+dữliệu tổng hợp
+Eco Marketplace; dữliệu tổng hợp ẩn danh cho cơ quan quản lý;
+nhân rộng sang khu bảo tồn khác
+Hình 34. Chu trình thửnghiệm – đo lường – cải tiến – mởrộng có điều kiện
+Vềkỹthuật, các hướng ưu tiên gồm: cảnh báo thời gian thực và đồng bộngoại
+tuyến; chống giảvịtrí tốt hơn; tích hợp dữliệu thời tiết; mởrộng phân tích dữliệu
+
+=== PDF PAGE 151 ===
+140
+(xu hướng, dựbáo lượng khách) khi đã tích lũy đủdữliệu; và tách dần module có tải
+cao nếu quy mô tăng.
+
+=== PDF PAGE 152 ===
+141
+TÀI LIỆU THAM KHẢO
+[1] Quốc hội nước CHXHCN Việt Nam, Luật Du lịch, Luật số09/2017/QH14, 2017.
+[2] Quốc hội nước CHXHCN Việt Nam, Luật Bảo vệdữliệu cá nhân, Luật số
+91/2025/QH15, ban hành 26/6/2025, hiệu lực từ01/01/2026.
+[3] Chính phủ, Nghịđịnh số356/2025/NĐ-CP quy định chi tiết một sốđiều của Luật
+Bảo vệdữliệu cá nhân, hiệu lực từ01/01/2026 (thay thếNghịđịnh 13/2023/NĐ-
+CP).
+[4] Tiền Phong, "Cảnh báo việc trekking tựphát ởrừng đặc dụng Sơn Trà,"
+10/09/2026. [Online]. Available: https://tienphong.vn/canh-bao-tour-trekking-
+tu-phat-o-rung-dac-dung-son-tra-post1875257.tpo. [Accessed: Nov. 27, 2026].
+[5] Báo Văn hóa, "Khuyến cáo không tham gia tour trekking trái phép tại Sơn Trà,"
+2026. [Online]. Available: https://baovanhoa.vn/du-lich/khuyen-cao-khong-
+tham-gia-tour-trekking-trai-phep-tai-son-tra-263932.html. [Accessed: Nov. 27,
+2026].
+[6] Tiền Phong, "Vụ3 cô gái bịsóng cuốn mất tích: Đã cấm trekking tựphát xuống
+Mũi Nghê từlâu," 08/2026. [Online]. Available: https://tienphong.vn/post-
+1866264.html. [Accessed: Nov. 27, 2026].
+[7] Znews, "Được phép tham quan bán đảo Sơn Trà trởlại từhôm nay," 2025.
+[Online]. Available: https://znews.vn/duoc-phep-tham-quan-ban-dao-son-tra-
+tro-lai-tu-hom-nay-post1585589.html. [Accessed: Nov. 27, 2026].
+[8] Báo Văn hóa, "Các tuyến tham quan, dã ngoại ởbán đảo Sơn Trà hút khách,"
+2025. [Online]. Available: https://baovanhoa.vn/du-lich/cac-tuyen-tham-quan-
+da-ngoai-o-ban-dao-son-tra-hut-khach-172316.html.
+[Accessed:
+Nov.
+27,
+2026].
+[9] VietnamPlus, "Đà Nẵng: Mởlại các tuyến du lịch ởbán đảo Sơn Trà sau gần 3
+năm
+tạm
+dừng,"
+16/09/2025.
+[Online].
+Available:
+
+=== PDF PAGE 153 ===
+142
+https://www.vietnamplus.vn/da-nang-mo-lai-cac-tuyen-du-lich-o-ban-dao-son-
+tra-sau-gan-3-nam-tam-dung-post1062115.vnp. [Accessed: Nov. 27, 2026].
+[10] VnExpress International, "Da Nang stops sightseeing in Son Tra peninsula as
+monsoon
+begin,"
+09/10/2026.
+[Online].
+Available:
+https://e.vnexpress.net/news/travel/places/da-nang-stops-sightseeing-in-son-
+tra-peninsula-as-monsoon-begin-5130445.html. [Accessed: Nov. 27, 2026].
+[11] Báo Văn hóa, "Bán đảo Sơn Trà đón khách trởlại từngày 14.10," 14/10/2026.
+[Online]. Available: https://baovanhoa.vn/du-lich/ban-dao-son-tra-don-khach-
+tro-lai-tu-ngay-1410-274401.html. [Accessed: Nov. 27, 2026].
+[12] VnEconomy, "Du lịch xứng danh ngành kinh tếmũi nhọn của Đà Nẵng," 2026.
+[Online]. Available: https://vneconomy.vn/du-lich-xung-danh-nganh-kinh-te-
+mui-nhon-cua-da-nang.htm. [Accessed: Nov. 27, 2026].
+[13] Znews, "Đà Nẵng chấn chỉnh lều trại tựphát quanh bán đảo Sơn Trà," 2026.
+[Online].
+Available:
+https://znews.vn/da-nang-chan-chinh-leu-trai-tu-phat-
+quanh-ban-dao-son-tra-post1655508.html. [Accessed: Nov. 27, 2026].
+[14] Danang FantastiCity, "Ra mắt ứng dụng khám phá du lịch Đà Nẵng trên thiết bị
+di
+động
+Danang
+FantastiCity
+Ver
+1.0."
+[Online].
+Available:
+https://danangfantasticity.com/kham-pha/ra-mat-ung-dung-kham-pha-du-lich-
+da-nang-tren-thiet-bi-di-dong-danang-fantasticity-ver-1-0.html.
+[Accessed:
+Nov. 12, 2026].
+[15] Danang FantastiCity, "Press release: Launching chatbot application in tourism
+industry." [Online]. Available: https://danangfantasticity.com/en/news/press-
+release-launching-chatbot-application-tourism-industry.html. [Accessed: Nov.
+12, 2026].
+[16] AllTrails, "AllTrails: Hike, Run & Walk," Apple App Store. [Online]. Available:
+https://apps.apple.com/ie/app/id405075943?l=en-gb.
+[Accessed:
+Nov.
+12,
+2026].
+
+=== PDF PAGE 154 ===
+143
+[17] Trường Đại học Bách khoa, Khoa Công nghệthông tin, "Kếhoạch triển khai
+PBL6 – Đồán chuyên ngành Hệthống thông tin, năm học 2026–2027," tài liệu
+nội bộ, 2026.
+[18] R. T. Fielding, "Architectural styles and the design of network-based software
+architectures," Ph.D. dissertation, Univ. California, Irvine, CA, USA, 2000.
+[19] Django Software Foundation, "Django documentation." [Online]. Available:
+https://docs.djangoproject.com. [Accessed: Nov. 12, 2026].
+[20] Thanh toán VN PAY QR https://vnpay.vn/trai-nghiem-gian-hang-ao-thanh-
+toan-bang-ma-qr-z1hyxzrh8cj
+[21]
+OWASP
+Foundation,
+"OWASP
+Top
+Ten."
+[Online].
+Available:
+https://owasp.org/www-project-top-ten/. [Accessed: Nov. 12, 2026].
+[22] Meta Platforms, "React documentation." [Online]. Available: https://react.dev.
+[Accessed: Nov. 12, 2026].
+[23] Google, "Flutter documentation." [Online]. Available: https://docs.flutter.dev.
+[Accessed: Nov. 12, 2026].
+[24]
+The
+Open
+Group,
+"The
+TOGAF
+Standard."
+[Online].
+Available:
+https://www.opengroup.org/togaf. [Accessed: Nov. 12, 2026].
+[25] M. Jones, J. Bradley, N. Sakimura, "JSON Web Token (JWT)," RFC 7519, IETF,
+May 2015.
+[26]
+Encode
+OSS,
+"Django
+REST
+framework."
+[Online].
+Available:
+https://www.django-rest-framework.org. [Accessed: Nov. 27, 2026].
+[27] ISO/IEC 18004:2015, "Information technology – Automatic identification and
+data capture techniques – QR Code bar code symbology specification," 2015.
+[28] Stripe, "Stripe documentation." [Online]. Available: https://docs.stripe.com.
+[29] Vercel, "Next.js documentation." [Online]. Available: https://nextjs.org/docs.
+
+=== PDF PAGE 155 ===
+144
+[30] R. W. Sinnott, "Virtues of the Haversine," Sky and Telescope, vol. 68, no. 2, p.
+159, 1984.
+[31] Quốc hội nước CHXHCN Việt Nam, Luật Thương mại điện tử, Luật số
+122/2025/QH15, thông qua ngày 10/12/2025, hiệu lực từ01/7/2026.
+[32] Chính phủ, Nghịđịnh số248/2026/NĐ-CP ngày 30/6/2026 quy định chi tiết một
+sốđiều của Luật Thương mại điện tử, hiệu lực từ01/7/2026.
+[33] DeepSeek-AI, DeepSeek API Documentation – Function Calling & Structured
+Outputs. Available: https://api-docs.deepseek.com/.
+
+=== PDF PAGE 156 ===
+145
+PHỤLỤC
+Phụlục A. KPI dựkiến cho giai đoạn pilot
+Bảng A.1 tổng hợp các chỉsốdựkiến cho giai đoạn pilot. Các ngưỡng là mục
+tiêu thửnghiệm, không phải dựbáo. Dòng "Sẵn sàng chi trả" không được dùng vì
+chưa có sốliệu kiểm chứng.
+Bảng A.1. KPI thửnghiệm
+KPI
+Công thức / cách đo
+Tối
+thiểu
+Kỳvọng
+Người
+dùng
+tiếp
+cận
+(H1)
+Sốngười đăng ký/sửdụng trong pilot
+(log hệthống)
+100
+300
+Dùng thông tin trước
+hành trình (H1)
+Người xem trang tuyến/cảnh báo trước
+hành trình ÷ người dùng
+50%
+70%
+Nhiệm vụhoàn thành
+hợp lệ(H2)
+Sốnhiệm vụhoàn thành và được xác
+nhận
+50
+150
+Tỷlệhoàn thành nhiệm
+vụ(H2)
+Hoàn thành ÷ bắt đầu
+50%
+60%
+Tỷlệquay lại (H2)
+Người quay lại trong 2–4 tuần ÷ người
+dùng lần đầu (≥100 người)
+15%
+25%
+Mức hài lòng (H1, H2)
+Phản hồi tích cực ÷ tổng phản hồi (≥
+50)
+70%
+80%
+Đối tác tham gia (H3)
+Sốđối tác ký thỏa thuận thửnghiệm
+2
+3–5
+Sẵn sàng chi trả(H3)
+Giao dịch thực tếphát sinh (chỉkhi
+được phép)
+≥1
+Cần
+kiểm
+chứng
+Tuân thủ(H4)
+Tuyến/hoạt động có xác nhận của
+BQL ÷ tổng sốđăng tải
+100%
+100%
+Đồng ý dữliệu
+Người dùng có đồng ý hợp lệtrước khi
+thu GPS ÷ tổng
+100%
+100%
+Khối lượng rác thu gom
+Ghi nhận kg/lượt theo hoạt động thực
+tế
+Baseline
+Không
+áp
+dụng
+
+=== PDF PAGE 157 ===
+146
+Phụlục B. Ma trận truy vết yêu cầu
+Bảng B.1. Truy vết từyêu cầu PBL6 đến chức năng, Use Case và test case
+Yêu cầu PBL6
+FR
+UC
+Test case
+Kết quả
+Login & phân quyền
+FR-01,02,03
+UC01, UC03,
+UC24
+AUTH-01..04;
+PROFILE-01;
+ADMIN-01
+Backend đạt
+các ca có sẵn;
+FR-02
+đầy
+đủvà UI E2E
+chưa nghiệm
+thu.
+Thanh toán điện tử
+FR-17
+UC05
+PAY-01..05
+Hệthống tích
+hợp
+PayOS
+(VietQR mặc
+định),
+VNPay
+Sandbox
+và
+PayPal
+Sandbox.
+Hình
+26
+minh
+họa
+PayOS
+VietQR,
+Hình
+27
+minh họa kết
+quả
+PayPal
+Sandbox
+và
+lịch sửđơn;
+kiểm
+thử
+mock
+và
+sandbox
+được
+phân
+biệt
+rõ
+với
+giao dịch tiền
+thật.
+
+=== PDF PAGE 158 ===
+147
+Yêu cầu PBL6
+FR
+UC
+Test case
+Kết quả
+Lịch sửgiao dịch
+FR-18
+UC06
+PAY-01,05;
+AUTH-03
+Hình 27 có
+giao
+dịch
+PayPal
+Sandbox
+đã
+xác nhận và
+lịch sửđơn;
+quyền sởhữu
+dữliệu được
+kiểm
+tra
+riêng
+ở
+backend,
+không suy ra
+chỉ
+từ
+ảnh
+giao diện.
+Báo cáo theo kỳ
+FR-20, FR-21
+UC15, UC23
+RPT-01..03
+Đạt
+scope/lọc
+ledger; chưa
+nghiệm
+thu
+đủ5 loại kỳ
+và file xuất
+trên dữliệu
+chuẩn.
+Multi-vendor
+FR-13, FR-14
+UC12–UC18
+TC-VEN-01, TC-
+AUTH-03
+Các
+ca
+backend đạt;
+5 test form
+Web
+chưa
+đạt do thiếu
+DOM.
+
+=== PDF PAGE 159 ===
+148
+Yêu cầu PBL6
+FR
+UC
+Test case
+Kết quả
+SEO
+FR-15
+UC02, UC04
+TRK-01; SEO-01;
+BUILD-01
+Đã triển khai
+SSR
+prerender,
+/tour/:slug,
+robots.txt,
+sitemap.xml
+và JSON-LD
+(5/5 test đạt);
+chưa đo điểm
+Lighthouse
+SEO.
+Đặt chỗvà giỏhàng
+FR-16
+UC04
+BOOK-01..03
+Đặt
+chỗ/sức
+chứa/giá đạt
+test; giỏhàng
+nhiều
+lượt
+đặt chưa xác
+minh.
+Nhiệm
+vụ
+và
+ghi
+điểm
+FR-08,09,11
+UC07, UC08,
+UC19
+QUEST-01..04;
+PRV-01
+Đạt
+phần
+backend
+đã
+thử;
+QR
+camera,
+đổi
+phiên bản tỷ
+lệE2E chưa
+được
+xác
+minh.
+Đổi voucher
+FR-12
+UC08
+QUEST-05
+Đạt test khóa
+bản
+ghi/hết
+suất; chưa có
+ca
+đổi
+voucher
+thiếu điểm và
+chưa
+có
+voucher
+dữ
+liệu
+phát
+triển.
+
+=== PDF PAGE 160 ===
+149
+Yêu cầu PBL6
+FR
+UC
+Test case
+Kết quả
+Tuyến và cảnh báo
+FR-04,05
+UC02, UC09,
+UC18, UC22,
+UC28
+TRK-01; ADMIN-
+01
+Có API, lịch
+và
+test
+quyền; chưa
+chứng
+minh
+danh
+mục
+pháp
+lý/thông báo
+đẩy trên thiết
+bị.
+Website và App
+Các
+FR
+có
+trên hai nền
+tảng
+Các UC liên
+quan
+WEB-01; BUILD-
+01; INT-01
+Web
+đạt
+44/49 test (5
+fail
+thiếu
+.env),
+Mobile
+đạt
+147/147
+widget/unit
+test
+(mock);
+đồng bộE2E
+trên thiết bị
+thật
+và
+backend full
+suite
+trên
+PostgreSQL
+còn bịchặn.
+Riêng tư, điều kiện
+dùng GPS
+FR-02; NFR-
+04,10
+UC01, UC03,
+UC07, UC09
+PRV-01;
+PROFILE-01
+Có
+test
+consent/thời
+điểm
+backend;
+chưa nghiệm
+thu xóa
+dữ
+liệu, pin và
+quyền
+GPS
+trên thiết bị.
+
+=== PDF PAGE 161 ===
+150
+Liên kết mã nguồn dựán (GitHub)
+Repository
+chính
+thức
+của
+dự
+án
+SONTRA
+RELOOP:
+https://github.com/thaocute1/SonTra_ReLoop

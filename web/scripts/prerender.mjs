@@ -258,7 +258,6 @@ async function main() {
   await fs.writeFile(path.join(DIST_DIR, 'sitemap.xml'), sitemapXml, 'utf8')
   await fs.writeFile(path.join(PUBLIC_DIR, 'sitemap.xml'), sitemapXml, 'utf8')
 
-  await fs.rm(SSR_DIR, { recursive: true, force: true })
   console.log(`Generated robots.txt and sitemap.xml (${tours.length + 3} URLs)`)
 }
 

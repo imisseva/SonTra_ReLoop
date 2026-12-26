@@ -32,7 +32,7 @@ class FlashSaleSecurityTests(SimpleTestCase):
         with ExitStack() as stack:
             sessions = stack.enter_context(patch(module + 'CampaignSessions'))
             serializer = stack.enter_context(patch(module + 'CampaignSessionDetailSerializer'))
-            active = sessions.objects.filter.return_value
+            active = sessions.objects.filter.return_value.select_related.return_value.prefetch_related.return_value
             active.filter.return_value.order_by.return_value.first.return_value = live_session
             serializer.return_value.data = {'id': 1, 'status': 'upcoming'}
 
@@ -97,12 +97,43 @@ class FlashSaleSecurityTests(SimpleTestCase):
         from .views.flash_sale_views import FlashSaleStreamView
 
         req = APIRequestFactory().get('/api/v1/flash-sales/stream/', HTTP_ACCEPT='text/event-stream')
-        with patch('apps.flash_sales.views.flash_sale_views.close_old_connections'), \
+        with patch('apps.flash_sales.views.flash_sale_views.connections.close_all') as close_all, \
              patch('apps.flash_sales.views.flash_sale_views.get_stream_state', return_value=(1, {'version': 1})):
             resp = FlashSaleStreamView.as_view()(req)
 
+        close_all.assert_called_once()
         self.assertEqual(resp.status_code, 200)
         self.assertIn('text/event-stream', resp['Content-Type'])
+
+    def test_resolve_conn_max_age_defaults_to_zero_for_supabase_pooler(self):
+        from core.settings import resolve_conn_max_age
+
+        self.assertEqual(resolve_conn_max_age('aws-0-ap-southeast-1.pooler.supabase.com', '5432'), 0)
+        self.assertEqual(resolve_conn_max_age('db.example.com', '6543'), 0)
+        self.assertEqual(resolve_conn_max_age('localhost', '5432'), 60)
+        self.assertEqual(resolve_conn_max_age('aws-0-ap-southeast-1.pooler.supabase.com', '6543', '30'), 30)
+        self.assertEqual(resolve_conn_max_age('localhost', '5432', '60', is_testing=True), 0)
+
+    def test_active_session_cache_coalesces_concurrent_misses(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from django.core.cache import cache
+        from django.test import override_settings
+        from rest_framework.test import APIRequestFactory
+        from .views.flash_sale_views import ActiveFlashSaleSessionView
+
+        cache.clear()
+        factory = APIRequestFactory()
+        view = ActiveFlashSaleSessionView.as_view()
+        with override_settings(_IS_TESTING=False):
+            with patch(
+                'apps.flash_sales.views.flash_sale_views.FlashSaleService.get_active_session',
+                return_value={'has_session': False, 'session_type': 'none', 'session': None},
+            ) as get_active:
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    responses = list(pool.map(lambda _: view(factory.get('/active-session/')), range(8)))
+
+        self.assertTrue(all(r.status_code == 200 for r in responses))
+        self.assertEqual(get_active.call_count, 1)
 
 
 class FlashSaleTieredPricingAndAutoExtendTests(SimpleTestCase):

@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, Mock, patch
 import jwt
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -775,3 +775,48 @@ class PasswordResetFlowTests(SimpleTestCase):
         }, format='json')
         resp = ResetPasswordView.as_view()(req)
         self.assertEqual(resp.status_code, 400)
+
+
+class AdminUserListPaginationAndSearchTests(TestCase):
+    def test_admin_user_list_paginates_past_100_and_searches_oldest_users(self):
+        from apps.accounts.models import Users
+        from apps.accounts.views.auth_views import AdminUserListView
+
+        admin = Users.objects.create(name='BQL Admin', email='bql-admin@test.vn', role='system_admin', status='active')
+        oldest = Users.objects.create(
+            name='Du Khach Cu Nhat',
+            email='oldest-user@test.vn',
+            phone='0909000001',
+            role='customer',
+            status='active',
+        )
+        for idx in range(100):
+            Users.objects.create(
+                name=f'Customer {idx:03d}',
+                email=f'cust{idx:03d}@test.vn',
+                role='customer',
+                status='active',
+            )
+
+        factory = APIRequestFactory()
+        view = AdminUserListView.as_view()
+
+        # Page 3 with page_size=50 reaches the oldest account beyond index 100
+        req_p3 = factory.get('/api/v1/accounts/users/', {'role': 'customer', 'page': '3', 'page_size': '50'})
+        force_authenticate(req_p3, user=admin)
+        resp_p3 = view(req_p3)
+        self.assertEqual(resp_p3.status_code, 200)
+        self.assertEqual(resp_p3.data['total_filtered'], 101)
+        self.assertEqual(resp_p3.data['total_pages'], 3)
+        self.assertEqual(resp_p3.data['page'], 3)
+        self.assertTrue(resp_p3.data['has_previous'])
+        self.assertFalse(resp_p3.data['has_next'])
+        self.assertEqual([row['id'] for row in resp_p3.data['results']], [oldest.id])
+
+        # Server-side search finds the oldest user immediately on page 1
+        req_search = factory.get('/api/v1/accounts/users/', {'role': 'customer', 'search': 'oldest-user@test.vn'})
+        force_authenticate(req_search, user=admin)
+        resp_search = view(req_search)
+        self.assertEqual(resp_search.status_code, 200)
+        self.assertEqual(resp_search.data['total_filtered'], 1)
+        self.assertEqual(resp_search.data['results'][0]['id'], oldest.id)

@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "dev": "vite",
-    "build": "vite build && vite build --ssr src/entry-server.jsx --outDir .ssr-build && node scripts/prerender.mjs",
+    "build": "node -e \"import('node:fs').then(fs=>fs.rmSync('.ssr-build',{recursive:true,force:true,maxRetries:5,retryDelay:150}))\" && vite build && vite build --ssr src/entry-server.jsx --outDir .ssr-build && node scripts/prerender.mjs && node -e \"import('node:fs').then(fs=>fs.rmSync('.ssr-build',{recursive:true,force:true,maxRetries:5,retryDelay:150}))\"",
     "build:spa": "vite build",
     "preview": "vite preview",
     "optimize-images": "node scripts/optimize-images.mjs"

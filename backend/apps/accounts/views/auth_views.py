@@ -253,7 +253,16 @@ class AdminUserListView(APIView):
     def get(self, request):
         role = request.query_params.get('role', 'all')
         status_param = request.query_params.get('status', 'all')
-        search = request.query_params.get('search', '')
+        search = (request.query_params.get('search') or '').strip()
+
+        try:
+            page = max(1, int(request.query_params.get('page', 1)))
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            page_size = min(100, max(1, int(request.query_params.get('page_size', 50))))
+        except (TypeError, ValueError):
+            page_size = 50
 
         qs = Users.objects.filter(deleted_at__isnull=True).order_by('-id')
 
@@ -264,20 +273,25 @@ class AdminUserListView(APIView):
                 qs = qs.filter(role='vendor_admin')
             elif role in ['staff', 'system_admin']:
                 qs = qs.filter(role__in=['staff', 'system_admin'])
-        
+
         if status_param != 'all':
             qs = qs.filter(status=status_param)
 
         if search:
             qs = qs.filter(
-                Q(name__icontains=search) | 
-                Q(email__icontains=search) | 
-                Q(phone__icontains=search)
-            )
+                Q(name__icontains=search) |
+                Q(email__icontains=search) |
+                Q(phone__icontains=search) |
+                Q(vendors__brand_name__icontains=search, vendors__deleted_at__isnull=True)
+            ).distinct()
 
         from apps.vendors.models import Vendors
 
-        page_users = list(qs[:100])
+        total_filtered = qs.count()
+        total_pages = max(1, (total_filtered + page_size - 1) // page_size)
+        page = min(page, total_pages)
+        offset = (page - 1) * page_size
+        page_users = list(qs[offset:offset + page_size])
         user_ids = [u.id for u in page_users]
         vendor_map = {
             row['user_id']: row
@@ -328,6 +342,12 @@ class AdminUserListView(APIView):
         )
         return Response({
             'count': len(results),
+            'total_filtered': total_filtered,
+            'page': page,
+            'page_size': page_size,
+            'total_pages': total_pages,
+            'has_next': page < total_pages,
+            'has_previous': page > 1,
             'total_users': int(counts.get('total_users') or 0),
             'total_customers': int(counts.get('total_customers') or 0),
             'total_vendors': int(counts.get('total_vendors') or 0),

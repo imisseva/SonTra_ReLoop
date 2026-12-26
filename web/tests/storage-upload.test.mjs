@@ -14,6 +14,10 @@ let originalStorageDescriptor
 let requests = []
 
 before(async () => {
+  // Ensure supabase client initializes even when web/.env is absent (e.g. fresh CI/clone).
+  if (!process.env.VITE_SUPABASE_URL) process.env.VITE_SUPABASE_URL = 'https://example.supabase.co'
+  if (!process.env.VITE_SUPABASE_ANON_KEY) process.env.VITE_SUPABASE_ANON_KEY = 'test-anon-key'
+
   const root = fileURLToPath(new URL('..', import.meta.url))
   server = await createServer({
     root,
@@ -29,7 +33,9 @@ before(async () => {
   ;({ api } = await server.ssrLoadModule('/src/lib/axios.js'))
 
   originalAdapter = api.defaults.adapter
-  originalStorageDescriptor = Object.getOwnPropertyDescriptor(supabaseMod.supabase, 'storage')
+  originalStorageDescriptor = supabaseMod.supabase
+    ? Object.getOwnPropertyDescriptor(supabaseMod.supabase, 'storage')
+    : null
 })
 
 beforeEach(() => {

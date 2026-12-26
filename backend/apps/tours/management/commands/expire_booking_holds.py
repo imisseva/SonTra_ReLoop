@@ -1,6 +1,6 @@
 import time
 from django.core.management.base import BaseCommand
-from django.db import close_old_connections
+from django.db import close_old_connections, connections
 from apps.payments.services.booking_expiry import expire_unpaid_bookings
 
 
@@ -19,6 +19,7 @@ class Command(BaseCommand):
                     self.stdout.write(f'Expired {count} unpaid booking holds.')
                 if not options['watch']:
                     break
+                connections.close_all()
                 time.sleep(30)
         except KeyboardInterrupt:
             pass

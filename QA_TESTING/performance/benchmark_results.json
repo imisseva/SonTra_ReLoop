@@ -1,0 +1,152 @@
+{
+  "timestamp": "2026-12-26 22:34:39",
+  "server": "External server at http://127.0.0.1:8000 (Docker Gunicorn + Redis)",
+  "concurrent_read_api": {
+    "tours_list_c10_n50": {
+      "samples": 50,
+      "ok_2xx": 50,
+      "http_500_or_conn_err": 0,
+      "other_non_2xx": 0,
+      "elapsed_s": 0.376,
+      "rps": 133.13,
+      "mean_ms": 72.8,
+      "p50_ms": 17.94,
+      "p95_ms": 361.08,
+      "max_ms": 362.82
+    },
+    "tours_list_c25_n100": {
+      "samples": 100,
+      "ok_2xx": 100,
+      "http_500_or_conn_err": 0,
+      "other_non_2xx": 0,
+      "elapsed_s": 0.13,
+      "rps": 771.92,
+      "mean_ms": 26.68,
+      "p50_ms": 26.64,
+      "p95_ms": 39.19,
+      "max_ms": 45.26
+    },
+    "tours_list_c50_n200": {
+      "samples": 200,
+      "ok_2xx": 200,
+      "http_500_or_conn_err": 0,
+      "other_non_2xx": 0,
+      "elapsed_s": 0.296,
+      "rps": 675.7,
+      "mean_ms": 57.67,
+      "p50_ms": 52.03,
+      "p95_ms": 109.8,
+      "max_ms": 115.38
+    },
+    "tour_detail_c25_n100": {
+      "samples": 100,
+      "ok_2xx": 100,
+      "http_500_or_conn_err": 0,
+      "other_non_2xx": 0,
+      "elapsed_s": 0.167,
+      "rps": 598.0,
+      "mean_ms": 36.02,
+      "p50_ms": 35.27,
+      "p95_ms": 53.81,
+      "max_ms": 63.65
+    },
+    "flash_active_c10_n50": {
+      "samples": 50,
+      "ok_2xx": 50,
+      "http_500_or_conn_err": 0,
+      "other_non_2xx": 0,
+      "elapsed_s": 0.079,
+      "rps": 635.76,
+      "mean_ms": 13.08,
+      "p50_ms": 11.9,
+      "p95_ms": 23.3,
+      "max_ms": 26.2
+    },
+    "flash_active_c25_n100": {
+      "samples": 100,
+      "ok_2xx": 100,
+      "http_500_or_conn_err": 0,
+      "other_non_2xx": 0,
+      "elapsed_s": 0.131,
+      "rps": 760.71,
+      "mean_ms": 26.06,
+      "p50_ms": 27.74,
+      "p95_ms": 38.77,
+      "max_ms": 42.21
+    },
+    "flash_active_c50_n200": {
+      "samples": 200,
+      "ok_2xx": 200,
+      "http_500_or_conn_err": 0,
+      "other_non_2xx": 0,
+      "elapsed_s": 0.244,
+      "rps": 818.58,
+      "mean_ms": 49.1,
+      "p50_ms": 53.72,
+      "p95_ms": 74.07,
+      "max_ms": 86.03
+    },
+    "flash_active_with_sessions_c25_n100": {
+      "samples": 100,
+      "ok_2xx": 100,
+      "http_500_or_conn_err": 0,
+      "other_non_2xx": 0,
+      "elapsed_s": 0.129,
+      "rps": 773.68,
+      "mean_ms": 26.08,
+      "p50_ms": 27.52,
+      "p95_ms": 39.19,
+      "max_ms": 56.34
+    }
+  },
+  "booking_quote_c10_n50": {
+    "samples": 50,
+    "ok_2xx": 50,
+    "http_500_or_conn_err": 0,
+    "other_non_2xx": 0,
+    "elapsed_s": 4.555,
+    "rps": 10.98,
+    "mean_ms": 838.21,
+    "p50_ms": 685.41,
+    "p95_ms": 1250.46,
+    "max_ms": 1323.64
+  },
+  "checkout_vnpay_e2e_5_runs": {
+    "book_tour": {
+      "samples": 5,
+      "ok_2xx": 5,
+      "http_500_or_conn_err": 0,
+      "other_non_2xx": 0,
+      "elapsed_s": 6.07,
+      "rps": 0.82,
+      "mean_ms": 1214.02,
+      "p50_ms": 1207.62,
+      "p95_ms": 1265.86,
+      "max_ms": 1265.86
+    },
+    "vnpay_create_checkout": {
+      "samples": 5,
+      "ok_2xx": 5,
+      "http_500_or_conn_err": 0,
+      "other_non_2xx": 0,
+      "elapsed_s": 3.594,
+      "rps": 1.39,
+      "mean_ms": 718.83,
+      "p50_ms": 720.91,
+      "p95_ms": 734.03,
+      "max_ms": 734.03
+    }
+  },
+  "checkin_gps_validation_c5_n20": {
+    "samples": 20,
+    "ok_2xx": 0,
+    "http_500_or_conn_err": 0,
+    "other_non_2xx": 20,
+    "elapsed_s": 17.549,
+    "rps": 1.14,
+    "mean_ms": 3963.62,
+    "p50_ms": 4263.95,
+    "p95_ms": 4705.12,
+    "max_ms": 5108.46
+  }
+}

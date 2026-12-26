@@ -65,6 +65,7 @@ class VNPayTests(TestCase):
             'customer_name': 'VNPay Buyer',
             'customer_phone': '0901234567',
             'payment_method': 'vnpay',
+            'health_declared': True,
         }
 
     def _signed_callback_params(self, payment, resp_code='00'):
@@ -297,3 +298,112 @@ class VNPayTests(TestCase):
 
         self.assertEqual(proc_resp.status_code, 502)
         self.assertIn('HTTP 404', str(proc_resp.data))
+
+    def test_create_checkout_reuses_valid_url_and_preserves_old_txn_ref_on_new_attempt(self):
+        booked = TourService.book_tour_slot(self.booking, customer=self.customer)
+
+        # 1. Repeated calls with same params reuse existing pending URL & transaction_code
+        req1 = APIRequestFactory().post('/', {'order_id': booked['order_id']}, format='json')
+        force_authenticate(req1, user=self.customer)
+        resp1 = VNPayCreatePaymentView.as_view()(req1)
+        self.assertEqual(resp1.status_code, 200)
+        first_txn_ref = resp1.data['data']['txn_ref']
+        first_url = resp1.data['data']['payment_url']
+
+        req2 = APIRequestFactory().post('/', {'order_id': booked['order_id']}, format='json')
+        force_authenticate(req2, user=self.customer)
+        resp2 = VNPayCreatePaymentView.as_view()(req2)
+        self.assertEqual(resp2.status_code, 200)
+        self.assertEqual(resp2.data['data']['txn_ref'], first_txn_ref)
+        self.assertEqual(resp2.data['data']['payment_url'], first_url)
+        self.assertEqual(PaymentTransactions.objects.filter(order_id=booked['order_id'], payment_gateway='vnpay').count(), 1)
+
+        # 2. New attempt (e.g. different bank_code) inserts a new row instead of overwriting old txn_ref
+        req3 = APIRequestFactory().post('/', {'order_id': booked['order_id'], 'bank_code': 'VNBANK'}, format='json')
+        force_authenticate(req3, user=self.customer)
+        resp3 = VNPayCreatePaymentView.as_view()(req3)
+        self.assertEqual(resp3.status_code, 200)
+        second_txn_ref = resp3.data['data']['txn_ref']
+        self.assertNotEqual(second_txn_ref, first_txn_ref)
+        self.assertEqual(PaymentTransactions.objects.filter(order_id=booked['order_id'], payment_gateway='vnpay').count(), 2)
+
+        # 3. Paying via the OLD URL still resolves and settles the order
+        old_tx = PaymentTransactions.objects.get(payment_gateway='vnpay', transaction_code=first_txn_ref)
+        old_params = self._signed_callback_params(old_tx, resp_code='00')
+        ipn_resp = VNPayIPNView.as_view()(APIRequestFactory().get('/api/v1/payments/vnpay/ipn/', old_params))
+        self.assertEqual(ipn_resp.status_code, 200)
+        self.assertEqual(ipn_resp.data['RspCode'], '00')
+        self.assertEqual(Orders.objects.get(pk=booked['order_id']).payment_status, 'paid')
+
+    def test_deposit_refund_caps_at_collected_deposit_amount(self):
+        from apps.payments.services.refund_service import list_admin_refunds
+
+        group_tour = Tours.objects.create(
+            vendor=self.vendor,
+            title='Tour Doan Dat Coc',
+            slug='tour-doan-dat-coc',
+            tour_type='group',
+            price=1000000,
+            duration_hours=5,
+            status='published',
+        )
+        group_sch = TourSchedules.objects.create(
+            tour=group_tour,
+            departure_date=timezone.localdate() + timedelta(days=4),
+            max_capacity=10,
+            price=1000000,
+        )
+        booked = TourService.book_tour_slot(
+            {
+                **self.booking,
+                'tour_id': group_tour.id,
+                'schedule_id': group_sch.id,
+                'pay_deposit': True,
+            },
+            customer=self.customer,
+        )
+        order = Orders.objects.get(pk=booked['order_id'])
+        ov = OrderVendors.objects.get(order=order)
+        self.assertEqual(order.grand_total, Decimal('300000.00'))
+        self.assertEqual(ov.subtotal, Decimal('1000000.00'))
+        self.assertEqual(ov.deposit_amount, Decimal('300000.00'))
+
+        create_req = APIRequestFactory().post('/', {'order_id': order.id}, format='json')
+        force_authenticate(create_req, user=self.customer)
+        VNPayCreatePaymentView.as_view()(create_req)
+        payment = PaymentTransactions.objects.get(order=order, payment_gateway='vnpay')
+        self.assertEqual(payment.amount, Decimal('300000.00'))
+
+        params = self._signed_callback_params(payment, resp_code='00')
+        ret_req = APIRequestFactory().post('/', params, format='json')
+        force_authenticate(ret_req, user=self.customer)
+        VNPayReturnVerifyView.as_view()(ret_req)
+
+        refund_req = APIRequestFactory().post('/', {'reason': 'Khach huy don coc'}, format='json')
+        force_authenticate(refund_req, user=self.customer)
+        CustomerTourBookingRefundRequestView.as_view()(refund_req, booking_id=ov.id)
+
+        refund_list = list_admin_refunds()
+        row = next(r for r in refund_list['results'] if r['order_vendor_id'] == ov.id)
+        self.assertEqual(row['max_refundable_amount'], 300000)
+        self.assertTrue(row['is_deposit'])
+
+        admin = Users.objects.create(name='BQL Admin Deposit', role='system_admin')
+        # Exceeding collected deposit (e.g. requesting full tour subtotal) must be rejected
+        over_req = APIRequestFactory().post('/', {'decision': 'approve', 'amount': '500000'}, format='json')
+        force_authenticate(over_req, user=admin)
+        over_resp = RefundProcessAdminView.as_view()(over_req, order_vendor_id=ov.id)
+        self.assertEqual(over_resp.status_code, 400)
+
+        # Default approval without explicit amount refunds only the 300,000 VND deposit
+        mock_http = Mock(status_code=200)
+        mock_http.json.return_value = {'vnp_ResponseCode': '00', 'vnp_TransactionNo': 'REFDEP300'}
+        with patch('apps.payments.services.vnpay_service.requests.post', return_value=mock_http) as post_call:
+            ok_req = APIRequestFactory().post('/', {'decision': 'approve'}, format='json')
+            force_authenticate(ok_req, user=admin)
+            ok_resp = RefundProcessAdminView.as_view()(ok_req, order_vendor_id=ov.id)
+
+        self.assertEqual(ok_resp.status_code, 200)
+        self.assertEqual(ok_resp.data['refunded_amount'], 300000)
+        sent_payload = post_call.call_args.kwargs['json']
+        self.assertEqual(sent_payload['vnp_Amount'], 30000000)
