@@ -1,10 +1,12 @@
 from datetime import timedelta
-from django.test import TestCase
+from unittest.mock import patch
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIRequestFactory, force_authenticate
 from apps.accounts.models import Users
 from apps.vendors.models import Vendors, Guides
 from apps.orders.models import Orders, OrderVendors, OrderItems
+from apps.payments.models import PaymentTransactions
 from apps.tours.models import Tours, TourSchedules
 from apps.tours.views.tour_views import GuideScheduleListView
 from apps.tours.services.guide_trip_service import GuideTripService
@@ -84,3 +86,73 @@ class BookingExpiryTests(TestCase):
         expire_unpaid_bookings(now=self.now)
         self.schedule.refresh_from_db()
         self.assertEqual(self.schedule.booked_count, 3)
+
+    @override_settings(PAYPAL_CLIENT_ID='cid', PAYPAL_CLIENT_SECRET='csec')
+    def test_reconcile_providers_preserves_completed_paypal_order_past_deadline(self):
+        order, _ = self.order('PP-PAID', 2, expired=True)
+        PaymentTransactions.objects.create(
+            order=order,
+            payment_gateway='paypal',
+            transaction_code='PP-ORDER-1',
+            amount=50000,
+            status='pending',
+            raw_response={'paypal_order_id': 'PP-ORDER-1', 'amount_usd': '2.00'},
+        )
+        paypal_body = {
+            'id': 'PP-ORDER-1',
+            'status': 'COMPLETED',
+            'purchase_units': [{
+                'reference_id': str(order.id),
+                'custom_id': str(order.id),
+                'payments': {
+                    'captures': [{
+                        'id': 'CAP-1',
+                        'status': 'COMPLETED',
+                        'amount': {'currency_code': 'USD', 'value': '2.00'},
+                    }]
+                },
+            }],
+        }
+        with patch('apps.payments.services.paypal_client.PayPalClient.details', return_value=paypal_body) as details_mock:
+            self.assertEqual(expire_unpaid_bookings(now=self.now, reconcile_providers=True), 0)
+            details_mock.assert_called_once_with('PP-ORDER-1')
+        order.refresh_from_db()
+        self.schedule.refresh_from_db()
+        self.assertEqual(order.payment_status, 'paid')
+        self.assertEqual(self.schedule.booked_count, 3)
+
+    def test_reconcile_providers_preserves_paid_payos_order_and_expires_unpaid(self):
+        paid_order, paid_ov = self.order('PAYOS-PAID', 2, expired=True)
+        PaymentTransactions.objects.create(
+            order=paid_order,
+            payment_gateway='payos',
+            transaction_code='123456',
+            amount=50000,
+            status='pending',
+        )
+        unpaid_order, _ = self.order('PAYOS-UNPAID', 1, expired=True)
+        PaymentTransactions.objects.create(
+            order=unpaid_order,
+            payment_gateway='payos',
+            transaction_code='654321',
+            amount=50000,
+            status='pending',
+        )
+
+        def fake_info(code):
+            if str(code) == '123456':
+                return {'status': 'success', 'data': {'status': 'PAID', 'amount': 50000}}
+            return {'status': 'success', 'data': {'status': 'PENDING', 'amount': 50000}}
+
+        with patch('apps.payments.services.payos_service.PayOSService.get_credentials', return_value=('id', 'key', 'chk')), \
+             patch('apps.payments.services.payos_service.PayOSService.get_payment_link_information', side_effect=fake_info):
+            self.assertEqual(expire_unpaid_bookings(now=self.now, reconcile_providers=True), 1)
+
+        paid_order.refresh_from_db()
+        paid_ov.refresh_from_db()
+        unpaid_order.refresh_from_db()
+        self.schedule.refresh_from_db()
+        self.assertEqual(paid_order.payment_status, 'paid')
+        self.assertEqual(paid_ov.status, 'confirmed')
+        self.assertEqual(unpaid_order.payment_status, 'failed')
+        self.assertEqual(self.schedule.booked_count, 2)

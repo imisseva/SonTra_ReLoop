@@ -19,7 +19,7 @@ class Command(BaseCommand):
 
         # 1. Nhả chỗ các đơn pending đã hết hold_minutes (expires_at <= now)
         from apps.payments.services.booking_expiry import expire_unpaid_bookings
-        expired_count = expire_unpaid_bookings(now=now)
+        expired_count = expire_unpaid_bookings(now=now, reconcile_providers=True)
 
         # 2. Tới giờ chốt, tour shared có booked_count < min_pax -> tự hủy & tạo thông báo
         cancelled_schedules = 0

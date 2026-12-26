@@ -14,7 +14,7 @@ class Command(BaseCommand):
         try:
             while True:
                 close_old_connections()
-                count = expire_unpaid_bookings()
+                count = expire_unpaid_bookings(reconcile_providers=True)
                 if count:
                     self.stdout.write(f'Expired {count} unpaid booking holds.')
                 if not options['watch']:
