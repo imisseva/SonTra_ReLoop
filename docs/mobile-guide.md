@@ -98,9 +98,12 @@ Hướng dẫn viên được phân công có thể tham gia khi có khách đã
 
 Chạy `python manage.py migrate tours` trên backend trước khi dùng chat đoàn.
 
-Để đăng nhập Google trên Android, thêm Web OAuth Client ID trong `Appconfig.googleServerClientId`
-vào `GOOGLE_CLIENT_ID` của `backend/.env` rồi khởi động lại Django. Trong cùng dự án Google Cloud,
-thiết lập OAuth client Android cho `com.sontra.reloop` với SHA-1 của bản APK đang dùng.
+Để đăng nhập Google trên Android, đặt `GOOGLE_CLIENT_ID` trong `mobile/android/local.properties`
+hoặc trong biến môi trường build bằng Web OAuth Client ID mà `backend/.env` chấp nhận.
+Bạn cũng có thể truyền `--dart-define=GOOGLE_CLIENT_ID=<web-client-id>` khi chạy Flutter.
+Trong cùng dự án Google Cloud, tạo OAuth client loại Android cho `com.sontra.reloop`
+và SHA-1 của bản APK đang dùng. Chạy `gradlew.bat :app:signingReport` trong `mobile/android`
+để xem SHA-1 của bản debug trên Windows. Khởi động lại Django nếu đã thay đổi `backend/.env`.
 
 Khi đặt tour, chọn **VNPay Sandbox** hoặc **VietQR (PayOS)**. Với đơn VNPay đang chờ, có thể
 tiếp tục trong **Hồ sơ → Lịch sử chuyến đi**. Backend đọc cấu hình `VNPAY_*` từ `backend/.env`.
