@@ -112,7 +112,6 @@ export default function BusinessPayoutsPage() {
   });
 
   const openRefundDecision = (row, decision) => {
-    setActionMsg("");
     setActionError("");
     setRefundModal({ row, decision });
     setRefundAmount(String(row.max_refundable_amount ?? row.subtotal ?? ""));
@@ -223,19 +222,26 @@ export default function BusinessPayoutsPage() {
     setStatus("all");
   }
 
-  async function simulatePayoutBatch() {
+  async function executePayout(vendorIds = null) {
     if (simulatingPayout) return;
     setSimulatingPayout(true);
     setActionError("");
     try {
-      await api.post("/payments/payouts/execute/");
+      const payload = Array.isArray(vendorIds) && vendorIds.length ? { vendor_ids: vendorIds } : {};
+      const res = await api.post("/payments/payouts/execute/", payload);
+      const skipped = Number(res.data?.skipped_vendor_count || 0);
+      const baseMsg =
+        res.data?.message || "Đã thực hiện giải ngân mô phỏng và gửi thông báo tới đối tác.";
       setStatusPopup({
-        title: "Đã đối soát",
-        message: "Đã thực hiện đối soát và tạo bảng kê thành công.",
+        title: "Đã giải ngân",
+        message:
+          skipped > 0
+            ? `${baseMsg} (${skipped} đối tác chưa đủ STK được giữ lại.)`
+            : baseMsg,
       });
       refreshAll();
     } catch (err) {
-      setActionError(extractErrorMessage(err, "Không thể tạo bảng kê payout mô phỏng."));
+      setActionError(extractErrorMessage(err, "Không thể thực hiện lệnh giải ngân mô phỏng."));
     } finally {
       setSimulatingPayout(false);
     }
@@ -337,7 +343,7 @@ export default function BusinessPayoutsPage() {
               <div className="admin-settlement-highlight"><strong>{money(netPending)}</strong><span>Tiền đối tác thực nhận đang chờ ghép đợt</span></div>
               <div className="admin-settlement-meta"><div><span>Đã quyết toán</span><strong>{money(settledTotal)}</strong></div><div><span>Chế độ thanh toán</span><strong>Mô phỏng / thủ công</strong></div></div>
               <p className="admin-payout-note"><Info size={14} /> {data.capabilities?.reason || "Chưa có thông tin khả năng tạo lệnh giải ngân."}</p>
-              <button type="button" disabled={simulatingPayout || data.capabilities?.execute !== true} onClick={simulatePayoutBatch} title={data.capabilities?.reason || "Chưa đủ điều kiện tạo lệnh giải ngân"} className="sr-btn sr-btn-sm sr-btn-secondary mt-3">{simulatingPayout ? "Đang tạo bảng kê…" : "Tạo lệnh giải ngân mô phỏng"}</button>
+              <button type="button" disabled={simulatingPayout || data.capabilities?.execute !== true} onClick={() => executePayout()} title={data.capabilities?.reason || "Chưa đủ điều kiện tạo lệnh giải ngân"} className="sr-btn sr-btn-sm sr-btn-primary mt-3">{simulatingPayout ? "Đang giải ngân…" : "Giải ngân toàn bộ đợt (Mô phỏng)"}</button>
             </article>
           </section>
 
@@ -410,12 +416,13 @@ export default function BusinessPayoutsPage() {
                     {(tab === "pending"
                       ? [
                           "Đối tác",
+                          "Ngân hàng & STK",
                           "Số đơn",
                           "Doanh thu gộp",
                           "Phí nền tảng",
                           "Quỹ bảo tồn",
                           "Đối tác nhận",
-                          "Chi tiết",
+                          "Thao tác",
                         ]
                       : tab === "history"
                         ? ["Mã đợt", "Ngày tạo", "Ngày thực hiện", "Tổng tiền", "Trạng thái", "Chi tiết"]
@@ -447,6 +454,22 @@ export default function BusinessPayoutsPage() {
                                     Đối tác #{row.vendor_id}
                                   </span>
                                 </div>
+                              </td>
+                              <td className="text-xs">
+                                {row.bank_details_complete ? (
+                                  <div className="flex flex-col">
+                                    <span className="font-medium text-[var(--sr-text-primary)]">
+                                      {row.bank_name}
+                                    </span>
+                                    <span className="text-[var(--sr-text-muted)] sr-tabular">
+                                      {row.bank_account_number} · {row.bank_account_holder}
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className="text-[var(--sr-warn)]">
+                                    Thiếu: {(row.missing_bank_fields || []).join(", ") || "Thông tin ngân hàng"}
+                                  </span>
+                                )}
                               </td>
                               <td className="sr-tabular">{row.unpaid_orders_count}</td>
                               <td className="sr-tabular">{money(row.gross_amount)}</td>
@@ -585,6 +608,32 @@ export default function BusinessPayoutsPage() {
                               ) : (
                                 <span className="text-xs text-[var(--sr-text-muted)]">Đã xử lý</span>
                               )
+                            ) : tab === "pending" ? (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={simulatingPayout || !row.bank_details_complete}
+                                  onClick={() => executePayout([row.vendor_id])}
+                                  title={
+                                    row.bank_details_complete
+                                      ? `Giải ngân mô phỏng cho ${row.vendor_name}`
+                                      : `Thiếu: ${(row.missing_bank_fields || []).join(", ") || "STK ngân hàng"}`
+                                  }
+                                  className="sr-btn sr-btn-sm sr-btn-primary"
+                                >
+                                  Chi trả
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-expanded={open}
+                                  aria-controls={`payout-detail-${key}`}
+                                  onClick={() => setExpanded(open ? null : key)}
+                                  className="sr-btn sr-btn-sm sr-btn-secondary"
+                                >
+                                  {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                  <span>{open ? "Thu gọn" : "Xem"}</span>
+                                </button>
+                              </div>
                             ) : (
                               <button
                                 type="button"
@@ -602,7 +651,7 @@ export default function BusinessPayoutsPage() {
 
                         {open && (
                           <tr id={`payout-detail-${key}`}>
-                            <td colSpan={tab === "pending" ? 7 : 6}>
+                            <td colSpan={tab === "pending" ? 8 : 6}>
                               <div className="sr-subledger-box">
                                 <h3 className="text-xs font-semibold m-0 mb-2">
                                   {tab === "pending"
@@ -699,7 +748,7 @@ export default function BusinessPayoutsPage() {
                   })}
                   {!rows.length && (
                     <tr>
-                      <td colSpan={tab === "pending" ? 7 : 6}>
+                      <td colSpan={tab === "pending" ? 8 : 6}>
                         <AdminEmptyState
                           title={search || status !== "all" ? "Không tìm thấy dữ liệu" : "Chưa có dữ liệu quyết toán"}
                           description={search || status !== "all"

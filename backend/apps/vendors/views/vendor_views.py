@@ -25,6 +25,7 @@ from ..services.vendor_service import VendorService
 from ..services.vendor_logo import delete_vendor_logo, save_vendor_logo
 from ..services.guide_service import VendorGuideService
 from ..services.vendor_finance import DEFAULT_REVENUE_PERIOD, REVENUE_PERIODS
+from ..services.bank_info import BANK_FIELDS, extract_vendor_bank_info
 
 
 class VendorRegisterView(APIView):
@@ -402,6 +403,16 @@ class VendorCompanyProfileView(APIView):
                 if new_logo_url or remove_logo or data.get('logo_url'):
                     vendor.user.avatar_url = vendor.logo_url or ''
                     user_update_fields.append('avatar_url')
+                if any(field in data for field in BANK_FIELDS):
+                    current_bank = extract_vendor_bank_info(vendor)
+                    meta = dict(vendor.user.raw_user_meta_data or {})
+                    meta['bank_info'] = {
+                        field: data.get(field, current_bank.get(field, ''))
+                        for field in BANK_FIELDS
+                    }
+                    vendor.user.raw_user_meta_data = meta
+                    vendor._bank_info_cache = None
+                    user_update_fields.append('raw_user_meta_data')
                 if user_update_fields:
                     vendor.user.save(update_fields=user_update_fields)
         except ValidationError as exc:

@@ -255,7 +255,7 @@ class VendorService:
         """
         if vendor is None:
             vendor = Vendors.objects.get(id=vendor_id, deleted_at__isnull=True)
-        totals, revenue_chart, reconciliation = vendor_finance(vendor.id, period)
+        totals, revenue_chart, reconciliation = vendor_finance(vendor.id, period, vendor=vendor)
         total_revenue = totals['total_gross_amount']
         monthly_revenue = totals['monthly_revenue']
         previous_month_revenue = totals['previous_month_revenue']

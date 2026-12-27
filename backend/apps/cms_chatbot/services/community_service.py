@@ -596,6 +596,16 @@ class CommunityService:
             if user and getattr(user, 'is_authenticated', False):
                 stored_notifications = Notifications.objects.filter(user=user).order_by('-created_at')[:20]
                 for notification in stored_notifications:
+                    title_lower = (notification.title or '').lower()
+                    notif_link = (
+                        '/vendor/experiences'
+                        if notification.notification_type == 'flash_sale'
+                        else (
+                            '/vendor/dashboard?tab=revenue'
+                            if ('giải ngân' in title_lower or 'quyết toán' in title_lower)
+                            else '/vendor/experiences'
+                        )
+                    )
                     items.append({
                         'id': f'notif-db-{notification.id}',
                         'category': 'flash_sale' if notification.notification_type == 'flash_sale' else 'system_alert',
@@ -604,7 +614,7 @@ class CommunityService:
                         'content': notification.body,
                         'timestamp': format_time_ago(notification.created_at),
                         'created_at': notification.created_at.isoformat() if notification.created_at else now.isoformat(),
-                        'link': '/vendor/experiences',
+                        'link': notif_link,
                         'priority': 'high',
                         'is_unread': notification.read_at is None,
                         'is_read': notification.read_at is not None,

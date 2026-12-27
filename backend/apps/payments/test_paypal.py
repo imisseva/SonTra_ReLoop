@@ -826,3 +826,166 @@ class PayPalTests(TestCase):
         self.assertEqual(ov.refund_status, 'rejected')
         self.assertEqual(ov.status, 'confirmed')
         self.assertEqual(LedgerEntries.objects.get(order_vendor=ov).payout_status, 'recorded')
+
+
+class MockPayoutBatchTests(TestCase):
+    def setUp(self):
+        self.admin = Users.objects.create(name='BQL Admin', role='system_admin')
+        self.customer = Users.objects.create(name='Buyer Payout', role='customer')
+        self.owner1 = Users.objects.create(
+            name='Vendor One',
+            email='vendor1@example.com',
+            role='vendor_admin',
+            raw_user_meta_data={'password_set_by_user': True},
+        )
+        self.vendor1 = Vendors.objects.create(
+            user=self.owner1,
+            brand_name='Sơn Trà Xanh',
+            email='vendor1@example.com',
+            status='approved',
+        )
+        self.owner2 = Users.objects.create(
+            name='Vendor Two',
+            email='vendor2@example.com',
+            role='vendor_admin',
+        )
+        self.vendor2 = Vendors.objects.create(
+            user=self.owner2,
+            brand_name='Bán Đảo Trek',
+            email='vendor2@example.com',
+            status='approved',
+        )
+
+    def _create_completed_ledger(self, vendor, order_code, amount):
+        order = Orders.objects.create(
+            customer=self.customer,
+            order_code=order_code,
+            grand_total=Decimal(amount),
+            payment_status='paid',
+        )
+        ov = OrderVendors.objects.create(
+            order=order,
+            vendor=vendor,
+            subtotal=Decimal(amount),
+            status='completed',
+            completed_at=timezone.now() - timedelta(hours=80),
+        )
+        net = int(Decimal(amount) * Decimal('0.80'))
+        fee = int(Decimal(amount) * Decimal('0.10'))
+        fund = int(Decimal(amount) * Decimal('0.10'))
+        return LedgerEntries.objects.create(
+            order_vendor=ov,
+            entry_type='sale',
+            gross_amount=Decimal(amount),
+            platform_fee=Decimal(fee),
+            conservation_fund=Decimal(fund),
+            vendor_net_amount=Decimal(net),
+            payout_status='recorded',
+        )
+
+    def test_vendor_updates_bank_info_and_bql_executes_batch_and_single_mock_payouts(self):
+        from apps.vendors.views.vendor_views import VendorCompanyProfileView
+        from apps.payments.views.admin_payment_views import PayoutAdminListView, PayoutExecuteView
+        from apps.payments.models import PayoutBatches, PayoutTransactions
+        from apps.vendors.services.vendor_finance import vendor_finance
+
+        e1 = self._create_completed_ledger(self.vendor1, 'ORD-PAYOUT-1', 500000)
+        e2 = self._create_completed_ledger(self.vendor2, 'ORD-PAYOUT-2', 300000)
+
+        # Partial bank info is rejected
+        bad_req = APIRequestFactory().patch(
+            '/api/v1/vendors/profile/',
+            {'bank_name': 'Vietcombank', 'bank_account_number': '0123456789'},
+            format='json',
+        )
+        force_authenticate(bad_req, user=self.owner1)
+        self.assertEqual(VendorCompanyProfileView.as_view()(bad_req).status_code, 400)
+
+        # Vendor 1 saves full bank info while preserving existing raw_user_meta_data
+        ok_req = APIRequestFactory().patch(
+            '/api/v1/vendors/profile/',
+            {
+                'bank_name': 'Vietcombank',
+                'bank_account_number': '0123456789',
+                'bank_account_holder': 'SON TRA XANH',
+            },
+            format='json',
+        )
+        force_authenticate(ok_req, user=self.owner1)
+        ok_resp = VendorCompanyProfileView.as_view()(ok_req)
+        self.assertEqual(ok_resp.status_code, 200)
+        self.assertTrue(ok_resp.data['data']['bank_details_complete'])
+        self.owner1.refresh_from_db()
+        self.assertTrue(self.owner1.raw_user_meta_data['password_set_by_user'])
+
+        # Overview shows vendor1 eligible, vendor2 skipped
+        list_req = APIRequestFactory().get('/api/v1/payments/payouts/')
+        force_authenticate(list_req, user=self.admin)
+        overview = PayoutAdminListView.as_view()(list_req).data
+        self.assertTrue(overview['capabilities']['execute'])
+        self.assertEqual(overview['eligible_vendors_count'], 1)
+        self.assertEqual(len(overview['skipped_vendors']), 1)
+
+        # Single-vendor payout fails if vendor2 has no bank info
+        single_bad = APIRequestFactory().post(
+            '/api/v1/payments/payouts/execute/',
+            {'vendor_ids': [self.vendor2.id]},
+            format='json',
+        )
+        force_authenticate(single_bad, user=self.admin)
+        self.assertEqual(PayoutExecuteView.as_view()(single_bad).status_code, 400)
+
+        # Execute batch for all eligible vendors (pays vendor1, keeps vendor2 pending, notifies vendor1)
+        with patch.dict('os.environ', {'PAYOS_PAYOUT_MODE': 'mock'}), \
+             patch('apps.payments.services.admin_payout_service.send_email', return_value=(True, None)) as email_mock, \
+             self.captureOnCommitCallbacks(execute=True):
+            exec_req = APIRequestFactory().post('/api/v1/payments/payouts/execute/', {}, format='json')
+            force_authenticate(exec_req, user=self.admin)
+            exec_resp = PayoutExecuteView.as_view()(exec_req)
+
+        self.assertEqual(exec_resp.status_code, 200)
+        self.assertEqual(exec_resp.data['vendor_count'], 1)
+        self.assertEqual(exec_resp.data['skipped_vendor_count'], 1)
+        self.assertEqual(PayoutBatches.objects.count(), 1)
+        self.assertEqual(PayoutTransactions.objects.count(), 1)
+        e1.refresh_from_db()
+        e2.refresh_from_db()
+        self.assertEqual(e1.payout_status, 'paid')
+        self.assertEqual(e2.payout_status, 'recorded')
+        self.assertEqual(Notifications.objects.filter(user=self.owner1).count(), 1)
+        self.assertEqual(Notifications.objects.filter(user=self.owner2).count(), 0)
+        self.assertEqual(email_mock.call_count, 1)
+
+        # Vendor 1 finance reflects paid payout & batch history
+        _, _, recon = vendor_finance(self.vendor1.id, '3m')
+        self.assertEqual(Decimal(recon['summary']['paid_amount']), Decimal('400000'))
+        self.assertEqual(len(recon['payouts']), 1)
+
+        # Vendor 2 updates bank info, then BQL pays vendor 2 individually
+        ok2_req = APIRequestFactory().patch(
+            '/api/v1/vendors/profile/',
+            {
+                'bank_name': 'MB Bank',
+                'bank_account_number': '9999888877',
+                'bank_account_holder': 'BAN DAO TREK',
+            },
+            format='json',
+        )
+        force_authenticate(ok2_req, user=self.owner2)
+        self.assertEqual(VendorCompanyProfileView.as_view()(ok2_req).status_code, 200)
+
+        with patch.dict('os.environ', {'PAYOS_PAYOUT_MODE': 'mock'}), \
+             patch('apps.payments.services.admin_payout_service.send_email', return_value=(True, None)):
+            single_ok = APIRequestFactory().post(
+                '/api/v1/payments/payouts/execute/',
+                {'vendor_ids': [self.vendor2.id]},
+                format='json',
+            )
+            force_authenticate(single_ok, user=self.admin)
+            single_resp = PayoutExecuteView.as_view()(single_ok)
+
+        self.assertEqual(single_resp.status_code, 200)
+        e2.refresh_from_db()
+        self.assertEqual(e2.payout_status, 'paid')
+        self.assertEqual(PayoutBatches.objects.count(), 2)
+        self.assertEqual(Notifications.objects.filter(user=self.owner2).count(), 1)
