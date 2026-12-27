@@ -10,6 +10,7 @@ import {
   Menu,
   MessageSquare,
   Search,
+  ShoppingCart,
   Sparkles,
   Ticket,
   Users,
@@ -32,6 +33,29 @@ import "../styles/user-figma.css";
 import "../styles/user-dashboard.css";
 import "../styles/user-saas.css";
 import { PageTitleProvider, usePageTitleValue } from "../context/PageTitleContext";
+import { TourCartProvider, useTourCart } from "../context/TourCartContext";
+import TourCartDrawer from "../components/cart/TourCartDrawer";
+
+function TopbarCartButton() {
+  const cart = useTourCart();
+  const count = cart?.itemCount || 0;
+  return (
+    <button
+      type="button"
+      className="sr-pts-link inline-flex items-center gap-1.5"
+      aria-label={`Mở giỏ hàng (${count} tour)`}
+      onClick={() => cart?.openCart()}
+    >
+      <ShoppingCart size={15} strokeWidth={1.9} aria-hidden="true" />
+      <span>Giỏ tour</span>
+      {count > 0 && (
+        <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--sr-accent)] px-1 text-[10px] font-bold text-white sr-tabular">
+          {count}
+        </span>
+      )}
+    </button>
+  );
+}
 
 export default function UserDashboardLayout() {
   return (
@@ -214,6 +238,7 @@ function UserDashboardContent() {
     : "Sơn Trà 26°C · Tuyến mở an toàn";
 
   return (
+    <TourCartProvider currentUser={user}>
     <div className={`sr-shell sr-user-scope ${loginBubble ? "is-login-bubble" : ""}`}>
       {sidebarOpen && (
         <button
@@ -393,6 +418,8 @@ function UserDashboardContent() {
               {Number(points || 0).toLocaleString("vi-VN")} RE-Points
             </button>
 
+            <TopbarCartButton />
+
             <NotificationBell role="customer" />
           </div>
         </header>
@@ -448,6 +475,8 @@ function UserDashboardContent() {
         }}
       />
       <UserToast message={toastMsg} tone="success" onClose={() => setToastMsg("")} />
+      <TourCartDrawer onOrderSuccess={(msg) => setToastMsg(msg)} />
     </div>
+    </TourCartProvider>
   );
 }

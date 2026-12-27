@@ -15,9 +15,17 @@ export function unwrapApiErrorPayload(error) {
   return payload;
 }
 
+function looksLikeHtmlDocument(text) {
+  const trimmed = text.trimStart().toLowerCase();
+  return trimmed.startsWith('<!doctype html') || trimmed.startsWith('<html');
+}
+
 function firstStringFromValue(value, depth = 0) {
   if (depth > 4 || value === null || value === undefined) return '';
-  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return looksLikeHtmlDocument(trimmed) ? '' : trimmed;
+  }
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   if (Array.isArray(value)) {
     for (const item of value) {
@@ -48,6 +56,9 @@ function firstStringFromValue(value, depth = 0) {
 export function extractErrorMessage(error, fallback = 'Đã xảy ra lỗi. Vui lòng thử lại.') {
   if (!error) return fallback;
   const unwrapped = unwrapApiErrorPayload(error);
+  if (typeof unwrapped === 'string' && looksLikeHtmlDocument(unwrapped)) {
+    return fallback;
+  }
   const direct = firstStringFromValue(unwrapped);
   if (direct) return direct;
   if (unwrapped !== error) {

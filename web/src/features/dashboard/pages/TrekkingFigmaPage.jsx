@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, BadgeCheck, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, List, MessageSquare, Minus, Navigation, Pencil, Plus, RefreshCw, Star, UserCheck, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BadgeCheck, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, List, MessageSquare, Minus, Navigation, Pencil, Plus, RefreshCw, ShoppingCart, Star, UserCheck, X } from "lucide-react";
 import TourGuideReviewForm from "../../../components/reviews/TourGuideReviewForm";
 import { api } from "../../../lib/axios";
 import { useAppQuery, useSyncedQueryState } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { useUserEco } from "../../../context/UserEcoContext";
+import { useTourCart } from "../../../context/TourCartContext";
 import flashSaleService from "../../../services/flashSaleService";
 import {
   computeRemainingSeconds,
@@ -19,6 +20,7 @@ import RouteMapPreview from "../../../components/common/RouteMapPreview";
 import PayOSPaymentModal from "../components/PayOSPaymentModal";
 import { extractErrorMessage } from "../../../utils/apiError";
 import { calculateClientTierQuote } from "../../../utils/flashSalePricing";
+import { computeVoucherDiscount, evaluateVoucherEligibility } from "../../../utils/voucherUtils";
 import { paypalService, openPayPalCheckout } from "../../../services/paypalService";
 import { vnpayService, openVNPayCheckout } from "../../../services/vnpayService";
 import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
@@ -31,51 +33,6 @@ import VendorAvatar from "../../../features/vendor/components/VendorAvatar";
 const DEFAULT_TRAIL_IMAGE = "/images/trails/dinh-ban-co.jpg";
 
 const money = (value) => `${Number(value || 0).toLocaleString("vi-VN")} đ`;
-
-const computeVoucherDiscount = (voucher, subtotal) => {
-  if (!voucher || subtotal <= 0) return 0;
-  if (voucher.discount_percent) {
-    return Math.round((subtotal * Number(voucher.discount_percent)) / 100);
-  }
-  if (voucher.discount_amount) {
-    return Math.round(Number(voucher.discount_amount));
-  }
-  return Math.round(subtotal * 0.15);
-};
-
-const evaluateVoucherEligibility = (voucher, subtotal, tour) => {
-  if (!voucher) return { eligible: false, reason: "Voucher không hợp lệ" };
-  const now = Date.now();
-  if (voucher.is_active === false) {
-    return { eligible: false, reason: "Voucher tạm ngừng áp dụng" };
-  }
-  if (voucher.effective_from && new Date(voucher.effective_from).getTime() > now) {
-    return { eligible: false, reason: "Chưa đến thời gian áp dụng" };
-  }
-  if (voucher.effective_to && new Date(voucher.effective_to).getTime() < now) {
-    return { eligible: false, reason: "Voucher đã hết hạn" };
-  }
-  if (voucher.applicable_tour_id != null && Number(voucher.applicable_tour_id) !== Number(tour?.id)) {
-    return {
-      eligible: false,
-      reason: `Chỉ áp dụng cho ${voucher.applicable_tour_title || "tour khác"}`,
-    };
-  }
-  if (voucher.vendor_id != null && tour?.vendor_id != null && Number(voucher.vendor_id) !== Number(tour.vendor_id)) {
-    return {
-      eligible: false,
-      reason: `Chỉ áp dụng cho ${voucher.vendor_name || "nhà cung cấp khác"}`,
-    };
-  }
-  if (subtotal <= 0) {
-    return { eligible: false, reason: "Vui lòng chọn số lượng vé" };
-  }
-  const minOrder = Number(voucher.min_order_value || 0);
-  if (minOrder > 0 && subtotal < minOrder) {
-    return { eligible: false, reason: `Đơn tối thiểu ${money(minOrder)}` };
-  }
-  return { eligible: true, reason: "" };
-};
 const DIFFICULTY_OPTIONS = [
   { value: "all", label: "Tất cả" },
   { value: "easy", label: "Mức Dễ" },
@@ -228,6 +185,8 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
   const [payDeposit, setPayDeposit] = useState(false);
   const [depositPercent, setDepositPercent] = useState(30);
   const [bookingError, setBookingError] = useState("");
+  const [cartFeedback, setCartFeedback] = useState("");
+  const tourCart = useTourCart();
   const [priceChangeConflict, setPriceChangeConflict] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(null);
@@ -878,6 +837,10 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
     .join(",");
 
   useEffect(() => {
+    setCartFeedback("");
+  }, [selected?.id]);
+
+  useEffect(() => {
     if (!payosOpen && view === "detail") {
       setReceipt(null);
     }
@@ -1067,6 +1030,51 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleAddToCart = () => {
+    if (!tourCart || !selected) return;
+    if (selectedSchedules.length === 0) {
+      setBookingError("Vui lòng chọn ít nhất một chuyến khởi hành trước khi thêm vào giỏ.");
+      return;
+    }
+    setBookingError("");
+    let anyClamped = false;
+    selectedSchedules.forEach((sch) => {
+      const cnt = getScheduleCount(sch.id);
+      const isIndividual = selected.tour_type === "individual";
+      const schPrice = Number(sch?.price || selected.price || 0);
+      const outcome = tourCart.addItem({
+        tour_id: selected.id,
+        schedule_id: sch.id,
+        tour_title: selected.title,
+        tour_slug: selected.slug,
+        tour_type: selected.tour_type,
+        vendor_id: selected.vendor_id ?? selected.vendor?.id ?? null,
+        vendor_name: selected.vendor_name || selected.vendor?.brand_name || "",
+        cover_image_url: selected.cover_image_url || "",
+        departure_date: sch.formatted_date || sch.departure_date || "",
+        time_slot:
+          sch.start_time && sch.end_time
+            ? `${String(sch.start_time).slice(0, 5)} - ${String(sch.end_time).slice(0, 5)}`
+            : "",
+        unit_price: schPrice,
+        remaining_slots: Number(sch.remaining_slots || 0),
+        adults_count: cnt.adults,
+        children_count: isIndividual ? 0 : cnt.children,
+        campaign_item_id: selected.campaign_item_id || null,
+        promo_price: selected.promo_price || schPrice,
+        flash_slot_quantity: selected.flash_slot_quantity || 0,
+        flash_sold_quantity: selected.flash_sold_quantity || 0,
+        price_tiers: Array.isArray(selected.price_tiers) ? selected.price_tiers : [],
+      });
+      if (outcome?.clamped) anyClamped = true;
+    });
+    setCartFeedback(
+      anyClamped
+        ? "Đã thêm vào giỏ (số khách đã được giới hạn theo số chỗ còn trống)."
+        : `Đã thêm "${selected.title}" vào giỏ hàng.`
+    );
   };
 
   if (view === "success") {
@@ -2346,14 +2354,42 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                 <span className="text-xl font-semibold sr-tabular">{money(finalTotal)}</span>
               </div>
 
-              <button
-                type="button"
-                className="sr-btn sr-btn-primary sr-btn-lg sr-btn-block mt-1"
-                disabled={submitting || selectedSchedules.length === 0}
-                onClick={() => validateAndSubmitBooking()}
-              >
-                {submitting ? "Đang xử lý đơn đặt..." : "Xác nhận & Thanh toán"}
-              </button>
+              <div className="flex flex-col gap-2 mt-1">
+                {tourCart && (
+                  <button
+                    type="button"
+                    className="sr-btn sr-btn-secondary sr-btn-lg sr-btn-block inline-flex items-center justify-center gap-2"
+                    disabled={submitting || selectedSchedules.length === 0}
+                    onClick={handleAddToCart}
+                  >
+                    <ShoppingCart size={16} aria-hidden="true" />
+                    <span>Thêm vào giỏ</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="sr-btn sr-btn-primary sr-btn-lg sr-btn-block"
+                  disabled={submitting || selectedSchedules.length === 0}
+                  onClick={() => validateAndSubmitBooking()}
+                >
+                  {submitting ? "Đang xử lý đơn đặt..." : "Xác nhận & Thanh toán"}
+                </button>
+              </div>
+              {cartFeedback && (
+                <div
+                  role="status"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900"
+                >
+                  <span>{cartFeedback}</span>
+                  <button
+                    type="button"
+                    onClick={() => tourCart?.openCart()}
+                    className="shrink-0 border-0 bg-transparent p-0 font-bold text-[var(--sr-accent)] hover:underline cursor-pointer"
+                  >
+                    Xem giỏ
+                  </button>
+                </div>
+              )}
             </div>
           </aside>
         </div>

@@ -23,7 +23,9 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
   const [timeLeft, setTimeLeft] = useState(15 * 60);
   const [copiedField, setCopiedField] = useState(null);
   const [checking, setChecking] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const isExpired = timeLeft <= 0 && !isSuccess;
 
   // Bank name mapping from BIN
   const getBankName = (bin) => {
@@ -60,7 +62,7 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
   }, [isOpen, timeLeft, isSuccess]);
 
   const checkStatus = async () => {
-    if (!isOpen || !orderCode || isSuccess) return;
+    if (!isOpen || !orderCode || isSuccess || isExpired) return;
     try {
       setChecking(true);
       const res = await api.get(`/payments/payos/check-status/${orderCode}/`);
@@ -85,32 +87,38 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
     }
   };
 
-  // Polling payment status every 2 seconds (Không phụ thuộc vào timeLeft để tránh bị hủy ngắt quãng)
+  // Polling payment status every 2 seconds
   useEffect(() => {
-    if (!isOpen || !orderCode || isSuccess) return;
+    if (!isOpen || !orderCode || isSuccess || isExpired) return;
 
     checkStatus();
     const interval = setInterval(checkStatus, 2000);
     return () => clearInterval(interval);
-  }, [isOpen, orderCode, isSuccess]);
+  }, [isOpen, orderCode, isSuccess, isExpired]);
 
   useEffect(() => {
     if (!isOpen) return;
     setTimeLeft(15 * 60);
     setIsSuccess(false);
+    setCancelling(false);
     setCopiedField(null);
   }, [isOpen, orderCode]);
 
-  const handleCancelAndClose = () => {
+  const handleCancelAndClose = async () => {
+    if (cancelling) return;
     if (orderCode && !isSuccess) {
-      api.post('/payments/payos/cancel-link/', {
-        order_code: orderCode,
-        reason: 'Khách đóng modal hủy đặt tour'
-      })
-        .catch((e) => console.warn('Cancel link note:', e?.message))
-        .finally(() => {
-          onCancelled?.();
+      setCancelling(true);
+      try {
+        await api.post('/payments/payos/cancel-link/', {
+          order_code: orderCode,
+          reason: isExpired ? 'Hết thời gian giữ chỗ 15 phút' : 'Khách đóng modal hủy đặt tour',
         });
+      } catch (e) {
+        console.warn('Cancel link note:', e?.message);
+      } finally {
+        setCancelling(false);
+        onCancelled?.();
+      }
     }
     onClose();
   };
@@ -130,8 +138,9 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
         {/* Close Button */}
         <button
           type="button"
+          disabled={cancelling}
           onClick={handleCancelAndClose}
-          className="absolute top-5 right-5 p-2 rounded-full bg-[#F7F8F5] hover:bg-[#E5EAE5] text-[#516159] border-0 cursor-pointer transition-all z-10"
+          className="absolute top-5 right-5 p-2 rounded-full bg-[#F7F8F5] hover:bg-[#E5EAE5] text-[#516159] border-0 cursor-pointer transition-all z-10 disabled:opacity-50"
         >
           <X className="w-5 h-5" />
         </button>
@@ -189,23 +198,37 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
 
             {/* QR Code Canvas */}
             <div className="p-4 bg-[#F7F8F5] rounded-2xl border border-dashed border-[#356B55] text-center space-y-2">
-              <div className="bg-white p-3 rounded-2xl shadow-xs inline-block mx-auto border border-[#E5EAE5]">
-                {qrImageUrl ? (
-                  <img
-                    src={qrImageUrl}
-                    alt="VietQR PayOS"
-                    className="w-56 h-auto mx-auto object-contain rounded-xl"
-                  />
-                ) : (
-                  <div className="w-56 h-56 flex flex-col items-center justify-center text-xs text-[#516159]">
-                    <QrCode className="w-12 h-12 text-[#356B55] mb-2 animate-pulse" />
-                    Đang tạo mã VietQR...
+              {isExpired ? (
+                <div className="py-10 px-4 space-y-2">
+                  <AlertCircle className="w-10 h-10 text-rose-600 mx-auto" />
+                  <p className="text-sm font-bold text-rose-700 m-0">
+                    Đã hết thời gian giữ chỗ 15 phút
+                  </p>
+                  <p className="text-xs text-[#516159] m-0">
+                    Mã VietQR này đã hết hiệu lực. Vui lòng đóng cửa sổ để trả chỗ và tạo lại đơn mới.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="bg-white p-3 rounded-2xl shadow-xs inline-block mx-auto border border-[#E5EAE5]">
+                    {qrImageUrl ? (
+                      <img
+                        src={qrImageUrl}
+                        alt="VietQR PayOS"
+                        className="w-56 h-auto mx-auto object-contain rounded-xl"
+                      />
+                    ) : (
+                      <div className="w-56 h-56 flex flex-col items-center justify-center text-xs text-[#516159]">
+                        <QrCode className="w-12 h-12 text-[#356B55] mb-2 animate-pulse" />
+                        Đang tạo mã VietQR...
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              <p className="text-xs text-[#516159] m-0">
-                Hỗ trợ hơn 40+ ứng dụng ngân hàng (Vietcombank, MB, Techcombank, BIDV, MoMo...)
-              </p>
+                  <p className="text-xs text-[#516159] m-0">
+                    Hỗ trợ hơn 40+ ứng dụng ngân hàng (Vietcombank, MB, Techcombank, BIDV, MoMo...)
+                  </p>
+                </>
+              )}
             </div>
 
             {/* Bank Transfer Details Table */}
@@ -318,15 +341,21 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
               <button
                 type="button"
                 onClick={checkStatus}
-                disabled={checking}
+                disabled={checking || isExpired || cancelling}
                 className="w-full py-2.5 px-4 rounded-xl bg-[#356B55] hover:bg-[#2A5745] text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
-                <span>{checking ? 'Đang kiểm tra giao dịch PayOS...' : 'Tôi đã chuyển tiền xong - Kiểm tra ngay'}</span>
+                <span>
+                  {isExpired
+                    ? 'Giao dịch đã hết hạn'
+                    : checking
+                      ? 'Đang kiểm tra giao dịch PayOS...'
+                      : 'Tôi đã chuyển tiền xong - Kiểm tra ngay'}
+                </span>
               </button>
 
               <div className="flex items-center justify-between gap-3 pt-2">
-                {payos.checkoutUrl && (
+                {payos.checkoutUrl && !isExpired && (
                   <a
                     href={payos.checkoutUrl}
                     target="_blank"
@@ -340,10 +369,11 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
 
                 <button
                   type="button"
+                  disabled={cancelling}
                   onClick={handleCancelAndClose}
-                  className="px-4 py-2 rounded-xl bg-white border border-[#E5EAE5] text-[#516159] text-xs font-bold hover:bg-[#F7F8F5] transition-colors cursor-pointer ml-auto"
+                  className="px-4 py-2 rounded-xl bg-white border border-[#E5EAE5] text-[#516159] text-xs font-bold hover:bg-[#F7F8F5] transition-colors cursor-pointer ml-auto disabled:opacity-50"
                 >
-                  Hủy / Đóng
+                  {cancelling ? 'Đang hủy & trả chỗ...' : isExpired ? 'Đóng & đặt lại' : 'Hủy / Đóng'}
                 </button>
               </div>
             </div>

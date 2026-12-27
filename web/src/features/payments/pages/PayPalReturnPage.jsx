@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, CircleAlert, LoaderCircle, RefreshCw, ShieldCheck } from 'lucide-react';
 import { paypalService, openPayPalCheckout, paypalError } from '../../../services/paypalService';
+import {
+  clearPendingCartOrderIfMatches,
+  finalizePendingCartOrderPayment,
+} from '../../../utils/tourCartStorage';
 
 export default function PayPalReturnPage() {
   const [params] = useSearchParams();
@@ -64,6 +68,14 @@ export default function PayPalReturnPage() {
     finally { pendingRequest.current = false; setBusy(false); }
   }
   const paid = data?.payment_status === 'paid' && !data?.needs_review;
+
+  useEffect(() => {
+    if (paid && validOrder) {
+      finalizePendingCartOrderPayment(orderId);
+    } else if (data?.cancelled && validOrder) {
+      clearPendingCartOrderIfMatches(orderId);
+    }
+  }, [paid, data?.cancelled, validOrder, orderId]);
   const expired = data?.expires_at && new Date(data.expires_at).getTime() <= Date.now();
   const heading = data?.needs_review ? 'Giao dịch cần đối soát' : paid ? 'Thanh toán Sandbox thành công' : data?.cancelled ? 'Đã hủy đơn và trả chỗ' : cancelledReturn ? 'Bạn chưa hoàn tất thanh toán' : 'Xác nhận thanh toán PayPal';
   return <main className="sr-user-scope min-h-screen bg-[#F7F8F5] p-4 sm:p-8 flex items-center justify-center text-[#26352E]">

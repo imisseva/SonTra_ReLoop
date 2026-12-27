@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, CircleAlert, LoaderCircle, RefreshCw, ShieldCheck } from 'lucide-react';
 import { vnpayService, openVNPayCheckout, vnpayError } from '../../../services/vnpayService';
+import {
+  clearPendingCartOrderIfMatches,
+  finalizePendingCartOrderPayment,
+} from '../../../utils/tourCartStorage';
 
 export default function VNPayReturnPage() {
   const [params] = useSearchParams();
@@ -104,6 +108,14 @@ export default function VNPayReturnPage() {
   }
 
   const paid = data?.payment_status === 'paid' && !data?.needs_review;
+
+  useEffect(() => {
+    if (paid && validOrder) {
+      finalizePendingCartOrderPayment(orderId);
+    } else if (data?.cancelled && validOrder) {
+      clearPendingCartOrderIfMatches(orderId);
+    }
+  }, [paid, data?.cancelled, validOrder, orderId]);
   const expired = data?.expires_at && new Date(data.expires_at).getTime() <= Date.now();
   const responseCode = data?.vnp_response_code || params.get('vnp_ResponseCode');
   const heading = data?.needs_review
