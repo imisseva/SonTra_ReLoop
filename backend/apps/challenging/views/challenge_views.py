@@ -367,11 +367,18 @@ def _staff_or_admin(request):
     return request.user.is_authenticated and request.user.role in ('staff', 'system_admin', 'admin')
 
 
+def _can_review_waste(request):
+    from common.permissions import has_staff_permission
+    return request.user.is_authenticated and (
+        request.user.role == 'admin' or has_staff_permission(request.user, 'scan_waste')
+    )
+
+
 class MissionReviewQueueView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if not _staff_or_admin(request):
+        if not _can_review_waste(request):
             return Response({'detail': 'Bạn không có quyền duyệt minh chứng.'}, status=status.HTTP_403_FORBIDDEN)
         attempts = (
             ChallengeAttempts.objects.filter(status='pending_review')
@@ -391,11 +398,22 @@ class MissionReviewView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
-        if not _staff_or_admin(request):
+        if not _can_review_waste(request):
             return Response({'detail': 'Bạn không có quyền duyệt minh chứng.'}, status=status.HTTP_403_FORBIDDEN)
         decision = request.data.get('decision')
         if decision not in ('approved', 'rejected'):
             return Response({'error': 'decision phải là approved hoặc rejected.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        raw_weight = request.data.get('weight_kg')
+        weight_dec = None
+        if decision == 'approved' and raw_weight not in (None, ''):
+            try:
+                weight_dec = Decimal(str(raw_weight)).quantize(Decimal('0.01'))
+            except Exception:
+                return Response({'error': 'Số kg rác không hợp lệ.'}, status=status.HTTP_400_BAD_REQUEST)
+            if not weight_dec.is_finite() or weight_dec <= Decimal('0') or weight_dec > Decimal('500'):
+                return Response({'error': 'Số kg rác phải lớn hơn 0 và không vượt quá 500 kg.'}, status=status.HTTP_400_BAD_REQUEST)
+
         with transaction.atomic():
             try:
                 attempt = ChallengeAttempts.objects.select_for_update().select_related('challenge', 'customer').get(id=pk, status='pending_review')
@@ -406,19 +424,57 @@ class MissionReviewView(APIView):
                 attempt.status = 'rejected'; attempt.save(update_fields=['status', 'updated_at'])
                 if submission: submission.status = 'rejected'; submission.rejection_reason = request.data.get('reason', ''); submission.save(update_fields=['status', 'rejection_reason'])
                 return Response({'success': True, 'status': 'rejected'})
-            attempt.status = 'completed'; attempt.completed_at = timezone.now(); attempt.save(update_fields=['status', 'completed_at', 'updated_at'])
-            if submission: submission.status = 'approved'; submission.points_awarded = attempt.challenge.reward_points or 0; submission.save(update_fields=['status', 'points_awarded'])
-            if not PointsLedger.objects.filter(challenge_attempt=attempt).exists():
-                PointsLedger.objects.create(user=attempt.customer, points_change=attempt.challenge.reward_points or 0, reason=f'Hoàn thành nhiệm vụ: {attempt.challenge.title}', reference_type='challenge_completion', challenge_attempt=attempt, eco_trash_submission=submission)
-            Badges.objects.get_or_create(customer=attempt.customer, challenge=attempt.challenge, defaults={'vendor': attempt.challenge.vendor, 'badge_name': attempt.challenge.badge_name, 'badge_icon_url': attempt.challenge.badge_icon_url, 'badge_description': attempt.challenge.badge_description})
-            cert = CertificateService.issue_for_attempt(attempt, attempt.customer)
-            attempt.customer.refresh_from_db()
+
+            from ..services.admin_mission_service import AdminMissionService
+            reward_res = AdminMissionService.complete_trash_attempt_and_reward(
+                attempt=attempt,
+                staff_user=request.user,
+                weight_kg=weight_dec,
+                source='app_review',
+                existing_submission=submission,
+            )
             return Response({
                 'success': True,
                 'status': 'completed',
-                'new_total_points': attempt.customer.total_eco_points,
-                'certificate_code': cert.certificate_code if cert else None,
+                'new_total_points': reward_res['new_total_points'],
+                'certificate_code': reward_res['certificate_code'],
             })
+
+
+class StationWeighInContextView(APIView):
+    """GET /api/v1/challenging/missions/station-context/"""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not _can_review_waste(request):
+            return Response({'detail': 'Bạn không có quyền truy cập trạm cân rác.'}, status=status.HTTP_403_FORBIDDEN)
+        from ..services.admin_mission_service import AdminMissionService
+        return Response({'status': 'success', 'data': AdminMissionService.station_weigh_in_context()}, status=status.HTTP_200_OK)
+
+
+class StationWeighInSubmitView(APIView):
+    """POST /api/v1/challenging/missions/station-weigh-in/"""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if not _can_review_waste(request):
+            return Response({'detail': 'Bạn không có quyền xác nhận cân rác tại trạm.'}, status=status.HTTP_403_FORBIDDEN)
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+        from ..services.admin_mission_service import AdminMissionService
+        try:
+            result = AdminMissionService.record_station_weigh_in(
+                staff_user=request.user,
+                tour_id=request.data.get('tour_id', ''),
+                customer_id=request.data.get('customer_id', ''),
+                weight_kg=request.data.get('weight_kg'),
+                challenge_id=request.data.get('challenge_id'),
+                order_vendor_id=request.data.get('order_vendor_id'),
+                note=request.data.get('note', ''),
+            )
+            return Response({'status': 'success', **result}, status=status.HTTP_200_OK)
+        except DRFValidationError as exc:
+            detail = exc.detail[0] if isinstance(exc.detail, list) and exc.detail else str(exc.detail)
+            return Response({'error': str(detail)}, status=status.HTTP_400_BAD_REQUEST)
 
 
 class StaffDashboardStatsView(APIView):
@@ -441,8 +497,13 @@ class StaffDashboardStatsView(APIView):
         )
         pending_trash_kg = float(pending_trash_agg['total_kg'] or 0)
 
-        pending_incidents_count = Feedbacks.objects.filter(
+        incident_qs = Feedbacks.objects.filter(
             feedback_type__in=['environmental_issue', 'safety_violation'],
+        )
+        if getattr(request.user, 'role', '') == 'staff':
+            incident_qs = incident_qs.filter(handled_by_staff_id=request.user.id)
+
+        pending_incidents_count = incident_qs.filter(
             status__in=['pending', 'in_investigation'],
         ).count()
 
@@ -453,8 +514,7 @@ class StaffDashboardStatsView(APIView):
             Q(challenge_attempt__completed_at__date=today)
             | Q(challenge_attempt__isnull=True, created_at__date=today)
         )
-        processed_today_count = approved_today_qs.count() + Feedbacks.objects.filter(
-            feedback_type__in=['environmental_issue', 'safety_violation'],
+        processed_today_count = approved_today_qs.count() + incident_qs.filter(
             status='resolved',
             updated_at__date=today,
         ).count()

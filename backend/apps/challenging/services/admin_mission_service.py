@@ -6,6 +6,10 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.accounts.models import Users
+from apps.gamification.models.gamification_models import Badges, EcoTrashSubmissions, PointsLedger
+from apps.gamification.services.certificate_service import CertificateService
+from apps.orders.models import OrderItems, OrderVendors
 from apps.tours.models import Checkpoints, Tours
 from ..models.challenge_models import ChallengeAttempts, ChallengeCheckpoints, Challenges
 
@@ -320,3 +324,372 @@ class AdminMissionService:
         challenge.deleted_at = timezone.now()
         challenge.is_active = False
         challenge.save(update_fields=['deleted_at', 'is_active', 'updated_at'])
+
+    @staticmethod
+    def _serialize_trash_mission_option(challenge):
+        return {
+            'id': challenge.id,
+            'title': challenge.title,
+            'tour_id': challenge.tour_id,
+            'reward_points': int(challenge.reward_points or 0),
+            'target_weight_kg': float(challenge.target_weight_kg) if challenge.target_weight_kg is not None else None,
+            'badge_name': challenge.badge_name or '',
+        }
+
+    @staticmethod
+    def _trash_missions_queryset():
+        return Challenges.objects.filter(
+            deleted_at__isnull=True,
+            is_active=True,
+        ).filter(
+            Q(eco_activity_type='trash_pickup')
+            | Q(title__icontains='rác')
+            | Q(title__icontains='trash')
+        )
+
+    @classmethod
+    def station_weigh_in_context(cls):
+        """Return published tours with paid bookings and active trash-pickup missions for station weigh-in."""
+        trash_missions = list(cls._trash_missions_queryset().order_by('-created_at', '-id'))
+        missions_by_tour = {}
+        global_trash_missions = []
+        for mission in trash_missions:
+            serialized = cls._serialize_trash_mission_option(mission)
+            if mission.tour_id:
+                missions_by_tour.setdefault(mission.tour_id, []).append(serialized)
+            else:
+                global_trash_missions.append(serialized)
+        if not global_trash_missions and trash_missions:
+            global_trash_missions = [cls._serialize_trash_mission_option(m) for m in trash_missions]
+
+        paid_items = list(
+            OrderItems.objects.filter(
+                item_type='tour',
+                tour__isnull=False,
+                tour__deleted_at__isnull=True,
+                order_vendor__order__payment_status='paid',
+                order_vendor__status__in=['confirmed', 'in_progress', 'completed'],
+            ).exclude(
+                order_vendor__refund_status='refunded',
+            )
+            .select_related('tour', 'tour__vendor', 'order_vendor', 'order_vendor__order', 'order_vendor__order__customer')
+            .order_by('-order_vendor__created_at', '-id')
+        )
+
+        customer_ids = {
+            item.order_vendor.order.customer_id
+            for item in paid_items
+            if item.order_vendor_id and item.order_vendor.order_id and item.order_vendor.order.customer_id
+        }
+        attempt_status_by_customer = {}
+        if customer_ids and trash_missions:
+            trash_ids = [m.id for m in trash_missions]
+            for att in ChallengeAttempts.objects.filter(
+                customer_id__in=customer_ids,
+                challenge_id__in=trash_ids,
+            ).values('customer_id', 'challenge_id', 'status'):
+                bucket = attempt_status_by_customer.setdefault(att['customer_id'], {
+                    'completed': set(),
+                    'pending_review': set(),
+                    'in_progress': set(),
+                })
+                if att['status'] in bucket:
+                    bucket[att['status']].add(att['challenge_id'])
+
+        tours_map = {}
+        for item in paid_items:
+            ov = item.order_vendor
+            order = ov.order
+            customer = order.customer
+            if not customer or getattr(customer, 'deleted_at', None) is not None:
+                continue
+            tour = item.tour
+            tour_entry = tours_map.setdefault(tour.id, {
+                'id': tour.id,
+                'title': tour.title,
+                'vendor_name': tour.vendor.brand_name if tour.vendor else 'Đối tác Sơn Trà',
+                'trash_missions': missions_by_tour.get(tour.id, []),
+                'participants': [],
+                '_seen_keys': set(),
+            })
+            dedup_key = (ov.id, customer.id)
+            if dedup_key in tour_entry['_seen_keys']:
+                continue
+            tour_entry['_seen_keys'].add(dedup_key)
+            shipping = order.shipping_address if isinstance(order.shipping_address, dict) else {}
+            status_sets = attempt_status_by_customer.get(customer.id, {})
+            tour_entry['participants'].append({
+                'order_vendor_id': ov.id,
+                'order_code': order.order_code,
+                'scheduled_date': ov.scheduled_date.strftime('%d/%m/%Y') if ov.scheduled_date else '',
+                'booking_status': ov.status,
+                'customer_id': customer.id,
+                'customer_name': shipping.get('customer_name') or customer.name or customer.email,
+                'customer_email': customer.email or shipping.get('customer_email') or '',
+                'customer_phone': customer.phone or shipping.get('customer_phone') or '',
+                'completed_challenge_ids': sorted(status_sets.get('completed', set())),
+                'pending_challenge_ids': sorted(status_sets.get('pending_review', set())),
+                'in_progress_challenge_ids': sorted(status_sets.get('in_progress', set())),
+            })
+
+        tours_out = []
+        for entry in sorted(tours_map.values(), key=lambda row: row['title'].lower()):
+            entry.pop('_seen_keys', None)
+            tours_out.append(entry)
+
+        return {
+            'tours': tours_out,
+            'global_trash_missions': global_trash_missions,
+        }
+
+    @staticmethod
+    def complete_trash_attempt_and_reward(
+        attempt,
+        staff_user,
+        weight_kg=None,
+        note='',
+        source='app_review',
+        existing_submission=None,
+        extra_details=None,
+    ):
+        """Complete a ChallengeAttempt, record/approve EcoTrashSubmissions, award points, badge, and certificate."""
+        now = timezone.now()
+        challenge = attempt.challenge
+        customer = attempt.customer
+        reward_points = int(challenge.reward_points or 0)
+
+        attempt.status = 'completed'
+        attempt.completed_at = now
+        attempt.save(update_fields=['status', 'completed_at', 'order_vendor', 'updated_at'])
+
+        submission = existing_submission
+        if submission is not None:
+            details = dict(submission.trash_details) if isinstance(submission.trash_details, dict) else {}
+            if note:
+                details['staff_note'] = note
+            if extra_details:
+                details.update(extra_details)
+            submission.staff = staff_user
+            submission.status = 'approved'
+            submission.points_awarded = reward_points
+            submission.trash_details = details
+            update_fields = ['staff', 'status', 'points_awarded', 'trash_details']
+            if weight_kg is not None:
+                submission.total_weight_kg = weight_kg
+                update_fields.append('total_weight_kg')
+            submission.save(update_fields=update_fields)
+        elif weight_kg is not None:
+            details = {
+                'source': source,
+                'challenge_id': challenge.id,
+                'challenge_title': challenge.title,
+            }
+            if note:
+                details['note'] = note
+            if extra_details:
+                details.update(extra_details)
+            submission = EcoTrashSubmissions.objects.create(
+                customer=customer,
+                staff=staff_user,
+                total_weight_kg=weight_kg,
+                trash_details=details,
+                evidence_photo_url='',
+                points_awarded=reward_points,
+                status='approved',
+                activity_type='trash_pickup',
+                challenge_attempt=attempt,
+            )
+
+        if not PointsLedger.objects.filter(challenge_attempt=attempt).exists():
+            PointsLedger.objects.create(
+                user=customer,
+                points_change=reward_points,
+                reason=f'Hoàn thành nhiệm vụ: {challenge.title}',
+                reference_type='challenge_completion',
+                challenge_attempt=attempt,
+                eco_trash_submission=submission,
+            )
+
+        Badges.objects.get_or_create(
+            customer=customer,
+            challenge=challenge,
+            defaults={
+                'vendor': challenge.vendor,
+                'badge_name': challenge.badge_name,
+                'badge_icon_url': challenge.badge_icon_url,
+                'badge_description': challenge.badge_description,
+            },
+        )
+        cert = CertificateService.issue_for_attempt(attempt, customer)
+        customer.refresh_from_db()
+        return {
+            'attempt_id': attempt.id,
+            'challenge_id': challenge.id,
+            'challenge_title': challenge.title,
+            'points_awarded': reward_points,
+            'new_total_points': customer.total_eco_points,
+            'badge_name': challenge.badge_name,
+            'certificate_code': cert.certificate_code if cert else None,
+            'weight_kg': float(submission.total_weight_kg) if submission and submission.total_weight_kg is not None else None,
+        }
+
+    @classmethod
+    def record_station_weigh_in(
+        cls,
+        staff_user,
+        tour_id,
+        customer_id,
+        weight_kg,
+        challenge_id=None,
+        order_vendor_id=None,
+        note='',
+    ):
+        try:
+            weight_dec = Decimal(str(weight_kg)).quantize(Decimal('0.01'))
+        except (InvalidOperation, TypeError, ValueError):
+            raise ValidationError('Số kg rác cân được không hợp lệ.')
+        if not weight_dec.is_finite() or weight_dec <= Decimal('0') or weight_dec > Decimal('500'):
+            raise ValidationError('Số kg rác phải lớn hơn 0 và không vượt quá 500 kg.')
+
+        if not str(tour_id).isdigit() or not str(customer_id).isdigit():
+            raise ValidationError('Vui lòng chọn đầy đủ tour và du khách.')
+
+        tour = Tours.objects.filter(id=int(tour_id), deleted_at__isnull=True).first()
+        if not tour:
+            raise ValidationError('Không tìm thấy tour đã chọn.')
+
+        booking_qs = OrderVendors.objects.filter(
+            order__customer_id=int(customer_id),
+            order__payment_status='paid',
+            status__in=['confirmed', 'in_progress', 'completed'],
+            orderitems__tour=tour,
+        ).exclude(refund_status='refunded').select_related('order').distinct()
+        if order_vendor_id and str(order_vendor_id).isdigit():
+            booking_qs = booking_qs.filter(id=int(order_vendor_id))
+        order_vendor = booking_qs.order_by('-created_at').first()
+        if not order_vendor:
+            raise ValidationError('Du khách này chưa có đơn đặt tour hợp lệ cho tuyến tour đã chọn.')
+
+        mission_qs = cls._trash_missions_queryset()
+        if challenge_id and str(challenge_id).isdigit():
+            challenge = mission_qs.filter(id=int(challenge_id)).first()
+        else:
+            challenge = (
+                mission_qs.filter(tour=tour).order_by('-created_at', '-id').first()
+                or mission_qs.filter(tour__isnull=True).order_by('-created_at', '-id').first()
+                or mission_qs.order_by('-created_at', '-id').first()
+            )
+
+        if challenge and challenge.target_weight_kg is not None and weight_dec < Decimal(str(challenge.target_weight_kg)):
+            raise ValidationError(
+                f'Số rác cân được ({weight_dec} kg) chưa đạt mục tiêu tối thiểu ({challenge.target_weight_kg} kg) của nhiệm vụ "{challenge.title}".'
+            )
+
+        clean_note = (note or '').strip()
+
+        with transaction.atomic():
+            customer = Users.objects.select_for_update().filter(
+                id=int(customer_id),
+                deleted_at__isnull=True,
+            ).first()
+            if not customer:
+                raise ValidationError('Không tìm thấy tài khoản du khách.')
+
+            if not challenge:
+                reward_points = max(10, int((weight_dec * Decimal('50')).quantize(Decimal('1'))))
+                details = {
+                    'source': 'station_weigh_in',
+                    'tour_id': tour.id,
+                    'tour_title': tour.title,
+                    'order_vendor_id': order_vendor.id,
+                    'order_code': order_vendor.order.order_code,
+                }
+                if clean_note:
+                    details['note'] = clean_note
+                submission = EcoTrashSubmissions.objects.create(
+                    customer=customer,
+                    staff=staff_user,
+                    total_weight_kg=weight_dec,
+                    trash_details=details,
+                    evidence_photo_url='',
+                    points_awarded=reward_points,
+                    status='approved',
+                    activity_type='trash_pickup',
+                    challenge_attempt=None,
+                )
+                PointsLedger.objects.create(
+                    user=customer,
+                    points_change=reward_points,
+                    reason=f'Thu gom {weight_dec} kg rác tại trạm (Tour: {tour.title})',
+                    reference_type='eco_trash_station',
+                    eco_trash_submission=submission,
+                )
+                customer.refresh_from_db()
+                return {
+                    'success': True,
+                    'message': f'Đã cân {weight_dec} kg rác cho {customer.name} (+{reward_points} RE-Points).',
+                    'attempt_id': None,
+                    'challenge_id': None,
+                    'challenge_title': None,
+                    'points_awarded': reward_points,
+                    'new_total_points': customer.total_eco_points,
+                    'badge_name': '',
+                    'certificate_code': None,
+                    'weight_kg': float(weight_dec),
+                }
+
+            if ChallengeAttempts.objects.filter(
+                customer=customer,
+                challenge=challenge,
+                status='completed',
+            ).exists():
+                raise ValidationError(f'Du khách {customer.name} đã hoàn thành nhiệm vụ "{challenge.title}" trước đó rồi.')
+
+            attempt = (
+                ChallengeAttempts.objects.select_for_update()
+                .filter(customer=customer, challenge=challenge)
+                .exclude(status='completed')
+                .order_by('-id')
+                .first()
+            )
+            now = timezone.now()
+            if attempt is None:
+                attempt = ChallengeAttempts.objects.create(
+                    challenge=challenge,
+                    customer=customer,
+                    order_vendor=order_vendor,
+                    started_at=now,
+                    assignment_source='auto_booking',
+                    status='in_progress',
+                )
+            else:
+                if not attempt.order_vendor_id:
+                    attempt.order_vendor = order_vendor
+                attempt.started_at = attempt.started_at or now
+
+            existing_submission = (
+                attempt.trash_submissions.select_for_update().order_by('-id').first()
+            )
+            result = cls.complete_trash_attempt_and_reward(
+                attempt=attempt,
+                staff_user=staff_user,
+                weight_kg=weight_dec,
+                note=clean_note,
+                source='station_weigh_in',
+                existing_submission=existing_submission,
+                extra_details={
+                    'tour_id': tour.id,
+                    'tour_title': tour.title,
+                    'order_vendor_id': order_vendor.id,
+                    'order_code': order_vendor.order.order_code,
+                },
+            )
+
+        return {
+            'success': True,
+            'message': (
+                f'Đã cân {weight_dec} kg rác cho {customer.name} và hoàn thành nhiệm vụ "{challenge.title}" '
+                f'(+{result["points_awarded"]} RE-Points).'
+            ),
+            **result,
+        }

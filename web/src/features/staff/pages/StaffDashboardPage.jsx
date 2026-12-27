@@ -1,20 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  ShieldCheck, 
-  Recycle, 
-  AlertTriangle, 
-  CheckCircle2, 
-  Clock, 
-  LogOut, 
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  LogOut,
   ChevronRight,
   UserCheck,
-  Scale
+  Scale,
+  FileText,
+  Zap,
+  Ticket,
 } from 'lucide-react';
 import { api, clearAuthSession } from '../../../lib/axios';
 import { useAppQuery } from '../../../lib/queryClient';
 import { QUERY_TIERS, qk } from '../../../lib/queryKeys';
+import { getStoredStaffPermissions, hasStaffPermission } from '../../../lib/staffPermissions';
 import BrandLogo from '../../../components/BrandLogo';
+import NotificationBell from '../../../components/notifications/NotificationBell';
+import StationWeighInPanel from '../components/StationWeighInPanel';
+import AdminIncidentsPage from '../../admin/pages/AdminIncidentsPage';
+import '../../../styles/user-saas.css';
+import '../../../styles/admin-saas.css';
+import '../../../styles/vendor-saas.css';
 
 const EMPTY_STAFF_STATS = {
   pending_trash_count: 0,
@@ -31,6 +39,16 @@ export const StaffDashboardPage = () => {
   useEffect(() => {
     setUserName(localStorage.getItem('user_name') || 'Nhân viên BQL');
   }, []);
+
+  const userRole = (localStorage.getItem('user_role') || 'staff').toLowerCase();
+  const staffPerms = userRole === 'staff' ? getStoredStaffPermissions() : null;
+  const canScanWaste = hasStaffPermission(staffPerms, userRole, 'scan_waste');
+  const canViewIncidents = hasStaffPermission(staffPerms, userRole, 'view_incidents');
+  const canModeratePosts = staffPerms !== null && hasStaffPermission(staffPerms, userRole, 'moderate_posts');
+  const canManageFlashSales = staffPerms !== null && hasStaffPermission(staffPerms, userRole, 'manage_flash_sales');
+  const canManageVouchers = staffPerms !== null && hasStaffPermission(staffPerms, userRole, 'manage_vouchers');
+
+  const isCollaboratorOnly = !canScanWaste && !canViewIncidents && (canModeratePosts || canManageFlashSales || canManageVouchers);
 
   const statsQuery = useAppQuery({
     queryKey: qk.staffStats(),
@@ -52,153 +70,226 @@ export const StaffDashboardPage = () => {
     navigate('/bql-portal/login');
   };
 
+  const modules = [
+    canModeratePosts && {
+      id: 'moderate_posts',
+      icon: FileText,
+      iconBg: 'bg-sky-100 text-sky-800',
+      title: 'Kiểm duyệt bài viết & tin tức cộng đồng',
+      description:
+        'Duyệt bài viết chia sẻ hành trình của du khách, đăng thông báo cảnh báo BQL và quản lý chiến dịch cộng đồng.',
+      cta: 'Mở trang kiểm duyệt nội dung',
+      to: '/admin/content?tab=moderation',
+    },
+    canManageFlashSales && {
+      id: 'manage_flash_sales',
+      icon: Zap,
+      iconBg: 'bg-orange-100 text-orange-800',
+      title: 'Chiến dịch & Giờ vàng Flash Sale',
+      description:
+        'Tạo chiến dịch ưu đãi, mở phiên giờ vàng và duyệt các tour đối tác đăng ký tham gia chương trình.',
+      cta: 'Mở quản lý Giờ vàng Flash Sale',
+      to: '/admin/campaigns',
+    },
+    canManageVouchers && {
+      id: 'manage_vouchers',
+      icon: Ticket,
+      iconBg: 'bg-violet-100 text-violet-800',
+      title: 'Quản lý Voucher ưu đãi',
+      description:
+        'Tạo mã giảm giá, theo dõi lượt quy đổi điểm xanh và điều chỉnh trạng thái phát hành voucher.',
+      cta: 'Mở danh sách Voucher',
+      to: '/admin/vouchers',
+    },
+  ].filter(Boolean);
+
   return (
-    <div className="m3-app-page m3-portal-shell min-h-[100dvh] min-w-0 bg-[#F2F5F1] flex flex-col font-sans overflow-x-clip">
-      {/* Top Header Staff */}
-      <header className="bg-[#254B3C] text-white px-6 sm:px-12 py-4 flex items-center justify-between shadow-md">
-        <div className="flex items-center gap-3">
-          <div className="bg-white p-1.5 rounded-lg w-10 h-10 flex items-center justify-center overflow-hidden">
-            <BrandLogo className="w-full h-full object-contain" alt="Logo Sơn Trà REloop" />
-          </div>
-          <div>
-            <h1 className="font-bold text-lg leading-tight">Cổng nhân viên — bán đảo Sơn Trà</h1>
-            <p className="text-xs text-[#a3d9bc]">Phân hệ nhân viên BQL thực địa & trạm tuần tra</p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <div className="text-right hidden sm:block">
-            <p className="font-semibold text-sm">{userName}</p>
-            <span className="inline-block px-2.5 py-0.5 bg-[#2F5D4A] text-[#7ee3ab] text-xs font-semibold rounded-full border border-[#7ee3ab]/30">
-              Vai trò: nhân viên BQL
-            </span>
+    <div className="min-h-[100dvh] min-w-0 bg-[#F7F8F5] text-[#26352E] flex flex-col font-sans overflow-x-clip">
+      <header className="sticky top-0 z-30 bg-[#F5F5F5]/95 backdrop-blur-md border-b border-black/10 px-4 sm:px-8 py-3.5">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <BrandLogo className="w-9 h-9 md:w-10 md:h-10 shrink-0" alt="Logo Sơn Trà REloop" />
+            <div className="min-w-0">
+              <h1 className="font-semibold text-base sm:text-lg tracking-tight text-black leading-tight m-0 truncate">
+                {isCollaboratorOnly
+                  ? 'Cổng cộng tác viên — Sơn Trà REloop'
+                  : 'Cổng nhân viên — bán đảo Sơn Trà'}
+              </h1>
+              <p className="text-xs text-black/60 m-0 mt-0.5 truncate">
+                {isCollaboratorOnly
+                  ? 'Phân hệ cộng tác viên nội dung & vận hành giờ vàng'
+                  : 'Phân hệ nhân viên BQL thực địa & trạm tuần tra'}
+              </p>
+            </div>
           </div>
 
-          <button 
-            onClick={handleLogout}
-            className="flex min-h-12 items-center gap-1.5 px-4 py-2 bg-[#2F5D4A] hover:bg-red-700 text-white text-sm font-medium rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-            title="Đăng xuất"
-          >
-            <LogOut className="w-4 h-4" />
-            <span className="hidden sm:inline">Đăng xuất</span>
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            <NotificationBell role="staff" />
+            <div className="text-right hidden sm:block">
+              <p className="font-semibold text-sm text-[#191C1A] m-0 leading-tight">
+                {userName}
+              </p>
+              <span className="inline-block mt-0.5 px-2.5 py-0.5 bg-[#EBF3EF] text-[#214637] text-xs font-semibold rounded-full border border-[#C5DDD2]">
+                {isCollaboratorOnly ? 'Vai trò: cộng tác viên BQL' : 'Vai trò: nhân viên BQL'}
+              </span>
+            </div>
+
+            <button
+              onClick={handleLogout}
+              className="flex h-10 items-center gap-1.5 px-4 bg-white hover:bg-red-50 text-[#26352E] hover:text-red-700 text-sm font-semibold rounded-full border border-black/15 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#356B55]/40"
+              title="Đăng xuất"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">Đăng xuất</span>
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-8 flex flex-col gap-6">
-        
-        {/* Staff Header Banner */}
-        <div className="bg-white rounded-2xl p-6 border border-[#C5CCC7] shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 flex flex-col gap-5">
+        <section className="bg-white rounded-2xl px-6 py-5 border border-[var(--sr-border)] shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-bold mb-2">
-              <UserCheck className="w-4 h-4" />
-              <span>Đội tuần tra & tiếp nhận thực địa</span>
-            </div>
-            <h2 className="text-2xl font-bold text-[#191C1A]">
-              Trạm công tác nhân viên — {userName}
+            <span className="sr-badge sr-badge-moss mb-2">
+              <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {isCollaboratorOnly
+                  ? 'Tổ truyền thông & vận hành nội dung'
+                  : 'Đội tuần tra & tiếp nhận thực địa'}
+              </span>
+            </span>
+            <h2 className="text-xl sm:text-2xl font-bold text-[var(--sr-text-primary)] m-0 tracking-tight">
+              {isCollaboratorOnly
+                ? `Bàn làm việc cộng tác viên — ${userName}`
+                : `Trạm công tác nhân viên — ${userName}`}
             </h2>
-            <p className="text-[#4A514C] text-sm mt-1">
-              Tiếp nhận cân rác thải tái chế du khách mang về trạm, duyệt điểm Green Points và xử lý sự cố môi trường tại khu vực Sơn Trà.
+            <p className="text-[var(--sr-text-secondary)] text-sm m-0 mt-1">
+              {isCollaboratorOnly
+                ? 'Kiểm duyệt bài đăng cộng đồng, đăng tin tức và vận hành các phiên Giờ vàng Flash Sale theo phân quyền được cấp.'
+                : 'Chọn tour, chọn du khách, cân số kg rác thực tế và xác nhận hoàn thành nhiệm vụ ngay tại đây.'}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 bg-[#F2F5F1] px-4 py-2 rounded-xl text-xs text-[#2F5D4A] font-semibold border border-[#C5CCC7]">
-            <Clock className="w-4 h-4" />
+          <span className="sr-slot-pill shrink-0">
+            <span className="sr-slot-dot" aria-hidden="true" />
+            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Đang trực ca</span>
-          </div>
-        </div>
+          </span>
+        </section>
 
-        {/* Quick Task Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="bg-white p-5 rounded-2xl border border-[#C5CCC7] shadow-xs">
-            <div className="flex justify-between items-center text-gray-500 mb-2">
-              <span className="text-xs font-medium">Rác Eco-Trash chờ duyệt</span>
-              <Scale className="w-4 h-4 text-emerald-600" />
-            </div>
-            <p className="text-2xl font-bold text-[#191C1A]">
-              {loadingStats ? '...' : `${stats.pending_trash_count} lượt nộp`}
-            </p>
-            <span className="text-[11px] text-emerald-600 font-medium mt-1 inline-block">
-              {loadingStats ? 'Đang tải...' : `Tổng khai báo ${stats.pending_trash_kg} kg rác`}
-            </span>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-[#C5CCC7] shadow-xs">
-            <div className="flex justify-between items-center text-gray-500 mb-2">
-              <span className="text-xs font-medium">Báo cáo sự cố chưa xử lý</span>
-              <AlertTriangle className="w-4 h-4 text-amber-600" />
-            </div>
-            <p className="text-2xl font-bold text-[#191C1A]">
-              {loadingStats ? '...' : `${stats.pending_incidents_count} sự cố`}
-            </p>
-            <span className="text-[11px] text-amber-600 font-medium mt-1 inline-block">
-              Đang chờ tiếp nhận hoặc điều tra thực địa
-            </span>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-[#C5CCC7] shadow-xs">
-            <div className="flex justify-between items-center text-gray-500 mb-2">
-              <span className="text-xs font-medium">Đã xử lý hôm nay</span>
-              <CheckCircle2 className="w-4 h-4 text-blue-600" />
-            </div>
-            <p className="text-2xl font-bold text-[#191C1A]">
-              {loadingStats ? '...' : `${stats.processed_today_count} hồ sơ`}
-            </p>
-            <span className="text-[11px] text-blue-600 font-medium mt-1 inline-block">
-              {loadingStats ? 'Đang tải...' : `Đã cộng +${Number(stats.points_awarded_today || 0).toLocaleString('vi-VN')} Green Points`}
-            </span>
-          </div>
-        </div>
-
-        {/* Staff Work Modules Grid */}
-        <h3 className="text-lg font-bold text-[#191C1A] mt-2">Nghiệp vụ nhân viên BQL</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          
-          {/* Module 1: Weigh Eco-Trash & Approve Points */}
-          <div className="bg-white rounded-2xl p-6 border border-[#C5CCC7] shadow-xs hover:border-[#2F5D4A] transition-all flex flex-col justify-between">
-            <div>
-              <div className="w-12 h-12 bg-emerald-100 text-emerald-800 rounded-xl flex items-center justify-center mb-4">
-                <Recycle className="w-6 h-6" />
+        {(canScanWaste || canViewIncidents) && (
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-label="Tổng quan ca trực">
+            {canScanWaste && (
+              <div className="sr-home-card !p-5 flex flex-col gap-2.5">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-xs font-semibold text-[var(--sr-text-secondary)]">Rác Eco-Trash chờ duyệt</span>
+                  <span className="sr-home-icon-box" aria-hidden="true">
+                    <Scale className="w-4 h-4" />
+                  </span>
+                </div>
+                <p className="text-2xl font-bold text-[var(--sr-text-primary)] m-0 sr-tabular">
+                  {loadingStats ? '...' : `${stats.pending_trash_count} lượt nộp`}
+                </p>
+                <span className="text-xs text-[var(--sr-accent-ink)] font-medium">
+                  {loadingStats ? 'Đang tải...' : `Tổng khai báo ${stats.pending_trash_kg} kg rác`}
+                </span>
               </div>
-              <h4 className="font-bold text-lg text-[#191C1A]">Duyệt rác Eco-Trash & cộng điểm xanh</h4>
-              <p className="text-sm text-[#4A514C] mt-2 leading-relaxed">
-                Nhập trọng lượng rác thực tế khách hàng mang về trạm, đối soát ảnh chụp bằng chứng và bấm duyệt cộng Green Points trực tiếp vào tài khoản du khách.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/missions/review')}
-              className="mt-6 flex items-center justify-between text-sm font-bold text-white bg-[#2F5D4A] hover:bg-[#254B3C] px-5 py-3 rounded-xl transition-colors cursor-pointer"
-            >
-              <span>Mở giao diện duyệt rác tại trạm</span>
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
+            )}
 
-          {/* Module 2: Field Incident Response */}
-          <div className="bg-white rounded-2xl p-6 border border-[#C5CCC7] shadow-sm hover:border-[#2F5D4A] transition-all flex flex-col justify-between">
-            <div>
-              <div className="w-12 h-12 bg-amber-100 text-amber-800 rounded-xl flex items-center justify-center mb-4">
-                <AlertTriangle className="w-6 h-6" />
+            {canViewIncidents && (
+              <div className="sr-home-card !p-5 flex flex-col gap-2.5">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-xs font-semibold text-[var(--sr-text-secondary)]">Báo cáo sự cố chưa xử lý</span>
+                  <span className="sr-home-icon-box !bg-amber-50 !text-amber-700" aria-hidden="true">
+                    <AlertTriangle className="w-4 h-4" />
+                  </span>
+                </div>
+                <p className="text-2xl font-bold text-[var(--sr-text-primary)] m-0 sr-tabular">
+                  {loadingStats ? '...' : `${stats.pending_incidents_count} sự cố`}
+                </p>
+                <span className="text-xs text-amber-700 font-medium">
+                  Sự cố BQL điều phối cho bạn
+                </span>
               </div>
-              <h4 className="font-bold text-lg text-[#191C1A]">Tiếp nhận & xử lý sự cố thực địa</h4>
-              <p className="text-sm text-[#4A514C] mt-2 leading-relaxed">
-                Xem bản đồ GPS vị trí các sự cố do du khách báo về (như xả rác trái phép, tai nạn, sạt lở), cập nhật trạng thái đang xử lý hoặc hoàn thành.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/content?tab=incidents')}
-              className="mt-6 flex items-center justify-between text-sm font-bold text-white bg-[#2F5D4A] hover:bg-[#254B3C] px-5 py-3 rounded-xl transition-colors cursor-pointer"
-            >
-              <span>Mở danh sách sự cố Sơn Trà</span>
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
+            )}
 
-        </div>
-      </div>
+            <div className="sr-home-card !p-5 flex flex-col gap-2.5">
+              <div className="flex justify-between items-center gap-2">
+                <span className="text-xs font-semibold text-[var(--sr-text-secondary)]">Đã xử lý hôm nay</span>
+                <span className="sr-home-icon-box" aria-hidden="true">
+                  <CheckCircle2 className="w-4 h-4" />
+                </span>
+              </div>
+              <p className="text-2xl font-bold text-[var(--sr-text-primary)] m-0 sr-tabular">
+                {loadingStats ? '...' : `${stats.processed_today_count} hồ sơ`}
+              </p>
+              <span className="text-xs text-[var(--sr-accent-ink)] font-medium">
+                {loadingStats ? 'Đang tải...' : `Đã cộng +${Number(stats.points_awarded_today || 0).toLocaleString('vi-VN')} Green Points`}
+              </span>
+            </div>
+          </section>
+        )}
+
+        {canScanWaste && (
+          <StationWeighInPanel
+            onAfterWeighIn={() => void statsQuery.refetch()}
+            onAfterReview={() => void statsQuery.refetch()}
+          />
+        )}
+
+        {canViewIncidents && (
+          <section
+            className="bg-white rounded-2xl p-5 sm:p-6 border border-[var(--sr-border)] shadow-2xs flex flex-col gap-4"
+            aria-label="Tiếp nhận và xử lý sự cố thực địa"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[var(--sr-border)]">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--sr-accent-ink)] m-0">
+                  Nghiệp vụ bổ sung
+                </p>
+                <h3 className="font-bold text-lg text-[var(--sr-text-primary)] m-0 mt-0.5">
+                  Tiếp nhận & xử lý sự cố thực địa
+                </h3>
+                <p className="text-xs text-[var(--sr-text-secondary)] m-0 mt-1">
+                  Chỉ hiển thị các vấn đề thực địa được BQL điều phối cho bạn để tiếp nhận và cập nhật kết quả xử lý.
+                </p>
+              </div>
+            </div>
+            <AdminIncidentsPage embedded staffMode onUpdated={() => void statsQuery.refetch()} />
+          </section>
+        )}
+
+        {modules.length > 0 && (
+          <>
+            <h3 className="text-lg font-bold text-[var(--sr-text-primary)] mt-1">
+              {isCollaboratorOnly ? 'Nghiệp vụ cộng tác viên được cấp' : 'Chức năng mở rộng'}
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {modules.map(({ id, icon: Icon, iconBg, title, description, cta, to }) => (
+                <div
+                  key={id}
+                  className="bg-white rounded-2xl p-6 border border-[var(--sr-border)] shadow-2xs hover:border-[var(--sr-accent)] transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <div className={`w-12 h-12 ${iconBg} rounded-xl flex items-center justify-center mb-4`}>
+                      <Icon className="w-6 h-6" />
+                    </div>
+                    <h4 className="font-bold text-lg text-[var(--sr-text-primary)]">{title}</h4>
+                    <p className="text-sm text-[var(--sr-text-secondary)] mt-2 leading-relaxed">{description}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate(to)}
+                    className="mt-6 flex items-center justify-between text-sm font-bold text-white bg-[#2F5D4A] hover:bg-[#254B3C] px-5 py-3 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <span>{cta}</span>
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </main>
     </div>
   );
 };

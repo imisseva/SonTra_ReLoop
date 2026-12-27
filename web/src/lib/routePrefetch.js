@@ -7,6 +7,7 @@ import { rewardService } from '../services/rewardService'
 import flashSaleService from '../services/flashSaleService'
 import { adminTourService } from '../services/adminTourService'
 import { vendorApplicationService } from '../services/vendorApplicationService'
+import { getStoredStaffPermissions, hasStaffPermission } from './staffPermissions'
 
 const prefetchedChunks = new Set()
 
@@ -407,7 +408,19 @@ function getQuerySpecs(canonicalPath) {
           ...QUERY_TIERS.PORTAL,
         },
       ]
-    case '/admin/dashboard':
+    case '/admin/dashboard': {
+      const storedUser = readStoredUser()
+      const storedRole = String(
+        storedUser?.role ||
+          (typeof localStorage !== 'undefined' ? localStorage.getItem('user_role') : '') ||
+          ''
+      ).toLowerCase()
+      if (
+        storedRole === 'staff' &&
+        !hasStaffPermission(getStoredStaffPermissions(), storedRole, 'view_reports')
+      ) {
+        return []
+      }
       return [
         {
           queryKey: qk.adminDashboard('3m'),
@@ -415,6 +428,7 @@ function getQuerySpecs(canonicalPath) {
           ...QUERY_TIERS.PORTAL,
         },
       ]
+    }
     case '/admin/fund-allocation':
       return [
         {

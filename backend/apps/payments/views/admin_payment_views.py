@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from common.permissions import IsBQL, IsSystemAdmin
+from common.permissions import IsSystemAdmin, require_staff_permission
 
 from apps.accounts.models.user_models import Users
 from apps.vendors.models.vendor_models import Vendors
@@ -49,7 +49,7 @@ class ConservationFundAdminView(APIView):
     GET /api/v1/payments/conservation-funds/
     AD-04: Quản lý Quỹ bảo tồn - Thống kê tổng nguồn quỹ và danh mục phân bổ
     """
-    permission_classes = [IsAuthenticated, IsBQL]
+    permission_classes = [IsAuthenticated, require_staff_permission('view_reports')]
 
     def get(self, request):
         total_fund_accumulated, total_disbursed, remaining_fund = _get_conservation_fund_totals()
@@ -177,7 +177,7 @@ class RevenueReportAdminView(APIView):
     GET /api/v1/payments/reports/revenue/
     AD-06: Báo cáo & Thống kê doanh thu, số lượt đặt tour theo mốc thời gian
     """
-    permission_classes = [IsAuthenticated, IsBQL]
+    permission_classes = [IsAuthenticated, require_staff_permission('view_reports')]
 
     def get(self, request):
         from ..services.admin_report_service import revenue_report

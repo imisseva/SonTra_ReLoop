@@ -6,17 +6,25 @@ import {
   ArrowRight,
   BarChart3,
   Building2,
+  CheckCircle2,
   ChevronRight,
   Compass,
   CircleDollarSign,
+  FileText,
+  Megaphone,
   RefreshCw,
   ShieldCheck,
+  Ticket,
   Users,
   Wallet,
+  Zap,
 } from "lucide-react";
 import { api } from "../../../lib/axios";
 import { useAppQuery } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
+import { getStoredStaffPermissions, hasStaffPermission } from "../../../lib/staffPermissions";
+import flashSaleService from "../../../services/flashSaleService";
+import rewardService from "../../../services/rewardService";
 import { vendorApplicationService } from "../../../services/vendorApplicationService";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
 
@@ -40,11 +48,19 @@ export const AdminDashboardPage = () => {
   const { globalSearch = "" } = useOutletContext() || {};
   const userRole = (localStorage.getItem("user_role") || "").toLowerCase();
   const isSystemAdmin = userRole === "system_admin";
+  const staffPerms = userRole === "staff" ? getStoredStaffPermissions() : null;
+  const hasReportOverview = isSystemAdmin || hasStaffPermission(staffPerms, userRole, "view_reports");
+  const isCollaboratorView = userRole === "staff" && !hasReportOverview;
+  const canModeratePosts = hasStaffPermission(staffPerms, userRole, "moderate_posts");
+  const canManageFlashSales = hasStaffPermission(staffPerms, userRole, "manage_flash_sales");
+  const canManageVouchers = hasStaffPermission(staffPerms, userRole, "manage_vouchers");
+  const canViewIncidents = hasStaffPermission(staffPerms, userRole, "view_incidents");
 
   const [period, setPeriod] = useState("3m");
 
   const dashboardQuery = useAppQuery({
     queryKey: qk.adminDashboard(period),
+    enabled: !isCollaboratorView,
     queryFn: async () => {
       const [metricsRes, fundRes, incidentsRes, vendorStatsRes, tourQueueRes, missionQueueRes] =
         await Promise.allSettled([
@@ -115,6 +131,61 @@ export const AdminDashboardPage = () => {
               )
             : 0,
         },
+      };
+    },
+    ...QUERY_TIERS.PORTAL,
+    placeholderData: keepPreviousData,
+  });
+
+  const collabPermKey = Array.isArray(staffPerms) ? staffPerms.join(",") : "all";
+  const collabQuery = useAppQuery({
+    queryKey: qk.adminDashboard(`collab:${collabPermKey}`),
+    enabled: isCollaboratorView,
+    queryFn: async () => {
+      const [postsRes, campaignsRes, vouchersRes, incidentsRes] = await Promise.allSettled([
+        canModeratePosts
+          ? api.get("/cms-chatbot/community/admin/posts/", { params: { status: "all" } })
+          : Promise.resolve({ data: null }),
+        canManageFlashSales
+          ? flashSaleService.getAdminCampaigns()
+          : Promise.resolve(null),
+        canManageVouchers
+          ? rewardService.fetchAdminVouchers("")
+          : Promise.resolve([]),
+        canViewIncidents
+          ? api.get("/cms-chatbot/incidents/admin/", { params: { summary_only: 1 } })
+          : Promise.resolve({ data: null }),
+      ]);
+
+      const anySuccess =
+        (canModeratePosts && postsRes.status === "fulfilled") ||
+        (canManageFlashSales && campaignsRes.status === "fulfilled") ||
+        (canManageVouchers && vouchersRes.status === "fulfilled") ||
+        (canViewIncidents && incidentsRes.status === "fulfilled");
+
+      if (!anySuccess && (canModeratePosts || canManageFlashSales || canManageVouchers || canViewIncidents)) {
+        throw new Error("Không thể tải dữ liệu tổng quan cộng tác viên.");
+      }
+
+      const posts =
+        postsRes.status === "fulfilled" && Array.isArray(postsRes.value.data?.data)
+          ? postsRes.value.data.data
+          : [];
+      const campaignsData = campaignsRes.status === "fulfilled" ? campaignsRes.value : null;
+      const vouchers =
+        vouchersRes.status === "fulfilled" && Array.isArray(vouchersRes.value)
+          ? vouchersRes.value
+          : [];
+      const openIncidentsCount =
+        incidentsRes.status === "fulfilled" && incidentsRes.value.data
+          ? Number(incidentsRes.value.data.pending_count ?? 0)
+          : 0;
+
+      return {
+        posts,
+        campaignsData,
+        vouchers,
+        openIncidentsCount,
       };
     },
     ...QUERY_TIERS.PORTAL,
@@ -248,6 +319,362 @@ export const AdminDashboardPage = () => {
           to: "/admin/fund-allocation",
         },
   ];
+
+  if (isCollaboratorView) {
+    const collabError = collabQuery.isError && collabQuery.data === undefined;
+    const collabData = collabError ? null : collabQuery.data;
+    const collabLoading = collabQuery.isPending && collabQuery.data === undefined;
+    const collabFetching = collabQuery.isFetching;
+
+    const posts = Array.isArray(collabData?.posts) ? collabData.posts : [];
+    const pendingPosts = posts.filter((post) => post.status === "pending");
+    const approvedPosts = posts.filter((post) => post.status === "approved");
+    const campaigns = Array.isArray(collabData?.campaignsData?.campaigns)
+      ? collabData.campaignsData.campaigns
+      : [];
+    const campaignMetrics = collabData?.campaignsData?.metrics || {};
+    const activeSessionsCount = Number(campaignMetrics.active_sessions ?? 0);
+    const pendingFlashItemsCount = Number(
+      campaignMetrics.pending_items_count ??
+        collabData?.campaignsData?.pending_items?.length ??
+        0
+    );
+    const vouchers = Array.isArray(collabData?.vouchers) ? collabData.vouchers : [];
+    const activeVouchersCount = vouchers.filter((v) => v.is_active !== false).length;
+    const openIncidentsCount = Number(collabData?.openIncidentsCount ?? 0);
+
+    const collabKpiCards = [
+      ...(canModeratePosts
+        ? [
+            {
+              label: "Bài viết chờ duyệt",
+              value: pendingPosts.length,
+              unit: "bài viết",
+              hint: pendingPosts.length > 0 ? "Chờ kiểm duyệt" : "Hàng đợi trống",
+              tone: pendingPosts.length > 0 ? "is-low" : "",
+              icon: FileText,
+              to: "/admin/content?tab=moderation",
+            },
+            {
+              label: "Bài viết đã duyệt",
+              value: approvedPosts.length,
+              unit: "bài viết",
+              hint: `Tổng ${posts.length} bài cộng đồng`,
+              tone: "",
+              icon: CheckCircle2,
+              to: "/admin/content",
+            },
+          ]
+        : []),
+      ...(canManageFlashSales
+        ? [
+            {
+              label: "Chiến dịch & Giờ vàng",
+              value: campaigns.length,
+              unit: "chiến dịch",
+              hint:
+                pendingFlashItemsCount > 0
+                  ? `${pendingFlashItemsCount} tour chờ duyệt`
+                  : `${activeSessionsCount} phiên đang mở`,
+              tone: pendingFlashItemsCount > 0 ? "is-low" : "",
+              icon: Zap,
+              to: "/admin/campaigns",
+            },
+          ]
+        : []),
+      ...(canManageVouchers
+        ? [
+            {
+              label: "Voucher ưu đãi",
+              value: activeVouchersCount,
+              unit: "mã hiệu lực",
+              hint: `Tổng ${vouchers.length} voucher`,
+              tone: "",
+              icon: Ticket,
+              to: "/admin/vouchers",
+            },
+          ]
+        : []),
+      ...(canViewIncidents
+        ? [
+            {
+              label: "Sự cố thực địa mở",
+              value: openIncidentsCount,
+              unit: "báo cáo",
+              hint: openIncidentsCount > 0 ? "Cần điều phối" : "Tuyến an toàn",
+              tone: openIncidentsCount > 0 ? "is-low" : "",
+              icon: AlertTriangle,
+              to: "/admin/content?tab=incidents",
+            },
+          ]
+        : []),
+    ];
+
+    const collabQuickActions = [
+      ...(canModeratePosts
+        ? [
+            {
+              title: "Duyệt bài viết cộng đồng",
+              desc:
+                pendingPosts.length > 0
+                  ? `${pendingPosts.length} bài viết mới từ du khách đang chờ kiểm duyệt`
+                  : "Theo dõi và giữ sạch nội dung bảng tin Sơn Trà",
+              cta: "Kiểm duyệt",
+              icon: FileText,
+              to: "/admin/content?tab=moderation",
+            },
+            {
+              title: "Đăng tin tức & sự kiện BQL",
+              desc: "Soạn bản tin cảnh báo, truyền thông hoặc sự kiện bảo tồn",
+              cta: "Mở bảng tin",
+              icon: Megaphone,
+              to: "/admin/content?tab=alerts",
+            },
+          ]
+        : []),
+      ...(canManageFlashSales
+        ? [
+            {
+              title: "Chiến dịch & Giờ vàng Flash Sale",
+              desc:
+                pendingFlashItemsCount > 0
+                  ? `${pendingFlashItemsCount} tour đăng ký khung giờ vàng đang chờ duyệt`
+                  : "Tạo chiến dịch, mở khung giờ vàng và duyệt slot đối tác",
+              cta: "Điều phối",
+              icon: Zap,
+              to: "/admin/campaigns",
+            },
+          ]
+        : []),
+      ...(canManageVouchers
+        ? [
+            {
+              title: "Quản lý Voucher ưu đãi",
+              desc: "Thiết lập mã đổi điểm xanh, quà tặng và ưu đãi du khách",
+              cta: "Mở voucher",
+              icon: Ticket,
+              to: "/admin/vouchers",
+            },
+          ]
+        : []),
+    ];
+
+    const searchKeyword = globalSearch.trim().toLowerCase();
+    const postRows = (pendingPosts.length > 0 ? pendingPosts : posts)
+      .filter((row) =>
+        !searchKeyword
+          ? true
+          : (row.title || "").toLowerCase().includes(searchKeyword) ||
+            (row.content || "").toLowerCase().includes(searchKeyword) ||
+            (row.author_name || "").toLowerCase().includes(searchKeyword)
+      )
+      .slice(0, 5);
+
+    const collabKpiGridCols =
+      collabKpiCards.length >= 4
+        ? "lg:grid-cols-4"
+        : collabKpiCards.length === 3
+          ? "lg:grid-cols-3"
+          : "lg:grid-cols-2";
+
+    return (
+      <AdminPageShell>
+        <AdminPageHeader
+          title="Tổng quan Cộng tác viên"
+          subtitle="Không gian điều phối nội dung cộng đồng, chiến dịch Giờ vàng và ưu đãi Voucher"
+          actions={
+            <button
+              type="button"
+              onClick={() => void collabQuery.refetch()}
+              disabled={collabFetching}
+              className="sr-btn sr-btn-sm sr-btn-primary"
+            >
+              <RefreshCw size={14} className={collabFetching ? "animate-spin" : ""} aria-hidden="true" />
+              <span>Làm mới</span>
+            </button>
+          }
+        />
+
+        {collabError && (
+          <div role="alert" className="sr-callout sr-callout-urgent justify-between">
+            <span>Không tải được dữ liệu tổng quan cộng tác viên. Vui lòng thử lại.</span>
+            <button
+              type="button"
+              onClick={() => void collabQuery.refetch()}
+              className="sr-btn sr-btn-sm sr-btn-secondary"
+            >
+              Thử lại
+            </button>
+          </div>
+        )}
+
+        <section
+          className={`sr-admin-kpi-section grid grid-cols-1 sm:grid-cols-2 ${collabKpiGridCols} gap-4`}
+          aria-label="Chỉ số công việc cộng tác viên"
+        >
+          {collabKpiCards.map((card) => {
+            const IconComp = card.icon;
+            return (
+              <button
+                key={card.label}
+                type="button"
+                onClick={() => navigate(card.to)}
+                className="sr-home-card !p-4 text-left flex flex-col gap-3 cursor-pointer hover:border-[var(--sr-sage)] transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2 w-full">
+                  <span className="text-xs font-semibold text-[var(--sr-text-secondary)]">
+                    {card.label}
+                  </span>
+                  <span className="sr-home-icon-box" aria-hidden="true">
+                    <IconComp size={16} strokeWidth={1.75} />
+                  </span>
+                </div>
+
+                <div className="flex items-baseline justify-between gap-2 w-full">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-2xl font-bold text-[var(--sr-text-primary)] sr-tabular leading-none">
+                      {card.value}
+                    </span>
+                    <span className="text-xs text-[var(--sr-text-muted)]">{card.unit}</span>
+                  </div>
+                  <span className={`sr-slot-pill ${card.tone}`}>
+                    <span className="sr-slot-dot" aria-hidden="true" />
+                    <span>{card.hint}</span>
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </section>
+
+        <section className="sr-home-bottom-grid sr-admin-activity-section" aria-label="Công việc cộng tác viên">
+          <div className="flex flex-col gap-3 min-w-0">
+            <div className="sr-home-section-head">
+              <h2 className="sr-h2">
+                {canModeratePosts ? "Bài viết cộng đồng gần đây" : "Chiến dịch & Giờ vàng"}
+              </h2>
+              <button
+                type="button"
+                className="sr-btn sr-btn-ghost sr-btn-sm"
+                onClick={() =>
+                  navigate(canModeratePosts ? "/admin/content?tab=moderation" : "/admin/campaigns")
+                }
+              >
+                <span>{canModeratePosts ? "Mở kiểm duyệt" : "Quản lý Giờ vàng"}</span>
+                <ChevronRight size={15} strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="sr-home-departures-card">
+              <div className="sr-table-wrap">
+                {canModeratePosts ? (
+                  <table className="sr-home-table">
+                    <caption className="sr-only">
+                      Danh sách bài viết cộng đồng cần kiểm duyệt hoặc mới cập nhật
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Bài viết</th>
+                        <th scope="col" className="sr-hide-mobile">Tác giả</th>
+                        <th scope="col">Trạng thái</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {collabLoading && postRows.length === 0 ? (
+                        [0, 1, 2].map((idx) => (
+                          <tr key={`collab-skel-${idx}`} aria-busy="true">
+                            <td><div className="h-4 w-48 rounded bg-stone-200/70 animate-pulse" /></td>
+                            <td className="sr-hide-mobile"><div className="h-4 w-24 rounded bg-stone-200/70 animate-pulse" /></td>
+                            <td><div className="h-5 w-20 rounded-full bg-stone-200/70 animate-pulse" /></td>
+                          </tr>
+                        ))
+                      ) : postRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={3} className="text-center py-6 text-[var(--sr-text-muted)]">
+                            {searchKeyword
+                              ? "Không tìm thấy bài viết phù hợp với từ khóa."
+                              : "Chưa có bài viết cộng đồng nào trong hàng đợi."}
+                          </td>
+                        </tr>
+                      ) : (
+                        postRows.map((row) => {
+                          const isPending = row.status === "pending";
+                          return (
+                            <tr
+                              key={row.id}
+                              onClick={() => navigate("/admin/content?tab=moderation")}
+                              className="cursor-pointer"
+                            >
+                              <td>
+                                <div className="font-semibold text-[var(--sr-text-primary)] leading-snug">
+                                  {row.title || row.content?.slice(0, 72) || "Bài viết cộng đồng"}
+                                </div>
+                              </td>
+                              <td className="sr-hide-mobile text-[var(--sr-text-secondary)]">
+                                {row.author_name || "Du khách"}
+                              </td>
+                              <td>
+                                <span className={`sr-slot-pill ${isPending ? "is-low" : ""}`}>
+                                  <span className="sr-slot-dot" aria-hidden="true" />
+                                  <span>{isPending ? "Chờ duyệt" : "Đã duyệt"}</span>
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                ) : (
+                  <div className="p-6 text-sm text-[var(--sr-text-muted)]">
+                    Bấm vào các thẻ chỉ số hoặc tác vụ nhanh bên cạnh để mở khu vực làm việc được cấp quyền.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 min-w-0">
+            <div className="sr-home-section-head">
+              <h2 className="sr-h2">Tác vụ nhanh Cộng tác viên</h2>
+            </div>
+
+            <div className="sr-home-quick-card">
+              {collabQuickActions.map((action) => {
+                const IconComp = action.icon;
+                return (
+                  <button
+                    key={action.title}
+                    type="button"
+                    className="sr-home-quick-row"
+                    onClick={() => navigate(action.to)}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="sr-home-icon-box" aria-hidden="true">
+                        <IconComp size={18} strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[var(--sr-text-primary)]">
+                          {action.title}
+                        </div>
+                        <div className="text-xs text-[var(--sr-text-muted)] mt-0.5 leading-snug">
+                          {action.desc}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="sr-home-quick-cta">
+                      <span>{action.cta}</span>
+                      <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      </AdminPageShell>
+    );
+  }
 
   return (
     <AdminPageShell>

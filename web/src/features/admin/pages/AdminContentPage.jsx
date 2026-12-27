@@ -37,14 +37,24 @@ import { SaasSelect } from '../../../components/ui/SaasPrimitives';
 import { AdminPageHeader, AdminPageShell } from '../components/AdminPageShell';
 import { AdminStatCard } from '../components/AdminPrimitives';
 import AdminIncidentsPage from './AdminIncidentsPage';
+import { getStoredStaffPermissions, hasStaffPermission } from '../../../lib/staffPermissions';
 
 const VALID_TABS = new Set(['moderation', 'alerts', 'campaigns', 'incidents']);
 
 export default function AdminContentPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = VALID_TABS.has(searchParams.get('tab'))
-    ? searchParams.get('tab')
-    : 'moderation';
+  const userRole = (localStorage.getItem('user_role') || '').toLowerCase();
+  const staffPerms = userRole === 'staff' ? getStoredStaffPermissions() : null;
+  const canModerate = hasStaffPermission(staffPerms, userRole, 'moderate_posts');
+  const canViewIncidents = hasStaffPermission(staffPerms, userRole, 'view_incidents');
+
+  const requestedTab = searchParams.get('tab');
+  const defaultTab = canModerate ? 'moderation' : canViewIncidents ? 'incidents' : 'moderation';
+  const initialTab =
+    VALID_TABS.has(requestedTab) &&
+    ((requestedTab === 'incidents' && canViewIncidents) || (requestedTab !== 'incidents' && canModerate))
+      ? requestedTab
+      : defaultTab;
   const [activeTab, setActiveTab] = useState(initialTab); // 'moderation' | 'alerts' | 'campaigns' | 'incidents'
   const [showModal, setShowModal] = useState(false);
 
@@ -57,6 +67,7 @@ export default function AdminContentPage() {
 
   const moderationQuery = useAppQuery({
     queryKey: qk.adminContent('moderation', { status: 'all' }),
+    enabled: canModerate,
     queryFn: async ({ signal }) => {
       const res = await api.get('/cms-chatbot/community/admin/posts/', {
         params: { status: 'all' },
@@ -75,6 +86,7 @@ export default function AdminContentPage() {
 
   const alertsQuery = useAppQuery({
     queryKey: qk.adminContent('alerts', { feed_type: 'bql' }),
+    enabled: canModerate,
     queryFn: async ({ signal }) => {
       const res = await api.get('/cms-chatbot/community/posts/', {
         params: { feed_type: 'bql' },
@@ -91,6 +103,7 @@ export default function AdminContentPage() {
 
   const campaignsQuery = useAppQuery({
     queryKey: qk.adminContent('campaigns'),
+    enabled: canModerate,
     queryFn: async ({ signal }) => {
       const res = await api.get('/cms-chatbot/community/events/', { signal });
       if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
@@ -104,6 +117,7 @@ export default function AdminContentPage() {
 
   const incidentCountQuery = useAppQuery({
     queryKey: qk.adminContent('incidents', { summary_only: 1 }),
+    enabled: canViewIncidents,
     queryFn: async ({ signal }) => {
       const res = await api.get('/cms-chatbot/incidents/admin/', {
         params: { summary_only: 1 },
@@ -398,53 +412,59 @@ export default function AdminContentPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <div className="sr-segment-group" role="group" aria-label="Phân mục nội dung">
-              <button
-                type="button"
-                aria-pressed={activeTab === 'moderation'}
-                onClick={() => handleTabChange('moderation')}
-                className={`sr-segment-btn inline-flex items-center gap-1.5 ${
-                  activeTab === 'moderation' ? 'is-selected' : ''
-                }`}
-              >
-                <ShieldCheck size={13} aria-hidden="true" />
-                <span>Kiểm duyệt bài viết ({moderationMetrics.total_pending})</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={activeTab === 'alerts'}
-                onClick={() => handleTabChange('alerts')}
-                className={`sr-segment-btn inline-flex items-center gap-1.5 ${
-                  activeTab === 'alerts' ? 'is-selected' : ''
-                }`}
-              >
-                <AlertTriangle size={13} aria-hidden="true" />
-                <span>Cảnh báo BQL ({alerts.length})</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={activeTab === 'campaigns'}
-                onClick={() => handleTabChange('campaigns')}
-                className={`sr-segment-btn inline-flex items-center gap-1.5 ${
-                  activeTab === 'campaigns' ? 'is-selected' : ''
-                }`}
-              >
-                <Recycle size={13} aria-hidden="true" />
-                <span>Chiến dịch dọn rác ({campaigns.length})</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={activeTab === 'incidents'}
-                onClick={() => handleTabChange('incidents')}
-                className={`sr-segment-btn inline-flex items-center gap-1.5 ${
-                  activeTab === 'incidents' ? 'is-selected' : ''
-                }`}
-              >
-                <ShieldAlert size={13} aria-hidden="true" />
-                <span>Báo cáo sự cố ({incidentPendingCount})</span>
-              </button>
+              {canModerate && (
+                <>
+                  <button
+                    type="button"
+                    aria-pressed={activeTab === 'moderation'}
+                    onClick={() => handleTabChange('moderation')}
+                    className={`sr-segment-btn inline-flex items-center gap-1.5 ${
+                      activeTab === 'moderation' ? 'is-selected' : ''
+                    }`}
+                  >
+                    <ShieldCheck size={13} aria-hidden="true" />
+                    <span>Kiểm duyệt bài viết ({moderationMetrics.total_pending})</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={activeTab === 'alerts'}
+                    onClick={() => handleTabChange('alerts')}
+                    className={`sr-segment-btn inline-flex items-center gap-1.5 ${
+                      activeTab === 'alerts' ? 'is-selected' : ''
+                    }`}
+                  >
+                    <AlertTriangle size={13} aria-hidden="true" />
+                    <span>Cảnh báo BQL ({alerts.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={activeTab === 'campaigns'}
+                    onClick={() => handleTabChange('campaigns')}
+                    className={`sr-segment-btn inline-flex items-center gap-1.5 ${
+                      activeTab === 'campaigns' ? 'is-selected' : ''
+                    }`}
+                  >
+                    <Recycle size={13} aria-hidden="true" />
+                    <span>Chiến dịch dọn rác ({campaigns.length})</span>
+                  </button>
+                </>
+              )}
+              {canViewIncidents && (
+                <button
+                  type="button"
+                  aria-pressed={activeTab === 'incidents'}
+                  onClick={() => handleTabChange('incidents')}
+                  className={`sr-segment-btn inline-flex items-center gap-1.5 ${
+                    activeTab === 'incidents' ? 'is-selected' : ''
+                  }`}
+                >
+                  <ShieldAlert size={13} aria-hidden="true" />
+                  <span>Báo cáo sự cố ({incidentPendingCount})</span>
+                </button>
+              )}
             </div>
 
-            {activeTab !== 'incidents' && (
+            {activeTab !== 'incidents' && canModerate && (
               <button
                 type="button"
                 onClick={() => {

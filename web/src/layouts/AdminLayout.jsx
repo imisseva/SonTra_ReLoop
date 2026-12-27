@@ -30,6 +30,13 @@ import AdminProfileModal from "../features/admin/components/AdminProfileModal";
 import BrandLogo from "../components/BrandLogo";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SidebarRailTooltip, SidebarUserMenu } from "../components/ui/SaasPrimitives";
+import {
+  canAccessAdminRoute,
+  getHomePathForStaff,
+  getStoredStaffPermissions,
+  hasStaffPermission,
+  isCollaboratorStaff,
+} from "../lib/staffPermissions";
 import "../styles/user-saas.css";
 import "../styles/admin-saas.css";
 import "../styles/admin-figma.css";
@@ -78,6 +85,18 @@ function AdminLayoutContent() {
 
   const userRole = (localStorage.getItem("user_role") || "").toLowerCase();
   const isSystemAdmin = userRole === "system_admin";
+  const staffPerms = userRole === "staff" ? getStoredStaffPermissions() : null;
+  const isCollaborator = isCollaboratorStaff(staffPerms, userRole);
+  const staffHomePath = getHomePathForStaff(staffPerms, userRole);
+  const roleBadgeLabel = isSystemAdmin
+    ? "Quản trị viên BQL"
+    : isCollaborator
+      ? "Cộng tác viên BQL"
+      : "Nhân viên BQL";
+  const canViewIncidents = hasStaffPermission(staffPerms, userRole, "view_incidents");
+  const canManageVendors = hasStaffPermission(staffPerms, userRole, "manage_vendors");
+  const canManageTours = hasStaffPermission(staffPerms, userRole, "manage_tours");
+  const canManageReviews = hasStaffPermission(staffPerms, userRole, "manage_reviews");
   const [userName, setUserName] = useState(
     () => localStorage.getItem("user_name") || "Nguyễn Tuấn Phong"
   );
@@ -99,12 +118,21 @@ function AdminLayoutContent() {
 
   const badgesQuery = useAppQuery({
     queryKey: qk.adminBadges(),
+    enabled: canViewIncidents || canManageVendors || canManageTours || canManageReviews,
     queryFn: async () => {
       const [incResult, vStatsResult, toursResult, reviewsResult] = await Promise.allSettled([
-        api.get("/cms-chatbot/incidents/admin/", { params: { summary_only: 1 } }),
-        vendorApplicationService.getStats(),
-        api.get("/tours/admin/review-queue/", { params: { page_size: 1 } }),
-        api.get("/tours/admin/customer-reviews/", { params: { tab: "pending_approval", summary_only: 1 } }),
+        canViewIncidents
+          ? api.get("/cms-chatbot/incidents/admin/", { params: { summary_only: 1 } })
+          : Promise.resolve({ data: null }),
+        canManageVendors
+          ? vendorApplicationService.getStats()
+          : Promise.resolve(null),
+        canManageTours
+          ? api.get("/tours/admin/review-queue/", { params: { page_size: 1 } })
+          : Promise.resolve({ data: null }),
+        canManageReviews
+          ? api.get("/tours/admin/customer-reviews/", { params: { tab: "pending_approval", summary_only: 1 } })
+          : Promise.resolve({ data: null }),
       ]);
 
       if (
@@ -157,6 +185,7 @@ function AdminLayoutContent() {
   );
 
   const markIncidentsAsRead = () => {
+    if (!canViewIncidents) return;
     const latestId = badgeData?.latestIncidentId;
     if (latestId) {
       const next = String(latestId);
@@ -224,12 +253,12 @@ function AdminLayoutContent() {
     navigate("/bql-portal/login", { replace: true });
   };
 
-  const navGroups = [
+  const rawNavGroups = [
     {
-      title: "Tổng quan & Bảo tồn",
+      title: isCollaborator ? "Tổng quan" : "Tổng quan & Bảo tồn",
       items: [
         ...(userRole === "staff"
-          ? [{ label: "Trạm kiểm lâm (Staff)", path: "/staff/dashboard", icon: LayoutDashboard }]
+          ? [{ label: "Trạm công tác (Staff)", path: "/staff/dashboard", icon: LayoutDashboard }]
           : []),
         { label: "Tổng quan", path: "/admin/dashboard", icon: LayoutDashboard },
         { label: "Quỹ bảo tồn", path: "/admin/fund-allocation", icon: ShieldCheck },
@@ -246,10 +275,23 @@ function AdminLayoutContent() {
       ],
     },
     {
-      title: "Nội dung & Hệ thống",
+      title: isCollaborator ? "Nội dung & Ưu đãi" : "Nội dung & Hệ thống",
       items: [
         { label: "Nhiệm vụ xanh", path: "/admin/missions/review", icon: ShieldCheck },
-        { label: "Tin tức, Sự kiện & Sự cố", path: "/admin/content", icon: FileText, hasDot: hasUnreadIncidents },
+        {
+          label:
+            userRole === "staff" && !hasStaffPermission(staffPerms, userRole, "moderate_posts")
+              ? "Sự cố thực địa"
+              : userRole === "staff" && !canViewIncidents
+                ? "Tin tức & Kiểm duyệt bài"
+                : "Tin tức, Sự kiện & Sự cố",
+          path:
+            userRole === "staff" && !hasStaffPermission(staffPerms, userRole, "moderate_posts")
+              ? "/admin/content?tab=incidents"
+              : "/admin/content",
+          icon: FileText,
+          hasDot: canViewIncidents ? hasUnreadIncidents : false,
+        },
         { label: "Chiến dịch & Giờ vàng", path: "/admin/campaigns", icon: Zap },
         { label: "Quản lý Voucher", path: "/admin/vouchers", icon: Ticket },
         ...(isSystemAdmin ? [{ label: "Quản lý tài khoản", path: "/admin/users", icon: Users }] : []),
@@ -258,13 +300,30 @@ function AdminLayoutContent() {
     },
   ];
 
+  const navGroups = rawNavGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        const [pathname, search = ""] = item.path.split("?");
+        return isSystemAdmin || canAccessAdminRoute(pathname, search ? `?${search}` : "", staffPerms, userRole);
+      }),
+    }))
+    .filter((group) => group.items.length > 0);
+
   const mobileTabs = [
-    { id: "dashboard", label: "Tổng quan", icon: LayoutDashboard, path: userRole === "staff" ? "/staff/dashboard" : "/admin/dashboard" },
+    { id: "dashboard", label: "Tổng quan", icon: LayoutDashboard, path: userRole === "staff" ? staffHomePath : "/admin/dashboard" },
+    { id: "missions", label: "Cân rác", icon: ShieldCheck, path: "/admin/missions/review?tab=review" },
     { id: "incidents", label: "Sự cố", icon: AlertTriangle, path: "/admin/content?tab=incidents" },
+    { id: "content", label: "Duyệt bài", icon: FileText, path: "/admin/content?tab=moderation" },
+    { id: "campaigns", label: "Giờ vàng", icon: Zap, path: "/admin/campaigns" },
+    ...(isCollaborator ? [{ id: "vouchers", label: "Voucher", icon: Ticket, path: "/admin/vouchers" }] : []),
     { id: "tours", label: "Duyệt tour", icon: Compass, path: "/admin/tours" },
     ...(isSystemAdmin ? [{ id: "payouts", label: "Đối soát", icon: Wallet, path: "/admin/payouts" }] : []),
     { id: "reports", label: "Báo cáo", icon: TrendingUp, path: "/admin/reports" },
-  ];
+  ].filter((tab) => {
+    const [pathname, search = ""] = tab.path.split("?");
+    return isSystemAdmin || canAccessAdminRoute(pathname, search ? `?${search}` : "", staffPerms, userRole);
+  });
 
   const isFlushPage = location.pathname === "/admin/assistant";
   const isMobileTabActive = (tab) => {
@@ -292,7 +351,7 @@ function AdminLayoutContent() {
         <div className="sr-sidebar-top">
           <div className="sr-brand-row">
             <Link
-              to="/admin/dashboard"
+              to={userRole === "staff" ? staffHomePath : "/admin/dashboard"}
               className="sr-brand-link"
               onClick={() => setSidebarOpen(false)}
             >
@@ -370,9 +429,9 @@ function AdminLayoutContent() {
           profileLabel="Hồ sơ cá nhân BQL"
           profileIcon={ShieldCheck}
           isProfileActive={profileOpen}
-          onMouseEnter={(e) => showTooltip(`${userName} · ${isSystemAdmin ? "Quản trị viên BQL" : "Nhân viên BQL"}`, e.currentTarget)}
+          onMouseEnter={(e) => showTooltip(`${userName} · ${roleBadgeLabel}`, e.currentTarget)}
           onMouseLeave={hideTooltip}
-          onFocus={(e) => showTooltip(`${userName} · ${isSystemAdmin ? "Quản trị viên BQL" : "Nhân viên BQL"}`, e.currentTarget)}
+          onFocus={(e) => showTooltip(`${userName} · ${roleBadgeLabel}`, e.currentTarget)}
           onBlur={hideTooltip}
           onProfile={() => {
             setProfileOpen(true);
@@ -388,7 +447,7 @@ function AdminLayoutContent() {
           </span>
           <span className="sr-user-meta flex-1">
             <span className="sr-user-name">{userName}</span>
-            <span className="sr-user-pts">{isSystemAdmin ? "Quản trị viên BQL" : "Nhân viên BQL"}</span>
+            <span className="sr-user-pts">{roleBadgeLabel}</span>
           </span>
         </SidebarUserMenu>
 
@@ -420,7 +479,7 @@ function AdminLayoutContent() {
 
             <span className="sr-badge sr-badge-moss hidden sm:inline-flex">
               <span className="sr-badge-dot" aria-hidden="true" />
-              <span>Ban Quản lý Sơn Trà</span>
+              <span>{isCollaborator ? "Cộng tác viên BQL" : "Ban Quản lý Sơn Trà"}</span>
             </span>
           </div>
 
@@ -430,8 +489,8 @@ function AdminLayoutContent() {
                 <Search size={14} aria-hidden="true" />
                 <input
                   type="text"
-                  aria-label="Tìm đối tác, sự cố, hồ sơ"
-                  placeholder="Tìm đối tác, sự cố, hồ sơ..."
+                  aria-label={isCollaborator ? "Tìm bài viết, chiến dịch, voucher" : "Tìm đối tác, sự cố, hồ sơ"}
+                  placeholder={isCollaborator ? "Tìm bài viết, chiến dịch, voucher..." : "Tìm đối tác, sự cố, hồ sơ..."}
                   value={globalSearch}
                   onChange={(e) => setGlobalSearch(e.target.value)}
                 />

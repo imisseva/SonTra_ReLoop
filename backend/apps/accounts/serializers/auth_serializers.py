@@ -64,12 +64,14 @@ class ResetPasswordSerializer(serializers.Serializer):
 
 import re
 from django.utils import timezone
+from common.permissions import get_user_staff_permissions
 
 class UserProfileSerializer(serializers.ModelSerializer):
     emergency_contact_name = serializers.SerializerMethodField()
     emergency_contact_phone = serializers.SerializerMethodField()
     medical_notes = serializers.SerializerMethodField()
     must_change_password = serializers.SerializerMethodField()
+    staff_permissions = serializers.SerializerMethodField()
 
     class Meta:
         model = Users
@@ -79,7 +81,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'status', 'created_at', 'raw_user_meta_data',
             'date_of_birth', 'height_cm', 'weight_kg', 'fitness_level',
             'emergency_contact_name', 'emergency_contact_phone',
-            'medical_notes', 'must_change_password'
+            'medical_notes', 'must_change_password', 'staff_permissions'
         ]
 
     def get_emergency_contact_name(self, obj):
@@ -94,6 +96,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
     def get_must_change_password(self, obj):
         meta = getattr(obj, 'raw_user_meta_data', None)
         return bool(meta.get('must_change_password', False)) if isinstance(meta, dict) else False
+
+    def get_staff_permissions(self, obj):
+        return get_user_staff_permissions(obj)
 
 
 class UserProfileUpdateSerializer(serializers.Serializer):

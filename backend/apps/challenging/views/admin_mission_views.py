@@ -3,6 +3,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.permissions import has_staff_permission
 from ..services.admin_mission_service import AdminMissionService
 
 
@@ -10,7 +11,10 @@ def _is_bql(request):
     return (
         request.user
         and request.user.is_authenticated
-        and getattr(request.user, 'role', '') in ('staff', 'system_admin', 'admin')
+        and (
+            getattr(request.user, 'role', '') == 'admin'
+            or has_staff_permission(request.user, 'scan_waste')
+        )
     )
 
 

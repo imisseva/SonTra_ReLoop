@@ -2,7 +2,7 @@ from contextlib import ExitStack, nullcontext
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from .models.challenge_models import ChallengeAttempts, ChallengeCheckpoints
@@ -358,3 +358,126 @@ class AdminMissionManagementTests(SimpleTestCase):
 
         self.assertEqual(resp.status_code, 201)
         self.assertIsNone(challenges_cls.objects.create.call_args.kwargs['target_weight_kg'])
+
+
+class StationWeighInDbTests(TestCase):
+    def test_station_weigh_in_context_and_submit_awards_points_badge_certificate_once(self):
+        from decimal import Decimal
+        from django.utils import timezone
+        from apps.accounts.models import Users
+        from apps.accounts.services.staff_service import StaffService
+        from apps.vendors.models import Vendors
+        from apps.tours.models import Tours
+        from apps.orders.models import Orders, OrderVendors, OrderItems
+        from apps.gamification.models.gamification_models import Badges, Certificates, EcoTrashSubmissions, PointsLedger
+        from .models.challenge_models import ChallengeAttempts, Challenges
+        from .views.challenge_views import StationWeighInContextView, StationWeighInSubmitView
+
+        admin = Users.objects.create(name='Admin Station', email='admin-st@test.vn', role='system_admin', status='active')
+        station_staff = StaffService.create_staff({
+            'employee_code': 'ST-WEIGH-1',
+            'name': 'Staff Can Rac',
+            'email': 'staff-weigh@test.vn',
+            'phone': '0903333333',
+            'department': 'Đội kiểm lâm Sơn Trà',
+            'position': 'Nhân viên trạm cân rác',
+            'password': 'StrongPassword@123',
+            'permissions': ['scan_waste', 'view_incidents'],
+        }, creator_user=admin)
+        collab_staff = StaffService.create_staff({
+            'employee_code': 'CTV-WEIGH-1',
+            'name': 'CTV',
+            'email': 'ctv-weigh@test.vn',
+            'phone': '0904444444',
+            'department': 'Tổ truyền thông & Vận hành',
+            'position': 'Cộng tác viên',
+            'password': 'StrongPassword@123',
+            'permissions': ['moderate_posts', 'manage_flash_sales'],
+        }, creator_user=admin)
+
+        customer = Users.objects.create(name='Du Khach A', email='khach-weigh@test.vn', role='customer', status='active')
+        vendor_user = Users.objects.create(name='Vendor User', email='vendor-weigh@test.vn', role='vendor_admin', status='active')
+        vendor = Vendors.objects.create(user=vendor_user, brand_name='Son Tra Eco', status='approved')
+        tour = Tours.objects.create(vendor=vendor, title='Trekking Đỉnh Bàn Cờ', slug='trekking-ban-co-weigh', price=350000, duration_hours=3, status='published')
+
+        order = Orders.objects.create(customer=customer, order_code='ORD-WEIGH-01', grand_total=Decimal('350000'), payment_status='paid')
+        ov = OrderVendors.objects.create(order=order, vendor=vendor, subtotal=Decimal('350000'), status='confirmed')
+        OrderItems.objects.create(order_vendor=ov, item_type='tour', tour=tour, quantity=1, unit_price=Decimal('350000'), price_at_sale_time=Decimal('350000'))
+
+        mission = Challenges.objects.create(
+            tour=tour,
+            vendor=vendor,
+            title='Nhặt rác tuyến Đỉnh Bàn Cờ',
+            badge_name='Chiến binh Sơn Trà',
+            badge_icon_url='',
+            reward_points=150,
+            is_active=True,
+            mission_type='eco_action',
+            scope='tour',
+            eco_activity_type='trash_pickup',
+            target_weight_kg=Decimal('1.00'),
+            approval_status='approved',
+        )
+
+        factory = APIRequestFactory()
+
+        # Collaborator without scan_waste is blocked
+        ctv_req = factory.get('/api/v1/challenging/missions/station-context/')
+        force_authenticate(ctv_req, user=collab_staff.user)
+        self.assertEqual(StationWeighInContextView.as_view()(ctv_req).status_code, 403)
+
+        # Station staff loads context
+        ctx_req = factory.get('/api/v1/challenging/missions/station-context/')
+        force_authenticate(ctx_req, user=station_staff.user)
+        ctx_resp = StationWeighInContextView.as_view()(ctx_req)
+        self.assertEqual(ctx_resp.status_code, 200)
+        tours_data = ctx_resp.data['data']['tours']
+        self.assertEqual(len(tours_data), 1)
+        self.assertEqual(tours_data[0]['participants'][0]['customer_id'], customer.id)
+        self.assertEqual(tours_data[0]['trash_missions'][0]['id'], mission.id)
+
+        # Below target_weight_kg fails cleanly
+        low_req = factory.post('/api/v1/challenging/missions/station-weigh-in/', {
+            'tour_id': tour.id,
+            'customer_id': customer.id,
+            'order_vendor_id': ov.id,
+            'challenge_id': mission.id,
+            'weight_kg': 0.4,
+        }, format='json')
+        force_authenticate(low_req, user=station_staff.user)
+        self.assertEqual(StationWeighInSubmitView.as_view()(low_req).status_code, 400)
+
+        # Valid weigh-in completes mission, creates submission, points, badge, certificate
+        ok_req = factory.post('/api/v1/challenging/missions/station-weigh-in/', {
+            'tour_id': tour.id,
+            'customer_id': customer.id,
+            'order_vendor_id': ov.id,
+            'challenge_id': mission.id,
+            'weight_kg': 1.5,
+            'note': 'Rác nhựa tại trạm',
+        }, format='json')
+        force_authenticate(ok_req, user=station_staff.user)
+        ok_resp = StationWeighInSubmitView.as_view()(ok_req)
+        self.assertEqual(ok_resp.status_code, 200)
+        self.assertEqual(ok_resp.data['points_awarded'], 150)
+        self.assertEqual(ok_resp.data['badge_name'], 'Chiến binh Sơn Trà')
+        self.assertTrue(ok_resp.data['certificate_code'])
+
+        self.assertEqual(ChallengeAttempts.objects.filter(customer=customer, challenge=mission, status='completed').count(), 1)
+        sub = EcoTrashSubmissions.objects.get(customer=customer, status='approved')
+        self.assertEqual(sub.total_weight_kg, Decimal('1.50'))
+        self.assertEqual(sub.staff_id, station_staff.user_id)
+        self.assertEqual(PointsLedger.objects.filter(user=customer).count(), 1)
+        self.assertEqual(Badges.objects.filter(customer=customer, challenge=mission).count(), 1)
+        self.assertEqual(Certificates.objects.filter(customer=customer).count(), 1)
+
+        # Duplicate weigh-in for same completed mission is rejected
+        dup_req = factory.post('/api/v1/challenging/missions/station-weigh-in/', {
+            'tour_id': tour.id,
+            'customer_id': customer.id,
+            'order_vendor_id': ov.id,
+            'challenge_id': mission.id,
+            'weight_kg': 2.0,
+        }, format='json')
+        force_authenticate(dup_req, user=station_staff.user)
+        self.assertEqual(StationWeighInSubmitView.as_view()(dup_req).status_code, 400)

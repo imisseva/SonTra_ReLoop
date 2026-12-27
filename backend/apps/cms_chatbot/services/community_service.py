@@ -539,57 +539,93 @@ class CommunityService:
                 return dt.strftime('%d/%m/%Y')
 
         if role == 'admin':
-            # 1. Sự cố môi trường mới gửi từ du khách
-            fb_qs = Feedbacks.objects.filter(
-                feedback_type__in=['environmental_issue', 'safety_violation'],
-                target_type='admin_bql'
-            ).order_by('-created_at')[:4]
-            for fb in fb_qs:
-                is_urgent = fb.status in ['pending', 'in_investigation']
+            from apps.accounts.models.notification_models import Notifications
+            from common.permissions import has_staff_permission
+
+            is_station_only = (
+                user_role == 'staff'
+                and not has_staff_permission(
+                    user,
+                    'moderate_posts',
+                    'manage_flash_sales',
+                    'manage_vouchers',
+                    'view_reports',
+                )
+            )
+            incident_link = '/staff/dashboard' if is_station_only else '/admin/content?tab=incidents'
+
+            stored_notifications = Notifications.objects.filter(user=user).order_by('-created_at')[:15]
+            for notification in stored_notifications:
+                is_assigned = notification.notification_type == 'mission_assigned'
                 items.append({
-                    "id": f"notif-inc-{fb.id}",
-                    "category": "incident",
-                    "category_label": "Sự Cố Môi Trường",
-                    "title": f"Báo cáo sự cố: {fb.title}",
-                    "content": (fb.content or '')[:110] + ("..." if len(fb.content or '') > 110 else ""),
-                    "timestamp": format_time_ago(fb.created_at),
-                    "created_at": fb.created_at.isoformat() if fb.created_at else now.isoformat(),
-                    "link": "/admin/incidents",
-                    "priority": "high" if is_urgent else "normal",
-                    "is_unread": is_urgent
+                    "id": f"notif-db-{notification.id}",
+                    "category": "incident" if is_assigned else "system_alert",
+                    "category_label": "Điều phối sự cố" if is_assigned else "Thông báo BQL",
+                    "title": notification.title,
+                    "content": notification.body,
+                    "timestamp": format_time_ago(notification.created_at),
+                    "created_at": notification.created_at.isoformat() if notification.created_at else now.isoformat(),
+                    "link": incident_link if is_assigned else '/admin/content',
+                    "priority": "high",
+                    "is_unread": notification.read_at is None,
+                    "is_read": notification.read_at is not None,
                 })
+
+            # 1. Sự cố môi trường mới gửi từ du khách (chỉ hiện ở chuông Quản trị viên để điều phối;
+            #    nhân viên trạm chỉ nhận thông báo đã được điều phối riêng qua Notifications)
+            if user_role == 'system_admin':
+                fb_qs = Feedbacks.objects.filter(
+                    feedback_type__in=['environmental_issue', 'safety_violation'],
+                    target_type='admin_bql'
+                ).order_by('-created_at')[:4]
+                for fb in fb_qs:
+                    is_urgent = fb.status in ['pending', 'in_investigation']
+                    items.append({
+                        "id": f"notif-inc-{fb.id}",
+                        "category": "incident",
+                        "category_label": "Sự Cố Môi Trường",
+                        "title": f"Báo cáo sự cố: {fb.title}",
+                        "content": (fb.content or '')[:110] + ("..." if len(fb.content or '') > 110 else ""),
+                        "timestamp": format_time_ago(fb.created_at),
+                        "created_at": fb.created_at.isoformat() if fb.created_at else now.isoformat(),
+                        "link": incident_link,
+                        "priority": "high" if is_urgent else "normal",
+                        "is_unread": is_urgent
+                    })
 
             # 2. Hồ sơ đối tác mới đăng ký
-            vnd_qs = Vendors.objects.filter(status='pending_approval').order_by('-created_at')[:3]
-            for v in vnd_qs:
-                items.append({
-                    "id": f"notif-vnd-{v.id}",
-                    "category": "system_alert",
-                    "category_label": "Hồ Sơ Đối Tác",
-                    "title": f"Đăng ký đối tác mới: {v.brand_name}",
-                    "content": f"Đối tác {v.brand_name} vừa gửi hồ sơ thẩm định và cam kết Quỹ ESG Sơn Trà 10%.",
-                    "timestamp": format_time_ago(v.created_at),
-                    "created_at": v.created_at.isoformat() if v.created_at else now.isoformat(),
-                    "link": "/admin/vendors",
-                    "priority": "high",
-                    "is_unread": True
-                })
+            if has_staff_permission(user, 'manage_vendors'):
+                vnd_qs = Vendors.objects.filter(status='pending_approval').order_by('-created_at')[:3]
+                for v in vnd_qs:
+                    items.append({
+                        "id": f"notif-vnd-{v.id}",
+                        "category": "system_alert",
+                        "category_label": "Hồ Sơ Đối Tác",
+                        "title": f"Đăng ký đối tác mới: {v.brand_name}",
+                        "content": f"Đối tác {v.brand_name} vừa gửi hồ sơ thẩm định và cam kết Quỹ ESG Sơn Trà 10%.",
+                        "timestamp": format_time_ago(v.created_at),
+                        "created_at": v.created_at.isoformat() if v.created_at else now.isoformat(),
+                        "link": "/admin/vendors",
+                        "priority": "high",
+                        "is_unread": True
+                    })
 
-            # 3. Bài viết cộng đồng mới từ Du khách đang chờ kiểm duyệt
-            draft_posts_qs = Posts.objects.filter(status='draft').order_by('-created_at')[:3]
-            for dp in draft_posts_qs:
-                items.insert(0, {
-                    "id": f"notif-post-pending-{dp.id}",
-                    "category": "system_alert",
-                    "category_label": "Kiểm Duyệt Bài",
-                    "title": f"📝 Bài viết mới chờ duyệt: {dp.title[:40]}",
-                    "content": f"Tác giả {dp.author.name if dp.author else 'Du khách'} vừa nộp bài viết cộng đồng cần BQL thẩm định trước khi xuất bản.",
-                    "timestamp": format_time_ago(dp.created_at),
-                    "created_at": dp.created_at.isoformat() if dp.created_at else now.isoformat(),
-                    "link": "/admin/content",
-                    "priority": "high",
-                    "is_unread": True
-                })
+            # 3. Bài viết cộng đồng mới từ Du khách đang chờ kiểm duyệt (chỉ admin & CTV có quyền duyệt bài)
+            if has_staff_permission(user, 'moderate_posts'):
+                draft_posts_qs = Posts.objects.filter(status='draft').order_by('-created_at')[:3]
+                for dp in draft_posts_qs:
+                    items.append({
+                        "id": f"notif-post-pending-{dp.id}",
+                        "category": "system_alert",
+                        "category_label": "Kiểm Duyệt Bài",
+                        "title": f"📝 Bài viết mới chờ duyệt: {dp.title[:40]}",
+                        "content": f"Tác giả {dp.author.name if dp.author else 'Du khách'} vừa nộp bài viết cộng đồng cần BQL thẩm định trước khi xuất bản.",
+                        "timestamp": format_time_ago(dp.created_at),
+                        "created_at": dp.created_at.isoformat() if dp.created_at else now.isoformat(),
+                        "link": "/admin/content",
+                        "priority": "high",
+                        "is_unread": True
+                    })
 
         elif role == 'vendor':
             from apps.accounts.models.notification_models import Notifications

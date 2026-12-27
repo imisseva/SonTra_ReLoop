@@ -254,3 +254,107 @@ class AdminIncidentsDbTests(TestCase):
         after_resp = client.get('/api/v1/cms-chatbot/incidents/admin/?status=resolved')
         self.assertEqual(after_resp.data['results'][0]['resolution_notes'], 'Đã thu gom xong')
         self.assertEqual(after_resp.data['results'][0]['points_awarded'], 60)
+
+    def test_incident_dispatch_filters_station_staff_and_notifies_assignee(self):
+        from rest_framework.test import APIClient
+        from apps.accounts.models.notification_models import Notifications
+        from apps.accounts.models.user_models import Staffs, Users
+        from apps.accounts.services.token_service import TokenService
+        from apps.gamification.models.gamification_models import Feedbacks
+
+        reporter = Users.objects.create(name='Reporter D', role='customer', email='repd@test.local')
+        admin_user = Users.objects.create(name='Admin D', role='system_admin', email='admind@test.local')
+        station_staff = Users.objects.create(name='Nhan vien Tram D', role='staff', email='stationd@test.local')
+        ctv_staff = Users.objects.create(name='CTV D', role='staff', email='ctvd@test.local')
+        Staffs.objects.create(
+            user=station_staff,
+            employee_code='ST-D1',
+            department='Kiem lam',
+            permissions=['scan_waste', 'view_incidents'],
+            created_by_admin=admin_user,
+            is_active=True,
+        )
+        Staffs.objects.create(
+            user=ctv_staff,
+            employee_code='CTV-D1',
+            department='Truyen thong',
+            permissions=['moderate_posts', 'manage_flash_sales', 'manage_vouchers'],
+            created_by_admin=admin_user,
+            is_active=True,
+        )
+        fb = Feedbacks.objects.create(
+            customer=reporter,
+            feedback_type='environmental_issue',
+            target_type='admin_bql',
+            title='Sạt lở đường mòn',
+            content='Vị trí: Bãi Nam. Đoạn gần trạm bị sạt nhẹ',
+            status='pending',
+        )
+        other_fb = Feedbacks.objects.create(
+            customer=reporter,
+            feedback_type='environmental_issue',
+            target_type='admin_bql',
+            title='Rác tại Đỉnh Bàn Cờ',
+            content='Vị trí: Đỉnh Bàn Cờ. Rác nhựa',
+            status='in_investigation',
+            handled_by_staff=admin_user,
+        )
+
+        admin_client = APIClient()
+        admin_client.credentials(
+            HTTP_AUTHORIZATION='Bearer ' + TokenService.generate_tokens_for_user(admin_user)['access']
+        )
+
+        list_resp = admin_client.get('/api/v1/cms-chatbot/incidents/admin/')
+        self.assertEqual(list_resp.status_code, 200)
+        option_ids = {opt['value'] for opt in list_resp.data['staff_options']}
+        self.assertIn(str(station_staff.id), option_ids)
+        self.assertNotIn(str(ctv_staff.id), option_ids)
+
+        patch_resp = admin_client.patch(
+            f'/api/v1/cms-chatbot/incidents/admin/INC-{fb.id}/',
+            {
+                'status': 'in_progress',
+                'assigned_staff': str(station_staff.id),
+                'resolution_notes': 'Điều đội tuần tra xuống kiểm tra',
+            },
+            format='json',
+        )
+        self.assertEqual(patch_resp.status_code, 200)
+        self.assertEqual(patch_resp.data['data']['assigned_staff_id'], str(station_staff.id))
+
+        notifs = Notifications.objects.filter(user=station_staff, notification_type='mission_assigned')
+        self.assertEqual(notifs.count(), 1)
+        self.assertIn('Bãi Nam', notifs.first().title)
+
+        staff_client = APIClient()
+        staff_client.credentials(
+            HTTP_AUTHORIZATION='Bearer ' + TokenService.generate_tokens_for_user(station_staff)['access']
+        )
+        bell_resp = staff_client.get('/api/v1/cms-chatbot/community/notifications/')
+        self.assertEqual(bell_resp.status_code, 200)
+        bell_ids = [item['id'] for item in bell_resp.data['data']]
+        self.assertTrue(
+            any(
+                item['id'].startswith('notif-db-')
+                and 'Bãi Nam' in item['title']
+                and item['link'] == '/staff/dashboard'
+                and item['is_unread']
+                for item in bell_resp.data['data']
+            )
+        )
+        self.assertFalse(any(nid.startswith('notif-inc-') or nid.startswith('notif-post-pending-') for nid in bell_ids))
+
+        assigned_resp = staff_client.get('/api/v1/cms-chatbot/incidents/admin/?assigned_to=me&status=active')
+        self.assertEqual(assigned_resp.status_code, 200)
+        assigned_ids = [row['id'] for row in assigned_resp.data['results']]
+        self.assertEqual(assigned_ids, [f'INC-{fb.id}'])
+        self.assertNotIn(f'INC-{other_fb.id}', assigned_ids)
+
+        ctv_client = APIClient()
+        ctv_client.credentials(
+            HTTP_AUTHORIZATION='Bearer ' + TokenService.generate_tokens_for_user(ctv_staff)['access']
+        )
+        ctv_bell_resp = ctv_client.get('/api/v1/cms-chatbot/community/notifications/')
+        self.assertEqual(ctv_bell_resp.status_code, 200)
+        self.assertFalse(any(item['category'] == 'incident' for item in ctv_bell_resp.data['data']))

@@ -12,6 +12,7 @@ import {
 import { api } from '../../../lib/axios';
 import { extractErrorMessage } from '../../../utils/apiError';
 import BrandLogo from '../../../components/BrandLogo';
+import { getHomePathForRole } from '../../../routes/ProtectedRoute';
 
 export const AdminLoginPage = () => {
   const navigate = useNavigate();
@@ -50,7 +51,7 @@ export const AdminLoginPage = () => {
       if (rememberLogin) {
         localStorage.setItem('admin_last_email', email.trim());
       }
-      navigate(user.role === 'staff' ? '/staff/dashboard' : '/admin/dashboard', { replace: true });
+      navigate(getHomePathForRole(user.role, user.staff_permissions) || '/admin/dashboard', { replace: true });
     } catch (err) {
       const detail = err?.message === 'ADMIN_ROLE_REQUIRED' ? '' : extractErrorMessage(err, '');
       setErrorMessage(detail || 'Đăng nhập thất bại hoặc tài khoản không có quyền admin/staff.');

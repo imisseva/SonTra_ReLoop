@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework import status, permissions
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from common.permissions import IsBQL, IsVendorOrBQL
+from common.permissions import IsVendorOrBQL, require_staff_permission
 from common.supabase_storage import create_signed_url, parse_private_storage_ref
 from ..models import Guides, Vendors
 from ..serializers.vendor_serializers import (
@@ -88,7 +88,7 @@ class VendorApplicationsView(APIView):
     GET /api/v1/vendors/applications/
     Endpoint dành cho Admin BQL lấy danh sách hồ sơ đối tác (hỗ trợ filter status và search)
     """
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_vendors')]
 
     def get(self, request):
         status_param = request.query_params.get('status', 'all')
@@ -117,7 +117,7 @@ class VendorApplicationStatsView(APIView):
     GET /api/v1/vendors/applications/stats/
     Thống kê số lượng hồ sơ theo từng trạng thái (tổng, chờ duyệt, đã duyệt, cần bổ sung, từ chối)
     """
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_vendors')]
 
     def get(self, request):
         try:
@@ -139,7 +139,7 @@ class VendorApplicationDetailView(APIView):
     GET /api/v1/vendors/applications/<int:pk>/
     Xem chi tiết hồ sơ đối tác
     """
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_vendors')]
 
     def get(self, request, pk):
         vendor = VendorService.get_application_detail(pk)
@@ -161,7 +161,7 @@ class VendorApplicationLicenseUrlView(APIView):
     GET /api/v1/vendors/applications/<int:pk>/license-url/
     Cấp Signed URL ngắn hạn để Admin BQL xem tệp giấy phép kinh doanh trong private bucket.
     """
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_vendors')]
 
     def get(self, request, pk):
         vendor = VendorService.get_application_detail(pk)
@@ -221,7 +221,7 @@ class VendorApplicationReviewView(APIView):
     PATCH /api/v1/vendors/applications/<int:pk>/review/
     Thẩm định hồ sơ đối tác: Phê duyệt (kích hoạt tài khoản), Từ chối hoặc Yêu cầu bổ sung
     """
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_vendors')]
 
     def patch(self, request, pk):
         vendor = VendorService.get_application_detail(pk)
@@ -289,7 +289,7 @@ class VendorApplicationSendEmailView(APIView):
     POST /api/v1/vendors/applications/<int:pk>/send-approval-email/
     Gửi lại (hoặc cấp lại mật khẩu tạm mới và gửi) email bàn giao tài khoản tới Gmail đối tác.
     """
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_vendors')]
 
     def post(self, request, pk):
         serializer = VendorSendApprovalEmailSerializer(data=request.data or {})

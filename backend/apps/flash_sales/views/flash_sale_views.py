@@ -9,7 +9,7 @@ from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import IsBQL, IsVendor
+from common.permissions import IsVendor, require_staff_permission
 from apps.flash_sales.services.flash_sale_service import FlashSaleService
 from apps.flash_sales.services.realtime_stream import (
     format_sse,
@@ -92,7 +92,7 @@ class FlashSaleStreamView(APIView):
 
 
 class AdminCampaignListView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_flash_sales')]
 
     def get(self, request):
         return Response({'status': 'success', 'data': FlashSaleService.get_admin_campaigns_overview()})
@@ -106,7 +106,7 @@ class AdminCampaignListView(APIView):
 
 
 class AdminCampaignStatusView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_flash_sales')]
 
     def patch(self, request, campaign_id):
         try:
@@ -117,7 +117,7 @@ class AdminCampaignStatusView(APIView):
 
 
 class AdminSessionCreateView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_flash_sales')]
 
     def post(self, request):
         try:
@@ -149,7 +149,7 @@ class VendorRegistrationContextView(APIView):
 
 
 class AdminCampaignItemReviewView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_flash_sales')]
 
     def patch(self, request, item_id):
         try:

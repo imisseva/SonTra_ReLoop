@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.orders.models.order_models import UserVouchers, Vouchers
-from common.permissions import IsBQL
+from common.permissions import require_staff_permission
 from ..services.voucher_campaign_service import ALL_REWARD_TYPES, VoucherCampaignService
 
 
@@ -65,7 +65,7 @@ class AdminVoucherListCreateView(APIView):
     GET / POST /api/v1/gamification/admin/vouchers/
     Quản lý danh sách và tạo mới voucher (đổi điểm, chào mừng người mới, giữ chân khách hàng).
     """
-    permission_classes = [IsAuthenticated, IsBQL]
+    permission_classes = [IsAuthenticated, require_staff_permission('manage_vouchers')]
 
     def get(self, request):
         reward_type = (request.query_params.get('reward_type') or '').strip()
@@ -181,7 +181,7 @@ class AdminVoucherListCreateView(APIView):
 
 class AdminVoucherDetailView(APIView):
     """PATCH / DELETE /api/v1/gamification/admin/vouchers/<int:pk>/"""
-    permission_classes = [IsAuthenticated, IsBQL]
+    permission_classes = [IsAuthenticated, require_staff_permission('manage_vouchers')]
 
     def patch(self, request, pk):
         voucher = Vouchers.objects.filter(id=pk, deleted_at__isnull=True).first()
@@ -231,7 +231,7 @@ class AdminVoucherDetailView(APIView):
 
 class AdminRunWinbackCampaignView(APIView):
     """POST /api/v1/gamification/admin/vouchers/run-winback/"""
-    permission_classes = [IsAuthenticated, IsBQL]
+    permission_classes = [IsAuthenticated, require_staff_permission('manage_vouchers')]
 
     def post(self, request):
         inactive_days = int(request.data.get('inactive_days') or 60)

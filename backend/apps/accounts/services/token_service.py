@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from django.conf import settings
 from rest_framework.exceptions import AuthenticationFailed
 
+from common.permissions import get_user_staff_permissions
 from ..repositories.user_repository import UserRepository
 
 
@@ -81,6 +82,7 @@ class TokenService:
                 'role': user.role,
                 'status': user.status,
                 'must_change_password': must_change_password,
+                'staff_permissions': get_user_staff_permissions(user),
             }
         }
 

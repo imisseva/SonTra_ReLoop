@@ -24,7 +24,7 @@ const MUTATION_RULES = [
   [/^\/payments\/refunds(\/|$)/, ['admin-refunds', 'admin-badges', 'user-bookings', 'vendor-bookings', 'vendor-dashboard']],
   [/^\/payments\/conservation-funds(\/|$)/, ['admin-funds', 'admin-dashboard', 'admin-reports']],
   [/^\/payments\/(paypal|payos|vnpay)(\/|$)/, ['user-bookings', 'vendor-bookings', 'vendor-dashboard', 'public-tours']],
-  [/^\/challenging\/missions\/(attempts|admin)(\/|$)/, ['admin-missions', 'admin-badges', 'user-missions', 'user-eco-stats', 'user-badges', 'leaderboard']],
+  [/^\/challenging\/missions\/(attempts|admin|station-weigh-in)(\/|$)/, ['admin-missions', 'admin-badges', 'user-missions', 'user-eco-stats', 'user-badges', 'leaderboard', 'staff-stats']],
   [/^\/challenging\/missions\/[^/]+\/complete\/?$/, ['user-missions', 'user-eco-stats', 'user-badges', 'leaderboard', 'admin-missions', 'admin-badges']],
   [/^\/gamification\/admin\/vouchers(\/|$)/, ['admin-vouchers', 'marketplace']],
   [/^\/gamification\/rewards\/redeem\/?$/, ['marketplace', 'user-eco-stats', 'user-badges']],

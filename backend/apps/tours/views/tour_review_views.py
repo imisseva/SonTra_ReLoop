@@ -2,7 +2,7 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from common.pagination import StandardResultsSetPagination
-from common.permissions import IsBQL
+from common.permissions import require_staff_permission
 from ..serializers.tour_review_serializers import (
     AdminTourListSerializer, TourReviewInputSerializer, TourReviewQuerySerializer,
 )
@@ -11,7 +11,7 @@ from ..services.customer_review_admin_service import CustomerReviewAdminService
 
 
 class AdminTourReviewQueueView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_tours')]
 
     def get(self, request):
         query = TourReviewQuerySerializer(data=request.query_params)
@@ -25,14 +25,14 @@ class AdminTourReviewQueueView(APIView):
 
 
 class AdminTourReviewDetailView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_tours')]
 
     def get(self, request, pk):
         return Response({'status': 'success', 'data': TourReviewService.detail(pk)})
 
 
 class AdminTourReviewView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_tours')]
 
     def post(self, request, pk):
         serializer = TourReviewInputSerializer(data=request.data)
@@ -47,7 +47,7 @@ class AdminCustomerReviewsListView(APIView):
     GET /api/v1/tours/admin/customer-reviews/
     BQL xem danh sách đánh giá khách hàng, hàng đợi chờ duyệt, đánh giá bị báo cáo & cảnh báo chất lượng.
     """
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_reviews')]
 
     def get(self, request):
         kwargs = {
@@ -68,7 +68,7 @@ class AdminCustomerReviewModerateView(APIView):
     POST /api/v1/tours/admin/customer-reviews/<int:review_id>/moderate/
     BQL phê duyệt, ẩn/từ chối đánh giá hoặc bỏ qua báo cáo vi phạm.
     """
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_reviews')]
 
     def post(self, request, review_id):
         action = request.data.get('action')

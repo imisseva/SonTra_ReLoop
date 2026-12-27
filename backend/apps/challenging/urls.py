@@ -6,6 +6,8 @@ from .views.challenge_views import (
     MissionReviewQueueView,
     MissionReviewView,
     StaffDashboardStatsView,
+    StationWeighInContextView,
+    StationWeighInSubmitView,
 )
 from .views.admin_mission_views import (
     AdminMissionListCreateView,
@@ -22,6 +24,8 @@ urlpatterns = [
     path('missions/<int:pk>/complete/', MissionCompleteView.as_view(), name='mission-complete'),
     path('missions/review-queue/', MissionReviewQueueView.as_view(), name='mission-review-queue'),
     path('missions/attempts/<int:pk>/review/', MissionReviewView.as_view(), name='mission-review'),
+    path('missions/station-context/', StationWeighInContextView.as_view(), name='mission-station-context'),
+    path('missions/station-weigh-in/', StationWeighInSubmitView.as_view(), name='mission-station-weigh-in'),
     path('staff/dashboard-stats/', StaffDashboardStatsView.as_view(), name='staff-dashboard-stats'),
     path('', include(router.urls)),
 ]

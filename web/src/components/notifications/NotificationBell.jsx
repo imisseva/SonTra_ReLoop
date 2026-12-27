@@ -20,6 +20,7 @@ import notificationService from '../../services/notificationService';
 import { realtimeBus } from '../../lib/realtimeBus';
 import { AppQueryClientContext, useAppQuery } from '../../lib/queryClient';
 import { QUERY_TIERS, qk } from '../../lib/queryKeys';
+import { getHomePathForRole } from '../../routes/ProtectedRoute';
 
 // Subtle Web Audio notification chime (like Facebook's soft ding)
 function playNotificationSound() {
@@ -501,7 +502,7 @@ export function NotificationBell({ role = 'customer', className = '' }) {
                   role === 'vendor'
                     ? '/vendor/dashboard'
                     : role === 'staff'
-                      ? '/staff/dashboard'
+                      ? getHomePathForRole('staff') || '/staff/dashboard'
                       : role === 'admin' || role === 'system_admin'
                         ? '/admin/dashboard'
                         : '/dashboard/community';

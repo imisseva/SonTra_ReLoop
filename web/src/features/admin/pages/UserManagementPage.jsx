@@ -22,9 +22,11 @@ import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { SaasSelect } from "../../../components/ui/SaasPrimitives";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
 import VendorAvatar from "../../vendor/components/VendorAvatar";
+import { STAFF_PERMISSION_CATALOG, STAFF_PRESETS } from "../../../lib/staffPermissions";
 
 const DEPARTMENT_OPTIONS = [
   { value: "Đội kiểm lâm Sơn Trà", label: "Đội kiểm lâm Sơn Trà" },
+  { value: "Tổ truyền thông & Vận hành", label: "Tổ truyền thông & Vận hành" },
   { value: "Tổ tuần tra Bãi Nam", label: "Tổ tuần tra Bãi Nam" },
   { value: "Trạm Checkpoint Chùa Linh Ứng", label: "Trạm checkpoint Chùa Linh Ứng" },
   { value: "Tổ Cứu Hộ Đỉnh Bàn Cờ", label: "Tổ cứu hộ đỉnh Bàn Cờ" },
@@ -207,6 +209,7 @@ const StaffAccountFormSection = ({
   handleChange,
   permissions,
   togglePermission,
+  applyPreset,
   showPassword,
   setShowPassword,
   generateNewPassword,
@@ -353,7 +356,21 @@ const StaffAccountFormSection = ({
       </div>
 
       <div className="flex flex-col gap-3">
-        <h3 className="text-xs font-semibold m-0">Danh mục phân quyền tác nghiệp:</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold m-0">Danh mục phân quyền tác nghiệp:</h3>
+          <div className="flex flex-wrap gap-2">
+            {Object.values(STAFF_PRESETS).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyPreset(preset)}
+                className="sr-btn sr-btn-sm sr-btn-secondary"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="sr-grid-2">
           {permissions.map((p) => (
             <button
@@ -487,17 +504,31 @@ export default function UserManagementPage() {
     fullName: "",
     email: "",
     phone: "",
-    department: "Đội kiểm lâm Sơn Trà",
-    position: "Kiểm lâm viên tuần tra",
+    department: STAFF_PRESETS.station.department,
+    position: STAFF_PRESETS.station.position,
     tempPassword: "SonTra@ReLoop2026",
   });
 
-  const [permissions, setPermissions] = useState([
-    { id: "scan_waste", label: "Cân rác & quét QR Eco-Trash checkpoint", selected: true },
-    { id: "view_incidents", label: "Tiếp nhận và xử lý báo cáo sự cố thực địa", selected: true },
-    { id: "guide_tour", label: "Dẫn đoàn & xác thực checkpoint du khách", selected: true },
-    { id: "manage_alerts", label: "Phát cảnh báo khẩn cấp lên ứng dụng", selected: false },
-  ]);
+  const [permissions, setPermissions] = useState(() =>
+    STAFF_PERMISSION_CATALOG.map((item) => ({
+      ...item,
+      selected: STAFF_PRESETS.station.permissions.includes(item.id),
+    }))
+  );
+
+  const applyPreset = (preset) => {
+    setFormData((prev) => ({
+      ...prev,
+      department: preset.department,
+      position: preset.position,
+    }));
+    setPermissions(
+      STAFF_PERMISSION_CATALOG.map((item) => ({
+        ...item,
+        selected: preset.permissions.includes(item.id),
+      }))
+    );
+  };
 
   const [showPassword, setShowPassword] = useState(false);
 
@@ -564,6 +595,12 @@ export default function UserManagementPage() {
       return;
     }
 
+    const selectedPermissions = permissions.filter((p) => p.selected).map((p) => p.id);
+    if (selectedPermissions.length === 0) {
+      alert("Vui lòng chọn ít nhất 1 quyền tác nghiệp cho tài khoản staff!");
+      return;
+    }
+
     setIsSubmittingStaff(true);
     const payload = {
       employee_code: formData.employeeCode,
@@ -573,7 +610,7 @@ export default function UserManagementPage() {
       department: formData.department,
       position: formData.position,
       password: formData.tempPassword,
-      permissions: permissions.filter((p) => p.selected).map((p) => p.id),
+      permissions: selectedPermissions,
     };
 
     try {
@@ -676,6 +713,7 @@ export default function UserManagementPage() {
           handleChange={handleChange}
           permissions={permissions}
           togglePermission={togglePermission}
+          applyPreset={applyPreset}
           showPassword={showPassword}
           setShowPassword={setShowPassword}
           generateNewPassword={generateNewPassword}
