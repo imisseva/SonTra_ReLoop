@@ -19,7 +19,7 @@ DEFAULT_PRICING_CONFIG = {
     'min_age_default': 6,
     'guide_ratio_max': 15,
     'hold_minutes': 15,
-    'payout_hold_hours': 72,
+    'payout_hold_hours': 0,
     'default_floor_price': 170000,
 }
 

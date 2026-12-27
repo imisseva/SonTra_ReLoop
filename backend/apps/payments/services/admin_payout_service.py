@@ -1,4 +1,3 @@
-import datetime
 import logging
 import uuid
 from decimal import Decimal
@@ -9,7 +8,6 @@ from django.utils import timezone
 from apps.accounts.models.notification_models import Notifications
 from apps.payments.models import LedgerEntries, PayoutBatches, PayoutTransactions
 from apps.payments.services.payos_service import PayOSService
-from apps.tours.services.pricing_engine import get_active_pricing_config
 from apps.vendors.services.bank_info import (
     extract_vendor_bank_info,
     vendors_legacy_bank_details_bulk,
@@ -20,10 +18,6 @@ logger = logging.getLogger(__name__)
 
 
 def _pending_entries_queryset(for_update=False):
-    cfg = get_active_pricing_config()
-    hold_hours = int(cfg.get('payout_hold_hours', 72))
-    hold_cutoff = timezone.now() - datetime.timedelta(hours=hold_hours)
-
     reversed_ov_ids = LedgerEntries.objects.filter(entry_type='reversal').values_list(
         'order_vendor_id', flat=True
     )
@@ -35,8 +29,6 @@ def _pending_entries_queryset(for_update=False):
         payout_status='recorded',
         order_vendor__order__payment_status='paid',
         order_vendor__status='completed',
-        order_vendor__completed_at__isnull=False,
-        order_vendor__completed_at__lte=hold_cutoff,
     ).exclude(
         order_vendor_id__in=reversed_ov_ids,
     ).exclude(

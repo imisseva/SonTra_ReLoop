@@ -856,7 +856,7 @@ class MockPayoutBatchTests(TestCase):
             status='approved',
         )
 
-    def _create_completed_ledger(self, vendor, order_code, amount):
+    def _create_completed_ledger(self, vendor, order_code, amount, completed_at=None):
         order = Orders.objects.create(
             customer=self.customer,
             order_code=order_code,
@@ -868,7 +868,7 @@ class MockPayoutBatchTests(TestCase):
             vendor=vendor,
             subtotal=Decimal(amount),
             status='completed',
-            completed_at=timezone.now() - timedelta(hours=80),
+            completed_at=completed_at,
         )
         net = int(Decimal(amount) * Decimal('0.80'))
         fee = int(Decimal(amount) * Decimal('0.10'))
@@ -889,8 +889,8 @@ class MockPayoutBatchTests(TestCase):
         from apps.payments.models import PayoutBatches, PayoutTransactions
         from apps.vendors.services.vendor_finance import vendor_finance
 
-        e1 = self._create_completed_ledger(self.vendor1, 'ORD-PAYOUT-1', 500000)
-        e2 = self._create_completed_ledger(self.vendor2, 'ORD-PAYOUT-2', 300000)
+        e1 = self._create_completed_ledger(self.vendor1, 'ORD-PAYOUT-1', 500000, completed_at=timezone.now())
+        e2 = self._create_completed_ledger(self.vendor2, 'ORD-PAYOUT-2', 300000, completed_at=None)
 
         # Partial bank info is rejected
         bad_req = APIRequestFactory().patch(
