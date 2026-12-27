@@ -673,10 +673,13 @@ export const VendorExperiencesPage = () => {
     tours[0] ||
     null;
 
-  const flashSessionOptions = flashContext.sessions.map((s) => ({
-    value: String(s.id),
-    label: s.title || `Phiên #${s.id}`,
-  }));
+  const flashSessionOptions = flashContext.sessions.map((s) => {
+    const baseName = s.session_name || s.title || `Phiên #${s.id}`;
+    return {
+      value: String(s.id),
+      label: s.campaign_title ? `${baseName} · ${s.campaign_title}` : baseName,
+    };
+  });
 
   return (
     <div className="sr-page">
