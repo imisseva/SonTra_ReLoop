@@ -28,10 +28,28 @@ export default function ReLoopAssistantPage() {
   const [draft, setDraft] = useState("");
   const { messages, isLoading, sessions, sessionsLoading, sendMessage, selectSession, resetChat, sessionId } = useChat();
   const historyEndRef = useRef(null);
+  const messagesScrollRef = useRef(null);
+  const latestMessageRef = useRef(null);
 
   useEffect(() => {
     if (messages.length === 0 && !isLoading) return;
-    historyEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const scroller = messagesScrollRef.current;
+    if (!scroller) return;
+    const lastMessage = messages[messages.length - 1];
+    const hasDraftPreview =
+      lastMessage?.role === "assistant" &&
+      lastMessage.blocks?.some((block) => block.type === "draft_preview");
+    const latestEl = latestMessageRef.current;
+    if (hasDraftPreview && latestEl) {
+      const top =
+        latestEl.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop -
+        12;
+      scroller.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      return;
+    }
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
   }, [messages, isLoading]);
 
   const handleSend = (event) => {
@@ -103,7 +121,7 @@ export default function ReLoopAssistantPage() {
 
       {/* Spacious Centered AI Conversation Canvas */}
       <section className="sr-ai-canvas min-h-0" aria-label="Trợ lý AI REloop">
-        <div className="flex-1 overflow-y-auto min-h-0">
+        <div ref={messagesScrollRef} className="flex-1 overflow-y-auto min-h-0 overscroll-contain">
           <div className="sr-ai-column">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--sr-border)]">
               <div className="flex items-center gap-2 min-w-0">
@@ -189,7 +207,11 @@ export default function ReLoopAssistantPage() {
                   </div>
                 </div>
               ) : (
-                <article key={msg.id} className="flex flex-col gap-4">
+                <article
+                  key={msg.id}
+                  ref={messageIndex === messages.length - 1 ? latestMessageRef : undefined}
+                  className="flex flex-col gap-4"
+                >
                   <div className="flex items-center gap-2">
                     <span className="w-6 h-6 rounded-md bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] inline-flex items-center justify-center">
                       <Sparkles size={13} aria-hidden="true" />
