@@ -35,3 +35,12 @@ opencode.json
 # --- Local Worktrees & Superpowers Scratch ---
 .worktrees/
 .superpowers/
+
+# --- Local Report Documents ---
+BAO_CAO_DOI_CHIEU_CHUYEN_DOI.md
+BAO_CAO_HOAN_CHINH.docx
+BAO_CAO_PBL06_HTTT_CK_UPDATED.docx
+BAO_CAO_SONTRA_RELOOP.docx
+BAO_CAO_SONTRA_RELOOP_COLLAB.docx
+CHANGELOG_BAO_CAO.md
+PROJECT_DOCUMENTATION/
