@@ -1278,7 +1278,7 @@ class _TourCartSheetState extends State<TourCartSheet> {
               ),
               Switch(
                 value: _usePoints,
-                activeColor: _forest,
+                activeThumbColor: _forest,
                 onChanged: _userPoints >= 200
                     ? (val) {
                         setState(() => _usePoints = val);

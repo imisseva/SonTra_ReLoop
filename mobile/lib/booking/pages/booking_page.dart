@@ -196,67 +196,87 @@ class _BookingPageState extends State<BookingPage> {
           ]),
       bottomNavigationBar: SafeArea(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: const BoxDecoration(
               color: Colors.white,
               border: Border(top: BorderSide(color: Color(0xFFE6EBE7)))),
-          child: Row(children: [
-            Expanded(
-                child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
                       _voucherController.text.trim().isEmpty || _hasQuote
                           ? 'Tổng thanh toán'
                           : 'Tạm tính trước giảm giá',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF7C8981))),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(_money(total),
-                        style: const TextStyle(
-                            color: Color(0xFFAB3C26),
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12, color: Color(0xFF7C8981)),
+                    ),
                   ),
-                ])),
-            OutlinedButton.icon(
-              onPressed: _loading ||
-                      _refreshingSchedules ||
-                      _schedule == null ||
-                      (_schedule?.remainingSlots ?? 0) <= 0
-                  ? null
-                  : _addToCart,
-              style: OutlinedButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                side: const BorderSide(color: Color(0xFF4E7567)),
-                foregroundColor: const Color(0xFF4E7567),
+                  const SizedBox(width: 12),
+                  Text(
+                    _money(total),
+                    style: const TextStyle(
+                        color: Color(0xFFAB3C26),
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800),
+                  ),
+                ],
               ),
-              icon: const Icon(Icons.add_shopping_cart_outlined, size: 17),
-              label: const Text('Thêm giỏ'),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: _loading ||
-                      _applyingVoucher ||
-                      _refreshingSchedules ||
-                      _schedule == null
-                  ? null
-                  : _submit,
-              style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFAB3C26),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
-              child: _loading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Tiếp tục thanh toán'),
-            ),
-          ]),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _loading ||
+                            _refreshingSchedules ||
+                            _schedule == null ||
+                            (_schedule?.remainingSlots ?? 0) <= 0
+                        ? null
+                        : _addToCart,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 13),
+                      side: const BorderSide(color: Color(0xFF4E7567)),
+                      foregroundColor: const Color(0xFF4E7567),
+                    ),
+                    icon:
+                        const Icon(Icons.add_shopping_cart_outlined, size: 17),
+                    label: const Text('Thêm giỏ'),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _loading ||
+                              _applyingVoucher ||
+                              _refreshingSchedules ||
+                              _schedule == null
+                          ? null
+                          : _submit,
+                      style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFAB3C26),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 13)),
+                      child: _loading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Text(
+                              'Tiếp tục thanh toán',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
       body: Form(

@@ -225,7 +225,8 @@ class TourCartStore extends ChangeNotifier {
       _pendingOrder == null ? null : Map.unmodifiable(_pendingOrder!);
 
   String _currentScope() {
-    if (_scopeFn != null) return _scopeFn();
+    final scopeFn = _scopeFn;
+    if (scopeFn != null) return scopeFn();
     final uid = AuthSession.userId?.trim();
     if (uid != null && uid.isNotEmpty) return 'user:$uid';
     return 'guest';
@@ -324,11 +325,12 @@ class TourCartStore extends ChangeNotifier {
             : existing.remainingSlots,
       );
       final mergedAdults =
-          (existing.adultsCount + incoming.adultsCount).clamp(1, maxSlots);
+          (existing.adultsCount + incoming.adultsCount).clamp(1, maxSlots).toInt();
       final mergedChildren = incoming.isIndividual
           ? 0
           : (existing.effectiveChildrenCount + incoming.effectiveChildrenCount)
-              .clamp(0, max(0, maxSlots - mergedAdults));
+              .clamp(0, max(0, maxSlots - mergedAdults))
+              .toInt();
       final updated = existing.copyWith(
         title: incoming.title,
         imageUrl: incoming.imageUrl,
@@ -368,11 +370,12 @@ class TourCartStore extends ChangeNotifier {
     final current = _items[index];
     final maxSlots = current.remainingSlots > 0 ? current.remainingSlots : 99;
     final nextAdults =
-        (adultsCount ?? current.adultsCount).clamp(1, maxSlots);
+        (adultsCount ?? current.adultsCount).clamp(1, maxSlots).toInt();
     final nextChildren = current.isIndividual
         ? 0
         : (childrenCount ?? current.effectiveChildrenCount)
-            .clamp(0, max(0, maxSlots - nextAdults));
+            .clamp(0, max(0, maxSlots - nextAdults))
+            .toInt();
     _items[index] = current.copyWith(
       adultsCount: nextAdults,
       childrenCount: nextChildren,
@@ -425,10 +428,10 @@ class TourCartStore extends ChangeNotifier {
       final desiredAdults = target.adultsCount + current.adultsCount;
       final desiredChildren = target.effectiveChildrenCount +
           current.effectiveChildrenCount;
-      final adults = desiredAdults.clamp(1, maxSlots);
+      final adults = desiredAdults.clamp(1, maxSlots).toInt();
       final children = current.isIndividual
           ? 0
-          : desiredChildren.clamp(0, max(0, maxSlots - adults));
+          : desiredChildren.clamp(0, max(0, maxSlots - adults)).toInt();
       final clamped = adults < desiredAdults || children < desiredChildren;
       final mergedItem = target.copyWith(
         scheduleDate: scheduleDate,
@@ -447,10 +450,12 @@ class TourCartStore extends ChangeNotifier {
       return (merged: true, clamped: clamped, item: mergedItem);
     }
 
-    final adults = current.adultsCount.clamp(1, maxSlots);
+    final adults = current.adultsCount.clamp(1, maxSlots).toInt();
     final children = current.isIndividual
         ? 0
-        : current.effectiveChildrenCount.clamp(0, max(0, maxSlots - adults));
+        : current.effectiveChildrenCount
+            .clamp(0, max(0, maxSlots - adults))
+            .toInt();
     final clamped =
         adults < current.adultsCount || children < current.effectiveChildrenCount;
     final updated = current.copyWith(

@@ -60,6 +60,7 @@ class _CartIconButtonState extends State<CartIconButton> {
               style: IconButton.styleFrom(
                 backgroundColor: Colors.white,
                 minimumSize: Size(size, size),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 padding: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(11),

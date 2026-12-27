@@ -378,7 +378,12 @@ void main() {
       expect(repo.quoteCalls.last.first['tour_id'], 1);
 
       // Accept health declaration and double-tap checkout quickly.
-      await tester.ensureVisible(find.byType(CheckboxListTile));
+      await tester.scrollUntilVisible(
+        find.byType(CheckboxListTile),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(CheckboxListTile));
       await tester.pumpAndSettle();
 
