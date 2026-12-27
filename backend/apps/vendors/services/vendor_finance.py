@@ -5,6 +5,8 @@ from django.db.models.functions import TruncDay, TruncMonth
 from django.utils import timezone
 
 from apps.payments.models import LedgerEntries, PayoutTransactions
+from apps.vendors.models import Vendors
+from apps.vendors.services.bank_info import extract_vendor_bank_info
 
 
 REVENUE_PERIODS = {
@@ -27,7 +29,7 @@ def at_midnight(day):
     return timezone.make_aware(datetime.combine(day, time.min))
 
 
-def vendor_finance(vendor_id, period):
+def vendor_finance(vendor_id, period, vendor=None):
     now = timezone.localtime()
     today = now.date()
     month_start = at_midnight(today.replace(day=1))
@@ -93,7 +95,12 @@ def vendor_finance(vendor_id, period):
         'amount', 'status', 'bank_reference_code', 'created_at',
     ).order_by('-created_at', '-id')[:HISTORY_LIMIT]
 
+    if vendor is None:
+        vendor = Vendors.objects.select_related('user').filter(id=vendor_id).first()
+    bank_info = extract_vendor_bank_info(vendor)
+
     reconciliation = {
+        'bank_info': bank_info,
         'summary': {
             **{field: str(totals[f'total_{field}']) for field in MONEY_FIELDS},
             **{field: str(totals[field]) for field in ('pending_amount', 'on_hold_amount', 'paid_amount')},

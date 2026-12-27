@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 
 const currency = new Intl.NumberFormat("vi-VN", {
   style: "currency",
@@ -180,7 +181,13 @@ function FinanceTable({ title, description, columns, rows, empty }) {
 }
 
 export function VendorReconciliation({ reconciliation }) {
-  const { summary = {}, entries = [], payouts = [], history_limit: limit = 20 } = reconciliation || {};
+  const {
+    bank_info: bankInfo = {},
+    summary = {},
+    entries = [],
+    payouts = [],
+    history_limit: limit = 20,
+  } = reconciliation || {};
 
   const renderBadge = (status) => {
     const [label, cls] = statusBadges[status] || [status || "Chưa rõ", "sr-badge-neutral"];
@@ -240,6 +247,18 @@ export function VendorReconciliation({ reconciliation }) {
             <strong className="sr-tabular text-[var(--sr-text-primary)]">
               {vendorMoney(summary.on_hold_amount)}
             </strong>
+          </div>
+          <div className="sr-kv-row">
+            <span className="text-[var(--sr-text-secondary)]">Tài khoản nhận giải ngân</span>
+            {bankInfo.bank_details_complete ? (
+              <strong className="sr-tabular text-[var(--sr-text-primary)]">
+                {bankInfo.bank_name} · {bankInfo.bank_account_number} · {bankInfo.bank_account_holder}
+              </strong>
+            ) : (
+              <Link to="/vendor/profile" className="text-xs font-semibold text-[var(--sr-warn)] underline">
+                Chưa cập nhật STK — Cập nhật ngay
+              </Link>
+            )}
           </div>
         </div>
       </section>

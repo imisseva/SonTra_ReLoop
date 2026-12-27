@@ -6,6 +6,7 @@ import {
   Camera,
   CheckCircle2,
   FileCheck,
+  Landmark,
   LogOut,
   Mail,
   Pencil,
@@ -59,6 +60,9 @@ function buildFormState(data) {
     business_license_code: data?.business_license_code || "",
     phone: data?.phone || "",
     email: data?.email || data?.account_email || "",
+    bank_name: data?.bank_name || "",
+    bank_account_number: data?.bank_account_number || "",
+    bank_account_holder: data?.bank_account_holder || "",
   };
 }
 
@@ -198,10 +202,24 @@ export function VendorCompanyProfile() {
       setSaveError("Tên doanh nghiệp cần ít nhất 2 ký tự.");
       return;
     }
+    const bankName = form.bank_name.trim();
+    const bankNumber = form.bank_account_number.trim();
+    const bankHolder = form.bank_account_holder.trim();
+    const bankFilled = [bankName, bankNumber, bankHolder].filter(Boolean).length;
+    if (bankFilled > 0 && bankFilled < 3) {
+      setSaveError("Vui lòng nhập đầy đủ Tên ngân hàng, Số tài khoản và Tên chủ tài khoản.");
+      return;
+    }
 
     setSaving(true);
     setSaveError("");
     setSaveSuccess("");
+
+    const bankPayload = {
+      bank_name: bankName,
+      bank_account_number: bankNumber,
+      bank_account_holder: bankHolder,
+    };
 
     try {
       let res;
@@ -215,6 +233,7 @@ export function VendorCompanyProfile() {
               business_license_code: form.business_license_code.trim(),
               phone: form.phone.trim(),
               email: form.email.trim(),
+              ...bankPayload,
               logo_url: supaUrl,
             },
             { timeout: 15000 }
@@ -225,6 +244,9 @@ export function VendorCompanyProfile() {
           body.append("business_license_code", form.business_license_code.trim());
           body.append("phone", form.phone.trim());
           body.append("email", form.email.trim());
+          body.append("bank_name", bankName);
+          body.append("bank_account_number", bankNumber);
+          body.append("bank_account_holder", bankHolder);
           body.append("logo", logoFile);
           res = await api.patch("/vendors/profile/", body, {
             headers: { "Content-Type": "multipart/form-data" },
@@ -239,6 +261,7 @@ export function VendorCompanyProfile() {
             business_license_code: form.business_license_code.trim(),
             phone: form.phone.trim(),
             email: form.email.trim(),
+            ...bankPayload,
             remove_logo: removeLogo,
           },
           { timeout: 15000 }
@@ -508,6 +531,49 @@ export function VendorCompanyProfile() {
                       </label>
                     </div>
 
+                    <div className="border-t border-[var(--sr-border)] pt-4 space-y-3">
+                      <h4 className="m-0 text-xs font-semibold uppercase tracking-wide text-[var(--sr-text-secondary)] flex items-center gap-1.5">
+                        <Landmark size={14} className="text-[var(--sr-accent)]" aria-hidden="true" />
+                        <span>Tài khoản ngân hàng nhận quyết toán</span>
+                      </h4>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <label className="block text-xs font-semibold text-[var(--sr-text-secondary)]">
+                          <span>Tên ngân hàng</span>
+                          <input
+                            type="text"
+                            placeholder="VD: Vietcombank, MB Bank..."
+                            value={form.bank_name}
+                            onChange={(e) => setForm((prev) => ({ ...prev, bank_name: e.target.value }))}
+                            className="sr-input mt-1.5"
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold text-[var(--sr-text-secondary)]">
+                          <span>Số tài khoản</span>
+                          <input
+                            type="text"
+                            placeholder="VD: 0123456789"
+                            value={form.bank_account_number}
+                            onChange={(e) =>
+                              setForm((prev) => ({ ...prev, bank_account_number: e.target.value }))
+                            }
+                            className="sr-input mt-1.5"
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold text-[var(--sr-text-secondary)]">
+                          <span>Tên chủ tài khoản</span>
+                          <input
+                            type="text"
+                            placeholder="VD: CONG TY SON TRA XANH"
+                            value={form.bank_account_holder}
+                            onChange={(e) =>
+                              setForm((prev) => ({ ...prev, bank_account_holder: e.target.value }))
+                            }
+                            className="sr-input mt-1.5"
+                          />
+                        </label>
+                      </div>
+                    </div>
+
                     <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--sr-border)] pt-4">
                       <button
                         type="button"
@@ -540,6 +606,29 @@ export function VendorCompanyProfile() {
                     </dl>
                   </section>
                 )}
+
+                <section className="sr-surface">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="sr-h2 m-0 flex items-center gap-2">
+                      <Landmark size={16} className="text-[var(--sr-accent)]" aria-hidden="true" />
+                      <span>Tài khoản ngân hàng nhận quyết toán</span>
+                    </h3>
+                    {!editing && !profile.bank_details_complete && (
+                      <button
+                        type="button"
+                        onClick={handleStartEdit}
+                        className="sr-btn sr-btn-sm sr-btn-secondary"
+                      >
+                        Cập nhật STK
+                      </button>
+                    )}
+                  </div>
+                  <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <Field label="Ngân hàng" value={profile.bank_name} icon={Landmark} />
+                    <Field label="Số tài khoản" value={profile.bank_account_number} />
+                    <Field label="Chủ tài khoản" value={profile.bank_account_holder} />
+                  </dl>
+                </section>
 
                 <section className="sr-surface">
                   <h3 className="sr-h2 mb-4 flex items-center gap-2">

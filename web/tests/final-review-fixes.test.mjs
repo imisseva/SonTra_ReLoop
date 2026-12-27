@@ -26,7 +26,11 @@ let CertificateModal
 let ProtectedRoute
 let BookingsPage
 let PayPalReturnPage
+let BusinessPayoutsPage
+let VendorCompanyProfile
 let originalApiGet
+let originalApiPost
+let originalApiPatch
 let originalLogout
 let originalAxiosPost
 
@@ -117,8 +121,12 @@ before(async () => {
   ;({ default: ProtectedRoute } = await server.ssrLoadModule('/src/routes/ProtectedRoute.jsx'))
   ;({ default: BookingsPage } = await server.ssrLoadModule('/src/features/dashboard/pages/BookingsPage.jsx'))
   ;({ default: PayPalReturnPage } = await server.ssrLoadModule('/src/features/payments/pages/PayPalReturnPage.jsx'))
+  ;({ default: BusinessPayoutsPage } = await server.ssrLoadModule('/src/features/admin/pages/BusinessPayoutsPage.jsx'))
+  ;({ default: VendorCompanyProfile } = await server.ssrLoadModule('/src/features/vendor/pages/VendorCompanyProfile.jsx'))
 
   originalApiGet = axiosMod.api.get
+  originalApiPost = axiosMod.api.post
+  originalApiPatch = axiosMod.api.patch
   originalLogout = authServiceMod.default.logout
   originalAxiosPost = axios.post
 })
@@ -168,6 +176,8 @@ afterEach(async () => {
   createdClients.clear()
   if (axiosMod) {
     axiosMod.api.get = originalApiGet
+    axiosMod.api.post = originalApiPost
+    axiosMod.api.patch = originalApiPatch
     axiosMod.clearApiCache()
   }
   if (authServiceMod) {
@@ -770,4 +780,286 @@ test('PayPalReturnPage links paid orders to /dashboard/bookings', async () => {
 
   const links = renderer.root.findAll((node) => node.props?.to === '/dashboard/bookings')
   assert.equal(links.length, 1)
+})
+
+test('BusinessPayoutsPage opens refund modal and submits approve decision on Duyệt hoàn click', async () => {
+  const posted = []
+  axiosMod.api.get = async (url) => {
+    if (url === '/payments/payouts/') {
+      return {
+        status: 200,
+        data: {
+          pending_payouts: [],
+          batches_history: [],
+          summary: { gross_amount: 0, vendor_net_amount: 0, platform_fee: 0, conservation_fund: 0 },
+          pending_vendors_count: 0,
+          capabilities: { execute: false, reason: 'Mock mode' },
+        },
+      }
+    }
+    if (url === '/payments/refunds/') {
+      return {
+        status: 200,
+        data: {
+          pending_count: 1,
+          refunded_count: 0,
+          results: [
+            {
+              id: 88,
+              order_vendor_id: 88,
+              order_code: 'ORD-2026-CRT964083',
+              tour_title: 'Nguyễn Văn Mười',
+              vendor_name: 'Công ty TNHH Du lịch Sinh thái Sơn Trà Xanh',
+              customer_name: 'Phong Nguyễn',
+              customer_phone: '0976555444',
+              payment_gateway: 'vnpay',
+              subtotal: 230000,
+              max_refundable_amount: 230000,
+              refund_status: 'requested',
+              refund_status_label: 'Chờ duyệt hoàn tiền',
+              refund_reason: 'Thay đổi lịch trình cá nhân',
+            },
+          ],
+        },
+      }
+    }
+    return { status: 200, data: {} }
+  }
+  axiosMod.api.post = async (url, body) => {
+    posted.push({ url, body })
+    return { status: 200, data: { success: true } }
+  }
+
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/admin/payouts'] },
+            React.createElement(BusinessPayoutsPage)
+          )
+        )
+      )
+    )
+    await flushAsync(40)
+  })
+
+  const refundsTab = renderer.root.findAllByType('button').find((b) => collectText(b).includes('Yêu cầu hoàn tiền'))
+  assert.ok(refundsTab)
+  await act(async () => {
+    refundsTab.props.onClick()
+  })
+
+  const approveBtn = renderer.root.findAllByType('button').find((b) => collectText(b).includes('Duyệt hoàn'))
+  assert.ok(approveBtn)
+  await act(async () => {
+    approveBtn.props.onClick()
+  })
+
+  const modalTitle = renderer.root.findByProps({ id: 'refund-process-title' })
+  assert.match(collectText(modalTitle), /Duyệt hoàn tiền #ORD-2026-CRT964083/)
+
+  const form = renderer.root.findByType('form')
+  await act(async () => {
+    await form.props.onSubmit({ preventDefault() {} })
+    await flushAsync(40)
+  })
+
+  assert.equal(posted.length, 1)
+  assert.equal(posted[0].url, '/payments/refunds/88/process/')
+  assert.deepEqual(posted[0].body, {
+    decision: 'approve',
+    admin_note: '',
+    amount: '230000',
+  })
+  assert.match(collectText(renderer.root), /Đã hoàn tiền/)
+})
+
+test('BusinessPayoutsPage shows vendor bank info and executes both single and batch mock payouts', async () => {
+  const posted = []
+  axiosMod.api.get = async (url) => {
+    if (url === '/payments/payouts/') {
+      return {
+        status: 200,
+        data: {
+          pending_payouts: [
+            {
+              vendor_id: 4,
+              vendor_name: 'Sơn Trà Xanh',
+              bank_name: 'Vietcombank',
+              bank_account_number: '0123456789',
+              bank_account_holder: 'SON TRA XANH',
+              bank_details_complete: true,
+              missing_bank_fields: [],
+              unpaid_orders_count: 1,
+              gross_amount: 500000,
+              platform_fee: 50000,
+              conservation_fund: 50000,
+              vendor_net_amount: 400000,
+              orders: [],
+            },
+          ],
+          batches_history: [],
+          summary: { gross_amount: 500000, vendor_net_amount: 400000, platform_fee: 50000, conservation_fund: 50000 },
+          pending_vendors_count: 1,
+          capabilities: { execute: true, simulated: true, reason: 'Chế độ mô phỏng' },
+        },
+      }
+    }
+    if (url === '/payments/refunds/') {
+      return { status: 200, data: { pending_count: 0, refunded_count: 0, results: [] } }
+    }
+    return { status: 200, data: {} }
+  }
+  axiosMod.api.post = async (url, body) => {
+    posted.push({ url, body })
+    return { status: 200, data: { success: true, message: 'Đã giải ngân đợt #PAYOUT-20261227-ABC123.' } }
+  }
+
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/admin/payouts'] },
+            React.createElement(BusinessPayoutsPage)
+          )
+        )
+      )
+    )
+    await flushAsync(40)
+  })
+
+  const pageText = collectText(renderer.root)
+  assert.match(pageText, /Vietcombank/)
+  assert.match(pageText, /0123456789/)
+
+  const singleBtn = renderer.root.findAllByType('button').find((b) => collectText(b) === 'Chi trả')
+  assert.ok(singleBtn)
+  await act(async () => {
+    await singleBtn.props.onClick()
+    await flushAsync(40)
+  })
+  assert.deepEqual(posted[0], { url: '/payments/payouts/execute/', body: { vendor_ids: [4] } })
+
+  const batchBtn = renderer.root.findAllByType('button').find((b) => collectText(b).includes('Giải ngân toàn bộ đợt'))
+  assert.ok(batchBtn)
+  await act(async () => {
+    await batchBtn.props.onClick()
+    await flushAsync(40)
+  })
+  assert.deepEqual(posted[1], { url: '/payments/payouts/execute/', body: {} })
+  assert.match(collectText(renderer.root), /Đã giải ngân/)
+})
+
+test('VendorCompanyProfile allows updating bank account fields via PATCH /vendors/profile/', async () => {
+  const patches = []
+  axiosMod.api.get = async (url) => {
+    if (url === '/vendors/profile/') {
+      return {
+        status: 200,
+        data: {
+          status: 'success',
+          data: {
+            id: 4,
+            brand_name: 'Sơn Trà Xanh',
+            business_license_code: '0401234567',
+            phone: '0905111222',
+            email: 'vendor@example.com',
+            bank_name: '',
+            bank_account_number: '',
+            bank_account_holder: '',
+            bank_details_complete: false,
+            guides_count: 2,
+            status: 'approved',
+            created_at: '2026-12-01T00:00:00Z',
+          },
+        },
+      }
+    }
+    return { status: 200, data: {} }
+  }
+  axiosMod.api.patch = async (url, body) => {
+    patches.push({ url, body })
+    return {
+      status: 200,
+      data: {
+        status: 'success',
+        data: {
+          id: 4,
+          brand_name: body.brand_name,
+          business_license_code: body.business_license_code,
+          phone: body.phone,
+          email: body.email,
+          bank_name: body.bank_name,
+          bank_account_number: body.bank_account_number,
+          bank_account_holder: body.bank_account_holder,
+          bank_details_complete: true,
+          guides_count: 2,
+          status: 'approved',
+          created_at: '2026-12-01T00:00:00Z',
+        },
+      },
+    }
+  }
+
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/vendor/profile'] },
+            React.createElement(VendorCompanyProfile)
+          )
+        )
+      )
+    )
+    await flushAsync(40)
+  })
+
+  const editBtn = renderer.root.findAllByType('button').find((b) => collectText(b).includes('Chỉnh sửa hồ sơ'))
+  assert.ok(editBtn)
+  await act(async () => {
+    editBtn.props.onClick()
+  })
+
+  const inputs = renderer.root.findAllByType('input')
+  const bankNameInput = inputs.find((i) => i.props.placeholder?.includes('Vietcombank'))
+  const bankAccInput = inputs.find((i) => i.props.placeholder?.includes('0123456789'))
+  const bankHolderInput = inputs.find((i) => i.props.placeholder?.includes('CONG TY SON TRA XANH'))
+  assert.ok(bankNameInput && bankAccInput && bankHolderInput)
+
+  await act(async () => {
+    bankNameInput.props.onChange({ target: { value: 'Vietcombank' } })
+    bankAccInput.props.onChange({ target: { value: '0123456789' } })
+    bankHolderInput.props.onChange({ target: { value: 'SON TRA XANH' } })
+  })
+
+  const form = renderer.root.findByType('form')
+  await act(async () => {
+    await form.props.onSubmit({ preventDefault() {} })
+    await flushAsync(40)
+  })
+
+  assert.equal(patches.length, 1)
+  assert.equal(patches[0].url, '/vendors/profile/')
+  assert.equal(patches[0].body.bank_name, 'Vietcombank')
+  assert.equal(patches[0].body.bank_account_number, '0123456789')
+  assert.equal(patches[0].body.bank_account_holder, 'SON TRA XANH')
+  assert.match(collectText(renderer.root), /0123456789/)
 })

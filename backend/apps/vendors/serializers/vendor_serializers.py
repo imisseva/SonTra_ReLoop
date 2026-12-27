@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from apps.accounts.models.user_models import Users
 from ..models.vendor_models import Vendors, Guides
+from ..services.bank_info import extract_vendor_bank_info
 import secrets
 import string
 
@@ -149,13 +150,37 @@ class VendorSendApprovalEmailSerializer(serializers.Serializer):
 class VendorCompanyProfileSerializer(serializers.ModelSerializer):
     account_email = serializers.EmailField(source='user.email', read_only=True)
     guides_count = serializers.IntegerField(read_only=True)
+    bank_name = serializers.SerializerMethodField()
+    bank_account_number = serializers.SerializerMethodField()
+    bank_account_holder = serializers.SerializerMethodField()
+    bank_details_complete = serializers.SerializerMethodField()
 
     class Meta:
         model = Vendors
         fields = (
             'id', 'brand_name', 'logo_url', 'business_license_code', 'phone', 'email', 'account_email',
+            'bank_name', 'bank_account_number', 'bank_account_holder', 'bank_details_complete',
             'guides_count', 'status', 'rejection_reason', 'created_at',
         )
+
+    def _bank_info(self, obj):
+        cache = getattr(obj, '_bank_info_cache', None)
+        if cache is None:
+            cache = extract_vendor_bank_info(obj)
+            obj._bank_info_cache = cache
+        return cache
+
+    def get_bank_name(self, obj):
+        return self._bank_info(obj)['bank_name']
+
+    def get_bank_account_number(self, obj):
+        return self._bank_info(obj)['bank_account_number']
+
+    def get_bank_account_holder(self, obj):
+        return self._bank_info(obj)['bank_account_holder']
+
+    def get_bank_details_complete(self, obj):
+        return self._bank_info(obj)['bank_details_complete']
 
 
 class VendorCompanyProfileUpdateSerializer(serializers.Serializer):
@@ -163,9 +188,31 @@ class VendorCompanyProfileUpdateSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
     email = serializers.EmailField(required=False, allow_blank=True)
     business_license_code = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    bank_name = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    bank_account_number = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    bank_account_holder = serializers.CharField(max_length=255, required=False, allow_blank=True)
     logo_url = serializers.URLField(max_length=1000, required=False, allow_blank=True)
     logo = serializers.FileField(required=False, allow_null=True, write_only=True)
     remove_logo = serializers.BooleanField(required=False, default=False, write_only=True)
+
+    def validate(self, attrs):
+        bank_fields = ('bank_name', 'bank_account_number', 'bank_account_holder')
+        if any(field in attrs for field in bank_fields):
+            vendor = self.context.get('vendor')
+            current = extract_vendor_bank_info(vendor) if vendor is not None else {}
+            merged = {
+                field: (attrs[field].strip() if field in attrs else current.get(field, ''))
+                for field in bank_fields
+            }
+            filled = [field for field in bank_fields if merged[field]]
+            if 0 < len(filled) < len(bank_fields):
+                raise serializers.ValidationError(
+                    'Vui lòng nhập đầy đủ Tên ngân hàng, Số tài khoản và Tên chủ tài khoản.'
+                )
+            for field in bank_fields:
+                if field in attrs:
+                    attrs[field] = merged[field]
+        return attrs
 
     def validate_brand_name(self, value):
         cleaned = value.strip()

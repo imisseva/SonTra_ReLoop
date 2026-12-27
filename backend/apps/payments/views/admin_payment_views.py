@@ -164,8 +164,13 @@ class PayoutExecuteView(APIView):
     permission_classes = [IsAuthenticated, IsSystemAdmin]
 
     def post(self, request):
-        from ..services.admin_payout_service import simulate_payout_batch
-        return Response(simulate_payout_batch(), status=status.HTTP_200_OK)
+        from ..services.admin_payout_service import execute_payout_batch
+        vendor_ids = request.data.get('vendor_ids') if isinstance(request.data, dict) else None
+        try:
+            result = execute_payout_batch(vendor_ids=vendor_ids)
+            return Response(result, status=status.HTTP_200_OK)
+        except ValueError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
 class RevenueReportAdminView(APIView):
     """
