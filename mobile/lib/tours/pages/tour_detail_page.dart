@@ -3,7 +3,9 @@ import '../widgets/tour_reviews_section.dart';
 import 'package:flutter/material.dart';
 import '../domain/entities/tour.dart';
 import 'tour_map_page.dart';
+import '../../booking/data/tour_cart_store.dart';
 import '../../booking/pages/booking_page.dart';
+import '../../booking/widgets/cart_icon_button.dart';
 import '../data/tour_repository.dart';
 import 'tour_vendor_link.dart';
 import '../data/walking_route_repository.dart';
@@ -84,6 +86,12 @@ class _TourDetailPageState extends State<TourDetailPage> {
             title: const Text('Chi tiết cung đường',
                 style: TextStyle(color: _ink, fontWeight: FontWeight.w800)),
             iconTheme: const IconThemeData(color: _ink),
+            actions: const [
+              Padding(
+                padding: EdgeInsets.only(right: 10),
+                child: Center(child: CartIconButton(compact: true)),
+              ),
+            ],
           ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -196,6 +204,62 @@ class _TourDetailPageState extends State<TourDetailPage> {
                                       initialScheduleId: selectedId))),
                       style: FilledButton.styleFrom(backgroundColor: _forest),
                       child: const Text('Đặt tour ngay'),
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: OutlinedButton.icon(
+                      onPressed: selectedId == null
+                          ? null
+                          : () async {
+                              final matched = schedules
+                                  .where((s) => s.id == selectedId)
+                                  .toList();
+                              if (matched.isEmpty) return;
+                              final sched = matched.first;
+                              final schedId = int.tryParse(sched.id) ?? 0;
+                              if (schedId <= 0 || sched.remainingSlots <= 0) {
+                                return;
+                              }
+                              final result =
+                                  await TourCartStore.instance.addItem(
+                                TourCartItem(
+                                  tourId: tour.id,
+                                  scheduleId: schedId,
+                                  title: tour.title,
+                                  imageUrl: tour.imageUrl,
+                                  vendorName: '${tour.vendor['name'] ?? ''}',
+                                  vendorId:
+                                      int.tryParse('${tour.vendor['id'] ?? ''}'),
+                                  tourType: tour.tourType,
+                                  scheduleDate: sched.formattedDate.isNotEmpty
+                                      ? sched.formattedDate
+                                      : sched.date,
+                                  startTime: sched.startTime,
+                                  endTime: sched.endTime,
+                                  unitPrice: sched.price > 0
+                                      ? sched.price
+                                      : tour.price,
+                                  remainingSlots: sched.remainingSlots,
+                                  adultsCount: 1,
+                                ),
+                              );
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(result.merged
+                                      ? 'Đã tăng số khách cho lịch này trong giỏ'
+                                      : 'Đã thêm tour vào giỏ'),
+                                  action: SnackBarAction(
+                                    label: 'Xem giỏ',
+                                    onPressed: () => openTourCartSheet(context),
+                                  ),
+                                ),
+                              );
+                            },
+                      icon: const Icon(Icons.add_shopping_cart_outlined,
+                          size: 17),
+                      label: const Text('Thêm vào giỏ'),
                     ),
                   ),
                   SizedBox(

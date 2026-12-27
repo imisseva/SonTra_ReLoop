@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../booking/widgets/cart_icon_button.dart';
 import '../../community/pages/community_page.dart';
 import '../../tours/data/tour_repository.dart';
 import '../../tours/domain/entities/tour.dart';
@@ -140,6 +141,8 @@ class _SafeTrekkingPageState extends State<SafeTrekkingPage> {
                 ),
                 const SizedBox(width: 6),
               ],
+              const CartIconButton(compact: true),
+              const SizedBox(width: 8),
               IconButton(
                 tooltip: 'Tải lại',
                 onPressed: _load,

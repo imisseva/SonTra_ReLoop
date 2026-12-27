@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../booking/widgets/cart_icon_button.dart';
 import '../../core/utils/media_url.dart';
 import '../../flash_sales/domain/entities/flash_sale.dart';
 import '../../guide/data/guide_notification_repository.dart';
@@ -107,6 +108,8 @@ class UserHomeHeader extends StatelessWidget {
                   onTap: weather != null ? onOpenWeatherDetails : onRetryWeather,
                 ),
               ),
+              const SizedBox(width: 6),
+              const CartIconButton(compact: true),
               const SizedBox(width: 6),
               _NotificationBellButton(
                 unreadCount: unreadNotifications,

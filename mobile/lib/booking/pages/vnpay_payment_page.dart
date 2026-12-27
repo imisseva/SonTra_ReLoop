@@ -4,6 +4,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../core/constants/app_config.dart';
 import '../data/booking_repository.dart';
+import '../data/tour_cart_store.dart';
 import '../domain/entities/booking.dart';
 import 'payment_page.dart';
 
@@ -57,6 +58,7 @@ class _VNPayPaymentPageState extends State<VNPayPaymentPage> {
     }
     final orderStatus = data['order_payment_status'];
     if (orderStatus == 'paid') {
+      TourCartStore.instance.finalizePendingOrderIfMatches(_orderId);
       Navigator.pushReplacement(
           context,
           MaterialPageRoute<void>(
@@ -68,6 +70,9 @@ class _VNPayPaymentPageState extends State<VNPayPaymentPage> {
     final expired = expiresAt != null && !expiresAt.isAfter(DateTime.now());
     final cancelled = data['cancelled'] == true ||
         ['cancelled', 'canceled', 'refunded'].contains(orderStatus);
+    if (cancelled || expired) {
+      TourCartStore.instance.clearPendingOrderIfMatches(_orderId);
+    }
     setState(() {
       _closed = cancelled || expired || data['needs_review'] == true;
       _message = data['needs_review'] == true
@@ -91,6 +96,19 @@ class _VNPayPaymentPageState extends State<VNPayPaymentPage> {
       return result;
     }
     return widget.repository.vnpayStatus(_orderId);
+  }
+
+  Future<void> _cancelOrder() async {
+    if (_busy || _closed) return;
+    setState(() => _busy = true);
+    try {
+      final result = await widget.repository.cancelVNPay(_orderId);
+      _updateStatus(result);
+    } catch (error) {
+      if (mounted) setState(() => _message = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _run({required bool checkout}) async {
@@ -155,6 +173,14 @@ class _VNPayPaymentPageState extends State<VNPayPaymentPage> {
           OutlinedButton(
             onPressed: _busy ? null : () => _run(checkout: false),
             child: const Text('Kiểm tra trạng thái'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _busy || _closed ? null : _cancelOrder,
+            child: const Text(
+              'Hủy đơn và trả chỗ',
+              style: TextStyle(color: Color(0xFFAB3C26)),
+            ),
           ),
         ]),
       );

@@ -91,6 +91,65 @@ class BookingRepository {
   Future<Map<String, dynamic>> confirmVNPay(Map<String, String> params) =>
       _postData(Appconfig.vnpayReturnUrl, params);
 
+  Future<Map<String, dynamic>> cancelVNPay(int orderId) =>
+      _postData(Appconfig.vnpayCancelUrl, {'order_id': orderId});
+
+  Future<Map<String, dynamic>> quoteCart({
+    required List<Map<String, dynamic>> items,
+    String voucherCode = '',
+    bool usePointsDiscount = false,
+  }) =>
+      _postData(Appconfig.cartQuoteUrl, {
+        'items': items,
+        'voucher_code': voucherCode.trim(),
+        'use_points_discount': usePointsDiscount,
+      });
+
+  Future<BookingResult> checkoutCart({
+    required List<Map<String, dynamic>> items,
+    required String name,
+    required String phone,
+    required String email,
+    required String pickupLocation,
+    required BookingPayment payment,
+    required bool healthDeclared,
+    String voucherCode = '',
+    bool usePointsDiscount = false,
+    int? expectedTotalPrice,
+  }) async {
+    final post = ApiClient.using(_client).post;
+    final response = await post(
+      Uri.parse(Appconfig.cartCheckoutUrl),
+      headers: AuthSession.headers,
+      body: jsonEncode({
+        'items': items,
+        'customer_name': name,
+        'customer_phone': phone,
+        'customer_email': email,
+        'pickup_location': pickupLocation,
+        'payment_method': payment.name,
+        'health_declared': healthDeclared,
+        if (voucherCode.trim().isNotEmpty) 'voucher_code': voucherCode.trim(),
+        'use_points_discount': usePointsDiscount,
+        if (expectedTotalPrice != null)
+          'expected_total_price': expectedTotalPrice,
+      }),
+    ).timeout(const Duration(seconds: 30));
+    _check(response);
+    return BookingResult.fromJson(_data(response));
+  }
+
+  Future<void> cancelPayOS(int orderCode,
+      {String reason = 'Khách hủy thanh toán'}) async {
+    final post = ApiClient.using(_client).post;
+    final response = await post(
+      Uri.parse(Appconfig.payosCancelUrl),
+      headers: AuthSession.headers,
+      body: jsonEncode({'order_code': orderCode, 'reason': reason}),
+    ).timeout(const Duration(seconds: 15));
+    _check(response);
+  }
+
   Future<Map<String, dynamic>> _postData(
       String url, Map<String, dynamic> body) async {
     final post = ApiClient.using(_client).post;

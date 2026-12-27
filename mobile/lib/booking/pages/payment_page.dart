@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -10,10 +12,14 @@ class PaymentPage extends StatefulWidget {
   const PaymentPage(
       {super.key,
       required this.booking,
-      this.repository = const BookingRepository()});
+      this.repository = const BookingRepository(),
+      this.onPaymentSuccess,
+      this.onCancelled});
 
   final BookingResult booking;
   final BookingRepository repository;
+  final VoidCallback? onPaymentSuccess;
+  final VoidCallback? onCancelled;
 
   @override
   State<PaymentPage> createState() => _PaymentPageState();
@@ -22,11 +28,24 @@ class PaymentPage extends StatefulWidget {
 class _PaymentPageState extends State<PaymentPage> {
   Map<String, dynamic>? _payment;
   bool _loading = true;
+  bool _cancelling = false;
   String? _error;
+  int _remainingSeconds = 15 * 60;
+  Timer? _countdownTimer;
+
+  bool get _isExpired => _remainingSeconds <= 0;
 
   @override
   void initState() {
     super.initState();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_remainingSeconds <= 0) {
+        _countdownTimer?.cancel();
+        return;
+      }
+      setState(() => _remainingSeconds -= 1);
+    });
     if (widget.booking.qrCode.isNotEmpty &&
         widget.booking.paymentOrderCode > 0) {
       _payment = {
@@ -37,6 +56,12 @@ class _PaymentPageState extends State<PaymentPage> {
     } else {
       _createPayment();
     }
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -56,13 +81,39 @@ class _PaymentPageState extends State<PaymentPage> {
           const SizedBox(height: 8),
           const Text('Quét mã QR để thanh toán bằng VietQR',
               style: TextStyle(color: Color(0xFF718078))),
+          const SizedBox(height: 6),
+          Text(
+            _isExpired
+                ? 'Mã QR đã hết hạn sau 15 phút. Vui lòng tạo lại đơn.'
+                : 'Thời gian giữ chỗ còn lại: ${(_remainingSeconds ~/ 60).toString().padLeft(2, '0')}:${(_remainingSeconds % 60).toString().padLeft(2, '0')}',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: _isExpired
+                  ? const Color(0xFFAB3C26)
+                  : const Color(0xFF4E7567),
+            ),
+          ),
           const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
                 color: const Color(0xFFE6EFEB),
                 borderRadius: BorderRadius.circular(18)),
-            child: qr.isEmpty
+            child: _isExpired
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 28),
+                      child: Text(
+                        'Mã QR đã hết hạn. Vui lòng đóng và thanh toán lại từ giỏ hàng.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: Color(0xFFAB3C26),
+                            fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  )
+                : qr.isEmpty
                 ? Center(
                     child: Text(_loading
                         ? 'Đang tạo mã thanh toán...'
@@ -89,15 +140,25 @@ class _PaymentPageState extends State<PaymentPage> {
                 child:
                     Text(_error!, style: const TextStyle(color: Colors.red))),
           const SizedBox(height: 18),
-          if (qr.isEmpty && !_loading)
+          if (qr.isEmpty && !_loading && !_isExpired)
             OutlinedButton(
                 onPressed: _createPayment,
                 child: const Text('Thử tải lại mã QR')),
           FilledButton(
-            onPressed: _loading || qr.isEmpty ? null : _checkStatus,
+            onPressed: _loading || _cancelling || _isExpired || qr.isEmpty
+                ? null
+                : _checkStatus,
             style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF4E7567)),
             child: Text(_loading ? 'Đang tải...' : 'Tôi đã thanh toán'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _cancelling ? null : _cancelAndClose,
+            child: Text(
+              _cancelling ? 'Đang hủy mã thanh toán...' : 'Hủy thanh toán',
+              style: const TextStyle(color: Color(0xFF718078)),
+            ),
           ),
         ],
       ),
@@ -152,7 +213,30 @@ class _PaymentPageState extends State<PaymentPage> {
     }
   }
 
+  Future<void> _cancelAndClose() async {
+    if (_cancelling) return;
+    setState(() {
+      _cancelling = true;
+      _error = null;
+    });
+    final orderCode = int.tryParse('${_payment?['orderCode']}') ??
+        widget.booking.paymentOrderCode;
+    if (orderCode > 0) {
+      try {
+        await widget.repository.cancelPayOS(orderCode);
+      } catch (_) {
+        // Best-effort server cancellation; still close sheet/page cleanly.
+      }
+    }
+    widget.onCancelled?.call();
+    if (mounted) {
+      Navigator.of(context).maybePop();
+    }
+  }
+
   void _showSuccess() {
+    _countdownTimer?.cancel();
+    widget.onPaymentSuccess?.call();
     Navigator.pushReplacement(
         context,
         MaterialPageRoute<void>(
