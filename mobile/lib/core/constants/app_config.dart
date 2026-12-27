@@ -41,6 +41,8 @@ class Appconfig {
   static String get statsUrl => '$gamificationBaseUrl/stats/';
   static String get vouchersUrl => '$gamificationBaseUrl/my-vouchers/';
   static String get bookingUrl => '$ordersBaseUrl/booking/';
+  static String get cartQuoteUrl => '$ordersBaseUrl/cart-quote/';
+  static String get cartCheckoutUrl => '$ordersBaseUrl/cart-checkout/';
   static String get myBookingsUrl => '$ordersBaseUrl/my-bookings/';
   static String refundRequestUrl(int id) =>
       '$toursBaseUrl/my-bookings/$id/refund-request/';
@@ -55,7 +57,9 @@ class Appconfig {
   static String get chatbotHistoryUrl => '$chatbotBaseUrl/history/';
   // payOS credentials are managed in backend/.env. The app calls our backend.
   static String get payosCreateUrl => '$paymentsBaseUrl/payos/create-link/';
+  static String get payosCancelUrl => '$paymentsBaseUrl/payos/cancel-link/';
   static String get vnpayCreateUrl => '$paymentsBaseUrl/vnpay/create-payment/';
+  static String get vnpayCancelUrl => '$paymentsBaseUrl/vnpay/cancel/';
   static String get vnpayReturnUrl => '$paymentsBaseUrl/vnpay/return/';
   static String get vnpayCallbackOrigin {
     const configured = String.fromEnvironment('VNPAY_RETURN_ORIGIN');

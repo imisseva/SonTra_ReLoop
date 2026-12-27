@@ -334,9 +334,11 @@ class EcoPageHeader extends StatelessWidget {
                       color: EcoColors.text),
                   style: IconButton.styleFrom(
                     backgroundColor: EcoColors.background,
-                    minimumSize: const Size(40, 40),
+                    minimumSize: const Size(36, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(11),
                       side: const BorderSide(color: EcoColors.border),
                     ),
                   ),

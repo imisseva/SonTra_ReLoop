@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../booking/widgets/cart_icon_button.dart';
 import '../../core/utils/media_url.dart';
 import '../../flash_sales/domain/entities/flash_sale.dart';
 import '../../guide/data/guide_notification_repository.dart';
@@ -47,13 +48,13 @@ class UserHomeHeader extends StatelessWidget {
           decoration: const BoxDecoration(
             border: Border(bottom: BorderSide(color: EcoColors.border)),
           ),
-          padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
           child: Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
-                padding: const EdgeInsets.all(4),
+                width: 36,
+                height: 36,
+                padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   color: EcoColors.mintSoft,
                   borderRadius: BorderRadius.circular(13),
@@ -107,7 +108,9 @@ class UserHomeHeader extends StatelessWidget {
                   onTap: weather != null ? onOpenWeatherDetails : onRetryWeather,
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
+              const CartIconButton(compact: true),
+              const SizedBox(width: 4),
               _NotificationBellButton(
                 unreadCount: unreadNotifications,
                 onPressed: onOpenNotifications,
@@ -181,7 +184,7 @@ class _HeaderWeatherPill extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
           decoration: BoxDecoration(
             color: EcoColors.warningSoft,
             borderRadius: BorderRadius.circular(12),
@@ -190,13 +193,13 @@ class _HeaderWeatherPill extends StatelessWidget {
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.cloud_off_rounded, size: 15, color: EcoColors.warning),
+              Icon(Icons.cloud_off_rounded, size: 14, color: EcoColors.warning),
               SizedBox(width: 4),
               Text(
                 'Thử lại',
                 style: TextStyle(
                   color: EcoColors.warning,
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -271,7 +274,8 @@ class _NotificationBellButton extends StatelessWidget {
               color: EcoColors.text, size: 22),
           style: IconButton.styleFrom(
             backgroundColor: EcoColors.background,
-            minimumSize: const Size(38, 38),
+            minimumSize: const Size(36, 36),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             padding: EdgeInsets.zero,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),

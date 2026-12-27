@@ -399,16 +399,17 @@ export default function TourCartDrawer({ onOrderSuccess }) {
   };
 
   const canUsePortal = typeof document !== 'undefined' && Boolean(document.body && document.body.nodeType === 1);
+  const drawerVisible = isOpen && !payosOpen;
 
   const drawerContent = (
     <div
-      aria-hidden={!isOpen}
+      aria-hidden={!drawerVisible}
       className={`fixed inset-0 z-50 flex justify-end transition-opacity duration-300 ${
-        isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        drawerVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
       }`}
       style={{
         backgroundColor: 'rgba(24, 36, 30, 0.42)',
-        backdropFilter: isOpen ? 'blur(2px)' : 'none',
+        backdropFilter: drawerVisible ? 'blur(2px)' : 'none',
       }}
     >
       <button
@@ -832,6 +833,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                         <button
                           type="button"
                           disabled={paypalConfig?.available === false}
+                          title={paypalConfig?.available === false ? 'PayPal Sandbox chưa được cấu hình trên máy chủ' : 'Thanh toán qua PayPal Sandbox'}
                           onClick={() => setPaymentMethod('paypal')}
                           className={`rounded-xl border px-2.5 py-2 text-xs font-semibold ${
                             paymentMethod === 'paypal'

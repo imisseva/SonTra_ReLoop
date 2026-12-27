@@ -132,7 +132,7 @@ export const PayOSPaymentModal = ({ isOpen, onClose, onCancelled, paymentData, o
   if (!isOpen || !paymentData) return null;
 
   return (
-    <div className="sr-user-scope fixed inset-0 z-50 bg-[#26352E]/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
+    <div className="sr-user-scope fixed inset-0 z-[70] bg-[#26352E]/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto animate-fade-in">
       <div className="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-[#E5EAE5] relative space-y-5">
 
         {/* Close Button */}

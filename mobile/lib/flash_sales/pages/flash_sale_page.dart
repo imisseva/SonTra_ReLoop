@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../booking/pages/booking_page.dart';
+import '../../booking/widgets/cart_icon_button.dart';
 import '../../tours/data/tour_repository.dart';
 import '../../tours/domain/repositories/tour_repository.dart';
 import '../data/flash_sale_repository.dart';
@@ -147,6 +148,12 @@ class _FlashSalePageState extends State<FlashSalePage> {
               icon: const Icon(Icons.arrow_back, size: 20),
             ),
           ),
+          actions: const [
+            Padding(
+              padding: EdgeInsets.only(right: 10),
+              child: Center(child: CartIconButton(compact: true)),
+            ),
+          ],
           backgroundColor: const Color(0xFFFFFFFF),
         ),
         body: FutureBuilder<FlashSaleSession?>(

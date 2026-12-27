@@ -49,6 +49,7 @@ class CommunityPostImageView(APIView):
             raise Http404 from exc
         response = FileResponse(image, content_type='image/jpeg')
         response['Cache-Control'] = 'private, no-store'
+        response['Cross-Origin-Resource-Policy'] = 'cross-origin'
         return response
 
 

@@ -5,8 +5,10 @@ import '../../flash_sales/domain/entities/flash_sale.dart';
 import '../../auth/data/services/auth_session.dart';
 import '../../tours/data/tour_repository.dart';
 import '../data/booking_repository.dart';
+import '../data/tour_cart_store.dart';
 import '../domain/entities/booking.dart';
 import '../domain/usecases/create_booking_use_case.dart';
+import '../widgets/cart_icon_button.dart';
 import 'payment_page.dart';
 import '../../rewards/data/reward_repository.dart';
 import 'vnpay_payment_page.dart';
@@ -107,6 +109,54 @@ class _BookingPageState extends State<BookingPage> {
     }
   }
 
+  Future<void> _addToCart() async {
+    final sched = _schedule;
+    if (sched == null) return;
+    final schedId = int.tryParse(sched.id) ?? 0;
+    if (schedId <= 0 || sched.remainingSlots <= 0) return;
+
+    final flash = widget.flashSaleItem;
+    final unitPrice = flash?.promoPrice ??
+        (sched.price > 0 ? sched.price : widget.tour.price);
+    final maxSlots =
+        flash != null && flash.remainingSlots > 0 && flash.remainingSlots < sched.remainingSlots
+            ? flash.remainingSlots
+            : sched.remainingSlots;
+
+    final result = await TourCartStore.instance.addItem(
+      TourCartItem(
+        tourId: widget.tour.id,
+        scheduleId: schedId,
+        title: widget.tour.title,
+        imageUrl: widget.tour.imageUrl,
+        vendorName: '${widget.tour.vendor['name'] ?? ''}',
+        vendorId: int.tryParse('${widget.tour.vendor['id'] ?? ''}'),
+        tourType: widget.tour.tourType,
+        scheduleDate:
+            sched.formattedDate.isNotEmpty ? sched.formattedDate : sched.date,
+        startTime: sched.startTime,
+        endTime: sched.endTime,
+        unitPrice: unitPrice,
+        remainingSlots: maxSlots,
+        adultsCount: _adults,
+        childrenCount: _childCount,
+        flashSaleItemId: flash?.id,
+      ),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(result.merged
+            ? 'Đã cộng dồn số khách vào lịch này trong giỏ'
+            : 'Đã thêm vào giỏ tour'),
+        action: SnackBarAction(
+          label: 'Xem giỏ',
+          onPressed: () => openTourCartSheet(context),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _voucherController.dispose();
@@ -133,6 +183,10 @@ class _BookingPageState extends State<BookingPage> {
           backgroundColor: const Color(0xFFF6F8F6),
           scrolledUnderElevation: 0,
           actions: [
+            const Padding(
+              padding: EdgeInsets.only(right: 4),
+              child: Center(child: CartIconButton(compact: true)),
+            ),
             IconButton(
               tooltip: 'Cập nhật lịch khởi hành',
               onPressed:
@@ -142,46 +196,87 @@ class _BookingPageState extends State<BookingPage> {
           ]),
       bottomNavigationBar: SafeArea(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: const BoxDecoration(
               color: Colors.white,
               border: Border(top: BorderSide(color: Color(0xFFE6EBE7)))),
-          child: Row(children: [
-            Expanded(
-                child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
                       _voucherController.text.trim().isEmpty || _hasQuote
                           ? 'Tổng thanh toán'
                           : 'Tạm tính trước giảm giá',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF7C8981))),
-                  Text(_money(total),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          color: Color(0xFFAB3C26),
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800)),
-                ])),
-            FilledButton(
-              onPressed: _loading ||
-                      _applyingVoucher ||
-                      _refreshingSchedules ||
-                      _schedule == null
-                  ? null
-                  : _submit,
-              style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFAB3C26),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
-              child: _loading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Tiếp tục thanh toán'),
-            ),
-          ]),
+                          fontSize: 12, color: Color(0xFF7C8981)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    _money(total),
+                    style: const TextStyle(
+                        color: Color(0xFFAB3C26),
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _loading ||
+                            _refreshingSchedules ||
+                            _schedule == null ||
+                            (_schedule?.remainingSlots ?? 0) <= 0
+                        ? null
+                        : _addToCart,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 13),
+                      side: const BorderSide(color: Color(0xFF4E7567)),
+                      foregroundColor: const Color(0xFF4E7567),
+                    ),
+                    icon:
+                        const Icon(Icons.add_shopping_cart_outlined, size: 17),
+                    label: const Text('Thêm giỏ'),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _loading ||
+                              _applyingVoucher ||
+                              _refreshingSchedules ||
+                              _schedule == null
+                          ? null
+                          : _submit,
+                      style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFAB3C26),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 13)),
+                      child: _loading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Text(
+                              'Tiếp tục thanh toán',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
       body: Form(

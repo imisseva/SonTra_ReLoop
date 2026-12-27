@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../booking/widgets/cart_icon_button.dart';
 import '../../community/pages/community_page.dart';
 import '../../tours/data/tour_repository.dart';
 import '../../tours/domain/entities/tour.dart';
@@ -113,7 +114,8 @@ class _SafeTrekkingPageState extends State<SafeTrekkingPage> {
                     color: EcoColors.text, size: 20),
                 style: IconButton.styleFrom(
                   backgroundColor: EcoColors.background,
-                  minimumSize: const Size(36, 36),
+                  minimumSize: const Size(34, 34),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   padding: EdgeInsets.zero,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(11),
@@ -121,16 +123,17 @@ class _SafeTrekkingPageState extends State<SafeTrekkingPage> {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               if (widget.onTrips != null) ...[
                 IconButton(
                   tooltip: 'Đoàn của tôi',
                   onPressed: widget.onTrips,
                   icon: const Icon(Icons.groups_rounded,
-                      color: EcoColors.primary, size: 20),
+                      color: EcoColors.primary, size: 19),
                   style: IconButton.styleFrom(
                     backgroundColor: EcoColors.mintSoft,
-                    minimumSize: const Size(36, 36),
+                    minimumSize: const Size(34, 34),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     padding: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(11),
@@ -138,16 +141,19 @@ class _SafeTrekkingPageState extends State<SafeTrekkingPage> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 4),
               ],
+              const CartIconButton(compact: true),
+              const SizedBox(width: 4),
               IconButton(
                 tooltip: 'Tải lại',
                 onPressed: _load,
                 icon: const Icon(Icons.refresh_rounded,
-                    color: EcoColors.text, size: 20),
+                    color: EcoColors.text, size: 19),
                 style: IconButton.styleFrom(
                   backgroundColor: EcoColors.background,
-                  minimumSize: const Size(36, 36),
+                  minimumSize: const Size(34, 34),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   padding: EdgeInsets.zero,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(11),

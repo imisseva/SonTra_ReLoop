@@ -34,7 +34,8 @@ class PayPalTests(TestCase):
         self.tour = Tours.objects.create(vendor=self.vendor, title='Tour QA', slug='tour-qa', price=450000, duration_hours=2, status='published')
         self.schedule = TourSchedules.objects.create(tour=self.tour, departure_date=timezone.localdate() + timedelta(days=1), max_capacity=5, price=450000)
         self.booking = {'tour_id': self.tour.id, 'schedule_id': self.schedule.id, 'adults_count': 1,
-                        'customer_name': 'Buyer QA', 'customer_phone': '0901234567', 'payment_method': 'paypal'}
+                        'customer_name': 'Buyer QA', 'customer_phone': '0901234567', 'payment_method': 'paypal',
+                        'health_declared': True}
 
     def book(self):
         return TourService.book_tour_slot(self.booking, customer=self.customer)
@@ -635,8 +636,8 @@ class PayPalTests(TestCase):
         self.customer.save(update_fields=['total_eco_points'])
         voucher = Vouchers.objects.create(
             code='ECO15',
-            title='Giảm 15%',
-            discount_percent=15,
+            title='Giảm 5%',
+            discount_percent=5,
             points_required=0,
             effective_from=timezone.now() - timedelta(days=1),
             effective_to=timezone.now() + timedelta(days=10),
