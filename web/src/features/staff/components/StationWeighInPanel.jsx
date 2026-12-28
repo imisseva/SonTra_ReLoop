@@ -63,14 +63,19 @@ export default function StationWeighInPanel({
       ? internalQueueQuery.data
       : [];
 
-  const stationTours = stationQuery.data?.tours || [];
-  const globalTrashMissions = stationQuery.data?.global_trash_missions || [];
+  const stationTours = Array.isArray(stationQuery.data?.tours) ? stationQuery.data.tours : [];
+  const globalTrashMissions = Array.isArray(stationQuery.data?.global_trash_missions)
+    ? stationQuery.data.global_trash_missions
+    : [];
   const selectedStationTour =
     stationTours.find((t) => String(t.id) === String(stationTourId)) || stationTours[0] || null;
-  const stationParticipants = selectedStationTour?.participants || [];
-  const stationMissions = selectedStationTour?.trash_missions?.length
-    ? selectedStationTour.trash_missions
-    : globalTrashMissions;
+  const stationParticipants = Array.isArray(selectedStationTour?.participants)
+    ? selectedStationTour.participants
+    : [];
+  const stationMissions =
+    Array.isArray(selectedStationTour?.trash_missions) && selectedStationTour.trash_missions.length
+      ? selectedStationTour.trash_missions
+      : globalTrashMissions;
   const selectedStationMission =
     stationMissions.find((m) => String(m.id) === String(stationMissionId)) ||
     stationMissions[0] ||
@@ -81,10 +86,13 @@ export default function StationWeighInPanel({
     ) ||
     stationParticipants[0] ||
     null;
+  const participantCompletedIds = Array.isArray(selectedParticipant?.completed_challenge_ids)
+    ? selectedParticipant.completed_challenge_ids
+    : [];
   const participantAlreadyCompleted = Boolean(
     selectedParticipant &&
       selectedStationMission &&
-      (selectedParticipant.completed_challenge_ids || []).includes(selectedStationMission.id)
+      participantCompletedIds.includes(selectedStationMission.id)
   );
 
   useEffect(() => {

@@ -57,6 +57,16 @@ function readStoredEcoStats(fallbackPoints = 0) {
   };
 }
 
+function persistEcoStatsSafe(stats) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('user_eco_stats', JSON.stringify(stats));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function UserEcoProvider({ children }) {
   // Clear legacy mock localStorage keys
   useEffect(() => {
@@ -167,7 +177,7 @@ export function UserEcoProvider({ children }) {
   const updatePoints = useCallback((newPoints) => {
     setEcoStats(prev => {
       const updated = { ...prev, points: newPoints };
-      localStorage.setItem('user_eco_stats', JSON.stringify(updated));
+      persistEcoStatsSafe(updated);
       return updated;
     });
     setRawUser(prev => prev ? { ...prev, total_eco_points: newPoints } : prev);
@@ -176,7 +186,7 @@ export function UserEcoProvider({ children }) {
   const addPoints = useCallback((amount) => {
     setEcoStats(prev => {
       const updated = { ...prev, points: prev.points + amount };
-      localStorage.setItem('user_eco_stats', JSON.stringify(updated));
+      persistEcoStatsSafe(updated);
       return updated;
     });
   }, [setEcoStats]);
@@ -184,7 +194,7 @@ export function UserEcoProvider({ children }) {
   const deductPoints = useCallback((amount) => {
     setEcoStats(prev => {
       const updated = { ...prev, points: Math.max(0, prev.points - amount) };
-      localStorage.setItem('user_eco_stats', JSON.stringify(updated));
+      persistEcoStatsSafe(updated);
       return updated;
     });
   }, [setEcoStats]);
@@ -220,8 +230,10 @@ export function UserEcoProvider({ children }) {
     }
   }, [updatePoints, setTasks]);
 
-  const completedTasksCount = tasks.filter(t => t.status === 'completed').length;
-  const totalTasksCount = tasks.length;
+  const completedTasksCount = Array.isArray(tasks)
+    ? tasks.filter(t => t?.status === 'completed').length
+    : 0;
+  const totalTasksCount = Array.isArray(tasks) ? tasks.length : 0;
 
   const updateUser = useCallback((nextOrUpdater) => {
     setRawUser((prev) => {

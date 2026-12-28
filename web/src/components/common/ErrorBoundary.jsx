@@ -1,5 +1,17 @@
 import React from 'react';
 
+const CHUNK_RELOAD_KEY = 'sontra_chunk_reload_at';
+
+function isChunkLoadError(error) {
+  const msg = String(error?.message || error || '').toLowerCase();
+  return (
+    error?.name === 'ChunkLoadError' ||
+    msg.includes('failed to fetch dynamically imported module') ||
+    msg.includes('importing a module script failed') ||
+    msg.includes('error loading dynamically imported module')
+  );
+}
+
 /**
  * Catches unexpected render errors so the application displays a recovery view
  * instead of unmounting to a blank white screen.
@@ -16,6 +28,17 @@ export class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('Unhandled UI error:', error, errorInfo);
+    if (isChunkLoadError(error) && typeof window !== 'undefined') {
+      try {
+        const lastReload = Number(window.sessionStorage?.getItem(CHUNK_RELOAD_KEY) || 0);
+        if (Date.now() - lastReload > 15_000) {
+          window.sessionStorage?.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+          window.location.reload();
+        }
+      } catch {
+        // ignore storage restrictions
+      }
+    }
   }
 
   handleReload = () => {

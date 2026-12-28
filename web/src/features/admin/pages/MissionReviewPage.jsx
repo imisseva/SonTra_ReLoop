@@ -64,9 +64,19 @@ function toDatetimeLocalValue(isoString) {
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
 
+function readSafeUserRole() {
+  try {
+    return typeof localStorage !== "undefined"
+      ? String(localStorage.getItem("user_role") || "").toLowerCase()
+      : "";
+  } catch {
+    return "";
+  }
+}
+
 export default function MissionReviewPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const userRole = (typeof localStorage !== "undefined" ? localStorage.getItem("user_role") || "" : "").toLowerCase();
+  const userRole = readSafeUserRole();
   const canManageMissionCatalog = userRole === "system_admin";
   const requestedTab = searchParams.get("tab");
   const initialTab =
@@ -114,9 +124,16 @@ export default function MissionReviewPage() {
   );
 
   const isMissionsError = missionsQuery.isError && missionsQuery.data === undefined;
-  const queueItems = isMissionsError ? [] : bundle.queueItems || [];
-  const missions = isMissionsError ? [] : bundle.missions || [];
-  const tourOptions = isMissionsError ? [] : bundle.tourOptions || [];
+  const safeBundle =
+    bundle && typeof bundle === "object" && !Array.isArray(bundle)
+      ? bundle
+      : EMPTY_MISSIONS_BUNDLE;
+  const queueItems =
+    isMissionsError || !Array.isArray(safeBundle.queueItems) ? [] : safeBundle.queueItems;
+  const missions =
+    isMissionsError || !Array.isArray(safeBundle.missions) ? [] : safeBundle.missions;
+  const tourOptions =
+    isMissionsError || !Array.isArray(safeBundle.tourOptions) ? [] : safeBundle.tourOptions;
   const loading = missionsQuery.isPending && missionsQuery.data === undefined;
   const error =
     actionError ||
@@ -126,16 +143,30 @@ export default function MissionReviewPage() {
 
   const setError = setActionError;
   const setQueueItems = (updater) => {
-    setBundle((prev) => ({
-      ...prev,
-      queueItems: typeof updater === "function" ? updater(prev.queueItems || []) : updater,
-    }));
+    setBundle((prev) => {
+      const base =
+        prev && typeof prev === "object" && !Array.isArray(prev)
+          ? prev
+          : EMPTY_MISSIONS_BUNDLE;
+      const current = Array.isArray(base.queueItems) ? base.queueItems : [];
+      return {
+        ...base,
+        queueItems: typeof updater === "function" ? updater(current) : updater,
+      };
+    });
   };
   const setMissions = (updater) => {
-    setBundle((prev) => ({
-      ...prev,
-      missions: typeof updater === "function" ? updater(prev.missions || []) : updater,
-    }));
+    setBundle((prev) => {
+      const base =
+        prev && typeof prev === "object" && !Array.isArray(prev)
+          ? prev
+          : EMPTY_MISSIONS_BUNDLE;
+      const current = Array.isArray(base.missions) ? base.missions : [];
+      return {
+        ...base,
+        missions: typeof updater === "function" ? updater(current) : updater,
+      };
+    });
   };
 
   useEffect(() => {
@@ -176,7 +207,9 @@ export default function MissionReviewPage() {
       mission_type: mission.mission_type || "eco_action",
       eco_activity_type: mission.eco_activity_type || "trash_pickup",
       tour_id: mission.tour_id ? String(mission.tour_id) : "",
-      checkpoint_ids: (mission.checkpoints || []).map((cp) => cp.id),
+      checkpoint_ids: Array.isArray(mission.checkpoints)
+        ? mission.checkpoints.map((cp) => cp.id)
+        : [],
       reward_points: String(mission.reward_points ?? 100),
       target_weight_kg:
         mission.target_weight_kg != null ? String(mission.target_weight_kg) : "",
@@ -762,7 +795,8 @@ export default function MissionReviewPage() {
 
                 {form.mission_type === "checkin_gps" &&
                   selectedTourObj &&
-                  selectedTourObj.checkpoints?.length > 0 && (
+                  Array.isArray(selectedTourObj.checkpoints) &&
+                  selectedTourObj.checkpoints.length > 0 && (
                     <div className="flex flex-col gap-2 rounded-xl border border-[var(--sr-border)] p-3.5 bg-[var(--sr-bg-page)]">
                       <div className="flex flex-col gap-0.5">
                         <span className="text-xs font-semibold text-[var(--sr-text-primary)]">

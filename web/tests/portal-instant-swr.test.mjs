@@ -668,6 +668,57 @@ test('CommunityFigmaPage does not retain stale tab posts when switching feedType
   assert.doesNotMatch(text, /Bài viết tab Tất cả/)
 })
 
+test('CommunityFigmaPage create post modal shows Đăng submit button and estimated RE-Points', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  axiosMod.api.get = async (url) => {
+    if (url.includes('/leaderboard/')) {
+      return { status: 200, data: { status: 'success', data: [] } }
+    }
+    return { status: 200, data: { status: 'success', can_post: true, data: [] } }
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/dashboard/community'] },
+            React.createElement(CommunityFigmaPage)
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+
+  const openModalBtn = renderer.root.find(
+    (n) => n.type === 'button' && collectText(n).includes('Đăng bài chia sẻ')
+  )
+  await act(async () => {
+    openModalBtn.props.onClick()
+  })
+
+  const dialog = renderer.root.find((n) => n.props.role === 'dialog')
+  const submitBtn = dialog.find((n) => n.type === 'button' && n.props.type === 'submit')
+  assert.equal(collectText(submitBtn).trim(), 'Đăng')
+  assert.doesNotMatch(collectText(dialog), /Gửi BQL duyệt/)
+
+  const kgInput = dialog.find((n) => n.type === 'input' && n.props.id === 'post-kg')
+  await act(async () => {
+    kgInput.props.onChange({ target: { value: '2.5' } })
+  })
+  assert.match(collectText(dialog), /Ước tính \+25 RE-Points/)
+})
+
 test('DashboardFigmaPage bypasses 10s flash cache via force:true and isolates flash invalidation domain', async () => {
   const client = trackClient(
     new QueryClient({

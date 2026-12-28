@@ -9,7 +9,8 @@ const TASK_ICONS = [Trash2, MapPin, ClipboardList];
 
 export default function MissionsFigmaPage() {
   const navigate = useNavigate();
-  const { tasks = [], completedTasksCount = 0, totalTasksCount = 0, completeTask, isLoadingEco } = useUserEco();
+  const { tasks: rawTasks = [], completedTasksCount = 0, totalTasksCount = 0, completeTask, isLoadingEco } = useUserEco();
+  const tasks = Array.isArray(rawTasks) ? rawTasks : [];
   const [toast, setToast] = useState({ message: "", tone: "success" });
   const [selectedTask, setSelectedTask] = useState(null);
   const [proofName, setProofName] = useState("");
