@@ -23,6 +23,7 @@ export const missionService = {
       });
       const response = await api.post(`/challenging/missions/${missionId}/complete/`, formData, {
         headers: { "Content-Type": "multipart/form-data" },
+        timeout: 30000,
       });
       return {
         success: true,

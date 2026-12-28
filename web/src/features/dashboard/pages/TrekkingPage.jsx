@@ -230,7 +230,7 @@ export default function TrekkingPage() {
         special_notes: bookingForm.special_notes
       };
 
-      const res = await api.post("/orders/booking/", payload);
+      const res = await api.post("/orders/booking/", payload, { timeout: 45000 });
       
       const ticketInfo = (res.data && res.data.status === "success" && res.data.data) 
         ? res.data.data 

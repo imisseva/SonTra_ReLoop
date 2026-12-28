@@ -24,6 +24,7 @@ import {
   normalizeDateKey,
   toDateKey,
 } from "../components/DepartureCalendar";
+import VendorTripAttendanceModal from "../components/VendorTripAttendanceModal";
 
 const STATUS_OPTIONS = [
   { value: "all", label: "Tất cả trạng thái" },
@@ -105,6 +106,7 @@ export const VendorBookingsPage = () => {
   const loading = bookingsQuery.isPending && bookingsQuery.data === undefined;
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
+  const [attendanceScheduleId, setAttendanceScheduleId] = useState(null);
 
   const experiences = useMemo(() => {
     const rawTours = toursQuery.data;
@@ -691,6 +693,7 @@ export const VendorBookingsPage = () => {
               selectedBooking={selectedBooking}
               onSelectBooking={setSelectedBooking}
               onUpdateStatus={handleUpdateStatus}
+              onOpenTripAttendance={(scheduleId) => setAttendanceScheduleId(scheduleId)}
               onCreateForDate={handleCreateForDate}
               statusBadgeMap={STATUS_BADGE_MAP}
               formatMoney={formatMoney}
@@ -930,11 +933,40 @@ export const VendorBookingsPage = () => {
                     ) : null}
                   </div>
                 )}
+
+                {activeDetail.tour_schedule_id && (
+                  <div className="border-t border-[var(--sr-border)] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setAttendanceScheduleId(activeDetail.tour_schedule_id)}
+                      className="sr-btn sr-btn-secondary w-full"
+                    >
+                      <UserCheck size={15} aria-hidden="true" />
+                      <span>
+                        {activeDetail.status === "completed"
+                          ? "Xem điểm danh & báo cáo chuyến"
+                          : "Điểm danh từng người & Chốt chuyến"}
+                      </span>
+                    </button>
+                  </div>
+                )}
               </aside>
             )}
             </div>
           )}
         </>
+      )}
+
+      {attendanceScheduleId && (
+        <VendorTripAttendanceModal
+          scheduleId={attendanceScheduleId}
+          onClose={() => setAttendanceScheduleId(null)}
+          onTripChanged={(msg) => {
+            void bookingsQuery.refetch();
+            void toursQuery.refetch();
+            if (msg) showToast(msg);
+          }}
+        />
       )}
     </div>
   );

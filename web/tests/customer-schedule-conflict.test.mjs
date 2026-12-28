@@ -172,9 +172,18 @@ test('collectCustomerBookingSlots and findCustomerScheduleConflict ignore inacti
   assert.equal(slots.length, 1);
   assert.equal(slots[0].orderCode, 'ORD-ACTIVE');
 
-  // Overlapping window (09:30 - 13:00) on 2026-12-30 -> conflict
+  // Re-booking the exact same schedule_id (e.g. for friends) -> allowed
+  assert.equal(
+    findCustomerScheduleConflict(
+      { id: 10, departure_date: '2026-12-30', start_time: '07:30:00', end_time: '11:30:00' },
+      slots
+    ),
+    null
+  );
+
+  // Overlapping window on a DIFFERENT schedule (id: 20, 09:30 - 13:00) on 2026-12-30 -> conflict
   const conflict = findCustomerScheduleConflict(
-    { departure_date: '2026-12-30', start_time: '09:30:00', end_time: '13:00:00' },
+    { id: 20, departure_date: '2026-12-30', start_time: '09:30:00', end_time: '13:00:00' },
     slots
   );
   assert.ok(conflict);

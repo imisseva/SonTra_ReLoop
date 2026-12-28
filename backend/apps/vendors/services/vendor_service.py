@@ -430,7 +430,11 @@ class VendorService:
         except Exception:
             pass
 
-        qs = OrderVendors.objects.select_related('order', 'order__customer', 'vendor').prefetch_related('orderitems_set__tour').order_by('-created_at')
+        qs = OrderVendors.objects.select_related('order', 'order__customer', 'vendor').prefetch_related(
+            'orderitems_set__tour',
+            'orderitems_set__tour_schedule',
+            'orderitems_set__tour_schedule__guide__user',
+        ).order_by('-created_at')
 
         if vendor:
             qs = qs.filter(vendor=vendor)
@@ -457,7 +461,18 @@ class VendorService:
         for ov in qs:
             items = list(ov.orderitems_set.all())
             first_item = items[0] if items else None
+            schedule_obj = first_item.tour_schedule if first_item else None
             tour_title = first_item.tour.title if first_item and first_item.tour else "Tour Sinh Thái Sơn Trà"
+            guide_name = (
+                schedule_obj.guide.user.name
+                if schedule_obj and getattr(schedule_obj, 'guide', None) and getattr(schedule_obj.guide, 'user', None)
+                else ''
+            )
+            time_slot = (
+                f"{str(schedule_obj.start_time)[:5]} - {str(schedule_obj.end_time)[:5]}"
+                if schedule_obj and getattr(schedule_obj, 'start_time', None) and getattr(schedule_obj, 'end_time', None)
+                else '06:00 - 10:30'
+            )
             c_name = ov.order.shipping_address.get('customer_name') if isinstance(ov.order.shipping_address, dict) else (ov.order.customer.name if ov.order.customer else "Khách hàng")
             c_phone = ov.order.shipping_address.get('customer_phone') if isinstance(ov.order.shipping_address, dict) else (ov.order.customer.phone if ov.order.customer else "0905 123 456")
             pickup = ov.order.shipping_address.get('pickup_location') if isinstance(ov.order.shipping_address, dict) else "Đà Nẵng"
@@ -472,6 +487,10 @@ class VendorService:
             results.append({
                 'id': str(ov.id),
                 'order_code': ov.order.order_code,
+                'tour_schedule_id': schedule_obj.id if schedule_obj else None,
+                'schedule_status': schedule_obj.status if schedule_obj else None,
+                'guide_id': schedule_obj.guide_id if schedule_obj else None,
+                'guide_name': guide_name,
                 'is_flash_sale': bool(first_item and first_item.campaign_item_id),
                 'campaign_item_id': first_item.campaign_item_id if first_item else None,
                 'customer_name': c_name,
@@ -481,7 +500,7 @@ class VendorService:
                 'experience_name': tour_title,
                 'booking_date': ov.scheduled_date.strftime('%d/%m/%Y') if ov.scheduled_date else ov.created_at.strftime('%d/%m/%Y'),
                 'booking_date_formatted': ov.scheduled_date.strftime('%d/%m/%Y') if ov.scheduled_date else ov.created_at.strftime('%d/%m/%Y'),
-                'time_slot': '06:00 - 10:30',
+                'time_slot': time_slot,
                 'adults_count': adults_cnt,
                 'children_count': children_cnt,
                 'guests_label': guests_text,
@@ -646,7 +665,7 @@ class VendorService:
             )
 
             if tour:
-                OrderItems.objects.create(
+                created_item = OrderItems.objects.create(
                     order_vendor=ov,
                     tour=tour,
                     tour_schedule=schedule_obj,
@@ -655,6 +674,20 @@ class VendorService:
                     unit_price=unit_price,
                     price_at_sale_time=total_price
                 )
+                if schedule_obj and order.payment_status == 'paid':
+                    from apps.tours.models import TourParticipants
+                    c_name = (data.get('customer_name') or '').strip() or None
+                    c_phone = (data.get('customer_phone') or '').strip() or None
+                    TourParticipants.objects.bulk_create([
+                        TourParticipants(
+                            tour_schedule=schedule_obj,
+                            order_item=created_item,
+                            participant_no=idx,
+                            full_name=c_name if idx == 1 else None,
+                            phone=c_phone if idx == 1 else None,
+                        )
+                        for idx in range(1, total_guests + 1)
+                    ])
 
             if order.payment_status == 'paid':
                 from apps.payments.services.payment_settlement import record_sale_ledger_entry
@@ -664,6 +697,14 @@ class VendorService:
             return {
                 'id': str(ov.id),
                 'order_code': order_code,
+                'tour_schedule_id': schedule_obj.id if schedule_obj else None,
+                'schedule_status': schedule_obj.status if schedule_obj else None,
+                'guide_id': schedule_obj.guide_id if schedule_obj else None,
+                'guide_name': (
+                    schedule_obj.guide.user.name
+                    if schedule_obj and getattr(schedule_obj, 'guide', None) and getattr(schedule_obj.guide, 'user', None)
+                    else ''
+                ),
                 'customer_name': data.get('customer_name', 'Khách hàng mới'),
                 'customer_phone': data.get('customer_phone', ''),
                 'customer_email': customer_email or 'guest@sontra.vn',
@@ -686,6 +727,42 @@ class VendorService:
                 'created_at': timezone.now().strftime('%d/%m/%Y %H:%M')
             }
 
+    @staticmethod
+    def booking_completion_block_reason(ov):
+        """Return an error string if an OrderVendors row cannot be marked completed, else None."""
+        if ov.status == 'cancelled':
+            return 'Không thể hoàn thành đơn đặt chỗ đã hủy.'
+        if getattr(ov, 'refund_status', 'none') in ('requested', 'in_review', 'approved', 'refunded'):
+            return 'Không thể hoàn thành đơn đang có yêu cầu hoàn tiền hoặc đã hoàn tiền.'
+        order_obj = getattr(ov, 'order', None)
+        shipping = getattr(order_obj, 'shipping_address', None) or {}
+        payment_method = str(shipping.get('payment_method') or '').lower()
+        is_online_gateway = payment_method in ('payos', 'vnpay', 'paypal')
+        if is_online_gateway and getattr(order_obj, 'payment_status', None) != 'paid':
+            return 'Đơn đặt chỗ thanh toán trực tuyến chưa hoàn tất thanh toán.'
+        return None
+
+    @staticmethod
+    def notify_completed_bookings(completed_targets):
+        """Issue event/first-trip vouchers and completion notifications for newly completed bookings."""
+        if not completed_targets:
+            return
+        from apps.accounts.models.notification_models import Notifications
+        from apps.gamification.services.voucher_campaign_service import VoucherCampaignService
+        from apps.orders.services.voucher_service import issue_event_voucher
+
+        for customer, vendor, order_code in completed_targets:
+            if customer is None or getattr(customer, 'id', None) is None:
+                continue
+            VoucherCampaignService.issue_first_trip_vouchers_if_eligible(customer)
+            issue_event_voucher(trigger='order_completed', user=customer, vendor=vendor)
+            Notifications.objects.create(
+                user=customer,
+                notification_type='booking_completed',
+                title=f'Hoàn thành chuyến đi #{order_code}',
+                body='Đơn vị lữ hành đã xác nhận hoàn thành chuyến đi. Bạn có thể gửi đánh giá trải nghiệm để nhận RE-Points.',
+            )
+
     @classmethod
     def update_booking_status(cls, booking_id, new_status, vendor_id=None):
         """
@@ -703,9 +780,7 @@ class VendorService:
             'cancelled': 'Đã hủy',
         }
 
-        completed_customer = None
-        completed_vendor = None
-        completed_order_code = None
+        completed_targets = []
 
         with transaction.atomic():
             base_qs = OrderVendors.objects.select_for_update()
@@ -728,12 +803,11 @@ class VendorService:
                 is_online_gateway = payment_method in ('payos', 'vnpay', 'paypal')
 
                 if new_status == 'completed':
-                    if previous_status == 'cancelled':
-                        raise ValueError('Không thể hoàn thành đơn đặt chỗ đã hủy.')
-                    if getattr(ov, 'refund_status', 'none') in ('requested', 'in_review', 'approved', 'refunded'):
-                        raise ValueError('Không thể hoàn thành đơn đang có yêu cầu hoàn tiền hoặc đã hoàn tiền.')
+                    block_reason = cls.booking_completion_block_reason(ov)
+                    if block_reason:
+                        raise ValueError(block_reason)
 
-                if new_status in ('confirmed', 'completed') and is_online_gateway and getattr(order_obj, 'payment_status', None) != 'paid':
+                if new_status == 'confirmed' and is_online_gateway and getattr(order_obj, 'payment_status', None) != 'paid':
                     raise ValueError('Đơn đặt chỗ thanh toán trực tuyến chưa hoàn tất thanh toán.')
 
                 if previous_status == 'cancelled' and new_status != 'cancelled':
@@ -803,9 +877,11 @@ class VendorService:
                 if new_status == 'completed' and previous_status != 'completed' and order_obj is not None:
                     cust = getattr(order_obj, 'customer', None)
                     if cust is not None and getattr(cust, 'id', None) is not None:
-                        completed_customer = cust
-                        completed_vendor = getattr(ov, 'vendor', None)
-                        completed_order_code = getattr(order_obj, 'order_code', None) or str(ov.id)
+                        completed_targets.append((
+                            cust,
+                            getattr(ov, 'vendor', None),
+                            getattr(order_obj, 'order_code', None) or str(ov.id),
+                        ))
 
                 result_payload = {
                     'id': str(ov.id),
@@ -818,19 +894,7 @@ class VendorService:
         if result_payload is None:
             return None
 
-        if completed_customer is not None:
-            from apps.accounts.models.notification_models import Notifications
-            from apps.gamification.services.voucher_campaign_service import VoucherCampaignService
-            from apps.orders.services.voucher_service import issue_event_voucher
-
-            VoucherCampaignService.issue_first_trip_vouchers_if_eligible(completed_customer)
-            issue_event_voucher(trigger='order_completed', user=completed_customer, vendor=completed_vendor)
-            Notifications.objects.create(
-                user=completed_customer,
-                notification_type='booking_completed',
-                title=f'Hoàn thành chuyến đi #{completed_order_code}',
-                body='Đơn vị lữ hành đã xác nhận hoàn thành chuyến đi. Bạn có thể gửi đánh giá trải nghiệm để nhận RE-Points.',
-            )
+        cls.notify_completed_bookings(completed_targets)
 
         return result_payload
 

@@ -461,9 +461,10 @@ def validate_customer_schedule_conflicts(
     order_items_model=None,
 ):
     """
-    Prevent a customer from booking schedules that overlap either with each other
+    Prevent a customer from booking distinct schedules that overlap either with each other
     within the same checkout/booking or with their existing active bookings.
-    Non-overlapping slots on the same day (including back-to-back) are allowed.
+    Re-booking the exact same schedule_id across separate orders (e.g. adding seats for friends)
+    and non-overlapping slots on the same day (including back-to-back) are allowed.
     """
     candidates = []
     for sch in schedules or []:
@@ -568,6 +569,8 @@ def validate_customer_schedule_conflicts(
             continue
 
         for cand in candidates:
+            if cand.get('id') is not None and getattr(ex_sch, 'id', None) == cand['id']:
+                continue
             if (
                 cand['departure_date'] == ex_dep
                 and cand['start_time'] < ex_end

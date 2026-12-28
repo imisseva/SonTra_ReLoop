@@ -157,14 +157,18 @@ export default function StationWeighInPanel({
 
     setSubmittingWeighIn(true);
     try {
-      const res = await api.post("/challenging/missions/station-weigh-in/", {
-        tour_id: selectedStationTour.id,
-        customer_id: selectedParticipant.customer_id,
-        order_vendor_id: selectedParticipant.order_vendor_id,
-        ...(selectedStationMission ? { challenge_id: selectedStationMission.id } : {}),
-        weight_kg: parsedWeight,
-        note: stationNote.trim(),
-      });
+      const res = await api.post(
+        "/challenging/missions/station-weigh-in/",
+        {
+          tour_id: selectedStationTour.id,
+          customer_id: selectedParticipant.customer_id,
+          order_vendor_id: selectedParticipant.order_vendor_id,
+          ...(selectedStationMission ? { challenge_id: selectedStationMission.id } : {}),
+          weight_kg: parsedWeight,
+          note: stationNote.trim(),
+        },
+        { timeout: 30000 }
+      );
       const data = res.data || {};
       const certPart = data.certificate_code ? ` · Chứng nhận: ${data.certificate_code}` : "";
       const badgePart = data.badge_name ? ` · Huy hiệu: ${data.badge_name}` : "";
@@ -175,10 +179,7 @@ export default function StationWeighInPanel({
       );
       setStationWeight("");
       setStationNote("");
-      await refreshStationData();
-      if (typeof onAfterWeighIn === "function") {
-        await onAfterWeighIn(data);
-      }
+      onAfterWeighIn?.(data);
     } catch (err) {
       setActionError(extractErrorMessage(err, "Không thể ghi nhận cân rác tại trạm."));
     } finally {
@@ -192,13 +193,17 @@ export default function StationWeighInPanel({
     setActionError("");
     setNotice("");
     try {
-      await api.post(`/challenging/missions/attempts/${item.id}/review/`, {
-        decision,
-        reason: reasonText.trim(),
-        ...(decision === "approved" && String(attemptWeights[item.id] || "").trim()
-          ? { weight_kg: String(attemptWeights[item.id]).trim() }
-          : {}),
-      });
+      await api.post(
+        `/challenging/missions/attempts/${item.id}/review/`,
+        {
+          decision,
+          reason: reasonText.trim(),
+          ...(decision === "approved" && String(attemptWeights[item.id] || "").trim()
+            ? { weight_kg: String(attemptWeights[item.id]).trim() }
+            : {}),
+        },
+        { timeout: 30000 }
+      );
       setRejectAttemptId(null);
       setRejectReason("");
       setNotice(
@@ -206,10 +211,7 @@ export default function StationWeighInPanel({
           ? `Đã duyệt minh chứng "${item.title}" và cộng điểm cho du khách.`
           : `Đã từ chối minh chứng "${item.title}".`
       );
-      if (typeof onAfterReview === "function") {
-        await onAfterReview(item, decision);
-      }
-      await refreshStationData();
+      onAfterReview?.(item, decision);
     } catch (err) {
       setActionError(extractErrorMessage(err, "Không thể xử lý minh chứng."));
     } finally {

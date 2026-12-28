@@ -28,7 +28,9 @@ import weatherService from "../services/weatherService";
 import { prefetchPortalRoute } from "../lib/routePrefetch";
 import authService from "../features/auth/api/authService";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
+import { useUserTheme } from "../hooks/useUserTheme";
 import { SidebarRailTooltip, SidebarUserMenu } from "../components/ui/SaasPrimitives";
+import ThemeSlideToggle from "../components/ui/ThemeSlideToggle";
 import "../styles/user-figma.css";
 import "../styles/user-dashboard.css";
 import "../styles/user-saas.css";
@@ -75,6 +77,7 @@ function UserDashboardContent() {
   const { collapsed, toggleCollapsed, tooltip, showTooltip, hideTooltip } = useSidebarCollapse(
     "sr_user_sidebar_collapsed"
   );
+  const { theme, isDark, toggleTheme } = useUserTheme();
   const [isIncidentModalOpen, setIsIncidentModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
@@ -239,7 +242,10 @@ function UserDashboardContent() {
 
   return (
     <TourCartProvider currentUser={user}>
-    <div className={`sr-shell sr-user-scope ${loginBubble ? "is-login-bubble" : ""}`}>
+    <div
+      className={`sr-shell sr-user-scope ${loginBubble ? "is-login-bubble" : ""}`}
+      data-theme={theme}
+    >
       {sidebarOpen && (
         <button
           type="button"
@@ -408,6 +414,8 @@ function UserDashboardContent() {
                 />
               </div>
             )}
+
+            <ThemeSlideToggle isDark={isDark} onToggle={toggleTheme} />
 
             <button
               type="button"

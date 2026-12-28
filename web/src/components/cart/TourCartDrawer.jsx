@@ -312,7 +312,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
           voucher_code: effectiveVoucherCode || '',
           use_points_discount: Boolean(usePointsDiscount && points >= 200),
           expected_total_price: serverQuote ? Number(serverQuote.grand_total) : undefined,
-        });
+        }, { timeout: 45000 });
 
         data = response.data?.status === 'success' ? response.data.data : response.data;
         setReceipt(data);
@@ -584,7 +584,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                                         aria-label={`Chọn lịch mới cho ${item.tour_title}`}
                                         value={String(item.schedule_id)}
                                         onChange={(e) => handleSelectNewSchedule(item, e.target.value)}
-                                        className="w-full rounded-lg border border-[var(--sr-border-strong)] bg-white px-2.5 py-1.5 text-xs text-[var(--sr-text-primary)] outline-none focus:border-[var(--sr-accent)]"
+                                        className="w-full rounded-lg border border-[var(--sr-border-strong)] bg-[var(--sr-bg-surface)] px-2.5 py-1.5 text-xs text-[var(--sr-text-primary)] outline-none focus:border-[var(--sr-accent)]"
                                       >
                                         {(schedulesByTourId[item.tour_id] || []).map((sch) => {
                                           const schDate = sch.formatted_date || sch.departure_date;
@@ -625,7 +625,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                                     aria-label="Giảm người lớn"
                                     disabled={item.adults_count <= 1}
                                     onClick={() => cart?.updateItemCounts(item.key, 'adults_count', -1)}
-                                    className="flex h-6 w-6 items-center justify-center rounded border border-[var(--sr-border)] bg-white disabled:opacity-40 cursor-pointer"
+                                    className="flex h-6 w-6 items-center justify-center rounded border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] text-[var(--sr-text-primary)] disabled:opacity-40 cursor-pointer"
                                   >
                                     <Minus size={12} />
                                   </button>
@@ -637,7 +637,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                                     aria-label="Tăng người lớn"
                                     disabled={totalPax >= maxSlots}
                                     onClick={() => cart?.updateItemCounts(item.key, 'adults_count', 1)}
-                                    className="flex h-6 w-6 items-center justify-center rounded border border-[var(--sr-border)] bg-white disabled:opacity-40 cursor-pointer"
+                                    className="flex h-6 w-6 items-center justify-center rounded border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] text-[var(--sr-text-primary)] disabled:opacity-40 cursor-pointer"
                                   >
                                     <Plus size={12} />
                                   </button>
@@ -651,7 +651,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                                       aria-label="Giảm trẻ em"
                                       disabled={item.children_count <= 0}
                                       onClick={() => cart?.updateItemCounts(item.key, 'children_count', -1)}
-                                      className="flex h-6 w-6 items-center justify-center rounded border border-[var(--sr-border)] bg-white disabled:opacity-40 cursor-pointer"
+                                      className="flex h-6 w-6 items-center justify-center rounded border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] text-[var(--sr-text-primary)] disabled:opacity-40 cursor-pointer"
                                     >
                                       <Minus size={12} />
                                     </button>
@@ -663,7 +663,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                                       aria-label="Tăng trẻ em"
                                       disabled={totalPax >= maxSlots}
                                       onClick={() => cart?.updateItemCounts(item.key, 'children_count', 1)}
-                                      className="flex h-6 w-6 items-center justify-center rounded border border-[var(--sr-border)] bg-white disabled:opacity-40 cursor-pointer"
+                                      className="flex h-6 w-6 items-center justify-center rounded border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] text-[var(--sr-text-primary)] disabled:opacity-40 cursor-pointer"
                                     >
                                       <Plus size={12} />
                                     </button>
@@ -724,7 +724,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                                 setSelectedVoucherCode('');
                                 setVoucherPickerOpen(false);
                               }}
-                              className="w-full text-left rounded-lg border border-[var(--sr-border)] bg-white px-2.5 py-1.5 text-xs text-[var(--sr-text-secondary)] cursor-pointer"
+                              className="w-full text-left rounded-lg border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] px-2.5 py-1.5 text-xs text-[var(--sr-text-secondary)] cursor-pointer"
                             >
                               Bỏ chọn voucher
                             </button>
@@ -746,7 +746,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                                 className={`w-full flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-left transition-colors ${
                                   effectiveVoucherCode === code
                                     ? 'border-[var(--sr-accent)] bg-[var(--sr-accent-soft)]'
-                                    : 'border-[var(--sr-border)] bg-white'
+                                    : 'border-[var(--sr-border)] bg-[var(--sr-bg-surface)]'
                                 } ${eligible ? 'cursor-pointer' : 'opacity-55 cursor-not-allowed'}`}
                               >
                                 <div className="min-w-0 pr-2">
@@ -791,7 +791,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                         placeholder="Họ và tên *"
                         value={form.customer_name}
                         onChange={(e) => setForm((p) => ({ ...p, customer_name: e.target.value }))}
-                        className="w-full rounded-lg border border-[var(--sr-border-strong)] bg-white px-3 py-2 text-xs text-[var(--sr-text-primary)] outline-none focus:border-[var(--sr-accent)]"
+                        className="w-full rounded-lg border border-[var(--sr-border-strong)] bg-[var(--sr-bg-surface)] px-3 py-2 text-xs text-[var(--sr-text-primary)] outline-none focus:border-[var(--sr-accent)]"
                       />
                       <div className="grid grid-cols-2 gap-2">
                         <input
@@ -799,14 +799,14 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                           placeholder="Số điện thoại *"
                           value={form.customer_phone}
                           onChange={(e) => setForm((p) => ({ ...p, customer_phone: e.target.value }))}
-                          className="w-full rounded-lg border border-[var(--sr-border-strong)] bg-white px-3 py-2 text-xs text-[var(--sr-text-primary)] outline-none focus:border-[var(--sr-accent)]"
+                          className="w-full rounded-lg border border-[var(--sr-border-strong)] bg-[var(--sr-bg-surface)] px-3 py-2 text-xs text-[var(--sr-text-primary)] outline-none focus:border-[var(--sr-accent)]"
                         />
                         <input
                           type="email"
                           placeholder="Email nhận vé"
                           value={form.customer_email}
                           onChange={(e) => setForm((p) => ({ ...p, customer_email: e.target.value }))}
-                          className="w-full rounded-lg border border-[var(--sr-border-strong)] bg-white px-3 py-2 text-xs text-[var(--sr-text-primary)] outline-none focus:border-[var(--sr-accent)]"
+                          className="w-full rounded-lg border border-[var(--sr-border-strong)] bg-[var(--sr-bg-surface)] px-3 py-2 text-xs text-[var(--sr-text-primary)] outline-none focus:border-[var(--sr-accent)]"
                         />
                       </div>
                       <input
@@ -814,7 +814,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                         placeholder="Điểm đón (mặc định: Trung tâm Đà Nẵng)"
                         value={form.pickup_location}
                         onChange={(e) => setForm((p) => ({ ...p, pickup_location: e.target.value }))}
-                        className="w-full rounded-lg border border-[var(--sr-border-strong)] bg-white px-3 py-2 text-xs text-[var(--sr-text-primary)] outline-none focus:border-[var(--sr-accent)]"
+                        className="w-full rounded-lg border border-[var(--sr-border-strong)] bg-[var(--sr-bg-surface)] px-3 py-2 text-xs text-[var(--sr-text-primary)] outline-none focus:border-[var(--sr-accent)]"
                       />
                     </div>
 
@@ -830,7 +830,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                           className={`rounded-xl border px-2.5 py-2 text-xs font-semibold cursor-pointer ${
                             paymentMethod === 'payos'
                               ? 'border-[var(--sr-accent)] bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)]'
-                              : 'border-[var(--sr-border)] bg-white text-[var(--sr-text-secondary)]'
+                              : 'border-[var(--sr-border)] bg-[var(--sr-bg-surface)] text-[var(--sr-text-secondary)]'
                           }`}
                         >
                           PayOS VietQR
@@ -842,7 +842,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                           className={`rounded-xl border px-2.5 py-2 text-xs font-semibold ${
                             paymentMethod === 'vnpay'
                               ? 'border-[var(--sr-accent)] bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)]'
-                              : 'border-[var(--sr-border)] bg-white text-[var(--sr-text-secondary)]'
+                              : 'border-[var(--sr-border)] bg-[var(--sr-bg-surface)] text-[var(--sr-text-secondary)]'
                           } ${vnpayConfig?.available === false ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'}`}
                         >
                           VNPAY
@@ -855,7 +855,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                           className={`rounded-xl border px-2.5 py-2 text-xs font-semibold ${
                             paymentMethod === 'paypal'
                               ? 'border-[var(--sr-accent)] bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)]'
-                              : 'border-[var(--sr-border)] bg-white text-[var(--sr-text-secondary)]'
+                              : 'border-[var(--sr-border)] bg-[var(--sr-bg-surface)] text-[var(--sr-text-secondary)]'
                           } ${paypalConfig?.available === false ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'}`}
                         >
                           PayPal

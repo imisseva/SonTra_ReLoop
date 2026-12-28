@@ -3,7 +3,7 @@ from decimal import Decimal
 from unittest.mock import Mock, patch
 import urllib.parse
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIRequestFactory, force_authenticate
 
@@ -409,3 +409,34 @@ class VNPayTests(TestCase):
         self.assertEqual(ok_resp.data['refunded_amount'], 300000)
         sent_payload = post_call.call_args.kwargs['json']
         self.assertEqual(sent_payload['vnp_Amount'], 30000000)
+
+
+class VNPayUrlDefaultsTests(SimpleTestCase):
+    def test_default_payment_url_uses_sandbox_vnpaytest_vn_and_reusable_check_matches_host(self):
+        with patch.dict('os.environ', {'VNPAY_TMN_CODE': 'CTC8UOO8', 'VNPAY_HASH_SECRET': 'SECRET'}, clear=True):
+            _, _, payment_url, _, _ = vnpay_service._credentials()
+        self.assertEqual(payment_url, 'https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html')
+
+        now_vn = datetime.now(vnpay_service.VN_TZ)
+        exp_str = (now_vn + timedelta(minutes=10)).strftime('%Y%m%d%H%M%S')
+        order = Mock(grand_total=Decimal('230000'))
+        stale_tx = Mock(
+            status='pending',
+            amount=Decimal('230000'),
+            raw_response={
+                'payment_url': 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Amount=23000000',
+                'bank_code': 'NCB',
+                'expire_date': exp_str,
+            },
+        )
+        fresh_tx = Mock(
+            status='pending',
+            amount=Decimal('230000'),
+            raw_response={
+                'payment_url': 'https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html?vnp_Amount=23000000',
+                'bank_code': 'NCB',
+                'expire_date': exp_str,
+            },
+        )
+        self.assertFalse(vnpay_service._is_reusable_pending(stale_tx, order, 'NCB', now_vn, payment_url))
+        self.assertTrue(vnpay_service._is_reusable_pending(fresh_tx, order, 'NCB', now_vn, payment_url))

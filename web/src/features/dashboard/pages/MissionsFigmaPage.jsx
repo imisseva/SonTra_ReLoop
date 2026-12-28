@@ -63,10 +63,12 @@ export default function MissionsFigmaPage() {
     };
     try {
       if (navigator.geolocation) {
+        const needsStrictGps = selectedTask.mission_type === "checkin_gps";
         const location = await new Promise((resolve) =>
           navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {
-            enableHighAccuracy: true,
-            timeout: 6000,
+            enableHighAccuracy: needsStrictGps,
+            timeout: needsStrictGps ? 6000 : 1500,
+            maximumAge: needsStrictGps ? 0 : 60000,
           })
         );
         if (location) {

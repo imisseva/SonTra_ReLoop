@@ -301,6 +301,87 @@ class CustomerScheduleConflictTests(TestCase):
         self.assertEqual(quote_existing.status_code, 409)
         self.assertEqual(quote_existing.data['code'], 'CUSTOMER_SCHEDULE_CONFLICT')
 
+    def test_rebooking_exact_same_schedule_is_allowed_and_consumes_capacity(self):
+        self.client.force_authenticate(user=self.customer)
+        with patch(
+            'apps.payments.services.payos_service.PayOSService.create_payment_link',
+            return_value={'status': 'success', 'data': {'qrCode': 'QR5', 'orderCode': 9005}},
+        ):
+            first = self.client.post(
+                '/api/v1/orders/booking/',
+                self._book_payload(self.tour_a, self.sch_a_morning),
+                format='json',
+            )
+            self.assertEqual(first.status_code, 201)
+
+            # Booking the exact same schedule again (e.g. for friends) is allowed and increases booked_count
+            second = self.client.post(
+                '/api/v1/orders/booking/',
+                {
+                    **self._book_payload(self.tour_a, self.sch_a_morning),
+                    'adults_count': 2,
+                    'schedule_items': [
+                        {'schedule_id': self.sch_a_morning.id, 'adults_count': 2, 'children_count': 0},
+                    ],
+                },
+                format='json',
+            )
+            self.assertEqual(second.status_code, 201)
+
+            # Same schedule via cart quote/checkout is also allowed
+            quote_same = self.client.post(
+                '/api/v1/orders/cart-quote/',
+                {
+                    'items': [
+                        {'tour_id': self.tour_a.id, 'schedule_id': self.sch_a_morning.id, 'adults_count': 1, 'children_count': 0},
+                    ],
+                },
+                format='json',
+            )
+            self.assertEqual(quote_same.status_code, 200)
+
+            checkout_same = self.client.post(
+                '/api/v1/orders/cart-checkout/',
+                {
+                    'items': [
+                        {'tour_id': self.tour_a.id, 'schedule_id': self.sch_a_morning.id, 'adults_count': 1, 'children_count': 0},
+                    ],
+                    'customer_name': 'Khách Du Lịch',
+                    'customer_phone': '0905111000',
+                    'payment_method': 'payos',
+                    'health_declared': True,
+                },
+                format='json',
+            )
+            self.assertEqual(checkout_same.status_code, 201)
+
+        self.sch_a_morning.refresh_from_db()
+        self.assertEqual(self.sch_a_morning.booked_count, 4)
+
+        # Booking a DIFFERENT overlapping schedule on the same time is still rejected
+        conflict_other = self.client.post(
+            '/api/v1/orders/booking/',
+            self._book_payload(self.tour_b, self.sch_b_overlap),
+            format='json',
+        )
+        self.assertEqual(conflict_other.status_code, 409)
+        self.assertEqual(conflict_other.data['code'], 'CUSTOMER_SCHEDULE_CONFLICT')
+
+        # Capacity limit still blocks when exceeding max_capacity on the same schedule
+        over_cap = self.client.post(
+            '/api/v1/orders/booking/',
+            {
+                **self._book_payload(self.tour_a, self.sch_a_morning),
+                'adults_count': 12,
+                'schedule_items': [
+                    {'schedule_id': self.sch_a_morning.id, 'adults_count': 12, 'children_count': 0},
+                ],
+            },
+            format='json',
+        )
+        self.assertEqual(over_cap.status_code, 400)
+        self.assertEqual(over_cap.data['code'], 'CAPACITY_EXCEEDED')
+
 
 class CustomerScheduleConflictSqlEnumTests(SimpleTestCase):
     def test_order_vendor_status_filter_excludes_only_valid_enum_values(self):

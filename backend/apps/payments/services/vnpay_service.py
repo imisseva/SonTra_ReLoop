@@ -141,11 +141,13 @@ def _parse_vnp_dt(raw_dt):
         return None
 
 
-def _is_reusable_pending(payment, order, resolved_bank_code, now_vn):
+def _is_reusable_pending(payment, order, resolved_bank_code, now_vn, expected_payment_url=None):
     if not payment or payment.status != 'pending':
         return False
     meta = payment.raw_response if isinstance(payment.raw_response, dict) else {}
     if meta.get('cancelled') or meta.get('needs_review') or not meta.get('payment_url'):
+        return False
+    if expected_payment_url and not str(meta.get('payment_url') or '').startswith(f'{expected_payment_url}?'):
         return False
     if Decimal(payment.amount or 0) != Decimal(order.grand_total or 0):
         return False
@@ -178,7 +180,7 @@ def create_checkout(user, order_id, client_ip='127.0.0.1', bank_code=None):
 
         now_vn = datetime.now(VN_TZ)
         latest = existing_txs[0] if existing_txs else None
-        if _is_reusable_pending(latest, order, resolved_bank_code, now_vn):
+        if _is_reusable_pending(latest, order, resolved_bank_code, now_vn, expected_payment_url=payment_url):
             latest.order = order
             return payment_summary(latest)
 

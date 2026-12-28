@@ -33,7 +33,7 @@ import { computeVoucherDiscount, evaluateVoucherEligibility } from "../../../uti
 import { paypalService, openPayPalCheckout } from "../../../services/paypalService";
 import { vnpayService, openVNPayCheckout } from "../../../services/vnpayService";
 import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
-import { UserEmptyState } from "../../../components/ui/UserPrimitives";
+import { UserEmptyState, UserModalShell } from "../../../components/ui/UserPrimitives";
 import { resolveTrailImage } from "../../../utils/trailImages";
 import { trackBookingComplete } from "../../../utils/analytics";
 import VendorProfileModal from "../components/VendorProfileModal";
@@ -925,6 +925,12 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
       );
       return;
     }
+    if (!healthDeclared) {
+      setBookingError(
+        "Vui lòng hoàn tất xác nhận sức khỏe cho tất cả người tham gia (người lớn ký thay trẻ em)."
+      );
+      return;
+    }
 
     const isIndividualTour = selected?.tour_type === "individual";
     const scheduleItemsPayload = selectedSchedules.map((sch) => {
@@ -994,7 +1000,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
           deposit_percent:
             payDeposit && selected.tour_type === "organized" ? Number(depositPercent) : undefined,
           use_points_discount: Boolean(usePointsDiscount && points >= 200),
-        });
+        }, { timeout: 45000 });
         data = response.data?.status === "success" ? response.data.data : response.data;
         setReceipt(data);
         trackBookingComplete(data, selected);
@@ -1062,8 +1068,8 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
         if (errData?.code === "CUSTOMER_SCHEDULE_CONFLICT") {
           setBookingError(errData.message);
           userBookingsQuery.refetch();
-        } else if (errData?.code) {
-          setBookingError(`[${errData.code}] ${errData.message}`);
+        } else if (errData?.message) {
+          setBookingError(errData.message);
         } else {
           setBookingError(
             extractErrorMessage(error, "Không thể tạo đơn đặt tour. Vui lòng kiểm tra đăng nhập và thử lại.")
@@ -1605,7 +1611,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                   {reviewStats.top_tags.map((item) => (
                     <span
                       key={item.tag}
-                      className="rounded-full border border-[var(--sr-border)] bg-white px-2.5 py-0.5 text-xs text-[var(--sr-accent-ink)] font-medium"
+                      className="rounded-full border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] px-2.5 py-0.5 text-xs text-[var(--sr-accent-ink)] font-medium"
                     >
                       {item.tag} ({item.count})
                     </span>
@@ -1633,7 +1639,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                       className={`px-2.5 py-1 rounded-full border text-xs cursor-pointer transition-colors ${
                         reviewStarFilter === chip.id
                           ? "border-[var(--sr-accent)] bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)] font-semibold"
-                          : "border-[var(--sr-border)] bg-white text-[var(--sr-text-secondary)] hover:border-[var(--sr-border-strong)]"
+                          : "border-[var(--sr-border)] bg-[var(--sr-bg-surface)] text-[var(--sr-text-secondary)] hover:border-[var(--sr-border-strong)]"
                       }`}
                     >
                       {chip.label}
@@ -1706,7 +1712,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                             )}
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sr-border)] bg-white px-2 py-0.5 text-xs font-semibold text-[var(--sr-text-primary)] sr-tabular">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] px-2 py-0.5 text-xs font-semibold text-[var(--sr-text-primary)] sr-tabular">
                               Tour {starCount}★
                             </span>
                             {guideStar !== null && (
@@ -1735,7 +1741,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                             {allTags.map((tag, idx) => (
                               <span
                                 key={`${rev.id}-tag-${idx}`}
-                                className="rounded-full bg-white border border-[var(--sr-border)] px-2 py-0.5 text-xs text-[var(--sr-text-secondary)]"
+                                className="rounded-full bg-[var(--sr-bg-surface)] border border-[var(--sr-border)] px-2 py-0.5 text-xs text-[var(--sr-text-secondary)]"
                               >
                                 {tag}
                               </span>
@@ -1768,7 +1774,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                         )}
 
                         {rev.vendor_reply && (
-                          <div className="mt-1 rounded-lg border border-[var(--sr-border)] bg-white px-3 py-2 text-xs flex flex-col gap-1">
+                          <div className="mt-1 rounded-lg border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] px-3 py-2 text-xs flex flex-col gap-1">
                             <div className="flex items-center justify-between text-xs text-[var(--sr-accent-ink)]">
                               <strong>Phản hồi từ {rev.vendor_name || selected.vendor_name || "Đơn vị tổ chức"}</strong>
                               {rev.replied_at && <span className="text-[var(--sr-text-muted)] sr-tabular">{rev.replied_at}</span>}
@@ -2274,7 +2280,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                 <div className="font-semibold">Giá Flash Sale vừa thay đổi</div>
                 <p className="m-0">{priceChangeConflict.message}</p>
                 {Array.isArray(priceChangeConflict.breakdown) && priceChangeConflict.breakdown.length > 0 && (
-                  <div className="rounded-lg bg-white/80 p-2 space-y-1 text-[var(--sr-text-primary)]">
+                  <div className="rounded-lg bg-[var(--sr-bg-surface)] p-2 space-y-1 text-[var(--sr-text-primary)]">
                     {priceChangeConflict.breakdown.map((row) => (
                       <div key={row.tier_index} className="flex justify-between sr-tabular">
                         <span>
@@ -2303,12 +2309,6 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                   </button>
                 </div>
               </div>
-            )}
-
-            {bookingError && (
-              <p className="text-xs text-[var(--sr-urgent-ink)]" role="alert">
-                {bookingError}
-              </p>
             )}
 
             <div className="flex flex-col gap-2 pt-3 border-t border-[var(--sr-border)]">
@@ -2389,7 +2389,10 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                 <input
                   type="checkbox"
                   checked={healthDeclared}
-                  onChange={(e) => setHealthDeclared(e.target.checked)}
+                  onChange={(e) => {
+                    setHealthDeclared(e.target.checked);
+                    if (bookingError) setBookingError("");
+                  }}
                   className="mt-0.5"
                 />
                 <span>
@@ -2451,6 +2454,8 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
           }}
           onCancelled={() => {
             setReceipt(null);
+            setBookingError("");
+            userBookingsQuery.refetch();
             refreshFlashAndTours();
             refreshEcoData?.();
             rewardService.fetchMyVouchers().then((v) => {
@@ -2465,6 +2470,29 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
           }}
         />
         <VendorProfileModal vendor={vendorModalTarget} onClose={() => setVendorModalTarget(null)} />
+        <UserModalShell
+          isOpen={Boolean(bookingError)}
+          onClose={() => setBookingError("")}
+          title="Cảnh báo đặt tour"
+          maxWidth="max-w-md"
+          footer={
+            <button
+              type="button"
+              className="sr-btn sr-btn-primary sr-btn-sm"
+              onClick={() => setBookingError("")}
+            >
+              Đã hiểu
+            </button>
+          }
+        >
+          <div
+            className="flex items-start gap-3 rounded-xl border border-[#ead5ad] bg-[var(--sr-warn-soft)] p-3.5 text-sm text-[#6b4914]"
+            role="alert"
+          >
+            <AlertTriangle size={18} className="shrink-0 mt-0.5 text-[var(--sr-warn)]" aria-hidden="true" />
+            <p className="m-0 leading-relaxed">{bookingError}</p>
+          </div>
+        </UserModalShell>
       </div>
     );
   }
@@ -3150,7 +3178,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                         brandName={group.vendor_name}
                         fallbackText={group.initials}
                         className="w-11 h-11 rounded-xl bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] font-bold text-sm flex items-center justify-center shrink-0 border border-[var(--sr-border)]"
-                        imgClassName="w-11 h-11 rounded-xl object-cover border border-[var(--sr-border)] bg-white shrink-0"
+                        imgClassName="w-11 h-11 rounded-xl object-cover border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] shrink-0"
                       />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">

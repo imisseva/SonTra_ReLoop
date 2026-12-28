@@ -251,14 +251,22 @@ export function collectCustomerBookingSlots(bookings = []) {
 }
 
 /**
- * Check whether a candidate schedule (or cart item) overlaps any existing customer booking slot
- * or other active slot on the same date. Back-to-back boundaries are allowed.
+ * Check whether a candidate schedule (or cart item) overlaps any *other* existing customer booking
+ * slot on the same date. Re-booking the exact same schedule_id and back-to-back boundaries are allowed.
  */
 export function findCustomerScheduleConflict(candidate, activeSlots = []) {
   const resolved = resolveItemDateAndRange(candidate)
   if (!resolved) return null
+  const candidateScheduleId = candidate?.id ?? candidate?.schedule_id ?? null
   for (const slot of activeSlots || []) {
     if (!slot || slot.dateISO !== resolved.dateISO) continue
+    if (
+      candidateScheduleId != null &&
+      slot.scheduleId != null &&
+      String(slot.scheduleId) === String(candidateScheduleId)
+    ) {
+      continue
+    }
     if (timeRangesOverlap(resolved.range, slot)) {
       return slot
     }
