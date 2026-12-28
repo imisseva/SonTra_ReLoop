@@ -5,6 +5,7 @@ import { api } from "../../../lib/axios";
 import { useAppQuery } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { extractErrorMessage } from "../../../utils/apiError";
+import { resolveMediaUrl } from "../../../utils/mediaUrl";
 
 export default function StationWeighInPanel({
   queueItems: externalQueueItems = null,
@@ -430,6 +431,7 @@ export default function StationWeighInPanel({
           <div className="sr-grid-2">
             {queueItems.map((item) => {
               const isRejecting = rejectAttemptId === item.id;
+              const evidenceUrl = resolveMediaUrl(item.evidence);
               return (
                 <article key={item.id} className="sr-card justify-between">
                   <div className="flex justify-between items-start gap-4">
@@ -439,10 +441,10 @@ export default function StationWeighInPanel({
                         {item.customer?.name} · {item.customer?.email}
                       </p>
                     </div>
-                    {item.evidence && (
+                    {evidenceUrl && (
                       <a
                         className="sr-btn sr-btn-sm sr-btn-secondary shrink-0"
-                        href={item.evidence}
+                        href={evidenceUrl}
                         target="_blank"
                         rel="noreferrer"
                       >

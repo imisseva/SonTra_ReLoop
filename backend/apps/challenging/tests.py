@@ -82,45 +82,6 @@ class MissionCompletionTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 400)
         set_rollback.assert_called_once_with(True)
-
-    def test_eco_action_proof_creates_pending_submission_and_returns_202(self):
-        from decimal import Decimal
-        from django.core.files.uploadedfile import SimpleUploadedFile
-
-        user = Mock(id=7, is_authenticated=True, total_eco_points=100)
-        challenge = SimpleNamespace(
-            id=6, title='Thu gom rác nhựa', reward_points=100, mission_type='eco_action',
-            eco_activity_type='trash_pickup', tour_id=None, vendor=None, badge_name='Green',
-            badge_description='', description='', banner_url='', badge_icon_url='',
-        )
-        attempt = Mock(id=21, status='in_progress', started_at=None, order_vendor_id=None)
-        proof = SimpleUploadedFile('proof.png', b'fake', content_type='image/png')
-        request = APIRequestFactory().post('/', {'proof_file': proof, 'note': 'Cleaned'}, format='multipart')
-        force_authenticate(request, user=user)
-        module = 'apps.challenging.views.challenge_views.'
-        with ExitStack() as stack:
-            challenges = stack.enter_context(patch(module + 'Challenges'))
-            users = stack.enter_context(patch(module + 'Users'))
-            attempts = stack.enter_context(patch(module + 'ChallengeAttempts'))
-            trash_subs = stack.enter_context(patch(module + 'EcoTrashSubmissions'))
-            storage = stack.enter_context(patch(module + 'default_storage'))
-            stack.enter_context(patch('common.image_utils.sanitize_uploaded_image', return_value=(proof, '.jpg', 'image/jpeg')))
-            stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
-            challenges.objects.get.return_value = challenge
-            users.objects.select_for_update.return_value.get.return_value = user
-            users.objects.filter.return_value.first.return_value = user
-            attempts.objects.filter.return_value.exists.side_effect = [False, False]
-            attempts.objects.get_or_create.return_value = (attempt, True)
-            storage.save.return_value = 'mission-proofs/7/abc.jpg'
-            storage.url.return_value = '/media/mission-proofs/7/abc.jpg'
-
-            response = MissionCompleteView.as_view()(request, pk=6)
-
-        self.assertEqual(response.status_code, 202)
-        self.assertEqual(attempt.status, 'pending_review')
-        self.assertEqual(trash_subs.objects.create.call_args.kwargs['status'], 'pending')
-        self.assertEqual(trash_subs.objects.create.call_args.kwargs['total_weight_kg'], Decimal('0'))
-        self.assertEqual(trash_subs.objects.create.call_args.kwargs['activity_type'], 'trash_pickup')
         attempts.objects.get_or_create.assert_not_called()
         ledger.objects.create.assert_not_called()
 
@@ -162,45 +123,6 @@ class MissionCompletionTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 400)
         set_rollback.assert_called_once_with(True)
-
-    def test_eco_action_proof_creates_pending_submission_and_returns_202(self):
-        from decimal import Decimal
-        from django.core.files.uploadedfile import SimpleUploadedFile
-
-        user = Mock(id=7, is_authenticated=True, total_eco_points=100)
-        challenge = SimpleNamespace(
-            id=6, title='Thu gom rác nhựa', reward_points=100, mission_type='eco_action',
-            eco_activity_type='trash_pickup', tour_id=None, vendor=None, badge_name='Green',
-            badge_description='', description='', banner_url='', badge_icon_url='',
-        )
-        attempt = Mock(id=21, status='in_progress', started_at=None, order_vendor_id=None)
-        proof = SimpleUploadedFile('proof.png', b'fake', content_type='image/png')
-        request = APIRequestFactory().post('/', {'proof_file': proof, 'note': 'Cleaned'}, format='multipart')
-        force_authenticate(request, user=user)
-        module = 'apps.challenging.views.challenge_views.'
-        with ExitStack() as stack:
-            challenges = stack.enter_context(patch(module + 'Challenges'))
-            users = stack.enter_context(patch(module + 'Users'))
-            attempts = stack.enter_context(patch(module + 'ChallengeAttempts'))
-            trash_subs = stack.enter_context(patch(module + 'EcoTrashSubmissions'))
-            storage = stack.enter_context(patch(module + 'default_storage'))
-            stack.enter_context(patch('common.image_utils.sanitize_uploaded_image', return_value=(proof, '.jpg', 'image/jpeg')))
-            stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
-            challenges.objects.get.return_value = challenge
-            users.objects.select_for_update.return_value.get.return_value = user
-            users.objects.filter.return_value.first.return_value = user
-            attempts.objects.filter.return_value.exists.side_effect = [False, False]
-            attempts.objects.get_or_create.return_value = (attempt, True)
-            storage.save.return_value = 'mission-proofs/7/abc.jpg'
-            storage.url.return_value = '/media/mission-proofs/7/abc.jpg'
-
-            response = MissionCompleteView.as_view()(request, pk=6)
-
-        self.assertEqual(response.status_code, 202)
-        self.assertEqual(attempt.status, 'pending_review')
-        self.assertEqual(trash_subs.objects.create.call_args.kwargs['status'], 'pending')
-        self.assertEqual(trash_subs.objects.create.call_args.kwargs['total_weight_kg'], Decimal('0'))
-        self.assertEqual(trash_subs.objects.create.call_args.kwargs['activity_type'], 'trash_pickup')
         trash_subs.objects.create.assert_not_called()
         ledger.objects.create.assert_not_called()
 
@@ -266,6 +188,7 @@ class MissionCompletionTests(SimpleTestCase):
             attempts = stack.enter_context(patch(module + 'ChallengeAttempts'))
             trash_subs = stack.enter_context(patch(module + 'EcoTrashSubmissions'))
             storage = stack.enter_context(patch(module + 'default_storage'))
+            stack.enter_context(patch('common.supabase_storage.upload_public_image', return_value=(None, None)))
             stack.enter_context(patch('common.image_utils.sanitize_uploaded_image', return_value=(proof, '.jpg', 'image/jpeg')))
             stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
             challenges.objects.get.return_value = challenge
@@ -283,6 +206,78 @@ class MissionCompletionTests(SimpleTestCase):
         self.assertEqual(trash_subs.objects.create.call_args.kwargs['status'], 'pending')
         self.assertEqual(trash_subs.objects.create.call_args.kwargs['total_weight_kg'], Decimal('0'))
         self.assertEqual(trash_subs.objects.create.call_args.kwargs['activity_type'], 'trash_pickup')
+
+    def test_eco_action_proof_uses_supabase_url_when_configured(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        user = Mock(id=7, is_authenticated=True, total_eco_points=100)
+        challenge = SimpleNamespace(
+            id=6, title='Thu gom rác nhựa', reward_points=100, mission_type='eco_action',
+            eco_activity_type='trash_pickup', tour_id=None, vendor=None, badge_name='Green',
+            badge_description='', description='', banner_url='', badge_icon_url='',
+        )
+        attempt = Mock(id=21, status='in_progress', started_at=None, order_vendor_id=None)
+        proof = SimpleUploadedFile('proof.png', b'fake', content_type='image/png')
+        request = APIRequestFactory().post('/', {'proof_file': proof, 'note': 'Cleaned'}, format='multipart')
+        force_authenticate(request, user=user)
+        module = 'apps.challenging.views.challenge_views.'
+        public_url = 'https://proj.supabase.co/storage/v1/object/public/community-images/mission-proofs/7/abc.jpg'
+        with ExitStack() as stack:
+            challenges = stack.enter_context(patch(module + 'Challenges'))
+            users = stack.enter_context(patch(module + 'Users'))
+            attempts = stack.enter_context(patch(module + 'ChallengeAttempts'))
+            trash_subs = stack.enter_context(patch(module + 'EcoTrashSubmissions'))
+            storage = stack.enter_context(patch(module + 'default_storage'))
+            stack.enter_context(patch('common.supabase_storage.upload_public_image', return_value=(public_url, None)))
+            stack.enter_context(patch('common.image_utils.sanitize_uploaded_image', return_value=(proof, '.jpg', 'image/jpeg')))
+            stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
+            challenges.objects.get.return_value = challenge
+            users.objects.select_for_update.return_value.get.return_value = user
+            users.objects.filter.return_value.first.return_value = user
+            attempts.objects.filter.return_value.exists.side_effect = [False, False]
+            attempts.objects.get_or_create.return_value = (attempt, True)
+
+            response = MissionCompleteView.as_view()(request, pk=6)
+
+        self.assertEqual(response.status_code, 202)
+        storage.save.assert_not_called()
+        self.assertEqual(trash_subs.objects.create.call_args.kwargs['evidence_photo_url'], public_url)
+
+    def test_review_queue_resolves_relative_media_evidence_url(self):
+        from .views.challenge_views import MissionReviewQueueView
+
+        staff = SimpleNamespace(id=1, role='admin', is_authenticated=True)
+        request = APIRequestFactory().get('/api/v1/challenging/missions/review-queue/')
+        force_authenticate(request, user=staff)
+        attempt = SimpleNamespace(
+            id=11,
+            challenge_id=6,
+            challenge=SimpleNamespace(title='Thu gom rác nhựa'),
+            customer_id=35,
+            customer=SimpleNamespace(name='Ess Ch', email='ess@test.vn'),
+            status='pending_review',
+            updated_at=None,
+            trash_submissions=SimpleNamespace(
+                all=lambda: [
+                    SimpleNamespace(id=1, evidence_photo_url='/media/mission-proofs/35/old.jpg'),
+                    SimpleNamespace(id=2, evidence_photo_url='/media/mission-proofs/35/new.jpg'),
+                ]
+            ),
+        )
+        qs = Mock()
+        qs.select_related.return_value.prefetch_related.return_value.order_by.return_value = [attempt]
+        module = 'apps.challenging.views.challenge_views.'
+        with ExitStack() as stack:
+            attempts = stack.enter_context(patch(module + 'ChallengeAttempts'))
+            attempts.objects.filter.return_value = qs
+            resp = MissionReviewQueueView.as_view()(request)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['count'], 1)
+        self.assertEqual(
+            resp.data['results'][0]['evidence'],
+            'http://testserver/media/mission-proofs/35/new.jpg',
+        )
 
 
 class AdminMissionManagementTests(SimpleTestCase):

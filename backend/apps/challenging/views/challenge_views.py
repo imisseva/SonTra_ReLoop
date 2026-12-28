@@ -105,9 +105,10 @@ class MissionCompleteView(APIView):
         proof_file = request.FILES.get('proof_file')
         sanitized_proof = None
         sanitized_proof_ext = '.jpg'
+        sanitized_proof_ctype = 'image/jpeg'
         if proof_file:
             from common.image_utils import sanitize_uploaded_image
-            sanitized_proof, sanitized_proof_ext, _ = sanitize_uploaded_image(
+            sanitized_proof, sanitized_proof_ext, sanitized_proof_ctype = sanitize_uploaded_image(
                 proof_file,
                 max_bytes=8 * 1024 * 1024,
                 field_name='proof_file',
@@ -264,11 +265,22 @@ class MissionCompleteView(APIView):
             # Persist the optional proof uploaded by the user only after all validations succeed.
             proof_url = ''
             if sanitized_proof:
-                proof_path = default_storage.save(
-                    f"mission-proofs/{user.id}/{uuid.uuid4().hex}{sanitized_proof_ext}",
-                    sanitized_proof,
+                from common.supabase_storage import upload_public_image
+
+                object_rel_path = f"mission-proofs/{user.id}/{uuid.uuid4().hex}{sanitized_proof_ext}"
+                sanitized_proof.seek(0)
+                proof_url, storage_err = upload_public_image(
+                    sanitized_proof.read(),
+                    object_rel_path,
+                    content_type=sanitized_proof_ctype,
                 )
-                proof_url = default_storage.url(proof_path)
+                if storage_err:
+                    transaction.set_rollback(True)
+                    return Response({'error': storage_err}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+                if not proof_url:
+                    sanitized_proof.seek(0)
+                    proof_path = default_storage.save(object_rel_path, sanitized_proof)
+                    proof_url = default_storage.url(proof_path)
                 if checkin_log and not checkin_log.photo_url:
                     checkin_log.photo_url = proof_url
                     checkin_log.save(update_fields=['photo_url'])
@@ -387,12 +399,19 @@ class MissionReviewQueueView(APIView):
             .prefetch_related('trash_submissions')
             .order_by('assigned_at')
         )
-        return Response({'count': attempts.count(), 'results': [{
-            'id': a.id, 'challenge_id': a.challenge_id, 'title': a.challenge.title,
-            'customer': {'id': a.customer_id, 'name': a.customer.name, 'email': a.customer.email},
-            'status': a.status, 'submitted_at': a.updated_at,
-            'evidence': next((s.evidence_photo_url for s in a.trash_submissions.all()), None),
-        } for a in attempts]})
+        results = []
+        for a in attempts:
+            submissions = sorted(a.trash_submissions.all(), key=lambda s: s.id, reverse=True)
+            evidence = next((s.evidence_photo_url for s in submissions if s.evidence_photo_url), None)
+            if evidence and evidence.startswith('/'):
+                evidence = request.build_absolute_uri(evidence)
+            results.append({
+                'id': a.id, 'challenge_id': a.challenge_id, 'title': a.challenge.title,
+                'customer': {'id': a.customer_id, 'name': a.customer.name, 'email': a.customer.email},
+                'status': a.status, 'submitted_at': a.updated_at,
+                'evidence': evidence,
+            })
+        return Response({'count': len(results), 'results': results})
 
 
 class MissionReviewView(APIView):
