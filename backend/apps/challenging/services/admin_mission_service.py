@@ -500,14 +500,13 @@ class AdminMissionService:
                 challenge_attempt=attempt,
             )
 
-        if not PointsLedger.objects.filter(challenge_attempt=attempt).exists():
+        if reward_points > 0 and not PointsLedger.objects.filter(challenge_attempt=attempt).exists():
             PointsLedger.objects.create(
                 user=customer,
                 points_change=reward_points,
                 reason=f'Hoàn thành nhiệm vụ: {challenge.title}',
                 reference_type='challenge_completion',
                 challenge_attempt=attempt,
-                eco_trash_submission=submission,
             )
 
         Badges.objects.get_or_create(

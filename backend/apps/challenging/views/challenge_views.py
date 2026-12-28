@@ -49,7 +49,7 @@ class PublicMissionListView(APIView):
         attempts_map = {}
         eligible_ov_by_tour = {}
         if user:
-            user_attempts = ChallengeAttempts.objects.filter(customer=user)
+            user_attempts = ChallengeAttempts.objects.filter(customer=user).order_by('id')
             for att in user_attempts:
                 attempts_map[att.challenge_id] = att
             tour_ids = [c.tour_id for c in challenges if c.tour_id]
@@ -292,7 +292,8 @@ class MissionCompleteView(APIView):
                     },
                     evidence_photo_url=proof_url,
                     points_awarded=0,
-                    status='pending_review',
+                    status='pending',
+                    activity_type=challenge.eco_activity_type or 'trash_pickup',
                     challenge_attempt=attempt,
                 )
 
@@ -492,7 +493,7 @@ class StaffDashboardStatsView(APIView):
 
         today = timezone.localdate()
         pending_attempts_count = ChallengeAttempts.objects.filter(status='pending_review').count()
-        pending_trash_agg = EcoTrashSubmissions.objects.filter(status='pending_review').aggregate(
+        pending_trash_agg = EcoTrashSubmissions.objects.filter(status='pending').aggregate(
             total_kg=Sum('total_weight_kg')
         )
         pending_trash_kg = float(pending_trash_agg['total_kg'] or 0)
