@@ -16,6 +16,7 @@ export function getHomePathForRole(role, staffPerms = undefined) {
   if (normalized === 'vendor_admin' || normalized === 'vendor') {
     return '/vendor/dashboard'
   }
+  if (normalized === 'guide') return '/guide/schedules'
   if (normalized === 'customer') return '/dashboard/home'
   return null
 }

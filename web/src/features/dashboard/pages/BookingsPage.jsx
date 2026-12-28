@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, CheckCircle2, MessageSquare, Pencil, RefreshCw, RotateCcw, Star } from "lucide-react";
+import { AlertTriangle, MessageSquare, Pencil, RefreshCw, RotateCcw, Star } from "lucide-react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { api } from "../../../lib/axios";
 import { useSyncedQueryState } from "../../../lib/queryClient";
@@ -81,7 +81,6 @@ export default function BookingsPage() {
       : "";
   const [activeTab, setActiveTab] = useState("all");
   const [selectedBooking, setSelectedBooking] = useState(() => bookings[0] || null);
-  const [completingBooking, setCompletingBooking] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [editReviewOpen, setEditReviewOpen] = useState(false);
   const [reviewFeedback, setReviewFeedback] = useState("");
@@ -141,33 +140,6 @@ export default function BookingsPage() {
   ];
 
   const activeItem = selectedBooking || filteredBookings[0] || null;
-
-  const handleCompleteBooking = async (booking) => {
-    if (!booking?.id || completingBooking) return;
-    setCompletingBooking(true);
-    setReviewFeedback("");
-    try {
-      const res = await api.post(`/tours/my-bookings/${booking.id}/complete/`);
-      setBookings((prev) =>
-        prev.map((b) =>
-          b.id === booking.id ? { ...b, status: "completed", status_label: "Hoàn thành" } : b
-        )
-      );
-      setSelectedBooking((prev) =>
-        prev && prev.id === booking.id
-          ? { ...prev, status: "completed", status_label: "Hoàn thành" }
-          : prev
-      );
-      setReviewFeedback(
-        res.data?.message || "Đã xác nhận hoàn thành chuyến đi! Bây giờ bạn có thể đánh giá."
-      );
-      setReviewOpen(true);
-    } catch (err) {
-      setReviewFeedback(extractErrorMessage(err, "Không thể xác nhận hoàn thành chuyến đi."));
-    } finally {
-      setCompletingBooking(false);
-    }
-  };
 
   const handleReviewSuccess = async (payload, mode) => {
     const saved = payload?.data || {};
@@ -538,18 +510,10 @@ export default function BookingsPage() {
                 {activeItem.status === "confirmed" &&
                   activeItem.refund_status !== "requested" &&
                   activeItem.refund_status !== "in_review" && (
-                  <button
-                    type="button"
-                    disabled={completingBooking}
-                    className="sr-btn sr-btn-secondary sr-btn-block"
-                    onClick={() => handleCompleteBooking(activeItem)}
-                  >
-                    <CheckCircle2 size={15} aria-hidden="true" />
-                    <span>
-                      {completingBooking ? "Đang xác nhận..." : "Xác nhận đã hoàn thành chuyến đi"}
-                    </span>
-                  </button>
-                )}
+                    <p className="m-0 rounded-lg border border-[var(--sr-border)] bg-[var(--sr-bg-page)] px-3 py-2 text-xs text-[var(--sr-text-muted)]">
+                      Sau khi chuyến đi kết thúc, đơn vị lữ hành sẽ xác nhận hoàn thành để mở khóa đánh giá và RE-Points.
+                    </p>
+                  )}
                 {activeItem.status === "confirmed" &&
                   activeItem.payment_status === "paid" &&
                   (!activeItem.refund_status ||

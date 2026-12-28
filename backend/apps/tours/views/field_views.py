@@ -14,6 +14,8 @@ from ..serializers.guide_trip_serializers import TourParticipantSerializer
 from ..serializers.tour_serializers import RouteSerializer
 from ..services.guide_trip_service import GuideTripService
 from ..services.checkpoint_arrival import record_checkpoint_arrival
+from ..services.tour_cache import invalidate_public_tour_cache
+from ..services.tour_validation import TourValidationError, validate_guide_schedule_conflict
 from apps.vendors.models import Guides
 from apps.orders.models.order_models import OrderItems
 from common.permissions import IsVendor
@@ -109,6 +111,7 @@ def schedule_data(schedule, paid_counts=None):
         'max_capacity': schedule.max_capacity,
         'special_notes': schedule.special_notes, 'actual_started_at': schedule.actual_started_at,
         'actual_ended_at': schedule.actual_ended_at, 'trip_report': schedule.trip_report,
+        'guide_id': schedule.guide_id,
         'guide_name': guide.name if guide else '', 'guide_phone': guide.phone if guide else '',
         'duration_hours': schedule.tour.duration_hours,
     }
@@ -227,23 +230,54 @@ class GuideAssignmentView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsVendor]
 
     def patch(self, request, schedule_id):
-        with transaction.atomic():
-            schedule = TourSchedules.objects.select_for_update().filter(
-                id=schedule_id, tour__vendor__user_id=request.user.id,
-            ).first()
-            if not schedule:
-                raise NotFound('Không tìm thấy chuyến của đơn vị bạn.')
-            if schedule.status in {'in_progress', 'completed', 'cancelled', 'canceled'}:
-                raise ValidationError('Chỉ thay đổi phân công trước khi chuyến bắt đầu.')
-            if 'guide_id' not in request.data:
-                raise ValidationError('Cần cung cấp guide_id hoặc null để bỏ phân công.')
-            guide_id = serializers.IntegerField(allow_null=True).run_validation(request.data['guide_id'])
-            guide = None
-            if guide_id is not None:
-                guide = Guides.objects.filter(id=guide_id, vendor_id=schedule.tour.vendor_id,
-                    user__role='guide', user__status='active').first()
-                if not guide:
-                    raise ValidationError('Hướng dẫn viên phải đang hoạt động và thuộc đơn vị tổ chức.')
-            schedule.guide = guide
-            schedule.save(update_fields=['guide', 'updated_at'])
-            return Response({'data': schedule_data(schedule)})
+        try:
+            with transaction.atomic():
+                schedule = (
+                    TourSchedules.objects.select_for_update()
+                    .select_related('tour', 'guide__user')
+                    .filter(id=schedule_id, tour__vendor__user_id=request.user.id)
+                    .first()
+                )
+                if not schedule:
+                    raise NotFound('Không tìm thấy chuyến của đơn vị bạn.')
+                if schedule.status in {'in_progress', 'running', 'completed', 'cancelled', 'canceled'}:
+                    raise ValidationError('Chỉ thay đổi phân công trước khi chuyến bắt đầu.')
+                if 'guide_id' not in request.data:
+                    raise ValidationError('Cần cung cấp guide_id hoặc null để bỏ phân công.')
+                guide_id = serializers.IntegerField(allow_null=True).run_validation(request.data['guide_id'])
+                guide = None
+                if guide_id is not None:
+                    guide = (
+                        Guides.objects.select_for_update()
+                        .select_related('user')
+                        .filter(
+                            id=guide_id,
+                            vendor_id=schedule.tour.vendor_id,
+                            user__role='guide',
+                            user__status='active',
+                            user__deleted_at__isnull=True,
+                        )
+                        .first()
+                    )
+                    if not guide:
+                        raise ValidationError('Hướng dẫn viên phải đang hoạt động và thuộc đơn vị tổ chức.')
+                    validate_guide_schedule_conflict(
+                        guide,
+                        schedule.departure_date,
+                        schedule.start_time,
+                        schedule.end_time,
+                        exclude_schedule_id=schedule.id,
+                    )
+                schedule.guide = guide
+                schedule.save(update_fields=['guide', 'updated_at'])
+        except TourValidationError as exc:
+            return Response(
+                {'status': 'error', **exc.to_dict(), 'data': exc.payload},
+                status=exc.status_code,
+            )
+
+        invalidate_public_tour_cache(
+            tour_id=schedule.tour_id,
+            slug=getattr(schedule.tour, 'slug', None),
+        )
+        return Response({'data': schedule_data(schedule)})

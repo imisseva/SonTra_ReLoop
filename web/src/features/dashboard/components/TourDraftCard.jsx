@@ -5,6 +5,7 @@ import { SaasSelect } from "../../../components/ui/SaasPrimitives";
 import { api } from "../../../lib/axios";
 import { extractErrorMessage } from "../../../utils/apiError";
 import { resolveMediaUrl, validateImageFile } from "../../../utils/imageUpload";
+import { buildGuideSelectOptions, findGuideConflict } from "../../../utils/guideSchedule";
 import { difficultyLabel } from "../../../lib/chatMessage";
 
 const DEFAULT_COVER =
@@ -157,6 +158,7 @@ export default function TourDraftCard({
   const [step, setStep] = useState(1);
   const [form, setForm] = useState(() => buildInitialForm(draft));
   const [guides, setGuides] = useState([]);
+  const [guideSchedules, setGuideSchedules] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -178,17 +180,38 @@ export default function TourDraftCard({
         }
       })
       .catch(() => {});
+    api
+      .get("/vendors/guides/schedules/")
+      .then((response) => {
+        if (active && Array.isArray(response.data?.data?.schedules)) {
+          setGuideSchedules(response.data.data.schedules);
+        }
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
 
   const guideOptions = useMemo(
-    () => [
-      { value: "", label: "Chưa phân công HDV" },
-      ...guides.map((g) => ({ value: String(g.id), label: g.name })),
-    ],
-    [guides],
+    () =>
+      buildGuideSelectOptions(guides, guideSchedules, {
+        departureDate: form.initial_date,
+        timeSlot: form.initial_time,
+      }),
+    [guides, guideSchedules, form.initial_date, form.initial_time],
+  );
+
+  const selectedGuideConflict = useMemo(
+    () =>
+      form.guide_id
+        ? findGuideConflict(guideSchedules, {
+            guideId: form.guide_id,
+            departureDate: form.initial_date,
+            timeSlot: form.initial_time,
+          })
+        : null,
+    [guideSchedules, form.guide_id, form.initial_date, form.initial_time],
   );
 
   const update = (key) => (event) =>
@@ -259,6 +282,12 @@ export default function TourDraftCard({
     const price = Number(form.price);
     if (!Number.isFinite(price) || price < 1000) {
       setError("Giá tour phải từ 1.000 đ.");
+      return;
+    }
+    if (selectedGuideConflict) {
+      setError(
+        `HDV đang bận lịch "${selectedGuideConflict.tourTitle}" (${selectedGuideConflict.timeLabel}). Vui lòng chọn HDV khác hoặc đổi khung giờ.`,
+      );
       return;
     }
     setSaving(true);
@@ -608,6 +637,11 @@ export default function TourDraftCard({
               options={guideOptions}
               onChange={(val) => setForm((prev) => ({ ...prev, guide_id: val }))}
             />
+            {selectedGuideConflict && (
+              <p className="text-xs text-[var(--sr-danger,#b42318)] m-0" role="alert">
+                Trùng lịch với "{selectedGuideConflict.tourTitle}" ({selectedGuideConflict.timeLabel}).
+              </p>
+            )}
           </div>
         </div>
       )}

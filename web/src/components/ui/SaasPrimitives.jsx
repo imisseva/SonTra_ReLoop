@@ -74,20 +74,22 @@ export function SaasSelect({ label, value, options, onChange, className = "" }) 
       setOpen(false);
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
+      if (options.length === 0) return;
       setFocusIdx((prev) => (prev + 1) % options.length);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
+      if (options.length === 0) return;
       setFocusIdx((prev) => (prev - 1 + options.length) % options.length);
     } else if (event.key === "Home") {
       event.preventDefault();
       setFocusIdx(0);
     } else if (event.key === "End") {
       event.preventDefault();
-      setFocusIdx(options.length - 1);
+      setFocusIdx(Math.max(0, options.length - 1));
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       const chosen = options[focusIdx];
-      if (chosen) {
+      if (chosen && !chosen.disabled) {
         onChange(chosen.value);
         setOpen(false);
       }
@@ -123,22 +125,32 @@ export function SaasSelect({ label, value, options, onChange, className = "" }) 
           >
             {options.map((opt, idx) => {
               const isSelected = opt.value === value;
+              const isDisabled = Boolean(opt.disabled);
               return (
                 <li
                   key={opt.value}
                   role="option"
                   aria-selected={isSelected}
-                  onMouseEnter={() => setFocusIdx(idx)}
+                  aria-disabled={isDisabled || undefined}
+                  onMouseEnter={() => {
+                    if (!isDisabled) setFocusIdx(idx);
+                  }}
                   onClick={() => {
+                    if (isDisabled) return;
                     onChange(opt.value);
                     setOpen(false);
                   }}
                   className={`sr-select-option ${isSelected ? "is-selected" : ""} ${
-                    focusIdx === idx ? "is-focused" : ""
-                  }`}
+                    focusIdx === idx && !isDisabled ? "is-focused" : ""
+                  } ${isDisabled ? "is-disabled" : ""}`}
                 >
-                  <span>{opt.label}</span>
-                  {isSelected && <Check size={14} aria-hidden="true" />}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{opt.label}</span>
+                    {opt.hint && (
+                      <span className="sr-select-option-hint truncate">{opt.hint}</span>
+                    )}
+                  </span>
+                  {isSelected && <Check size={14} className="shrink-0" aria-hidden="true" />}
                 </li>
               );
             })}

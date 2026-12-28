@@ -5,6 +5,7 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
+from apps.accounts.models.notification_models import Notifications
 from apps.orders.models import OrderItems, OrderVendors
 from apps.payments.models import LedgerEntries, PaymentTransactions
 from apps.payments.services.payment_settlement import restore_unpaid_booking_benefits
@@ -144,6 +145,15 @@ def request_customer_refund(customer, order_vendor_id, reason, bank_info=None):
             order_vendor=ov,
             payout_status='recorded',
         ).update(payout_status='on_hold')
+
+        if getattr(ov.vendor, 'user_id', None):
+            date_str = ov.scheduled_date.strftime('%d/%m/%Y') if ov.scheduled_date else 'sắp tới'
+            Notifications.objects.create(
+                user_id=ov.vendor.user_id,
+                notification_type='refund_requested',
+                title=f"Yêu cầu hoàn tiền đơn #{ov.order.order_code}",
+                body=f"Du khách vừa gửi yêu cầu hủy & hoàn tiền cho chuyến ngày {date_str}. Lý do: {clean_reason[:120]}",
+            )
 
     return {
         'id': ov.id,
@@ -294,6 +304,14 @@ def process_admin_refund(order_vendor_id, decision, admin_note='', amount_vnd=No
                 order_vendor=ov,
                 payout_status='on_hold',
             ).update(payout_status='recorded')
+            if getattr(ov.order, 'customer_id', None):
+                reason_suffix = f" Lý do: {clean_note}" if clean_note else ""
+                Notifications.objects.create(
+                    user_id=ov.order.customer_id,
+                    notification_type='refund_rejected',
+                    title=f"Từ chối hoàn tiền đơn #{ov.order.order_code}",
+                    body=f"Yêu cầu hoàn tiền cho đơn #{ov.order.order_code} chưa được BQL chấp thuận.{reason_suffix}",
+                )
             return {
                 'success': True,
                 'id': ov.id,
@@ -372,7 +390,7 @@ def process_admin_refund(order_vendor_id, decision, admin_note='', amount_vnd=No
         provider_mode = f"payos_{payout_resp.get('mode', 'mock')}"
 
     with transaction.atomic():
-        ov = OrderVendors.objects.select_for_update().select_related('order').get(pk=ov.id)
+        ov = OrderVendors.objects.select_for_update().select_related('order', 'vendor').get(pk=ov.id)
         if ov.refund_status == 'refunded':
             return {
                 'success': True,
@@ -461,6 +479,22 @@ def process_admin_refund(order_vendor_id, decision, admin_note='', amount_vnd=No
                 meta.pop('needs_review', None)
                 locked_tx.raw_response = meta
                 locked_tx.save(update_fields=['raw_response', 'updated_at'])
+
+        amount_fmt = f"{int(refund_vnd):,} đ".replace(',', '.')
+        if getattr(ov.order, 'customer_id', None):
+            Notifications.objects.create(
+                user_id=ov.order.customer_id,
+                notification_type='refund_completed',
+                title=f"Đã hoàn tiền {amount_fmt} · Đơn #{order_code}",
+                body=f"BQL đã hoàn {amount_fmt} cho đơn #{order_code} (mã tham chiếu: {refund_ref}).",
+            )
+        if getattr(ov.vendor, 'user_id', None):
+            Notifications.objects.create(
+                user_id=ov.vendor.user_id,
+                notification_type='refund_completed',
+                title=f"Đơn #{order_code} đã hủy & hoàn tiền",
+                body=f"BQL đã hoàn {amount_fmt} cho khách và giải phóng lại chỗ trên lịch khởi hành.",
+            )
 
     return {
         'success': True,

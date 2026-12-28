@@ -703,6 +703,10 @@ class VendorService:
             'cancelled': 'Đã hủy',
         }
 
+        completed_customer = None
+        completed_vendor = None
+        completed_order_code = None
+
         with transaction.atomic():
             base_qs = OrderVendors.objects.select_for_update()
             if vendor_id:
@@ -722,6 +726,12 @@ class VendorService:
                 shipping = getattr(order_obj, 'shipping_address', None) or {}
                 payment_method = str(shipping.get('payment_method') or '').lower()
                 is_online_gateway = payment_method in ('payos', 'vnpay', 'paypal')
+
+                if new_status == 'completed':
+                    if previous_status == 'cancelled':
+                        raise ValueError('Không thể hoàn thành đơn đặt chỗ đã hủy.')
+                    if getattr(ov, 'refund_status', 'none') in ('requested', 'in_review', 'approved', 'refunded'):
+                        raise ValueError('Không thể hoàn thành đơn đang có yêu cầu hoàn tiền hoặc đã hoàn tiền.')
 
                 if new_status in ('confirmed', 'completed') and is_online_gateway and getattr(order_obj, 'payment_status', None) != 'paid':
                     raise ValueError('Đơn đặt chỗ thanh toán trực tuyến chưa hoàn tất thanh toán.')
@@ -790,13 +800,39 @@ class VendorService:
                         ov.refund_status = 'requested'
                         ov.save(update_fields=['refund_status', 'updated_at'])
 
-                return {
+                if new_status == 'completed' and previous_status != 'completed' and order_obj is not None:
+                    cust = getattr(order_obj, 'customer', None)
+                    if cust is not None and getattr(cust, 'id', None) is not None:
+                        completed_customer = cust
+                        completed_vendor = getattr(ov, 'vendor', None)
+                        completed_order_code = getattr(order_obj, 'order_code', None) or str(ov.id)
+
+                result_payload = {
                     'id': str(ov.id),
                     'status': new_status,
                     'status_label': status_label_map.get(new_status, new_status)
                 }
+            else:
+                result_payload = None
 
-        return None
+        if result_payload is None:
+            return None
+
+        if completed_customer is not None:
+            from apps.accounts.models.notification_models import Notifications
+            from apps.gamification.services.voucher_campaign_service import VoucherCampaignService
+            from apps.orders.services.voucher_service import issue_event_voucher
+
+            VoucherCampaignService.issue_first_trip_vouchers_if_eligible(completed_customer)
+            issue_event_voucher(trigger='order_completed', user=completed_customer, vendor=completed_vendor)
+            Notifications.objects.create(
+                user=completed_customer,
+                notification_type='booking_completed',
+                title=f'Hoàn thành chuyến đi #{completed_order_code}',
+                body='Đơn vị lữ hành đã xác nhận hoàn thành chuyến đi. Bạn có thể gửi đánh giá trải nghiệm để nhận RE-Points.',
+            )
+
+        return result_payload
 
     @staticmethod
     def _build_quality_alert(vendor_avg, total_reviews, low_unreplied_count, tour_quality_rows):

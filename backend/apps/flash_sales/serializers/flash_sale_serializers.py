@@ -132,11 +132,11 @@ class CampaignSessionDetailSerializer(serializers.ModelSerializer):
 
     def get_is_upcoming(self, obj):
         now = timezone.now()
-        return now < obj.start_time
+        return now < obj.start_time and obj.status != 'ended' and obj.campaign.status == 'active'
 
     def get_is_ended(self, obj):
         now = timezone.now()
-        return now > obj.end_time or obj.status == 'ended'
+        return now > obj.end_time or obj.status == 'ended' or obj.campaign.status == 'ended'
 
     def get_time_remaining_seconds(self, obj):
         now = timezone.now()

@@ -672,7 +672,9 @@ export const DepartureCalendar = ({
                             <Check size={13} aria-hidden="true" />
                             <span>Xác nhận</span>
                           </button>
-                        ) : (
+                        ) : !["requested", "in_review", "approved", "refunded"].includes(
+                            activeDayDetail.refund_status
+                          ) ? (
                           <button
                             type="button"
                             onClick={() => onUpdateStatus(activeDayDetail.id, "completed")}
@@ -681,7 +683,7 @@ export const DepartureCalendar = ({
                             <UserCheck size={13} aria-hidden="true" />
                             <span>Hoàn thành</span>
                           </button>
-                        )}
+                        ) : null}
                       </div>
                     )}
                 </div>

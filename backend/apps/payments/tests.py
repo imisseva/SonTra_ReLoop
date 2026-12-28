@@ -9,7 +9,6 @@ from django.utils import timezone
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from .views.admin_payment_views import (
-    BASE_CONSERVATION_GRANT,
     ConservationFundAdminView,
     ConservationFundAllocateView,
 )
@@ -199,7 +198,7 @@ class ConservationFundSecurityTests(SimpleTestCase):
             order_vendor__order__payment_status='paid',
         )
         self.assertEqual(ledger_qs.exclude.call_count, 2)
-        self.assertEqual(resp.data['total_fund_accumulated'], int(BASE_CONSERVATION_GRANT) + 1000000)
+        self.assertEqual(resp.data['total_fund_accumulated'], 1000000)
 
     def test_allocate_rejects_negative_zero_invalid_or_over_budget_amounts(self):
         for bad_amount in (-500000, 0, 'not-a-number', 500000000):
@@ -210,7 +209,7 @@ class ConservationFundSecurityTests(SimpleTestCase):
             )
             force_authenticate(req, user=self.admin)
             with patch('apps.payments.views.admin_payment_views.transaction.atomic', side_effect=nullcontext), \
-                 patch('apps.payments.views.admin_payment_views._get_conservation_fund_totals', return_value=(BASE_CONSERVATION_GRANT, Decimal('0'), Decimal('250000000'))), \
+                 patch('apps.payments.views.admin_payment_views._get_conservation_fund_totals', return_value=(Decimal('250000000'), Decimal('0'), Decimal('250000000'))), \
                  patch('apps.payments.views.admin_payment_views.ConservationAllocations.objects.create') as create_alloc:
                 resp = ConservationFundAllocateView.as_view()(req)
             self.assertEqual(resp.status_code, 400)
@@ -225,7 +224,7 @@ class ConservationFundSecurityTests(SimpleTestCase):
         force_authenticate(req, user=self.admin)
         fake_alloc = SimpleNamespace(id=9, project_name='Bảo vệ Voọc chà vá', allocated_amount=Decimal('50000000'))
         with patch('apps.payments.views.admin_payment_views.transaction.atomic', side_effect=nullcontext), \
-             patch('apps.payments.views.admin_payment_views._get_conservation_fund_totals', return_value=(BASE_CONSERVATION_GRANT, Decimal('0'), Decimal('250000000'))), \
+             patch('apps.payments.views.admin_payment_views._get_conservation_fund_totals', return_value=(Decimal('250000000'), Decimal('0'), Decimal('250000000'))), \
              patch('apps.payments.views.admin_payment_views.ConservationAllocations.objects.create', return_value=fake_alloc) as create_alloc:
             resp = ConservationFundAllocateView.as_view()(req)
         self.assertEqual(resp.status_code, 201)

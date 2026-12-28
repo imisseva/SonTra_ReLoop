@@ -4,15 +4,44 @@ const ACTIVE_SESSION_TTL_MS = 10000;
 let activeSessionCache = null;
 let activeSessionCachedAt = 0;
 let activeSessionInflight = null;
+let activeSessionsListCache = null;
+let activeSessionsListCachedAt = 0;
+let activeSessionsListInflight = null;
 
 export function invalidateActiveSessionCache() {
   activeSessionCache = null;
   activeSessionCachedAt = 0;
+  activeSessionsListCache = null;
+  activeSessionsListCachedAt = 0;
 }
 
 const flashSaleService = {
   // Lấy phiên Flash Sale đang chạy hoặc sắp mở phục vụ Du khách (dedup + cache ngắn)
-  getActiveSession: async ({ force = false } = {}) => {
+  getActiveSession: async ({ force = false, includeSessions = false } = {}) => {
+    if (includeSessions) {
+      if (
+        !force &&
+        activeSessionsListCache !== null &&
+        Date.now() - activeSessionsListCachedAt < ACTIVE_SESSION_TTL_MS
+      ) {
+        return activeSessionsListCache;
+      }
+      if (activeSessionsListInflight) return activeSessionsListInflight;
+
+      activeSessionsListInflight = api
+        .get('/flash-sales/active-session/?include_sessions=true')
+        .then((res) => {
+          const data = res.data?.data || null;
+          activeSessionsListCache = data;
+          activeSessionsListCachedAt = Date.now();
+          return data;
+        })
+        .finally(() => {
+          activeSessionsListInflight = null;
+        });
+      return activeSessionsListInflight;
+    }
+
     if (!force && activeSessionCache !== null && Date.now() - activeSessionCachedAt < ACTIVE_SESSION_TTL_MS) {
       return activeSessionCache;
     }

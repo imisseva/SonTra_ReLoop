@@ -10,6 +10,9 @@ import {
   Trees, 
   ShieldAlert, 
   Info,
+  RotateCcw,
+  WalletCards,
+  Zap,
   X,
   XCircle,
   ExternalLink,
@@ -217,11 +220,17 @@ export function NotificationBell({ role = 'customer', className = '' }) {
     const category = typeof item === 'string' ? item : item?.category;
     if (typeof item === 'object' && item) {
       const text = `${item.title || ''} ${item.content || ''}`.toLowerCase();
+      if (category === 'refund' || text.includes('hoàn tiền')) {
+        if (text.includes('từ chối')) return 'refund_rejected';
+        if (text.includes('đã hoàn') || text.includes('hoàn tất')) return 'refund_completed';
+        return 'refund';
+      }
       if (
         text.includes('từ chối') ||
         text.includes('không được duyệt') ||
         text.includes('không duyệt') ||
-        text.includes('gỡ bỏ')
+        text.includes('gỡ bỏ') ||
+        text.includes('đã hủy')
       ) {
         return 'rejected';
       }
@@ -242,6 +251,18 @@ export function NotificationBell({ role = 'customer', className = '' }) {
   // Category Icon & Badge Colors
   const renderCategoryIcon = (item) => {
     switch (resolveNotificationTone(item)) {
+      case 'refund':
+        return <RotateCcw className="w-4 h-4 text-amber-600 shrink-0" />;
+      case 'refund_completed':
+        return <RotateCcw className="w-4 h-4 text-emerald-600 shrink-0" />;
+      case 'refund_rejected':
+        return <XCircle className="w-4 h-4 text-red-600 shrink-0" />;
+      case 'payout':
+        return <WalletCards className="w-4 h-4 text-emerald-600 shrink-0" />;
+      case 'flash_sale':
+        return <Zap className="w-4 h-4 text-amber-600 shrink-0" />;
+      case 'tour_review':
+        return <Compass className="w-4 h-4 text-sky-600 shrink-0" />;
       case 'approved':
         return <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />;
       case 'rejected':
@@ -263,19 +284,24 @@ export function NotificationBell({ role = 'customer', className = '' }) {
 
   const getCategoryBadgeClass = (item) => {
     switch (resolveNotificationTone(item)) {
+      case 'refund':
+      case 'flash_sale':
+        return 'bg-amber-50 text-amber-800 border-amber-200';
+      case 'refund_completed':
+      case 'payout':
       case 'approved':
+      case 'reward':
         return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+      case 'refund_rejected':
       case 'rejected':
+      case 'incident':
         return 'bg-red-50 text-red-800 border-red-200';
       case 'system_alert':
         return 'bg-amber-50 text-amber-800 border-amber-200';
-      case 'incident':
-        return 'bg-red-50 text-red-800 border-red-200';
-      case 'reward':
-        return 'bg-emerald-50 text-emerald-800 border-emerald-200';
       case 'event':
         return 'bg-[#EBF3EF] text-[#214637] border-[#356B55]/20';
       case 'booking':
+      case 'tour_review':
         return 'bg-sky-50 text-sky-800 border-sky-200';
       default:
         return 'bg-slate-50 text-slate-700 border-slate-200';

@@ -104,6 +104,7 @@ export const VendorBookingsPage = () => {
   const [selectedBooking, setSelectedBooking] = useState(() => bookings[0] || null);
   const loading = bookingsQuery.isPending && bookingsQuery.data === undefined;
   const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
   const experiences = useMemo(() => {
     const rawTours = toursQuery.data;
@@ -170,12 +171,14 @@ export const VendorBookingsPage = () => {
   };
 
   const handleUpdateStatus = async (bookingId, newStatus) => {
+    if (updatingStatusId) return;
     const statusLabels = {
       confirmed: VENDOR_LABELS.STATUS_CONFIRMED,
       completed: VENDOR_LABELS.STATUS_COMPLETED,
       cancelled: VENDOR_LABELS.STATUS_CANCELLED,
     };
 
+    setUpdatingStatusId(bookingId);
     try {
       await api.patch(`/vendors/bookings/${bookingId}/status/`, { status: newStatus });
     } catch (err) {
@@ -183,8 +186,10 @@ export const VendorBookingsPage = () => {
         err?.response?.data?.message ||
           "Không thể cập nhật trạng thái đơn trên máy chủ. Vui lòng thử lại."
       );
+      setUpdatingStatusId(null);
       return;
     }
+    setUpdatingStatusId(null);
 
     setBookings((prev) =>
       prev.map((b) => {
@@ -885,6 +890,7 @@ export const VendorBookingsPage = () => {
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sr-border)] pt-4">
                     <button
                       type="button"
+                      disabled={updatingStatusId === activeDetail.id}
                       onClick={() => handleUpdateStatus(activeDetail.id, "cancelled")}
                       className="sr-btn sr-btn-destructive"
                     >
@@ -892,25 +898,36 @@ export const VendorBookingsPage = () => {
                       <span>Hủy đơn</span>
                     </button>
 
-                    {activeDetail.status === "waiting_confirmation" ? (
+                    {activeDetail.status === "waiting_confirmation" ||
+                    activeDetail.status === "waiting_payment" ? (
                       <button
                         type="button"
+                        disabled={updatingStatusId === activeDetail.id}
                         onClick={() => handleUpdateStatus(activeDetail.id, "confirmed")}
                         className="sr-btn sr-btn-primary flex-1"
                       >
                         <Check size={15} aria-hidden="true" />
-                        <span>Xác nhận đơn</span>
+                        <span>
+                          {updatingStatusId === activeDetail.id ? "Đang cập nhật..." : "Xác nhận đơn"}
+                        </span>
                       </button>
-                    ) : (
+                    ) : !["requested", "in_review", "approved", "refunded"].includes(
+                        activeDetail.refund_status
+                      ) ? (
                       <button
                         type="button"
+                        disabled={updatingStatusId === activeDetail.id}
                         onClick={() => handleUpdateStatus(activeDetail.id, "completed")}
                         className="sr-btn sr-btn-primary flex-1"
                       >
                         <UserCheck size={15} aria-hidden="true" />
-                        <span>Đánh dấu hoàn thành</span>
+                        <span>
+                          {updatingStatusId === activeDetail.id
+                            ? "Đang cập nhật..."
+                            : "Đánh dấu hoàn thành"}
+                        </span>
                       </button>
-                    )}
+                    ) : null}
                   </div>
                 )}
               </aside>

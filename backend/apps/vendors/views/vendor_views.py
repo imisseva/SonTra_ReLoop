@@ -484,6 +484,25 @@ class VendorGuideDetailView(VendorGuidesView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class VendorGuideSchedulesView(VendorGuidesView):
+    """
+    GET /api/v1/vendors/guides/schedules/
+    Trả về danh sách hướng dẫn viên và các lịch trình được phân công để điều phối & kiểm tra trùng giờ.
+    """
+    def get(self, request):
+        self._require_vendor(request)
+        include_past = str(request.query_params.get('include_past', '')).strip().lower() in ('1', 'true', 'yes')
+        data = VendorGuideService.list_guide_schedules(
+            request.user.id,
+            guide_id=request.query_params.get('guide_id'),
+            date=request.query_params.get('date'),
+            date_from=request.query_params.get('date_from'),
+            date_to=request.query_params.get('date_to'),
+            include_past=include_past,
+        )
+        return Response({'status': 'success', 'data': data}, status=status.HTTP_200_OK)
+
+
 class GuideTeamView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 

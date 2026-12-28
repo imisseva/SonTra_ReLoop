@@ -10,6 +10,7 @@ from .views.vendor_views import (
     VendorCompanyProfileView,
     VendorGuidesView,
     VendorGuideDetailView,
+    VendorGuideSchedulesView,
     GuideTeamView,
     VendorDashboardView,
     VendorBookingsListView,
@@ -48,6 +49,7 @@ urlpatterns = [
     path('dashboard/', VendorDashboardView.as_view(), name='vendor-dashboard'),
     path('profile/', VendorCompanyProfileView.as_view(), name='vendor-company-profile'),
     path('guides/', VendorGuidesView.as_view(), name='vendor-guides'),
+    path('guides/schedules/', VendorGuideSchedulesView.as_view(), name='vendor-guide-schedules'),
     path('guides/<int:guide_id>/', VendorGuideDetailView.as_view(), name='vendor-guide-detail'),
     path('guide/team/', GuideTeamView.as_view(), name='guide-team'),
 

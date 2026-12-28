@@ -28,6 +28,12 @@ import { AppQueryClientContext, useAppQuery, useSyncedQueryState } from "../../.
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { extractErrorMessage } from "../../../utils/apiError";
 import { resolveMediaUrl, validateImageFile } from "../../../utils/imageUpload";
+import {
+  buildGuideSelectOptions,
+  extractSchedulesFromTours,
+  findGuideConflict,
+  mergeGuideSchedules,
+} from "../../../utils/guideSchedule";
 import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
 import { VENDOR_LABELS } from "../../../constants/labels";
 
@@ -137,6 +143,18 @@ export const VendorExperiencesPage = () => {
   const [addScheduleModalOpen, setAddScheduleModalOpen] = useState(false);
   const [selectedTourForSchedule, setSelectedTourForSchedule] = useState(null);
   const [detailTourModal, setDetailTourModal] = useState(null);
+  const guideSchedulesQuery = useAppQuery({
+    queryKey: qk.vendorGuideSchedules(),
+    queryFn: async () => {
+      const response = await api.get("/vendors/guides/schedules/");
+      if (response.data?.status === "success" && response.data.data) {
+        return response.data.data;
+      }
+      throw new Error("Invalid vendor guide schedules payload");
+    },
+    ...QUERY_TIERS.PORTAL,
+    enabled: createModalOpen || addScheduleModalOpen || Boolean(detailTourModal),
+  });
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingTourId, setEditingTourId] = useState(null);
   const [editTourForm, setEditTourForm] = useState({
@@ -277,38 +295,120 @@ export const VendorExperiencesPage = () => {
     }
   }, [flashModalOpen, flashRegistrationsQuery.isError, flashRegistrationsQuery.error, flashContext.sessions]);
 
-  const guideOptions = [
-    { value: "", label: "Chưa phân công HDV" },
-    ...guides.map((g) => ({ value: String(g.id), label: g.name })),
-  ];
+  const allKnownSchedules = useMemo(
+    () =>
+      mergeGuideSchedules(
+        guideSchedulesQuery.data?.schedules,
+        extractSchedulesFromTours(tours)
+      ),
+    [guideSchedulesQuery.data, tours]
+  );
+
+  const createTourGuideOptions = useMemo(
+    () =>
+      buildGuideSelectOptions(guides, allKnownSchedules, {
+        departureDate: newTourForm.initial_date,
+        timeSlot: newTourForm.initial_time,
+      }),
+    [guides, allKnownSchedules, newTourForm.initial_date, newTourForm.initial_time]
+  );
+
+  const createTourGuideConflict = useMemo(
+    () =>
+      newTourForm.guide_id
+        ? findGuideConflict(allKnownSchedules, {
+            guideId: newTourForm.guide_id,
+            departureDate: newTourForm.initial_date,
+            timeSlot: newTourForm.initial_time,
+          })
+        : null,
+    [allKnownSchedules, newTourForm.guide_id, newTourForm.initial_date, newTourForm.initial_time]
+  );
+
+  const addScheduleGuideOptions = useMemo(
+    () =>
+      buildGuideSelectOptions(guides, allKnownSchedules, {
+        departureDate: newScheduleForm.departure_date,
+        timeSlot: newScheduleForm.time_slot,
+      }),
+    [guides, allKnownSchedules, newScheduleForm.departure_date, newScheduleForm.time_slot]
+  );
+
+  const addScheduleGuideConflict = useMemo(
+    () =>
+      newScheduleForm.guide_id
+        ? findGuideConflict(allKnownSchedules, {
+            guideId: newScheduleForm.guide_id,
+            departureDate: newScheduleForm.departure_date,
+            timeSlot: newScheduleForm.time_slot,
+          })
+        : null,
+    [allKnownSchedules, newScheduleForm.guide_id, newScheduleForm.departure_date, newScheduleForm.time_slot]
+  );
 
   const guideById = (guideId) => guides.find((g) => String(g.id) === String(guideId));
 
   const assignScheduleGuide = async (schedule, guideId) => {
+    if (guideId) {
+      const localConflict = findGuideConflict(allKnownSchedules, {
+        guideId,
+        departureDate: schedule.departure_date,
+        timeSlot: schedule.time_slot,
+        startTime: schedule.start_time,
+        endTime: schedule.end_time,
+        excludeScheduleId: schedule.id,
+      });
+      if (localConflict) {
+        showToast(
+          `HDV đã có lịch "${localConflict.tourTitle}" (${localConflict.timeLabel}) vào ngày ${schedule.formatted_date || schedule.departure_date}.`
+        );
+        return;
+      }
+    }
     try {
       const response = await api.patch(`/tours/vendor/schedules/${schedule.id}/guide/`, {
         guide_id: guideId ? Number(guideId) : null,
       });
       const updated = response.data?.data;
       const selectedGuide = guideById(guideId);
+      const nextGuideId = guideId ? Number(guideId) : null;
+      const nextGuideName = selectedGuide?.name || updated?.guide_name || "";
       setTours((current) =>
         current.map((tour) => ({
           ...tour,
           schedules: (tour.schedules || []).map((item) =>
-            item.id === schedule.id
+            String(item.id) === String(schedule.id)
               ? {
                   ...item,
                   ...updated,
-                  guide_id: guideId ? Number(guideId) : null,
-                  guide_name: selectedGuide?.name || updated?.guide_name || "",
+                  guide_id: nextGuideId,
+                  guide_name: nextGuideName,
                 }
               : item
           ),
         }))
       );
+      setDetailTourModal((current) =>
+        current
+          ? {
+              ...current,
+              schedules: (current.schedules || []).map((item) =>
+                String(item.id) === String(schedule.id)
+                  ? {
+                      ...item,
+                      ...updated,
+                      guide_id: nextGuideId,
+                      guide_name: nextGuideName,
+                    }
+                  : item
+              ),
+            }
+          : current
+      );
+      void guideSchedulesQuery.refetch();
       showToast("Đã cập nhật hướng dẫn viên cho chuyến đi.");
     } catch (error) {
-      showToast(error.response?.data?.message || "Không thể cập nhật hướng dẫn viên.");
+      showToast(extractErrorMessage(error, "Không thể cập nhật hướng dẫn viên."));
     }
   };
 
@@ -354,6 +454,12 @@ export const VendorExperiencesPage = () => {
     }
     if (!newTourForm.title.trim()) {
       showToast("Vui lòng nhập tên trải nghiệm trekking.");
+      return;
+    }
+    if (createTourGuideConflict) {
+      showToast(
+        `HDV đang bận lịch "${createTourGuideConflict.tourTitle}" (${createTourGuideConflict.timeLabel}). Vui lòng chọn HDV khác hoặc đổi khung giờ.`
+      );
       return;
     }
     const payload = {
@@ -409,6 +515,12 @@ export const VendorExperiencesPage = () => {
   const handleAddScheduleSubmit = async (e) => {
     e.preventDefault();
     if (!selectedTourForSchedule) return;
+    if (addScheduleGuideConflict) {
+      showToast(
+        `HDV đang bận lịch "${addScheduleGuideConflict.tourTitle}" (${addScheduleGuideConflict.timeLabel}). Vui lòng chọn HDV khác hoặc đổi khung giờ.`
+      );
+      return;
+    }
     const formattedDate = newScheduleForm.departure_date.split("-").reverse().join("/");
     try {
       await api.post(`/vendors/tours/${selectedTourForSchedule.id}/schedules/`, {
@@ -1310,9 +1422,14 @@ export const VendorExperiencesPage = () => {
                     <SaasSelect
                       label=""
                       value={String(newTourForm.guide_id || "")}
-                      options={guideOptions}
+                      options={createTourGuideOptions}
                       onChange={(val) => setNewTourForm({ ...newTourForm, guide_id: val })}
                     />
+                    {createTourGuideConflict && (
+                      <p role="alert" className="text-xs text-red-700 mt-1 mb-0">
+                        Trùng lịch với "{createTourGuideConflict.tourTitle}" ({createTourGuideConflict.timeLabel}). Vui lòng chọn HDV khác hoặc đổi khung giờ.
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
@@ -1427,9 +1544,14 @@ export const VendorExperiencesPage = () => {
                 <SaasSelect
                   label=""
                   value={String(newScheduleForm.guide_id || "")}
-                  options={guideOptions}
+                  options={addScheduleGuideOptions}
                   onChange={(val) => setNewScheduleForm({ ...newScheduleForm, guide_id: val })}
                 />
+                {addScheduleGuideConflict && (
+                  <p role="alert" className="text-xs text-red-700 mt-1 mb-0">
+                    Trùng lịch với "{addScheduleGuideConflict.tourTitle}" ({addScheduleGuideConflict.timeLabel}). Vui lòng chọn HDV khác hoặc đổi khung giờ.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -1762,7 +1884,15 @@ export const VendorExperiencesPage = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {(detailTourModal.schedules || []).map((sch) => (
+                      {(detailTourModal.schedules || []).map((sch) => {
+                        const rowGuideOptions = buildGuideSelectOptions(guides, allKnownSchedules, {
+                          departureDate: sch.departure_date,
+                          timeSlot: sch.time_slot,
+                          startTime: sch.start_time,
+                          endTime: sch.end_time,
+                          excludeScheduleId: sch.id,
+                        });
+                        return (
                         <tr key={sch.id}>
                           <td className="font-semibold text-[var(--sr-text-primary)] sr-tabular">
                             {sch.departure_date}
@@ -1775,12 +1905,13 @@ export const VendorExperiencesPage = () => {
                             <SaasSelect
                               label=""
                               value={String(sch.guide_id || "")}
-                              options={guideOptions}
+                              options={rowGuideOptions}
                               onChange={(val) => assignScheduleGuide(sch, val)}
                             />
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

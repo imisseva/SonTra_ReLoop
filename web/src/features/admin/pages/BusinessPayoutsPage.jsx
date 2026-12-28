@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { keepPreviousData } from "@tanstack/react-query";
 import { BarChart3, Building2, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, Info, Landmark, RefreshCw, RotateCcw, WalletCards, X } from "lucide-react";
 import { api } from "../../../lib/axios";
@@ -39,10 +40,21 @@ const BATCH_STATUS_OPTIONS = [
 ];
 
 export default function BusinessPayoutsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = ["pending", "history", "refunds"].includes(searchParams.get("tab"))
+    ? searchParams.get("tab")
+    : "pending";
   const [statusPopup, setStatusPopup] = useState(null);
   const [actionError, setActionError] = useState("");
-  const [tab, setTab] = useState("pending");
+  const [tab, setTab] = useState(initialTab);
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const paramTab = searchParams.get("tab");
+    if (["pending", "history", "refunds"].includes(paramTab) && paramTab !== tab) {
+      setTab(paramTab);
+    }
+  }, [searchParams]);
   const [status, setStatus] = useState("all");
   const [expanded, setExpanded] = useState(null);
   const [refundModal, setRefundModal] = useState(null);
@@ -220,6 +232,10 @@ export default function BusinessPayoutsPage() {
     setExpanded(null);
     setSearch("");
     setStatus("all");
+    const next = new URLSearchParams(searchParams);
+    if (value === "pending") next.delete("tab");
+    else next.set("tab", value);
+    setSearchParams(next, { replace: true });
   }
 
   async function executePayout(vendorIds = null) {

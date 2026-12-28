@@ -19,9 +19,6 @@ from ..models.payment_models import (
     ConservationAllocations
 )
 
-BASE_CONSERVATION_GRANT = Decimal('250000000.00')
-
-
 def _get_conservation_fund_totals():
     # Chỉ tính đóng góp quỹ bảo tồn từ các đơn hàng đã thanh toán thành công và chưa hủy/hoàn tiền.
     total_from_tours = (
@@ -34,7 +31,7 @@ def _get_conservation_fund_totals():
         .aggregate(total=Sum('conservation_fund'))['total']
         or Decimal('0.00')
     )
-    total_fund_accumulated = BASE_CONSERVATION_GRANT + Decimal(str(total_from_tours))
+    total_fund_accumulated = Decimal(str(total_from_tours))
     total_disbursed = (
         ConservationAllocations.objects.aggregate(total=Sum('allocated_amount'))['total']
         or Decimal('0.00')

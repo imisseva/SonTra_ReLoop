@@ -29,6 +29,8 @@ from .tour_validation import (
     generate_schedule_code,
     generate_tour_code,
     validate_booking_steps,
+    validate_customer_schedule_conflicts,
+    validate_guide_schedule_conflict,
     validate_vendor_tour_creation,
 )
 from .route_utils import calculate_total_route_distance
@@ -631,11 +633,16 @@ class TourService:
                 except (TypeError, ValueError, IndexError) as exc:
                     raise ValueError('Ngày khởi hành đầu tiên không hợp lệ.') from exc
 
+                start_time, end_time = cls._parse_and_validate_schedule_window(
+                    dep_date,
+                    initial_sched,
+                    allowed_route=validated_rules['allowed_route'],
+                )
                 guide_obj = None
                 guide_id = initial_sched.get('guide_id')
                 if guide_id is not None:
                     try:
-                        guide_obj = Guides.objects.filter(
+                        guide_obj = Guides.objects.select_for_update().select_related('user').filter(
                             id=int(guide_id),
                             vendor_id=vendor.id,
                             user__role='guide',
@@ -646,12 +653,7 @@ class TourService:
                         guide_obj = None
                     if guide_obj is None:
                         raise ValueError('Hướng dẫn viên phải đang hoạt động và thuộc đơn vị của bạn.')
-
-                start_time, end_time = cls._parse_and_validate_schedule_window(
-                    dep_date,
-                    initial_sched,
-                    allowed_route=validated_rules['allowed_route'],
-                )
+                    validate_guide_schedule_conflict(guide_obj, dep_date, start_time, end_time)
                 TourSchedules.objects.create(
                     tour=tour_obj,
                     guide=guide_obj,
@@ -778,43 +780,6 @@ class TourService:
         tour_obj.save(update_fields=['deleted_at', 'status', 'updated_at'])
         invalidate_public_tour_cache(tour_id=tour_obj.id, slug=tour_obj.slug)
         return {'id': tour_obj.id, 'deleted': True}
-
-    @classmethod
-    def complete_customer_booking(cls, customer, booking_id):
-        """
-        Du khách xác nhận đã hoàn thành chuyến đi thực tế để mở khóa tính năng đánh giá tour.
-        """
-        if not customer or not getattr(customer, 'is_authenticated', False):
-            raise ValueError('Vui lòng đăng nhập để thực hiện thao tác này.')
-
-        with transaction.atomic():
-            ov = (
-                OrderVendors.objects.select_for_update()
-                .select_related('order')
-                .filter(id=int(booking_id), order__customer=customer)
-                .first()
-            )
-            if not ov:
-                raise ValueError('Không tìm thấy đơn đặt chỗ của bạn.')
-            if ov.status == 'cancelled':
-                raise ValueError('Không thể hoàn thành đơn đặt chỗ đã hủy.')
-            if ov.status != 'completed':
-                if ov.status != 'confirmed' or ov.order.payment_status != 'paid':
-                    raise ValueError('Chỉ có thể xác nhận hoàn thành đối với đơn đã xác nhận và thanh toán.')
-                ov.status = 'completed'
-                ov.completed_at = timezone.now()
-                ov.save(update_fields=['status', 'completed_at', 'updated_at'])
-
-        from apps.gamification.services.voucher_campaign_service import VoucherCampaignService
-        from apps.orders.services.voucher_service import issue_event_voucher
-        VoucherCampaignService.issue_first_trip_vouchers_if_eligible(customer)
-        issue_event_voucher(trigger='order_completed', user=customer, vendor=ov.vendor)
-
-        return {
-            'id': ov.id,
-            'status': 'completed',
-            'status_label': 'Hoàn thành',
-        }
 
     @staticmethod
     def _extract_review_images_and_reply(raw_images):
@@ -1119,7 +1084,7 @@ class TourService:
                 elif completable_ov:
                     is_exp, dl_str, days_rem = cls._review_deadline_info(completable_ov)
                     user_review_state.update({
-                        'can_complete_and_review': not is_exp,
+                        'can_complete_and_review': False,
                         'order_vendor_id': completable_ov.id,
                         'booking_status': 'confirmed',
                         'is_expired': is_exp,
@@ -1517,33 +1482,42 @@ class TourService:
         price_num = int(price_val) if price_val is not None else int(tour_obj.price)
 
         guide_id = data.get('guide_id')
-        guide_obj = None
-        if guide_id is not None:
-            guide_obj = Guides.objects.filter(
-                id=int(guide_id), vendor_id=tour_obj.vendor_id,
-            ).first()
-            if not guide_obj:
-                raise ValueError('Hướng dẫn viên không thuộc đơn vị tổ chức tour này.')
-
         schedule_code = (
             generate_schedule_code(tour_obj.tour_code, dep_date, start_time_val)
             if getattr(tour_obj, 'tour_code', None)
             else None
         )
-        sch = TourSchedules.objects.create(
-            tour=tour_obj,
-            guide=guide_obj,
-            schedule_code=schedule_code,
-            departure_date=dep_date,
-            start_time=start_time_val,
-            end_time=end_time_val,
-            min_pax=int(data.get('min_pax', getattr(tour_obj, 'min_pax', 1) or 1)),
-            max_capacity=max_cap,
-            booked_count=0,
-            price=price_num,
-            status='open',
-            special_notes=data.get('special_notes', '')
-        )
+        with transaction.atomic():
+            guide_obj = None
+            if guide_id is not None:
+                try:
+                    guide_obj = Guides.objects.select_for_update().select_related('user').filter(
+                        id=int(guide_id),
+                        vendor_id=tour_obj.vendor_id,
+                        user__role='guide',
+                        user__status='active',
+                        user__deleted_at__isnull=True,
+                    ).first()
+                except (TypeError, ValueError):
+                    guide_obj = None
+                if not guide_obj:
+                    raise ValueError('Hướng dẫn viên phải đang hoạt động và thuộc đơn vị tổ chức tour này.')
+                validate_guide_schedule_conflict(guide_obj, dep_date, start_time_val, end_time_val)
+
+            sch = TourSchedules.objects.create(
+                tour=tour_obj,
+                guide=guide_obj,
+                schedule_code=schedule_code,
+                departure_date=dep_date,
+                start_time=start_time_val,
+                end_time=end_time_val,
+                min_pax=int(data.get('min_pax', getattr(tour_obj, 'min_pax', 1) or 1)),
+                max_capacity=max_cap,
+                booked_count=0,
+                price=price_num,
+                status='open',
+                special_notes=data.get('special_notes', '')
+            )
 
         invalidate_public_tour_cache(tour_id=tour_obj.id, slug=tour_obj.slug)
         return {
@@ -1693,6 +1667,7 @@ class TourService:
 
             # Khoá và kiểm tra lại Flash Sale bên trong transaction nếu có
             campaign_item_obj = None
+            quote = None
             flash_breakdown = None
             if campaign_item_id:
                 from apps.flash_sales.models import CampaignItems
@@ -1768,6 +1743,15 @@ class TourService:
                         },
                     )
 
+            validate_customer_schedule_conflicts(
+                customer,
+                schedule_objs,
+                lock_customer=True,
+                users_model=Users,
+                order_items_model=OrderItems,
+            )
+
+            if campaign_item_obj is not None and quote is not None:
                 campaign_item_obj.sold_quantity = F('sold_quantity') + total_tickets
                 campaign_item_obj.save(update_fields=['sold_quantity', 'updated_at'])
                 campaign_item_obj.refresh_from_db()
@@ -2292,6 +2276,30 @@ class TourService:
             existing_rev = review_map.get((ov.id, tour.id if tour else None))
 
             dep_date_str = ov.scheduled_date.strftime('%d/%m/%Y') if ov.scheduled_date else '26/10/2026'
+            primary_schedule = tour_item.tour_schedule if tour_item else None
+            seen_schedule_ids = set()
+            booking_schedules = []
+            for it in items:
+                sch_obj = getattr(it, 'tour_schedule', None) if getattr(it, 'item_type', None) == 'tour' else None
+                if not sch_obj or getattr(sch_obj, 'id', None) in seen_schedule_ids:
+                    continue
+                seen_schedule_ids.add(sch_obj.id)
+                st_str = str(getattr(sch_obj, 'start_time', '') or '')[:5]
+                et_str = str(getattr(sch_obj, 'end_time', '') or '')[:5]
+                dep_obj = getattr(sch_obj, 'departure_date', None)
+                booking_schedules.append({
+                    'id': sch_obj.id,
+                    'departure_date': dep_obj.strftime('%Y-%m-%d') if hasattr(dep_obj, 'strftime') else str(dep_obj or ''),
+                    'formatted_date': dep_obj.strftime('%d/%m/%Y') if hasattr(dep_obj, 'strftime') else '',
+                    'start_time': st_str,
+                    'end_time': et_str,
+                    'time_slot': f"{st_str} - {et_str}" if st_str and et_str else '',
+                })
+            primary_time_slot = (
+                f"{str(primary_schedule.start_time)[:5]} - {str(primary_schedule.end_time)[:5]}"
+                if primary_schedule and getattr(primary_schedule, 'start_time', None) and getattr(primary_schedule, 'end_time', None)
+                else '06:00 - 10:30'
+            )
             refund_status_labels = {
                 'none': 'Không có',
                 'requested': 'Chờ duyệt hoàn tiền',
@@ -2352,7 +2360,8 @@ class TourService:
                 'scheduled_date': dep_date_str,
                 'departure_date_formatted': dep_date_str,
                 'departure_date_raw': ov.scheduled_date.strftime('%Y-%m-%d') if ov.scheduled_date else '2026-10-24',
-                'time_slot': '06:00 - 10:30',
+                'time_slot': primary_time_slot,
+                'schedules': booking_schedules,
                 'customer_name': shipping.get('customer_name', order.customer.name if order.customer else 'Du Khách'),
                 'customer_phone': shipping.get('customer_phone', order.customer.phone if order.customer else '0905 123 456'),
                 'customer_email': shipping.get('customer_email', order.customer.email if order.customer else ''),

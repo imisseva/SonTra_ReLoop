@@ -23,7 +23,6 @@ from .views.tour_views import (
     GuideReviewsView,
     ReviewReportView,
     CustomerTourBookingsListView,
-    CustomerTourBookingCompleteView,
     CustomerTourBookingRefundRequestView,
     GuideScheduleListView,
     GuideScheduleParticipantsView,
@@ -54,7 +53,6 @@ urlpatterns = [
     # 1. Khách du lịch xem danh sách, vé của tôi & chi tiết tour kèm lịch khởi hành
     path('', PublicTourListView.as_view(), name='tour-list'),
     path('my-bookings/', CustomerTourBookingsListView.as_view(), name='customer-tour-bookings'),
-    path('my-bookings/<int:booking_id>/complete/', CustomerTourBookingCompleteView.as_view(), name='customer-tour-booking-complete'),
     path('my-bookings/<int:booking_id>/refund-request/', CustomerTourBookingRefundRequestView.as_view(), name='customer-tour-booking-refund-request'),
     path('guide/schedules/', GuideScheduleListView.as_view(), name='guide-schedules'),
     path('guide/schedules/<int:schedule_id>/participants/', GuideScheduleParticipantsView.as_view(), name='guide-schedule-participants'),

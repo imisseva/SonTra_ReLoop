@@ -17,7 +17,11 @@ from apps.tours.services.pricing_engine import (
     get_active_pricing_config,
 )
 from apps.tours.services.tour_cache import invalidate_public_tour_cache
-from apps.tours.services.tour_validation import TourValidationError, validate_booking_steps
+from apps.tours.services.tour_validation import (
+    TourValidationError,
+    validate_booking_steps,
+    validate_customer_schedule_conflicts,
+)
 
 
 def _resolve_cart_voucher(
@@ -267,6 +271,14 @@ class CartService:
                 'flash_breakdown': flash_breakdown,
                 'pricing_snapshot': pricing_snapshot,
             })
+
+        validate_customer_schedule_conflicts(
+            customer,
+            [it['schedule'] for it in resolved],
+            lock_customer=lock,
+            users_model=Users,
+            order_items_model=OrderItems,
+        )
 
         return resolved
 

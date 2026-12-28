@@ -10,7 +10,7 @@ from django.utils import timezone
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.accounts.views.auth_views import AdminUserListView, ResetPasswordView
-from apps.payments.views.admin_payment_views import BASE_CONSERVATION_GRANT, ConservationFundAdminView
+from apps.payments.views.admin_payment_views import ConservationFundAdminView
 from apps.payments.views.payos_views import confirm_order_payment
 from apps.tours.services.guide_trip_service import GuideTripService
 from apps.tours.services.tour_service import TourService
@@ -132,6 +132,7 @@ class WebAndBackendBugfixTests(SimpleTestCase):
             stack.enter_context(patch('apps.payments.services.booking_expiry.expire_unpaid_bookings'))
             tours = stack.enter_context(patch(module + 'Tours'))
             schedules = stack.enter_context(patch(module + 'TourSchedules'))
+            stack.enter_context(patch(module + 'Users'))
             orders = stack.enter_context(patch(module + 'Orders'))
             stack.enter_context(patch(module + 'OrderVendors'))
             stack.enter_context(patch(module + 'OrderItems'))
@@ -174,15 +175,22 @@ class WebAndBackendBugfixTests(SimpleTestCase):
         self.assertEqual(payos_create.call_args.kwargs['amount'], 120000)
         self.assertEqual(pt_cls.objects.create.call_args.kwargs['amount'], Decimal(120000))
 
-    def test_complete_customer_booking_requires_both_confirmed_and_paid(self):
-        customer = SimpleNamespace(id=7, is_authenticated=True)
-        for ov_status, pay_status in (('waiting_payment', 'paid'), ('confirmed', 'pending')):
-            ov = SimpleNamespace(id=10, status=ov_status, order=SimpleNamespace(payment_status=pay_status))
-            with patch('apps.tours.services.tour_service.transaction.atomic', side_effect=nullcontext), \
-                 patch('apps.tours.services.tour_service.OrderVendors') as ov_cls:
-                ov_cls.objects.select_for_update.return_value.select_related.return_value.filter.return_value.first.return_value = ov
-                with self.assertRaisesRegex(ValueError, 'xác nhận và thanh toán'):
-                    TourService.complete_customer_booking(customer, 10)
+    def test_vendor_complete_booking_blocks_cancelled_and_refund_requested(self):
+        for status_val, refund_val, expected_msg in (
+            ('cancelled', 'none', 'đã hủy'),
+            ('confirmed', 'requested', 'hoàn tiền'),
+        ):
+            ov = SimpleNamespace(
+                id=10,
+                status=status_val,
+                refund_status=refund_val,
+                order=SimpleNamespace(payment_status='paid', shipping_address={'payment_method': 'payos'}),
+            )
+            with patch('apps.vendors.services.vendor_service.transaction.atomic', side_effect=nullcontext), \
+                 patch('apps.vendors.services.vendor_service.OrderVendors') as ov_cls:
+                ov_cls.objects.select_for_update.return_value.filter.return_value.filter.return_value.first.return_value = ov
+                with self.assertRaisesRegex(ValueError, expected_msg):
+                    VendorService.update_booking_status(10, 'completed', vendor_id=5)
 
     def test_finish_trip_sets_completed_at_for_payout_eligibility(self):
         schedule = MagicMock(id=10, status='in_progress', actual_started_at=timezone.now())
@@ -312,7 +320,7 @@ class WebAndBackendBugfixTests(SimpleTestCase):
         )
         alloc_qs = MagicMock()
         alloc_qs.all.return_value.order_by.return_value = [alloc]
-        with patch('apps.payments.views.admin_payment_views._get_conservation_fund_totals', return_value=(BASE_CONSERVATION_GRANT, Decimal('5000000'), BASE_CONSERVATION_GRANT - Decimal('5000000'))), \
+        with patch('apps.payments.views.admin_payment_views._get_conservation_fund_totals', return_value=(Decimal('20000000'), Decimal('5000000'), Decimal('15000000'))), \
              patch('apps.payments.views.admin_payment_views.ConservationAllocations.objects', alloc_qs):
             resp = ConservationFundAdminView.as_view()(req)
         self.assertEqual(resp.status_code, 200)

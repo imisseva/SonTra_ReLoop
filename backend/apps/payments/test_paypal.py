@@ -167,7 +167,7 @@ class PayPalTests(TestCase):
             1,
         )
         total_fund, _, _ = _get_conservation_fund_totals()
-        self.assertEqual(total_fund, Decimal('250000000.00'))
+        self.assertEqual(total_fund, Decimal('0.00'))
 
     def test_payos_refund_request_requires_bank_info_and_uses_mock_payout(self):
         from apps.tours.views.tour_views import CustomerTourBookingRefundRequestView
@@ -498,7 +498,7 @@ class PayPalTests(TestCase):
             1,
         )
         total_fund, _, _ = _get_conservation_fund_totals()
-        self.assertEqual(total_fund, Decimal('250000000.00'))
+        self.assertEqual(total_fund, Decimal('0.00'))
 
     def test_payos_refund_request_requires_bank_info_and_uses_mock_payout(self):
         from apps.tours.views.tour_views import CustomerTourBookingRefundRequestView
@@ -744,7 +744,7 @@ class PayPalTests(TestCase):
             1,
         )
         total_fund, _, _ = _get_conservation_fund_totals()
-        self.assertEqual(total_fund, Decimal('250000000.00'))
+        self.assertEqual(total_fund, Decimal('0.00'))
 
     def test_payos_refund_request_requires_bank_info_and_uses_mock_payout(self):
         from apps.tours.views.tour_views import CustomerTourBookingRefundRequestView

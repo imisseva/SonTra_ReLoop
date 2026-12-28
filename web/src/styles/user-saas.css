@@ -896,6 +896,20 @@
   font-weight: 600;
 }
 
+.sr-select-option.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background-color: transparent;
+}
+
+.sr-select-option-hint {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--sr-text-muted);
+  margin-top: 2px;
+}
+
 /* Segmented Tabs */
 .sr-tabs {
   display: flex;

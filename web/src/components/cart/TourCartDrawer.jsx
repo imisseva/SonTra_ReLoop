@@ -21,6 +21,7 @@ import { vnpayService, openVNPayCheckout } from '../../services/vnpayService';
 import PayOSPaymentModal from '../../features/dashboard/components/PayOSPaymentModal';
 import { extractErrorMessage } from '../../utils/apiError';
 import { calculateClientTierQuote } from '../../utils/flashSalePricing';
+import { findCartScheduleOverlaps } from '../../utils/guideSchedule';
 import { computeVoucherDiscount, evaluateCartVoucherEligibility } from '../../utils/voucherUtils';
 import { writePendingCartOrder } from '../../utils/tourCartStorage';
 
@@ -128,6 +129,11 @@ export default function TourCartDrawer({ onOrderSuccess }) {
     () => items.filter((item) => item.selected !== false),
     [items]
   );
+  const cartScheduleOverlaps = useMemo(
+    () => findCartScheduleOverlaps(selectedItems),
+    [selectedItems]
+  );
+  const hasClientOverlap = cartScheduleOverlaps.pairs.length > 0;
   const allSelected = items.length > 0 && selectedItems.length === items.length;
 
   const fallbackSubtotal = useMemo(
@@ -257,7 +263,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
   }, [checkoutConfigSignature, paymentMethod]);
 
   const handleCheckout = async () => {
-    if (submittingRef.current || submitting || selectedItems.length === 0) return;
+    if (submittingRef.current || submitting || selectedItems.length === 0 || hasClientOverlap) return;
     setSubmitError('');
 
     if (!form.customer_name.trim()) {
@@ -499,6 +505,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                     <div className="space-y-2.5">
                       {items.map((item) => {
                         const isSelected = item.selected !== false;
+                        const isOverlapping = isSelected && cartScheduleOverlaps.conflictKeys.has(String(item.key));
                         const serverItem = isSelected ? serverItemMap.get(item.key) : null;
                         const itemTotal = serverItem ? Number(serverItem.subtotal) : estimateItemSubtotal(item);
                         const isIndividual = item.tour_type === 'individual';
@@ -509,9 +516,11 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                           <div
                             key={item.key}
                             className={`rounded-xl border p-3 space-y-2 transition-opacity ${
-                              isSelected
-                                ? 'border-[var(--sr-border)] bg-[var(--sr-bg-page)]'
-                                : 'border-[var(--sr-border)] bg-[var(--sr-bg-page)] opacity-65'
+                              isOverlapping
+                                ? 'border-amber-300 bg-amber-50/60'
+                                : isSelected
+                                  ? 'border-[var(--sr-border)] bg-[var(--sr-bg-page)]'
+                                  : 'border-[var(--sr-border)] bg-[var(--sr-bg-page)] opacity-65'
                             }`}
                           >
                             <div className="flex items-start gap-2.5">
@@ -599,6 +608,11 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                                     Flash Sale
                                   </span>
                                 )}
+                                {isOverlapping && (
+                                  <span className="mt-1 ml-1 inline-block rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                                    Trùng khung giờ
+                                  </span>
+                                )}
                               </div>
                             </div>
 
@@ -672,13 +686,16 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                       </p>
                     )}
 
-                    {quoteError && (
+                    {(hasClientOverlap || quoteError) && (
                       <div
                         role="alert"
                         className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"
                       >
                         <AlertTriangle size={15} className="shrink-0 mt-0.5" />
-                        <span>{quoteError}</span>
+                        <span>
+                          {quoteError ||
+                            `Hai tour "${cartScheduleOverlaps.pairs[0].aTitle}" (${cartScheduleOverlaps.pairs[0].windowA}) và "${cartScheduleOverlaps.pairs[0].bTitle}" (${cartScheduleOverlaps.pairs[0].windowB}) vào ngày ${cartScheduleOverlaps.pairs[0].dateLabel} bị trùng khung giờ. Vui lòng đổi lịch hoặc bỏ chọn một chuyến.`}
+                        </span>
                       </div>
                     )}
 
@@ -889,7 +906,7 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                   </div>
                   <button
                     type="button"
-                    disabled={submitting || quoteLoading || Boolean(quoteError) || selectedItems.length === 0}
+                    disabled={submitting || quoteLoading || hasClientOverlap || Boolean(quoteError) || selectedItems.length === 0}
                     onClick={handleCheckout}
                     className="sr-btn sr-btn-primary sr-btn-lg sr-btn-block"
                   >

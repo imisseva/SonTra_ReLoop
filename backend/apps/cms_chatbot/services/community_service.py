@@ -499,6 +499,62 @@ class CommunityService:
             })
         return results
 
+    @staticmethod
+    def _classify_db_notification(notification, role, *, incident_link='/admin/content?tab=incidents'):
+        ntype = (getattr(notification, 'notification_type', '') or '').strip().lower()
+        title = getattr(notification, 'title', '') or ''
+        title_lower = title.lower()
+        body_lower = (getattr(notification, 'body', '') or '').lower()
+        combined = f'{title_lower} {body_lower}'
+
+        if role == 'admin':
+            if ntype == 'mission_assigned':
+                return 'incident', 'Điều phối sự cố', incident_link
+            if ntype.startswith('refund') or 'hoàn tiền' in combined:
+                return 'refund', 'Hoàn Tiền', '/admin/payouts?tab=refunds'
+            if 'giải ngân' in title_lower or 'quyết toán' in title_lower:
+                return 'payout', 'Giải Ngân', '/admin/payouts?tab=history'
+            if 'đánh giá' in title_lower:
+                return 'tour_review', 'Kiểm Duyệt Đánh Giá', '/admin/reviews'
+            if 'tour' in title_lower:
+                return 'tour_review', 'Kiểm Duyệt Tour', '/admin/tours'
+            if 'đối tác' in title_lower:
+                return 'system_alert', 'Hồ Sơ Đối Tác', '/admin/vendors'
+            return 'system_alert', 'Thông báo BQL', '/admin/content'
+
+        if role == 'vendor':
+            if ntype == 'flash_sale' or 'flash sale' in title_lower:
+                return 'flash_sale', 'Flash Sale', '/vendor/experiences'
+            if ntype.startswith('refund') or 'hoàn tiền' in combined:
+                return 'refund', 'Hoàn Tiền', '/vendor/bookings'
+            if 'giải ngân' in title_lower or 'quyết toán' in title_lower:
+                return 'payout', 'Giải Ngân', '/vendor/dashboard?tab=revenue'
+            if 'đánh giá' in title_lower:
+                return 'reward', 'Đánh Giá Khách Hàng', '/vendor/dashboard?tab=reviews'
+            if 'tour' in title_lower:
+                return 'tour_review', 'Kiểm Duyệt Tour', '/vendor/experiences'
+            return 'system_alert', 'Thông báo BQL', '/vendor/dashboard'
+
+        # customer
+        if ntype == 'booking_completed':
+            return 'booking', 'Hoàn Thành Tour', '/dashboard/bookings'
+        if ntype.startswith('refund') or 'hoàn tiền' in combined or 'sr-wx-105' in combined:
+            return 'refund', 'Hoàn Tiền', '/dashboard/bookings'
+        if ntype == 'mission_assigned':
+            return 'event', 'Nhiệm Vụ Xanh', '/dashboard/tasks'
+        if ntype in ('points_awarded', 'reward_redeemed'):
+            return 'reward', 'Điểm Thưởng Xanh', '/dashboard/marketplace'
+        if ntype == 'checkin_review_result':
+            return 'reward', 'Kết Quả Nhiệm Vụ', '/dashboard/tasks'
+        if ntype == 'flash_sale':
+            return 'flash_sale', 'Flash Sale', '/dashboard/flash-sale'
+        if 'đánh giá' in title_lower:
+            tone = 'system_alert' if ('ẩn' in body_lower or 'chưa phù hợp' in title_lower) else 'reward'
+            return tone, 'Đánh Giá Tour', '/dashboard/bookings'
+        if 'tạm ngưng tour' in title_lower:
+            return 'refund', 'Tạm Ngưng Tour', '/dashboard/bookings'
+        return 'system_alert', 'Thông báo BQL', '/dashboard/community'
+
     @classmethod
     def get_notifications(cls, role='customer', user=None):
         """
@@ -516,7 +572,9 @@ class CommunityService:
         else:
             role = 'customer'
 
+        from apps.accounts.models.notification_models import Notifications
         from apps.orders.models.order_models import Orders, OrderVendors
+        from apps.tours.models.tour_models import Tours
         from apps.vendors.models.vendor_models import Vendors
 
         now = timezone.now()
@@ -539,7 +597,6 @@ class CommunityService:
                 return dt.strftime('%d/%m/%Y')
 
         if role == 'admin':
-            from apps.accounts.models.notification_models import Notifications
             from common.permissions import has_staff_permission
 
             is_station_only = (
@@ -556,23 +613,24 @@ class CommunityService:
 
             stored_notifications = Notifications.objects.filter(user=user).order_by('-created_at')[:15]
             for notification in stored_notifications:
-                is_assigned = notification.notification_type == 'mission_assigned'
+                category, category_label, notif_link = cls._classify_db_notification(
+                    notification, 'admin', incident_link=incident_link,
+                )
                 items.append({
                     "id": f"notif-db-{notification.id}",
-                    "category": "incident" if is_assigned else "system_alert",
-                    "category_label": "Điều phối sự cố" if is_assigned else "Thông báo BQL",
+                    "category": category,
+                    "category_label": category_label,
                     "title": notification.title,
                     "content": notification.body,
                     "timestamp": format_time_ago(notification.created_at),
                     "created_at": notification.created_at.isoformat() if notification.created_at else now.isoformat(),
-                    "link": incident_link if is_assigned else '/admin/content',
+                    "link": notif_link,
                     "priority": "high",
                     "is_unread": notification.read_at is None,
                     "is_read": notification.read_at is not None,
                 })
 
-            # 1. Sự cố môi trường mới gửi từ du khách (chỉ hiện ở chuông Quản trị viên để điều phối;
-            #    nhân viên trạm chỉ nhận thông báo đã được điều phối riêng qua Notifications)
+            # 1. Sự cố môi trường mới gửi từ du khách
             if user_role == 'system_admin':
                 fb_qs = Feedbacks.objects.filter(
                     feedback_type__in=['environmental_issue', 'safety_violation'],
@@ -593,6 +651,30 @@ class CommunityService:
                         "is_unread": is_urgent
                     })
 
+            # 1b. Yêu cầu hoàn tiền chờ BQL xử lý
+            if user_role == 'system_admin' or has_staff_permission(user, 'view_reports'):
+                refund_qs = (
+                    OrderVendors.objects.filter(refund_status__in=['requested', 'in_review', 'approved'])
+                    .select_related('order', 'vendor')
+                    .order_by('-refund_requested_at', '-id')[:5]
+                )
+                for ov in refund_qs:
+                    order_code = ov.order.order_code if ov.order else f"ORD-{ov.id}"
+                    amount_fmt = f"{int(ov.subtotal or 0):,} đ".replace(',', '.')
+                    ref_dt = ov.refund_requested_at or ov.updated_at or ov.created_at
+                    items.append({
+                        "id": f"notif-refund-pending-{ov.id}",
+                        "category": "refund",
+                        "category_label": "Yêu Cầu Hoàn Tiền",
+                        "title": f"Yêu cầu hoàn tiền đơn #{order_code}",
+                        "content": f"{ov.vendor.brand_name if ov.vendor else 'Đối tác'} · Giá trị {amount_fmt} đang chờ BQL xử lý.",
+                        "timestamp": format_time_ago(ref_dt),
+                        "created_at": ref_dt.isoformat() if ref_dt else now.isoformat(),
+                        "link": "/admin/payouts?tab=refunds",
+                        "priority": "high",
+                        "is_unread": True,
+                    })
+
             # 2. Hồ sơ đối tác mới đăng ký
             if has_staff_permission(user, 'manage_vendors'):
                 vnd_qs = Vendors.objects.filter(status='pending_approval').order_by('-created_at')[:3]
@@ -610,7 +692,28 @@ class CommunityService:
                         "is_unread": True
                     })
 
-            # 3. Bài viết cộng đồng mới từ Du khách đang chờ kiểm duyệt (chỉ admin & CTV có quyền duyệt bài)
+            # 2b. Tour mới chờ BQL phê duyệt
+            if has_staff_permission(user, 'manage_tours'):
+                pending_tours = (
+                    Tours.objects.filter(status='pending_approval', deleted_at__isnull=True)
+                    .select_related('vendor')
+                    .order_by('-created_at')[:3]
+                )
+                for tour in pending_tours:
+                    items.append({
+                        "id": f"notif-tour-pending-{tour.id}",
+                        "category": "tour_review",
+                        "category_label": "Duyệt Tour Mới",
+                        "title": f"Tour mới chờ duyệt: {tour.title[:45]}",
+                        "content": f"{tour.vendor.brand_name if tour.vendor else 'Đối tác'} vừa gửi trải nghiệm mới chờ BQL phê duyệt.",
+                        "timestamp": format_time_ago(tour.created_at),
+                        "created_at": tour.created_at.isoformat() if tour.created_at else now.isoformat(),
+                        "link": "/admin/tours",
+                        "priority": "high",
+                        "is_unread": True,
+                    })
+
+            # 3. Bài viết cộng đồng mới từ Du khách đang chờ kiểm duyệt
             if has_staff_permission(user, 'moderate_posts'):
                 draft_posts_qs = Posts.objects.filter(status='draft').order_by('-created_at')[:3]
                 for dp in draft_posts_qs:
@@ -618,7 +721,7 @@ class CommunityService:
                         "id": f"notif-post-pending-{dp.id}",
                         "category": "system_alert",
                         "category_label": "Kiểm Duyệt Bài",
-                        "title": f"📝 Bài viết mới chờ duyệt: {dp.title[:40]}",
+                        "title": f"Bài viết mới chờ duyệt: {dp.title[:40]}",
                         "content": f"Tác giả {dp.author.name if dp.author else 'Du khách'} vừa nộp bài viết cộng đồng cần BQL thẩm định trước khi xuất bản.",
                         "timestamp": format_time_ago(dp.created_at),
                         "created_at": dp.created_at.isoformat() if dp.created_at else now.isoformat(),
@@ -628,68 +731,112 @@ class CommunityService:
                     })
 
         elif role == 'vendor':
-            from apps.accounts.models.notification_models import Notifications
-            if user and getattr(user, 'is_authenticated', False):
-                stored_notifications = Notifications.objects.filter(user=user).order_by('-created_at')[:20]
-                for notification in stored_notifications:
-                    title_lower = (notification.title or '').lower()
-                    notif_link = (
-                        '/vendor/experiences'
-                        if notification.notification_type == 'flash_sale'
-                        else (
-                            '/vendor/dashboard?tab=revenue'
-                            if ('giải ngân' in title_lower or 'quyết toán' in title_lower)
-                            else '/vendor/experiences'
-                        )
-                    )
-                    items.append({
-                        'id': f'notif-db-{notification.id}',
-                        'category': 'flash_sale' if notification.notification_type == 'flash_sale' else 'system_alert',
-                        'category_label': 'Flash Sale' if notification.notification_type == 'flash_sale' else 'Thông báo BQL',
-                        'title': notification.title,
-                        'content': notification.body,
-                        'timestamp': format_time_ago(notification.created_at),
-                        'created_at': notification.created_at.isoformat() if notification.created_at else now.isoformat(),
-                        'link': notif_link,
-                        'priority': 'high',
-                        'is_unread': notification.read_at is None,
-                        'is_read': notification.read_at is not None,
-                    })
-            # 1. Đơn đặt tour mới từ du khách thuộc chính Vendor đang đăng nhập
-            order_vendors_qs = OrderVendors.objects.filter(
-                vendor__user=user
-            ).select_related('order', 'vendor').order_by('-created_at')[:5]
-            for ov in order_vendors_qs:
-                order_code = ov.order.order_code if ov.order else f"ORD-{ov.id}"
+            stored_notifications = list(Notifications.objects.filter(user=user).order_by('-created_at')[:20])
+            db_refund_codes = set()
+            for notification in stored_notifications:
+                category, category_label, notif_link = cls._classify_db_notification(notification, 'vendor')
+                if category == 'refund':
+                    db_refund_codes.add(notification.title or '')
                 items.append({
-                    "id": f"notif-ord-{ov.id}",
-                    "category": "booking",
-                    "category_label": "Đơn Đặt Chỗ",
-                    "title": f"Đơn đặt tour mới #{order_code}",
-                    "content": f"Du khách đã đặt chuyến khởi hành ngày {ov.scheduled_date.strftime('%d/%m/%Y') if ov.scheduled_date else 'sắp tới'}. Trị giá: {int(ov.subtotal):,} đ.",
-                    "timestamp": format_time_ago(ov.created_at),
-                    "created_at": ov.created_at.isoformat() if ov.created_at else now.isoformat(),
-                    "link": "/vendor/bookings",
-                    "priority": "high" if ov.status == 'confirmed' else "normal",
-                    "is_unread": True
+                    'id': f'notif-db-{notification.id}',
+                    'category': category,
+                    'category_label': category_label,
+                    'title': notification.title,
+                    'content': notification.body,
+                    'timestamp': format_time_ago(notification.created_at),
+                    'created_at': notification.created_at.isoformat() if notification.created_at else now.isoformat(),
+                    'link': notif_link,
+                    'priority': 'high',
+                    'is_unread': notification.read_at is None,
+                    'is_read': notification.read_at is not None,
                 })
 
-            # 2. Trích nộp Quỹ ESG
-            items.append({
-                "id": "notif-esg-1",
-                "category": "system_alert",
-                "category_label": "Quỹ Bảo Tồn ESG",
-                "title": "Ghi nhận 10% Quỹ Bảo tồn Sơn Trà",
-                "content": "Hệ thống tự động phân bổ 10% doanh thu tour vào tài khoản Quỹ Bảo tồn Thiên nhiên theo cam kết BQL.",
-                "timestamp": "Hôm nay",
-                "created_at": now.isoformat(),
-                "link": "/vendor/dashboard",
-                "priority": "normal",
-                "is_unread": False
-            })
+            # Đơn đặt tour & hoàn tiền thuộc chính Vendor đang đăng nhập (bỏ đơn chưa thanh toán)
+            order_vendors_qs = (
+                OrderVendors.objects.filter(vendor__user=user)
+                .exclude(status='waiting_payment')
+                .select_related('order', 'vendor')
+                .order_by('-updated_at', '-created_at')[:6]
+            )
+            for ov in order_vendors_qs:
+                order_code = ov.order.order_code if ov.order else f"ORD-{ov.id}"
+                dep_str = ov.scheduled_date.strftime('%d/%m/%Y') if ov.scheduled_date else 'sắp tới'
+                amt_fmt = f"{int(ov.subtotal or 0):,} đ".replace(',', '.')
+                r_status = getattr(ov, 'refund_status', 'none') or 'none'
+                ev_dt = ov.refunded_at or ov.refund_requested_at or ov.completed_at or ov.updated_at or ov.created_at
 
-            # 3. Thông báo quy định BQL
-            ann_post = Posts.objects.filter(post_type='announcement', status='published').first()
+                if r_status == 'refunded':
+                    if any(order_code in t and 'hoàn tiền' in t.lower() for t in db_refund_codes):
+                        continue
+                    items.append({
+                        "id": f"notif-ord-{ov.id}-refunded",
+                        "category": "refund",
+                        "category_label": "Hoàn Tiền",
+                        "title": f"Đơn #{order_code} đã hoàn tiền",
+                        "content": f"BQL đã hoàn {int(ov.refunded_amount or ov.subtotal or 0):,} đ cho khách và trả chỗ trên lịch ngày {dep_str}.".replace(',', '.'),
+                        "timestamp": format_time_ago(ev_dt),
+                        "created_at": ev_dt.isoformat() if ev_dt else now.isoformat(),
+                        "link": "/vendor/bookings",
+                        "priority": "high",
+                        "is_unread": True,
+                    })
+                elif r_status in ('requested', 'in_review', 'approved'):
+                    if any(order_code in t and 'yêu cầu hoàn tiền' in t.lower() for t in db_refund_codes):
+                        continue
+                    items.append({
+                        "id": f"notif-ord-{ov.id}-refund-req",
+                        "category": "refund",
+                        "category_label": "Yêu Cầu Hoàn Tiền",
+                        "title": f"Yêu cầu hoàn tiền đơn #{order_code}",
+                        "content": f"Du khách yêu cầu hủy & hoàn tiền cho chuyến ngày {dep_str}. Trị giá: {amt_fmt}.",
+                        "timestamp": format_time_ago(ev_dt),
+                        "created_at": ev_dt.isoformat() if ev_dt else now.isoformat(),
+                        "link": "/vendor/bookings",
+                        "priority": "high",
+                        "is_unread": True,
+                    })
+                elif ov.status == 'cancelled':
+                    items.append({
+                        "id": f"notif-ord-{ov.id}-cancelled",
+                        "category": "system_alert",
+                        "category_label": "Đơn Đã Hủy",
+                        "title": f"Đơn #{order_code} đã hủy",
+                        "content": ov.cancellation_reason or f"Đơn chuyến ngày {dep_str} đã bị hủy.",
+                        "timestamp": format_time_ago(ev_dt),
+                        "created_at": ev_dt.isoformat() if ev_dt else now.isoformat(),
+                        "link": "/vendor/bookings",
+                        "priority": "normal",
+                        "is_unread": False,
+                    })
+                elif ov.status == 'completed':
+                    items.append({
+                        "id": f"notif-ord-{ov.id}-completed",
+                        "category": "booking",
+                        "category_label": "Hoàn Thành Tour",
+                        "title": f"Đơn #{order_code} đã hoàn thành",
+                        "content": f"Chuyến ngày {dep_str} đã hoàn tất ({amt_fmt}) và sẵn sàng đối soát.",
+                        "timestamp": format_time_ago(ev_dt),
+                        "created_at": ev_dt.isoformat() if ev_dt else now.isoformat(),
+                        "link": "/vendor/bookings",
+                        "priority": "normal",
+                        "is_unread": False,
+                    })
+                else:
+                    items.append({
+                        "id": f"notif-ord-{ov.id}",
+                        "category": "booking",
+                        "category_label": "Đơn Đặt Chỗ",
+                        "title": f"Đơn đặt tour mới #{order_code}",
+                        "content": f"Du khách đã đặt chuyến khởi hành ngày {dep_str}. Trị giá: {amt_fmt}.",
+                        "timestamp": format_time_ago(ov.created_at),
+                        "created_at": ov.created_at.isoformat() if ov.created_at else now.isoformat(),
+                        "link": "/vendor/bookings",
+                        "priority": "high",
+                        "is_unread": True,
+                    })
+
+            # Thông báo quy định BQL
+            ann_post = Posts.objects.filter(post_type='announcement', status='published').order_by('-created_at').first()
             if ann_post:
                 items.append({
                     "id": f"notif-bql-{ann_post.id}",
@@ -700,12 +847,31 @@ class CommunityService:
                     "timestamp": format_time_ago(ann_post.created_at),
                     "created_at": ann_post.created_at.isoformat() if ann_post.created_at else now.isoformat(),
                     "link": "/vendor/dashboard",
-                    "priority": "high",
-                    "is_unread": True
+                    "priority": "normal",
+                    "is_unread": False,
                 })
 
-        else: # customer (Du khách)
-            # Gộp 3 truy vấn Posts (bài viết được duyệt + cảnh báo BQL + sự kiện xanh) thành 1 truy vấn
+        else:  # customer (Du khách)
+            stored_notifications = list(Notifications.objects.filter(user=user).order_by('-created_at')[:20])
+            db_refund_titles = []
+            for notification in stored_notifications:
+                category, category_label, notif_link = cls._classify_db_notification(notification, 'customer')
+                if category == 'refund':
+                    db_refund_titles.append(notification.title or '')
+                items.append({
+                    "id": f"notif-db-{notification.id}",
+                    "category": category,
+                    "category_label": category_label,
+                    "title": notification.title,
+                    "content": notification.body,
+                    "timestamp": format_time_ago(notification.created_at),
+                    "created_at": notification.created_at.isoformat() if notification.created_at else now.isoformat(),
+                    "link": notif_link,
+                    "priority": "high",
+                    "is_unread": notification.read_at is None,
+                    "is_read": notification.read_at is not None,
+                })
+
             relevant_posts = list(
                 Posts.objects.filter(status='published')
                 .filter(
@@ -726,14 +892,13 @@ class CommunityService:
                 reverse=True,
             )[:2]
 
-            # 0. Thông báo kết quả Ban Quản Lý phê duyệt bài viết của chính người dùng
             for ap in approved_posts:
                 pts_msg = f" và cộng thưởng +{int(ap.collected_kg * 10)} RE-Points!" if (ap.collected_kg and ap.collected_kg > 0) else "!"
                 items.append({
                     "id": f"notif-post-approved-{ap.id}",
                     "category": "reward",
                     "category_label": "Duyệt Bài Viết",
-                    "title": "🎉 Bài viết của bạn đã được BQL phê duyệt!",
+                    "title": "Bài viết của bạn đã được BQL phê duyệt!",
                     "content": f'Bài viết "{ap.title[:45]}" đã được Ban Quản Lý Sơn Trà phê duyệt xuất bản lên Bảng tin{pts_msg}',
                     "timestamp": format_time_ago(ap.updated_at or ap.created_at),
                     "created_at": ap.updated_at.isoformat() if ap.updated_at else now.isoformat(),
@@ -742,7 +907,6 @@ class CommunityService:
                     "is_unread": True
                 })
 
-            # 1. Cảnh báo khẩn cấp từ Ban Quản Lý (posts announcement)
             for p in ann_posts:
                 items.append({
                     "id": f"notif-ann-{p.id}",
@@ -757,7 +921,6 @@ class CommunityService:
                     "is_unread": True
                 })
 
-            # 2. Cập nhật tiến độ xử lý phản ánh sự cố của chính du khách (feedbacks)
             fb_qs = Feedbacks.objects.filter(
                 customer=user,
                 feedback_type__in=['environmental_issue', 'safety_violation']
@@ -777,7 +940,6 @@ class CommunityService:
                     "is_unread": True
                 })
 
-            # 3. Sự kiện nhặt rác cộng đồng sắp diễn ra (posts cleanup_event)
             for ev in ev_posts:
                 items.append({
                     "id": f"notif-ev-{ev.id}",
@@ -792,22 +954,127 @@ class CommunityService:
                     "is_unread": False
                 })
 
-            # 4. Xác nhận đơn đặt tour trekking gần nhất của chính du khách
-            last_order = Orders.objects.filter(customer=user).order_by('-created_at').first()
-            if last_order:
-                items.append({
-                    "id": f"notif-ord-cust-{last_order.id}",
-                    "category": "booking",
-                    "category_label": "Đặt Chỗ Trekking",
-                    "title": f"Xác nhận đơn tour #{last_order.order_code}",
-                    "content": f"Đơn đặt tour trekking sinh thái đã được xác nhận thành công. Vui lòng xem chi tiết lịch khởi hành.",
-                    "timestamp": format_time_ago(last_order.created_at),
-                    "created_at": last_order.created_at.isoformat() if last_order.created_at else now.isoformat(),
-                    "link": "/dashboard/trekking",
-                    "priority": "high",
-                    "is_unread": True
-                })
+            # Đơn đặt tour & trạng thái hoàn tiền thực tế của chính du khách
+            recent_orders = (
+                Orders.objects.filter(customer=user)
+                .prefetch_related('ordervendors_set')
+                .order_by('-updated_at', '-created_at')[:3]
+            )
+            for ord_obj in recent_orders:
+                ov_list = list(ord_obj.ordervendors_set.all())
+                primary_ov = ov_list[0] if ov_list else None
+                ov_status = getattr(primary_ov, 'status', '') if primary_ov else ''
+                refund_status = getattr(primary_ov, 'refund_status', 'none') if primary_ov else 'none'
+                code = ord_obj.order_code
+                dep_str = (
+                    primary_ov.scheduled_date.strftime('%d/%m/%Y')
+                    if primary_ov and getattr(primary_ov, 'scheduled_date', None)
+                    else 'sắp tới'
+                )
 
+                if refund_status == 'refunded' or ord_obj.payment_status == 'refunded':
+                    if any(code in t and 'hoàn' in t.lower() for t in db_refund_titles):
+                        continue
+                    amt_fmt = f"{int((getattr(primary_ov, 'refunded_amount', None) or ord_obj.grand_total or 0)):,} đ".replace(',', '.')
+                    ev_dt = (getattr(primary_ov, 'refunded_at', None) if primary_ov else None) or ord_obj.updated_at or ord_obj.created_at
+                    items.append({
+                        "id": f"notif-ord-cust-{ord_obj.id}-refunded",
+                        "category": "refund",
+                        "category_label": "Hoàn Tiền",
+                        "title": f"Đã hoàn tiền {amt_fmt} · Đơn #{code}",
+                        "content": f"Yêu cầu hoàn tiền cho đơn #{code} đã được BQL hoàn tất.",
+                        "timestamp": format_time_ago(ev_dt),
+                        "created_at": ev_dt.isoformat() if ev_dt else now.isoformat(),
+                        "link": "/dashboard/bookings",
+                        "priority": "high",
+                        "is_unread": True,
+                    })
+                elif refund_status in ('requested', 'in_review', 'approved'):
+                    ev_dt = (getattr(primary_ov, 'refund_requested_at', None) if primary_ov else None) or ord_obj.updated_at or ord_obj.created_at
+                    items.append({
+                        "id": f"notif-ord-cust-{ord_obj.id}-refund-req",
+                        "category": "refund",
+                        "category_label": "Yêu Cầu Hoàn Tiền",
+                        "title": f"Đang xử lý hoàn tiền đơn #{code}",
+                        "content": "Yêu cầu hủy & hoàn tiền của bạn đã được tiếp nhận và đang chờ BQL phê duyệt.",
+                        "timestamp": format_time_ago(ev_dt),
+                        "created_at": ev_dt.isoformat() if ev_dt else now.isoformat(),
+                        "link": "/dashboard/bookings",
+                        "priority": "high",
+                        "is_unread": True,
+                    })
+                elif refund_status == 'rejected':
+                    if any(code in t and 'từ chối' in t.lower() for t in db_refund_titles):
+                        continue
+                    ev_dt = ord_obj.updated_at or ord_obj.created_at
+                    items.append({
+                        "id": f"notif-ord-cust-{ord_obj.id}-refund-rej",
+                        "category": "refund",
+                        "category_label": "Hoàn Tiền",
+                        "title": f"Từ chối hoàn tiền đơn #{code}",
+                        "content": "Yêu cầu hoàn tiền chưa được chấp thuận. Xem chi tiết lý do trong Đơn đặt của tôi.",
+                        "timestamp": format_time_ago(ev_dt),
+                        "created_at": ev_dt.isoformat() if ev_dt else now.isoformat(),
+                        "link": "/dashboard/bookings",
+                        "priority": "high",
+                        "is_unread": True,
+                    })
+                elif ord_obj.payment_status == 'paid' and ov_status == 'completed':
+                    ev_dt = (getattr(primary_ov, 'completed_at', None) if primary_ov else None) or ord_obj.updated_at or ord_obj.created_at
+                    items.append({
+                        "id": f"notif-ord-cust-{ord_obj.id}-completed",
+                        "category": "booking",
+                        "category_label": "Hoàn Thành Tour",
+                        "title": f"Hoàn thành chuyến đi #{code}",
+                        "content": "Chuyến đi đã hoàn tất. Bạn có thể gửi đánh giá trải nghiệm để nhận thêm RE-Points.",
+                        "timestamp": format_time_ago(ev_dt),
+                        "created_at": ev_dt.isoformat() if ev_dt else now.isoformat(),
+                        "link": "/dashboard/bookings",
+                        "priority": "normal",
+                        "is_unread": False,
+                    })
+                elif ord_obj.payment_status == 'paid':
+                    items.append({
+                        "id": f"notif-ord-cust-{ord_obj.id}-confirmed",
+                        "category": "booking",
+                        "category_label": "Đặt Chỗ Trekking",
+                        "title": f"Xác nhận đơn tour #{code}",
+                        "content": f"Đơn đặt tour ngày {dep_str} đã được thanh toán và xác nhận thành công.",
+                        "timestamp": format_time_ago(ord_obj.created_at),
+                        "created_at": ord_obj.created_at.isoformat() if ord_obj.created_at else now.isoformat(),
+                        "link": "/dashboard/bookings",
+                        "priority": "high",
+                        "is_unread": True,
+                    })
+                elif ord_obj.payment_status == 'pending':
+                    items.append({
+                        "id": f"notif-ord-cust-{ord_obj.id}-pending",
+                        "category": "booking",
+                        "category_label": "Chờ Thanh Toán",
+                        "title": f"Đơn #{code} đang chờ thanh toán",
+                        "content": f"Vui lòng hoàn tất thanh toán cho chuyến ngày {dep_str} trước khi hết hạn giữ chỗ.",
+                        "timestamp": format_time_ago(ord_obj.created_at),
+                        "created_at": ord_obj.created_at.isoformat() if ord_obj.created_at else now.isoformat(),
+                        "link": "/dashboard/bookings",
+                        "priority": "high",
+                        "is_unread": True,
+                    })
+                elif ord_obj.payment_status == 'failed' or ov_status == 'cancelled':
+                    ev_dt = ord_obj.updated_at or ord_obj.created_at
+                    items.append({
+                        "id": f"notif-ord-cust-{ord_obj.id}-cancelled",
+                        "category": "system_alert",
+                        "category_label": "Đơn Đã Hủy",
+                        "title": f"Đơn tour #{code} đã hủy",
+                        "content": (getattr(primary_ov, 'cancellation_reason', None) if primary_ov else None) or "Đơn đặt chỗ đã bị hủy hoặc hết thời gian giữ chỗ.",
+                        "timestamp": format_time_ago(ev_dt),
+                        "created_at": ev_dt.isoformat() if ev_dt else now.isoformat(),
+                        "link": "/dashboard/bookings",
+                        "priority": "normal",
+                        "is_unread": False,
+                    })
+
+        items.sort(key=lambda x: str(x.get('created_at') or ''), reverse=True)
         return cls._apply_notification_user_states(items, user)
 
     @classmethod
