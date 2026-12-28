@@ -607,10 +607,7 @@ class VendorService:
                     raise ValueError(f'Chuyến khởi hành chỉ còn {remaining} chỗ trống.')
                 schedule_obj.booked_count = (schedule_obj.booked_count or 0) + total_guests
                 new_remaining = max(0, (schedule_obj.max_capacity or 0) - schedule_obj.booked_count)
-                schedule_obj.status = (
-                    'full' if new_remaining <= 0
-                    else ('almost_full' if new_remaining <= 3 else 'open')
-                )
+                schedule_obj.status = 'full' if new_remaining <= 0 else 'open'
                 schedule_obj.save(update_fields=['booked_count', 'status', 'updated_at'])
                 if not dep_date:
                     dep_date = schedule_obj.departure_date
@@ -740,7 +737,7 @@ class VendorService:
                                     raise ValueError(f'Không thể khôi phục đơn vì lịch khởi hành chỉ còn {remaining} chỗ.')
                                 sch.booked_count = (sch.booked_count or 0) + qty
                                 new_rem = max(0, (sch.max_capacity or 0) - sch.booked_count)
-                                sch.status = 'full' if new_rem <= 0 else ('almost_full' if new_rem <= 3 else 'open')
+                                sch.status = 'full' if new_rem <= 0 else 'open'
                                 sch.save(update_fields=['booked_count', 'status', 'updated_at'])
                         if getattr(item, 'campaign_item_id', None):
                             ci = CampaignItems.objects.select_for_update().filter(id=item.campaign_item_id).first()
@@ -768,7 +765,7 @@ class VendorService:
                                 sch.booked_count = max(0, (sch.booked_count or 0) - qty)
                                 new_rem = max(0, (sch.max_capacity or 0) - sch.booked_count)
                                 if sch.status != 'cancelled':
-                                    sch.status = 'full' if new_rem <= 0 else ('almost_full' if new_rem <= 3 else 'open')
+                                    sch.status = 'full' if new_rem <= 0 else 'open'
                                 sch.save(update_fields=['booked_count', 'status', 'updated_at'])
                         if getattr(item, 'campaign_item_id', None):
                             ci = CampaignItems.objects.select_for_update().filter(id=item.campaign_item_id).first()

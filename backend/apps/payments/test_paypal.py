@@ -659,7 +659,7 @@ class PayPalTests(TestCase):
         # Cancel directly before PaymentTransactions row is created
         cancelled_summary = paypal_service.cancel_checkout(self.customer, booking_res['order_id'])
         self.assertTrue(cancelled_summary['cancelled'])
-        self.assertEqual(cancelled_summary['order_payment_status'], 'cancelled')
+        self.assertEqual(cancelled_summary['order_payment_status'], 'failed')
         # Re-cancelling is idempotent and never double-refunds
         paypal_service.cancel_checkout(self.customer, booking_res['order_id'])
 

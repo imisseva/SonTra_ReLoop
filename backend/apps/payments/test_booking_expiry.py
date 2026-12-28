@@ -156,3 +156,18 @@ class BookingExpiryTests(TestCase):
         self.assertEqual(paid_ov.status, 'confirmed')
         self.assertEqual(unpaid_order.payment_status, 'failed')
         self.assertEqual(self.schedule.booked_count, 2)
+
+    def test_releasing_small_capacity_full_schedule_restores_open_not_almost_full(self):
+        self.schedule.max_capacity = 3
+        self.schedule.booked_count = 3
+        self.schedule.status = 'full'
+        self.schedule.save(update_fields=['max_capacity', 'booked_count', 'status'])
+        expired_order, _ = self.order('SMALL-CAP', 1, expired=True)
+
+        self.assertEqual(expire_unpaid_bookings(now=self.now), 1)
+
+        self.schedule.refresh_from_db()
+        expired_order.refresh_from_db()
+        self.assertEqual(self.schedule.booked_count, 2)
+        self.assertEqual(self.schedule.status, 'open')
+        self.assertEqual(expired_order.payment_status, 'failed')

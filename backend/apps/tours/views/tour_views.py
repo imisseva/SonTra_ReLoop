@@ -370,6 +370,7 @@ class TourBookingCreateView(APIView):
                 "message": str(ve)
             }, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
+            logger.exception("Tour booking failed: %s", e)
             msg = f"Lỗi khi đặt tour: {str(e)}" if getattr(settings, 'DEBUG', False) else "Lỗi hệ thống khi đặt tour. Vui lòng thử lại."
             return Response({
                 "status": "error",

@@ -191,8 +191,10 @@ class VNPayTests(TestCase):
         cancel_resp = VNPayCancelView.as_view()(cancel_req)
         self.assertEqual(cancel_resp.status_code, 200)
         self.assertTrue(cancel_resp.data['data']['cancelled'])
+        self.assertEqual(cancel_resp.data['data']['order_payment_status'], 'failed')
         self.schedule.refresh_from_db()
         self.assertEqual(self.schedule.booked_count, 0)
+        self.assertEqual(self.schedule.status, 'open')
 
     def test_vnpay_refund_request_and_admin_approval_calls_vnpay_api(self):
         self.schedule.max_capacity = 3
@@ -264,7 +266,7 @@ class VNPayTests(TestCase):
         self.assertEqual(self.schedule.booked_count, 0)
         payment.refresh_from_db()
         self.assertEqual(payment.raw_response.get('refund_reference'), 'REFVNP999')
-        self.assertEqual(self.schedule.status, 'almost_full')
+        self.assertEqual(self.schedule.status, 'open')
         rebooked = TourService.book_tour_slot(self.booking, customer=self.customer)
         self.assertNotEqual(rebooked['order_id'], booked['order_id'])
         self.schedule.refresh_from_db()

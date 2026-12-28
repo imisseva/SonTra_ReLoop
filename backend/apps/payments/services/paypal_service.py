@@ -209,7 +209,7 @@ def cancel_checkout(user, order_id):
                 schedule.booked_count = max(0, schedule.booked_count - item.quantity)
                 remaining = max(0, (schedule.max_capacity or 0) - schedule.booked_count)
                 if schedule.status != 'cancelled':
-                    schedule.status = 'full' if remaining <= 0 else ('almost_full' if remaining <= 3 else 'open')
+                    schedule.status = 'full' if remaining <= 0 else 'open'
                 schedule.save(update_fields=['booked_count', 'status'])
             if item.campaign_item_id:
                 campaign_item = CampaignItems.objects.select_for_update().get(pk=item.campaign_item_id)
@@ -221,7 +221,7 @@ def cancel_checkout(user, order_id):
             status='cancelled',
             cancellation_reason='Khách hủy thanh toán PayPal',
         )
-        order.payment_status = 'cancelled'
+        order.payment_status = 'failed'
         order.expires_at = timezone.now()
         order.save(update_fields=['payment_status', 'expires_at', 'updated_at'])
         if payment:

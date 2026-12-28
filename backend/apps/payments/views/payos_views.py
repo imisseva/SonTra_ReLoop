@@ -497,10 +497,7 @@ class PayOSCancelPaymentLinkView(APIView):
                         schedule = TourSchedules.objects.select_for_update().filter(id=sched_id).first()
                         if schedule:
                             schedule.booked_count = max(0, schedule.booked_count - qty)
-                            schedule.status = (
-                                'full' if schedule.remaining_slots <= 0
-                                else ('almost_full' if schedule.remaining_slots <= 3 else 'open')
-                            )
+                            schedule.status = 'full' if schedule.remaining_slots <= 0 else 'open'
                             schedule.save(update_fields=['booked_count', 'status', 'updated_at'])
 
                 if campaign_quantities:

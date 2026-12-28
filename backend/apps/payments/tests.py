@@ -96,7 +96,7 @@ class PayOSSecurityTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(schedule.booked_count, 7)
-        self.assertEqual(schedule.status, 'almost_full')
+        self.assertEqual(schedule.status, 'open')
         schedule.save.assert_called_once_with(update_fields=['booked_count', 'status', 'updated_at'])
 
     def test_create_payment_link_blocks_cancelled_failed_or_expired_orders(self):

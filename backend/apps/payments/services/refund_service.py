@@ -244,7 +244,7 @@ def _release_booking_slots(ov):
                 sch.booked_count = max(0, (sch.booked_count or 0) - qty)
                 new_rem = max(0, (sch.max_capacity or 0) - sch.booked_count)
                 if sch.status in (*BOOKABLE_SCHEDULE_STATUSES, 'full'):
-                    sch.status = 'full' if new_rem <= 0 else ('almost_full' if new_rem <= 3 else 'open')
+                    sch.status = 'full' if new_rem <= 0 else 'open'
                 sch.save(update_fields=['booked_count', 'status', 'updated_at'])
                 released_tour_ids.add(sch.tour_id)
         if getattr(item, 'campaign_item_id', None):
