@@ -1,8 +1,9 @@
-from datetime import time, timedelta
+from datetime import date, time, timedelta
 from decimal import Decimal
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -299,3 +300,54 @@ class CustomerScheduleConflictTests(TestCase):
         )
         self.assertEqual(quote_existing.status_code, 409)
         self.assertEqual(quote_existing.data['code'], 'CUSTOMER_SCHEDULE_CONFLICT')
+
+
+class CustomerScheduleConflictSqlEnumTests(SimpleTestCase):
+    def test_order_vendor_status_filter_excludes_only_valid_enum_values(self):
+        from apps.tours.services.tour_validation import validate_customer_schedule_conflicts
+
+        captured_qs = []
+
+        class _FakeQuerySet:
+            def __init__(self, qs):
+                self._qs = qs
+
+            def select_related(self, *args, **kwargs):
+                return _FakeQuerySet(self._qs.select_related(*args, **kwargs))
+
+            def filter(self, *args, **kwargs):
+                return _FakeQuerySet(self._qs.filter(*args, **kwargs))
+
+            def exclude(self, *args, **kwargs):
+                return _FakeQuerySet(self._qs.exclude(*args, **kwargs))
+
+            def order_by(self, *args, **kwargs):
+                qs = self._qs.order_by(*args, **kwargs)
+                captured_qs.append(qs)
+                return []
+
+        fake_order_items = MagicMock()
+        fake_order_items.objects.select_related.side_effect = (
+            lambda *args, **kwargs: _FakeQuerySet(OrderItems.objects.select_related(*args, **kwargs))
+        )
+        schedule = SimpleNamespace(
+            id=55,
+            tour_id=38,
+            departure_date=date(2027, 2, 2),
+            start_time=time(13, 30),
+            end_time=time(17, 30),
+        )
+        customer = SimpleNamespace(id=8)
+
+        validate_customer_schedule_conflicts(
+            customer,
+            [schedule],
+            lock_customer=False,
+            order_items_model=fake_order_items,
+        )
+
+        self.assertEqual(len(captured_qs), 1)
+        sql, params = captured_qs[0].query.sql_with_params()
+        self.assertNotIn('canceled', params)
+        self.assertIn('cancelled', params)
+        self.assertIn('"order_vendors"."status"', sql)

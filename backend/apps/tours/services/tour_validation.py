@@ -541,7 +541,7 @@ def validate_customer_schedule_conflicts(
             order_vendor__order__customer_id=customer_id,
             tour_schedule__departure_date__in=target_dates,
         )
-        .exclude(order_vendor__status__in=('cancelled', 'canceled', 'completed'))
+        .exclude(order_vendor__status__in=('cancelled', 'completed'))
         .exclude(order_vendor__refund_status='refunded')
         .exclude(order_vendor__order__payment_status__in=('failed', 'refunded'))
         .order_by('tour_schedule__departure_date', 'tour_schedule__start_time', 'id')
