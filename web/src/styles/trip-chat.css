@@ -625,6 +625,7 @@
 .tc-chat-panel {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   background-color: var(--tc-bg);
@@ -772,7 +773,12 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  flex: 1;
+  /* Grow to fill short streams, but never shrink tall content (fixes collapsed system card / broken scroll). */
+  flex: 1 0 auto;
+}
+
+.tc-messages-inner > * {
+  flex-shrink: 0;
 }
 
 .tc-date-divider {

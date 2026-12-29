@@ -827,7 +827,8 @@ export const UserTripChatPage = () => {
   }, [selectedTrip?.tour_id, selectedTrip?.scheduled_date]);
 
   useEffect(() => {
-    scrollToBottom();
+    const frame = window.requestAnimationFrame(() => scrollToBottom());
+    return () => window.cancelAnimationFrame(frame);
   }, [messages.length, selectedTrip?.tour_id]);
 
   // Close overlays on Escape

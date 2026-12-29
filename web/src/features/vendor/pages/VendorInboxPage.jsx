@@ -104,7 +104,8 @@ export const VendorInboxPage = () => {
   }, [selectedTrip]);
 
   useEffect(() => {
-    scrollToBottom();
+    const frame = window.requestAnimationFrame(() => scrollToBottom());
+    return () => window.cancelAnimationFrame(frame);
   }, [messages]);
 
   const [sendError, setSendError] = useState("");
