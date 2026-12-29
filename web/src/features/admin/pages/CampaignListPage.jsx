@@ -87,7 +87,8 @@ export const CampaignListPage = () => {
     description: '',
     banner_url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
     max_items_per_vendor: 3,
-    registration_deadline: ''
+    registration_deadline: '',
+    status: 'draft'
   });
 
   const [sessionForm, setSessionForm] = useState({
@@ -163,7 +164,8 @@ export const CampaignListPage = () => {
           description: '',
           banner_url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
           max_items_per_vendor: 3,
-          registration_deadline: ''
+          registration_deadline: '',
+          status: 'draft'
         });
         setData(current => ({ ...current, campaigns: [res.data, ...current.campaigns], metrics: { ...current.metrics, total_campaigns: current.metrics.total_campaigns + 1 } }));
       }
@@ -754,10 +756,10 @@ export const CampaignListPage = () => {
                 <div>
                   <label className="font-bold text-[var(--sr-text-primary)] block mb-1">Trạng thái ban đầu</label>
                   <SaasSelect
-                    value={campaignForm.status || 'active'}
+                    value={campaignForm.status || 'draft'}
                     options={[
-                      { value: 'active', label: 'Kích hoạt ngay (Active)' },
                       { value: 'draft', label: 'Bản nháp (Draft)' },
+                      { value: 'active', label: 'Kích hoạt ngay (Active)' },
                     ]}
                     onChange={(val) => setCampaignForm({ ...campaignForm, status: val })}
                     className="w-full"
