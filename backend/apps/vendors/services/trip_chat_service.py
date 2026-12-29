@@ -16,6 +16,18 @@ from apps.accounts.models import Users
 logger = logging.getLogger(__name__)
 
 ALLOWED_MESSAGE_TYPES = {'text', 'image', 'guide_note', 'bql_alert', 'sos'}
+SCHEDULE_RUNNING_STATUSES = {'running', 'in_progress'}
+SCHEDULE_UPCOMING_STATUSES = {'open', 'almost_full', 'full', 'ready'}
+SCHEDULE_ENDED_STATUSES = {'completed', 'cancelled', 'canceled'}
+
+
+def _merge_schedule_status(statuses):
+    cleaned = [str(status).strip().lower() for status in statuses if status]
+    for group in (SCHEDULE_RUNNING_STATUSES, SCHEDULE_UPCOMING_STATUSES, SCHEDULE_ENDED_STATUSES):
+        for status in cleaned:
+            if status in group:
+                return status
+    return cleaned[0] if cleaned else ''
 
 
 def _format_local_time(dt):
@@ -242,6 +254,7 @@ class TripChatService:
         tour_ids = [t_id for (t_id, _) in trip_map.keys()]
         sched_dates = [d for (_, d) in trip_map.keys()]
         schedule_guide_map = {}
+        schedule_statuses_by_key = {}
         schedule_ids_by_key = {}
         sched_key_by_id = {}
         last_msg_map = {}
@@ -254,6 +267,7 @@ class TripChatService:
                 key = (sched.tour_id, sched.departure_date)
                 schedule_ids_by_key.setdefault(key, []).append(sched.id)
                 sched_key_by_id[sched.id] = key
+                schedule_statuses_by_key.setdefault(key, []).append(sched.status)
                 if sched.guide and sched.guide.user and key not in schedule_guide_map:
                     schedule_guide_map[key] = sched.guide
 
@@ -343,6 +357,10 @@ class TripChatService:
                 'is_assigned_guide': bool(guide_obj),
                 'last_message': last_msg_data,
                 'is_today': is_today,
+                'tour_status': tour.status or '',
+                'schedule_status': _merge_schedule_status(
+                    schedule_statuses_by_key.get((tour.id, sched_date), [])
+                ),
                 'order_code': info.get('order_code'),
                 'is_booked': info.get('is_booked', True),
                 'ticket_status': 'confirmed'
@@ -383,6 +401,7 @@ class TripChatService:
             .order_by('-guide_id', 'id')
         )
         assigned_schedule = schedules[0] if schedules else None
+        schedule_status = _merge_schedule_status([sched.status for sched in schedules])
         guide_obj = assigned_schedule.guide if (assigned_schedule and assigned_schedule.guide) else None
         if not guide_obj:
             assigned_ov = (
@@ -703,6 +722,8 @@ class TripChatService:
                 'difficulty_label': diff_labels.get(tour.difficulty_level, 'Trung bình'),
                 'tour_type': getattr(tour, 'tour_type', 'individual') or 'individual',
                 'tour_type_label': tour_type_labels.get(getattr(tour, 'tour_type', 'individual'), 'Cá nhân'),
+                'tour_status': tour.status or '',
+                'schedule_status': schedule_status,
                 'vendor_id': tour.vendor.id if tour.vendor else None,
                 'vendor_name': tour.vendor.brand_name if tour.vendor else 'Đơn vị tổ chức',
                 'vendor_phone': tour.vendor.phone if tour.vendor else None,

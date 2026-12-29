@@ -40,6 +40,7 @@ import { useSyncedQueryState } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { useUserEco } from "../../../context/UserEcoContext";
 import { usePageTitle } from "../../../context/PageTitleContext";
+import { getTripStatus } from "../../../lib/tripChatStatus";
 import {
   resolveMediaUrl,
   uploadImageToSupabase,
@@ -88,18 +89,6 @@ const formatTripCode = (trip) => {
 };
 
 const getTripKey = (trip) => (trip ? `${trip.tour_id}_${trip.scheduled_date}` : "");
-
-const getTripStatus = (trip) => {
-  const today = getLocalTodayIso();
-  const raw = String(trip?.scheduled_date || "").slice(0, 10);
-  if (trip?.is_today || (raw && raw === today)) {
-    return { key: "ongoing", label: "Đang diễn ra", className: "is-ongoing" };
-  }
-  if (raw && raw > today) {
-    return { key: "upcoming", label: "Sắp khởi hành", className: "is-upcoming" };
-  }
-  return { key: "ended", label: "Đã kết thúc", className: "is-ended" };
-};
 
 const getLastMessageSignature = (trip) => {
   const lm = trip?.last_message;

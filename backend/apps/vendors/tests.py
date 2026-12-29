@@ -520,6 +520,17 @@ class VendorInboxServiceTests(TestCase):
         self.assertEqual(ch['date_formatted'], '01/12/2026')
         self.assertEqual(ch['guide_name'], 'HDV Phan')
         self.assertEqual(ch['guide_phone'], '0901112223')
+        self.assertEqual(ch['tour_status'], 'published')
+        self.assertEqual(ch['schedule_status'], 'open')
+
+        from apps.tours.models import TourSchedules
+        schedule = TourSchedules.objects.get(tour=self.tour_a, departure_date=self.sched_date)
+        schedule.status = 'running'
+        schedule.save(update_fields=['status'])
+        channels_running = TripChatService.get_trip_channels(vendor_id=self.vendor_a.id)
+        self.assertEqual(channels_running[0]['schedule_status'], 'running')
+        detail_running = TripChatService.get_trip_messages(self.tour_a.id, '2026-12-01')
+        self.assertEqual(detail_running['trip']['schedule_status'], 'running')
 
         detail = TripChatService.get_trip_messages(self.tour_a.id, '2026-12-01')
         trip_meta = detail['trip']
