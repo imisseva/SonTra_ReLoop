@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import Users
-from django.db.models import F, OuterRef, Subquery
+from django.db.models import F, OuterRef, Q, Subquery
 from ..models import TourSchedules
 from ..models.schedule_chat import ScheduleChatMessage
 from ..services.chat_welcome_service import (
@@ -171,6 +171,20 @@ class ScheduleChatView(APIView):
             messages = messages.filter(id__lt=cursor.validated_data['before'])
         else:
             ensure_departure_notice(schedule)
+        sys_filter = (
+            Q(message_type=ScheduleChatMessage.MESSAGE_TYPE_SYSTEM)
+            | Q(sender_type=ScheduleChatMessage.SENDER_TYPE_SYSTEM)
+            | Q(is_departure_notice=True)
+        )
+        latest_sys_id = (
+            ScheduleChatMessage.objects.filter(schedule_id=schedule.id)
+            .filter(sys_filter)
+            .order_by('-id')
+            .values_list('id', flat=True)
+            .first()
+        )
+        if latest_sys_id is not None:
+            messages = messages.exclude(sys_filter & ~Q(id=latest_sys_id))
         page = list(messages.order_by('-id')[:self.page_size + 1])
         has_older = len(page) > self.page_size
         page = page[:self.page_size]

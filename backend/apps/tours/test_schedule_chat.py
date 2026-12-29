@@ -121,11 +121,11 @@ class ScheduleChatTests(TestCase):
         self.assertIn(GUIDE_PENDING_TEXT, notice['content'])
         self.assertEqual(messages(), [notice])
 
-        # Assigning guide & updating departure updates system notice without duplicating on repeated GETs.
+        # Assigning guide & updating departure refreshes the single system notice in place without duplicating.
         schedule.guide = guide
         schedule.start_time = time(8)
         schedule.save(update_fields=['guide', 'start_time'])
-        updated, original = messages()
+        updated, = messages()
         self.assertIn('08:00', updated['content'])
         self.assertIn('Hướng dẫn viên An', updated['content'])
         self.assertIn('0905111222', updated['content'])
@@ -134,8 +134,8 @@ class ScheduleChatTests(TestCase):
         self.assertIn('Việt, Anh', updated['content'])
         self.assertIn('4 năm', updated['content'])
         self.assertIn('4.9/5', updated['content'])
-        self.assertEqual(original['id'], notice['id'])
-        self.assertEqual(len(messages()), 2)
+        self.assertEqual(updated['id'], notice['id'])
+        self.assertEqual(len(messages()), 1)
 
     def test_guide_admin_user_roles_and_system_message_anti_spoofing(self):
         owner = Users.objects.create(name='Vendor', role='vendor_admin')

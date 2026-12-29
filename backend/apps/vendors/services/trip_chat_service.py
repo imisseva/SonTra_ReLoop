@@ -452,7 +452,9 @@ class TripChatService:
                 order_vendor__scheduled_date=sched_date,
                 order_vendor__status__in=['confirmed', 'completed'],
                 order_vendor__order__payment_status='paid',
-            ).select_related('order_vendor__order__customer')
+            )
+            .select_related('order_vendor__order__customer')
+            .order_by('id')
         )
         items_by_ov = {}
         ov_by_id = {}
@@ -530,11 +532,13 @@ class TripChatService:
                 }
                 if matched_schedule_ids:
                     target_schedules = [s for s in schedules if s.id in matched_schedule_ids]
+                    ensure_order_vendor = None
                 else:
                     target_schedules = [assigned_schedule]
+                    ensure_order_vendor = first_paid_ov
                 for sched in target_schedules:
                     try:
-                        ensure_schedule_welcome_message(sched, order_vendor=first_paid_ov)
+                        ensure_schedule_welcome_message(sched, order_vendor=ensure_order_vendor)
                     except Exception:
                         logger.exception(
                             'Failed to ensure welcome message for schedule %s', sched.id
@@ -546,8 +550,12 @@ class TripChatService:
                 Q(message_type=ScheduleChatMessage.MESSAGE_TYPE_SYSTEM)
                 | Q(sender_type=ScheduleChatMessage.SENDER_TYPE_SYSTEM)
                 | Q(is_departure_notice=True)
-            ).order_by('created_at', 'id')
+            ).order_by('-id')
+            seen_sys_schedules = set()
             for sm in sys_qs:
+                if sm.schedule_id in seen_sys_schedules:
+                    continue
+                seen_sys_schedules.add(sm.schedule_id)
                 system_entries.append((
                     _sort_timestamp(sm.created_at),
                     0,

@@ -677,6 +677,42 @@ class VendorInboxServiceTests(TestCase):
         self.assertEqual(after_detail['messages'][1]['content'], 'Chào HDV ạ!')
         self.assertEqual(after_detail['messages'][1]['message_type'], 'text')
 
+        # Updating guide phone / start time refreshes the SAME system message in place
+        self.guide_user.phone = '0909998887'
+        self.guide_user.save(update_fields=['phone'])
+        schedule.start_time = time(8, 0)
+        schedule.save(update_fields=['start_time'])
+        refreshed_detail = TripChatService.get_trip_messages(
+            self.tour_a.id, future_date.isoformat(), current_user_id=customer.id
+        )
+        refreshed_sys = [
+            m for m in refreshed_detail['messages'] if m.get('message_type') == 'system_message'
+        ]
+        self.assertEqual(len(refreshed_sys), 1)
+        self.assertEqual(refreshed_sys[0]['id'], welcome['id'])
+        self.assertIn('0909998887', refreshed_sys[0]['content'])
+        self.assertIn('08:00', refreshed_sys[0]['content'])
+
+        # Even if legacy duplicate system rows exist in DB, only the latest one is returned
+        from apps.tours.models.schedule_chat import ScheduleChatMessage
+        legacy_dup = ScheduleChatMessage.objects.create(
+            schedule_id=schedule.id,
+            sender_id=None,
+            sender_type=ScheduleChatMessage.SENDER_TYPE_SYSTEM,
+            message_type=ScheduleChatMessage.MESSAGE_TYPE_SYSTEM,
+            content=refreshed_sys[0]['content'],
+            metadata=refreshed_sys[0]['metadata'],
+            is_departure_notice=True,
+        )
+        deduped_detail = TripChatService.get_trip_messages(
+            self.tour_a.id, future_date.isoformat(), current_user_id=customer.id
+        )
+        deduped_sys = [
+            m for m in deduped_detail['messages'] if m.get('message_type') == 'system_message'
+        ]
+        self.assertEqual(len(deduped_sys), 1)
+        self.assertEqual(deduped_sys[0]['id'], f'system-{legacy_dup.id}')
+
     def test_system_welcome_legacy_paid_booking_without_schedule_handles_missing_guide(self):
         from datetime import timedelta
         from django.utils import timezone

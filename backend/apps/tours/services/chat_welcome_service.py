@@ -339,19 +339,13 @@ def ensure_schedule_welcome_message(schedule, order_vendor=None, allow_past_book
             'order_code': facts['order_code'],
         }
 
-        # Upgrade an earlier v1 system_message (which had "Lời chào đoàn") in place once.
+        # Keep a single SONTRARELOOP system message per schedule: update in place when facts change.
         existing_meta = existing.metadata if (existing and isinstance(existing.metadata, dict)) else {}
-        if (
-            existing
-            and existing.sender_type == ScheduleChatMessage.SENDER_TYPE_SYSTEM
-            and int(existing_meta.get('format_version') or 1) < WELCOME_FORMAT_VERSION
-        ):
-            existing.content = content
-            existing.metadata = new_meta
-            existing.save(update_fields=['content', 'metadata'])
-            return existing
-
-        if existing and existing.content == content and existing.sender_type == ScheduleChatMessage.SENDER_TYPE_SYSTEM:
+        if existing and existing.sender_type == ScheduleChatMessage.SENDER_TYPE_SYSTEM:
+            if existing.content != content or existing_meta != new_meta:
+                existing.content = content
+                existing.metadata = new_meta
+                existing.save(update_fields=['content', 'metadata'])
             return existing
 
         return ScheduleChatMessage.objects.create(
