@@ -8,7 +8,12 @@ from django.utils.dateparse import parse_datetime
 
 from apps.flash_sales.models import Campaigns, CampaignSessions, CampaignItems
 from apps.flash_sales.serializers.flash_sale_serializers import CampaignSessionDetailSerializer, CampaignDetailSerializer, CampaignItemDetailSerializer
-from apps.flash_sales.services.pricing import normalize_price_tiers, compute_tier_state, calculate_tiered_quote
+from apps.flash_sales.services.pricing import (
+    normalize_price_tiers,
+    compute_tier_state,
+    calculate_tiered_quote,
+    resolve_tour_floor_price,
+)
 from apps.flash_sales.services.realtime_stream import publish_flash_sale_event
 from apps.tours.models import Tours
 from apps.vendors.models import Vendors
@@ -316,12 +321,15 @@ class FlashSaleService:
                     'Tour đang có điểm đánh giá trung bình dưới 3.5★ (từ 3 đánh giá trở lên) nên tạm thời chưa đủ điều kiện tham gia Flash Sale.'
                 )
 
+            floor_price = resolve_tour_floor_price(tour)
             raw_tiers = data.get('price_tiers')
             normalized_tiers = None
             if raw_tiers is not None and raw_tiers != []:
                 if not getattr(session, 'dynamic_pricing_enabled', False):
                     raise ValueError('Phiên Flash Sale này chưa bật chế độ định giá theo bậc.')
-                normalized_tiers, promo, quantity = normalize_price_tiers(raw_tiers, tour.price)
+                normalized_tiers, promo, quantity = normalize_price_tiers(
+                    raw_tiers, tour.price, floor_price=floor_price
+                )
             else:
                 try:
                     promo, quantity = Decimal(str(data.get('promo_price'))), int(data.get('slot_quantity'))
@@ -329,6 +337,11 @@ class FlashSaleService:
                     raise ValueError('Giá ưu đãi hoặc số suất không hợp lệ.')
                 if promo <= 0 or promo >= tour.price:
                     raise ValueError('Giá ưu đãi phải lớn hơn 0 và thấp hơn giá niêm yết.')
+                if promo < floor_price:
+                    raise ValueError(
+                        f'Giá ưu đãi ({int(promo):,} đ) không được thấp hơn giá sàn '
+                        f'({int(floor_price):,} đ).'
+                    )
                 if quantity < 1:
                     raise ValueError('Số suất phải lớn hơn 0.')
 
@@ -374,6 +387,21 @@ class FlashSaleService:
             raise ValueError('Chỉ có thể duyệt hoặc từ chối mục đang chờ duyệt.')
         if action not in {'approve', 'reject'}:
             raise ValueError('Thao tác duyệt không hợp lệ.')
+        if action == 'approve':
+            floor_price = resolve_tour_floor_price(getattr(item, 'tour', None))
+            raw_tiers = item.price_tiers if isinstance(item.price_tiers, list) and item.price_tiers else [
+                {'price': item.promo_price}
+            ]
+            for tier in raw_tiers:
+                try:
+                    price = Decimal(str(tier.get('price')))
+                except (InvalidOperation, TypeError, ValueError):
+                    raise ValueError('Giá Flash Sale không hợp lệ để duyệt.')
+                if price < floor_price:
+                    raise ValueError(
+                        f'Không thể duyệt tour có giá Flash Sale ({int(price):,} đ) '
+                        f'thấp hơn giá sàn ({int(floor_price):,} đ).'
+                    )
         item.status = 'approved' if action == 'approve' else 'rejected'
         item.save(update_fields=['status', 'updated_at'])
         publish_flash_sale_event('item_reviewed', {'session_id': item.session_id, 'item_id': item.id, 'action': action})

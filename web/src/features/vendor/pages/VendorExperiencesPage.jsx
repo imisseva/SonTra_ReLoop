@@ -630,12 +630,19 @@ export const VendorExperiencesPage = () => {
   const handleOpenFlashSale = async (tour) => {
     if (checkingFlashTourId !== null) return;
     const basePrice = Number(tour.price || 400000);
+    const rawFloor = Number(tour.floor_price);
+    const floorPrice = Number.isFinite(rawFloor) && rawFloor > 0 ? rawFloor : 0;
+    const startingPrice = Math.max(Math.round(basePrice * 0.75), floorPrice);
+    const secondPrice = Math.min(
+      Math.max(Math.round(basePrice * 0.88), startingPrice + 1000),
+      Math.max(startingPrice, basePrice - 1000)
+    );
     setSelectedTourForFlash(tour);
-    setFlashPromoPrice(Math.round(basePrice * 0.75));
+    setFlashPromoPrice(startingPrice);
     setUsePriceTiers(false);
     setFlashTiers([
-      { label: "Bậc 1", quantity: 4, price: Math.round(basePrice * 0.75) },
-      { label: "Bậc 2", quantity: 6, price: Math.round(basePrice * 0.88) },
+      { label: "Bậc 1", quantity: 4, price: startingPrice },
+      { label: "Bậc 2", quantity: 6, price: secondPrice },
     ]);
     setFlashError("");
     setFlashLoginRequired(false);
@@ -676,6 +683,11 @@ export const VendorExperiencesPage = () => {
     (s) => String(s.id) === String(flashSessionId)
   );
   const canUsePriceTiers = Boolean(selectedFlashSession?.dynamic_pricing_enabled);
+  const rawSelectedFloorPrice = Number(selectedTourForFlash?.floor_price);
+  const selectedTourFloorPrice =
+    Number.isFinite(rawSelectedFloorPrice) && rawSelectedFloorPrice > 0
+      ? rawSelectedFloorPrice
+      : 0;
 
   const handleRegisterFlashSale = async (e) => {
     e.preventDefault();
@@ -716,6 +728,12 @@ export const VendorExperiencesPage = () => {
           setFlashError(`Giá của bậc ${i + 1} phải lớn hơn 0 và thấp hơn giá niêm yết.`);
           return;
         }
+        if (selectedTourFloorPrice > 0 && price < selectedTourFloorPrice) {
+          setFlashError(
+            `Giá của bậc ${i + 1} không được thấp hơn giá sàn (${formatMoney(selectedTourFloorPrice)}).`
+          );
+          return;
+        }
         if (i > 0 && price <= prevPrice) {
           setFlashError(`Giá của bậc ${i + 1} phải cao hơn giá bậc ${i}.`);
           return;
@@ -737,6 +755,12 @@ export const VendorExperiencesPage = () => {
         flashPromoPrice >= Number(selectedTourForFlash.price)
       ) {
         setFlashError("Giá ưu đãi phải lớn hơn 0 và thấp hơn giá niêm yết.");
+        return;
+      }
+      if (selectedTourFloorPrice > 0 && flashPromoPrice < selectedTourFloorPrice) {
+        setFlashError(
+          `Giá ưu đãi không được thấp hơn giá sàn (${formatMoney(selectedTourFloorPrice)}).`
+        );
         return;
       }
       if (!Number.isInteger(flashSlotQty) || flashSlotQty < 1 || flashSlotQty > 100) {
@@ -1707,7 +1731,10 @@ export const VendorExperiencesPage = () => {
               {canUsePriceTiers && usePriceTiers ? (
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="sr-field-label">Cấu hình các bậc giá (Giá gốc: {formatMoney(selectedTourForFlash.price)})</span>
+                    <span className="sr-field-label">
+                      Cấu hình các bậc giá (Giá gốc: {formatMoney(selectedTourForFlash.price)}
+                      {selectedTourFloorPrice > 0 ? ` · Giá sàn: ${formatMoney(selectedTourFloorPrice)}` : ""})
+                    </span>
                     {flashTiers.length < 5 && (
                       <button
                         type="button"
@@ -1718,9 +1745,12 @@ export const VendorExperiencesPage = () => {
                             {
                               label: `Bậc ${prev.length + 1}`,
                               quantity: 4,
-                              price: Math.min(
-                                Math.max(1000, Number(selectedTourForFlash.price) - 10000),
-                                Number(last?.price || flashPromoPrice) + 30000
+                              price: Math.max(
+                                selectedTourFloorPrice,
+                                Math.min(
+                                  Math.max(1000, Number(selectedTourForFlash.price) - 10000),
+                                  Number(last?.price || flashPromoPrice) + 30000
+                                )
                               ),
                             },
                           ]);
@@ -1766,7 +1796,7 @@ export const VendorExperiencesPage = () => {
                         <label className="text-[11px] font-medium text-[var(--sr-text-muted)] block mb-1">Giá ưu đãi (VND)</label>
                         <input
                           type="number"
-                          min="1000"
+                          min={selectedTourFloorPrice > 0 ? selectedTourFloorPrice : 1000}
                           className="sr-input text-xs"
                           value={tier.price}
                           onChange={(e) =>
@@ -1801,12 +1831,16 @@ export const VendorExperiencesPage = () => {
                     <input
                       id="flash-price"
                       type="number"
+                      min={selectedTourFloorPrice > 0 ? selectedTourFloorPrice : 1}
                       className="sr-input"
                       value={flashPromoPrice}
                       onChange={(e) => setFlashPromoPrice(Number(e.target.value))}
                     />
                     <span className="text-xs text-[var(--sr-text-muted)]">
                       Giá gốc: {formatMoney(selectedTourForFlash.price)}
+                      {selectedTourFloorPrice > 0
+                        ? ` · Giá sàn: ${formatMoney(selectedTourFloorPrice)}`
+                        : ""}
                     </span>
                   </div>
                   <div className="sr-field">

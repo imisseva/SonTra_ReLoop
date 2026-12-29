@@ -198,6 +198,40 @@ class FlashSaleTieredPricingAndAutoExtendTests(SimpleTestCase):
                 tour_price=Decimal('500000'),
             )
 
+        with self.assertRaisesMessage(ValueError, 'giá sàn'):
+            normalize_price_tiers(
+                [{'quantity': 3, 'price': 150000}],
+                tour_price=Decimal('500000'),
+                floor_price=Decimal('170000'),
+            )
+
+    def test_calculate_tiered_quote_rejects_legacy_price_below_floor(self):
+        from .services.pricing import calculate_tiered_quote
+
+        item = SimpleNamespace(
+            price_tiers=[{'tier_index': 1, 'label': 'Bậc 1', 'quantity': 5, 'price': 150000}],
+            promo_price=150000,
+            slot_quantity=5,
+            sold_quantity=0,
+        )
+        with self.assertRaisesMessage(ValueError, 'giá sàn'):
+            calculate_tiered_quote(item, adults_count=1, floor_price=Decimal('170000'))
+
+    def test_review_item_rejects_approving_legacy_price_below_floor(self):
+        item = SimpleNamespace(
+            id=1,
+            status='pending_approval',
+            promo_price=Decimal('150000'),
+            price_tiers=None,
+            tour=SimpleNamespace(floor_price=Decimal('170000')),
+        )
+        module = 'apps.flash_sales.services.flash_sale_service.'
+        with patch(module + 'CampaignItems') as items:
+            items.objects.filter.return_value.first.return_value = item
+            with self.assertRaisesMessage(ValueError, 'giá sàn'):
+                FlashSaleService.review_item(1, 'approve')
+        self.assertEqual(item.status, 'pending_approval')
+
     def test_compute_tier_state_advances_and_rolls_back_with_sold_quantity(self):
         from .services.pricing import compute_tier_state
 
@@ -402,6 +436,18 @@ class VendorFlashSaleRegistrationTests(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + self.tokens['refresh'])
         response = self.client.post(self.url, self.payload, format='json')
         self.assertEqual(response.status_code, 401)
+
+    def test_registration_rejects_promo_price_below_tour_floor(self):
+        from apps.flash_sales.models import CampaignItems
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + self.tokens['access'])
+        response = self.client.post(
+            self.url,
+            {**self.payload, 'promo_price': 100000},
+            format='json',
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('giá sàn', response.data['message'])
+        self.assertFalse(CampaignItems.objects.exists())
 
 
 class FlashSaleActiveSessionDbTests(TestCase):

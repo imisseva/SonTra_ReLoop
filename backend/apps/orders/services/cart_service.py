@@ -135,7 +135,7 @@ class CartService:
     def _evaluate_items(cls, *, raw_items, customer, health_declared, lock, now):
         from apps.flash_sales.models import CampaignItems
         from apps.flash_sales.services.flash_sale_service import FlashSaleService
-        from apps.flash_sales.services.pricing import calculate_tiered_quote
+        from apps.flash_sales.services.pricing import calculate_tiered_quote, resolve_tour_floor_price
 
         tour_ids = list({int(it['tour_id']) for it in raw_items})
         schedule_ids = sorted({int(it['schedule_id']) for it in raw_items})
@@ -244,7 +244,9 @@ class CartService:
                             f'(còn đặt được {remaining_quota} vé).'
                         )
 
-                quote = calculate_tiered_quote(campaign_obj, adults, children)
+                quote = calculate_tiered_quote(
+                    campaign_obj, adults, children, floor_price=resolve_tour_floor_price(tour_obj)
+                )
                 item_subtotal = int(quote['grand_total'])
                 unit_price = int(quote['effective_unit_price'])
                 flash_breakdown = quote['breakdown']

@@ -1,5 +1,9 @@
 from decimal import Decimal, InvalidOperation
 
+from apps.tours.services.pricing_engine import DEFAULT_PRICING_CONFIG, PricingValidationError
+
+DEFAULT_FLOOR_PRICE = Decimal(str(DEFAULT_PRICING_CONFIG['default_floor_price']))
+
 
 class FlashSalePriceChangedError(ValueError):
     """Raised when the locked Flash Sale price differs from the client's expected price."""
@@ -10,7 +14,27 @@ class FlashSalePriceChangedError(ValueError):
         self.payload = payload or {}
 
 
-def normalize_price_tiers(raw_tiers, tour_price):
+def resolve_tour_floor_price(tour):
+    """Return the tour floor price per adult/slot, falling back to the default floor."""
+    raw_floor = getattr(tour, 'floor_price', None)
+    if raw_floor is not None and str(raw_floor).strip() not in ('', 'None'):
+        try:
+            value = Decimal(str(raw_floor))
+            if value > 0:
+                return value
+        except (InvalidOperation, ValueError):
+            pass
+    return DEFAULT_FLOOR_PRICE
+
+
+def _floor_error_message(price, floor_price, prefix='Giá Flash Sale'):
+    return (
+        f'{prefix} ({int(price):,} đ) không được thấp hơn giá sàn '
+        f'({int(floor_price):,} đ).'
+    )
+
+
+def normalize_price_tiers(raw_tiers, tour_price, floor_price=None):
     """
     Validate and normalize a vendor-submitted list of tiered prices.
     Returns (normalized_tiers, starting_promo_price_decimal, total_slot_quantity).
@@ -21,6 +45,9 @@ def normalize_price_tiers(raw_tiers, tour_price):
         raise ValueError('Chỉ hỗ trợ tối đa 5 bậc giá cho mỗi tour.')
 
     tour_price_dec = Decimal(str(tour_price))
+    floor_price_dec = (
+        Decimal(str(floor_price)) if floor_price is not None else DEFAULT_FLOOR_PRICE
+    )
     normalized = []
     total_qty = 0
     prev_price = None
@@ -38,6 +65,10 @@ def normalize_price_tiers(raw_tiers, tour_price):
             raise ValueError(f'Số suất của bậc {idx} phải lớn hơn 0.')
         if price <= 0 or price >= tour_price_dec:
             raise ValueError(f'Giá của bậc {idx} phải lớn hơn 0 và thấp hơn giá niêm yết.')
+        if price < floor_price_dec:
+            raise ValueError(
+                _floor_error_message(price, floor_price_dec, prefix=f'Giá của bậc {idx}')
+            )
         if prev_price is not None and price <= prev_price:
             raise ValueError(f'Giá của bậc {idx} phải cao hơn giá bậc trước đó.')
 
@@ -117,10 +148,11 @@ def compute_tier_state(item):
     }
 
 
-def calculate_tiered_quote(item, adults_count, children_count=0):
+def calculate_tiered_quote(item, adults_count, children_count=0, floor_price=None):
     """
     Calculate cumulative split-tier pricing for (adults_count, children_count) starting from item.sold_quantity.
     Adults are allocated first at 100% of tier price, children next at 70% of tier price.
+    Every tier price and the final per-guest price must not be below the tour floor price.
     """
     adults = int(adults_count)
     children = int(children_count)
@@ -128,8 +160,19 @@ def calculate_tiered_quote(item, adults_count, children_count=0):
     if adults < 1 or children < 0 or total_guests < 1:
         raise ValueError('Số lượng khách đặt tour không hợp lệ.')
 
+    floor_price_dec = (
+        Decimal(str(floor_price)) if floor_price is not None else DEFAULT_FLOOR_PRICE
+    )
     state = compute_tier_state(item)
     tiers = state['tiers']
+    for tier in tiers:
+        tier_price = Decimal(str(tier['price']))
+        if tier_price < floor_price_dec:
+            raise PricingValidationError(
+                'PRICE_BELOW_FLOOR',
+                _floor_error_message(tier_price, floor_price_dec),
+                field='flash_sale',
+            )
     total_remaining = sum(t['remaining_in_tier'] for t in tiers)
     if total_remaining < total_guests:
         raise ValueError(
@@ -175,6 +218,15 @@ def calculate_tiered_quote(item, adults_count, children_count=0):
         if len(breakdown) == 1 and children == 0
         else round(grand_total / total_guests)
     )
+    avg_pax_price = Decimal(grand_total) / Decimal(total_guests)
+    if avg_pax_price < floor_price_dec:
+        raise PricingValidationError(
+            'PRICE_BELOW_FLOOR',
+            _floor_error_message(
+                avg_pax_price, floor_price_dec, prefix='Giá Flash Sale mỗi khách'
+            ),
+            field='flash_sale',
+        )
 
     return {
         'grand_total': int(grand_total),

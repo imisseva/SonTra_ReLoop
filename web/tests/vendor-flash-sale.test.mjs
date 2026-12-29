@@ -13,7 +13,7 @@ const originalStorage = globalThis.localStorage
 const originalWindow = globalThis.window
 const originalDocument = globalThis.document
 const session = { id: 16, campaign_title: 'Campaign QA', session_name: 'Session QA' }
-const tour = { id: 6, title: 'Published QA', price: 10000, status: 'published', schedules: [], route: {} }
+const tour = { id: 6, title: 'Published QA', price: 10000, floor_price: 5000, status: 'published', schedules: [], route: {} }
 
 before(async () => {
   server = await createServer({
@@ -157,6 +157,15 @@ test('backend rejection appears in the modal and keeps the registration fields',
   await submit()
   assert.ok(text(modal().findByProps({ role: 'alert' })).includes(registrationError.data.message))
   assert.equal(modal().findByType('select').props.value, 16)
+})
+
+test('blocks flash sale price below tour floor before sending request', async () => {
+  await openPublished()
+  const priceInput = modal().findByProps({ id: 'flash-price' })
+  await act(async () => priceInput.props.onChange({ target: { value: 4000 } }))
+  await submit()
+  assert.ok(text(modal().findByProps({ role: 'alert' })).includes('giá sàn'))
+  assert.equal(submissions().length, 0)
 })
 
 test('expired authentication shows a partner login action instead of a generic error', async () => {

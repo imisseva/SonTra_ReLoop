@@ -49,7 +49,7 @@ class BookingQuoteView(APIView):
                 campaign_id = data.get('campaign_item_id')
                 if campaign_id:
                     from apps.flash_sales.models import CampaignItems
-                    from apps.flash_sales.services.pricing import calculate_tiered_quote
+                    from apps.flash_sales.services.pricing import calculate_tiered_quote, resolve_tour_floor_price
                     item = CampaignItems.objects.select_related('session__campaign').filter(pk=campaign_id, tour_id=tour.id).first()
                     if not item:
                         raise ValueError('Suất Flash Sale không hợp lệ cho tour này.')
@@ -58,7 +58,9 @@ class BookingQuoteView(APIView):
                             or session.status not in ('active', 'upcoming')
                             or not (session.start_time <= now <= session.end_time)):
                         raise ValueError('Phiên Flash Sale chưa bắt đầu hoặc đã kết thúc.')
-                    subtotal = calculate_tiered_quote(item, adults, children)['grand_total']
+                    subtotal = calculate_tiered_quote(
+                        item, adults, children, floor_price=resolve_tour_floor_price(tour)
+                    )['grand_total']
                 else:
                     subtotal = int(calculate_tour_pricing(tour=tour, adults_count=adults,
                                    children_count=children, at_time=now)['price_vendor_net'])

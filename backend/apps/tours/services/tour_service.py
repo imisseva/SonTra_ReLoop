@@ -474,6 +474,8 @@ class TourService:
             for tour in qs:
                 data = cls._format_tour_from_db(tour)
                 data['rejection_reason'] = tour.rejection_reason or ''
+                floor_raw = getattr(tour, 'floor_price', None)
+                data['floor_price'] = int(floor_raw) if floor_raw is not None else 170000
                 results.append(data)
         except Exception as e:
             print("Error loading vendor tours from DB:", e)
@@ -1677,6 +1679,7 @@ class TourService:
                 from apps.flash_sales.services.pricing import (
                     FlashSalePriceChangedError,
                     calculate_tiered_quote,
+                    resolve_tour_floor_price,
                 )
                 campaign_item_obj = (
                     CampaignItems.objects.select_for_update()
@@ -1720,7 +1723,12 @@ class TourService:
                             f'(bạn đã đặt {already_booked} vé, còn đặt được tối đa {remaining_quota} vé).'
                         )
 
-                quote = calculate_tiered_quote(campaign_item_obj, total_adults, total_children)
+                quote = calculate_tiered_quote(
+                    campaign_item_obj,
+                    total_adults,
+                    total_children,
+                    floor_price=resolve_tour_floor_price(tour_obj),
+                )
                 expected_total = booking_data.get('expected_total_price')
                 expected_unit = booking_data.get('expected_unit_price')
                 price_mismatch = False
