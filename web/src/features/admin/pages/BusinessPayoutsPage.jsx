@@ -421,7 +421,7 @@ export default function BusinessPayoutsPage() {
                 ? "Tổng tiền chờ quyết toán, không giới hạn theo tháng."
                 : tab === "history"
                   ? "Trạng thái được ghi nhận trong hệ thống; cần đối chiếu chứng từ ngân hàng."
-                  : "Duyệt hoàn tiền sẽ tự động trả chỗ tour, hoàn điểm/voucher và trừ sổ cái quỹ."}
+                  : "Sắp xếp theo FIFO (yêu cầu gửi trước lên trước). Duyệt hoàn tiền sẽ tự động trả chỗ tour, hoàn điểm/voucher và trừ sổ cái quỹ."}
             </div>
 
             <div className="sr-table-scroll">
@@ -529,6 +529,14 @@ export default function BusinessPayoutsPage() {
                                     {row.vendor_name}
                                     {row.refund_reason ? ` · ${row.refund_reason}` : ""}
                                   </span>
+                                  {(row.refund_requested_at || row.order_created_at) && (
+                                    <span className="text-[11px] text-[var(--sr-text-muted)] sr-tabular">
+                                      {row.refund_requested_at
+                                        ? `Yêu cầu hoàn: ${formatDate(row.refund_requested_at)}`
+                                        : `Đặt đơn: ${formatDate(row.order_created_at)}`}
+                                      {row.refunded_at ? ` · Đã hoàn: ${formatDate(row.refunded_at)}` : ""}
+                                    </span>
+                                  )}
                                   {row.needs_review && (
                                     <span className="text-xs text-[var(--sr-urgent-ink)]">
                                       {row.needs_review}

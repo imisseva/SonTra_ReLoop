@@ -164,8 +164,17 @@ def request_customer_refund(customer, order_vendor_id, reason, bank_info=None):
     }
 
 
+def _fifo_timestamp(dt):
+    if dt is None:
+        return float('inf')
+    try:
+        return dt.timestamp()
+    except Exception:
+        return float('inf')
+
+
 def list_admin_refunds():
-    """Return all refund requests / processed refunds and flagged PayPal transactions for BQL."""
+    """Return all refund requests / processed refunds and flagged PayPal transactions for BQL in FIFO order."""
     flagged_order_ids = set()
     tx_by_order = {}
     for tx in PaymentTransactions.objects.order_by('-id'):
@@ -177,7 +186,7 @@ def list_admin_refunds():
     qs = (
         OrderVendors.objects.select_related('order', 'order__customer', 'vendor')
         .prefetch_related('orderitems_set__tour')
-        .order_by('-refund_requested_at', '-id')
+        .order_by('refund_requested_at', 'id')
     )
 
     rows = []
@@ -197,8 +206,15 @@ def list_admin_refunds():
             (ov.deposit_amount is not None and Decimal(ov.deposit_amount) > 0)
             or (max_refundable > 0 and Decimal(ov.subtotal or 0) > max_refundable)
         )
+        order_created_at = getattr(order, 'created_at', None) or getattr(ov, 'created_at', None)
+        fifo_dt = ov.refund_requested_at or order_created_at
 
         rows.append({
+            '_fifo_key': (
+                0 if (ov.refund_status in ('requested', 'in_review', 'approved') or bool(meta.get('needs_review'))) else 1,
+                _fifo_timestamp(fifo_dt),
+                ov.id,
+            ),
             'id': ov.id,
             'order_vendor_id': ov.id,
             'order_id': order.id,
@@ -221,6 +237,7 @@ def list_admin_refunds():
             'refund_status': ov.refund_status,
             'refund_status_label': REFUND_STATUS_LABELS.get(ov.refund_status, ov.refund_status),
             'refund_reason': ov.refund_reason or ov.cancellation_reason or '',
+            'order_created_at': order_created_at.isoformat() if order_created_at else None,
             'refund_requested_at': ov.refund_requested_at.isoformat() if ov.refund_requested_at else None,
             'refunded_at': ov.refunded_at.isoformat() if ov.refunded_at else None,
             'payment_gateway': gateway,
@@ -229,6 +246,8 @@ def list_admin_refunds():
             'refund_reference': meta.get('refund_reference') or '',
             'refund_provider_mode': meta.get('refund_provider_mode') or '',
         })
+
+    rows.sort(key=lambda row: row.pop('_fifo_key'))
 
     return {
         'total': len(rows),

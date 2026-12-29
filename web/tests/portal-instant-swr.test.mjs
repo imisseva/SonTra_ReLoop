@@ -1406,7 +1406,7 @@ function makeBusinessReportPayload(grossTotal, tourName = 'Tour Báo Cáo') {
       revenue_change_pct: 20,
     },
     timeline_chart: [{ label: 'Tháng 12', revenue: grossTotal }],
-    tours_breakdown: [{ tour_name: tourName, bookings_count: 12, revenue: grossTotal, pct: 100 }],
+    tours_breakdown: [{ tour_name: tourName, vendor_id: 5, vendor_name: 'Son Tra Eco', bookings_count: 12, revenue: grossTotal, pct: 100 }],
     vendors: [{ id: 5, name: 'Son Tra Eco', orders: 12, revenue: grossTotal, net: Math.round(grossTotal * 0.8) }],
   }
 }
@@ -1590,6 +1590,25 @@ test('BusinessReportsPage renders cached report synchronously on remount, keeps 
   })
   assert.match(collectText(r1.root), /15\.000\.000 đ/)
   assert.equal(defaultCalls, 1)
+
+  // Tours tab shows vendor_name and Ledger tab omits untracked fee placeholder rows
+  const toursTab = r1.root.find(
+    (n) => n.type === 'button' && n.props.role === 'tab' && collectText(n).includes('Hiệu quả tour & Đối tác')
+  )
+  act(() => {
+    toursTab.props.onClick()
+  })
+  assert.match(collectText(r1.root), /Son Tra Eco/)
+
+  const ledgerTab = r1.root.find(
+    (n) => n.type === 'button' && n.props.role === 'tab' && collectText(n).includes('Chi tiết phí & Sổ cái')
+  )
+  act(() => {
+    ledgerTab.props.onClick()
+  })
+  const ledgerText = collectText(r1.root)
+  assert.match(ledgerText, /Doanh thu gộp ghi nhận/)
+  assert.doesNotMatch(ledgerText, /Phí cổng thanh toán \/ PayOS|Phí ngân hàng \/ chuyển tiền|Thuế \/ VAT|Chi phí vận hành/)
 
   // Change start date to 2026-11-01 -> must keep 15.000.000 đ visible while pending
   const startInput = r1.root.findAllByType('input').find((n) => n.props.type === 'date')

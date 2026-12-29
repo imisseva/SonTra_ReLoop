@@ -44,7 +44,7 @@ def revenue_report(period, start_date=None, end_date=None):
         months[(cursor.year, cursor.month)] = {'label': f'Tháng {cursor.month}/{cursor.year}', 'revenue': 0, 'bookings': 0}
         cursor = (cursor.replace(day=28) + timedelta(days=4)).replace(day=1)
     items_by_vendor_order = {}
-    for item in OrderItems.objects.filter(order_vendor_id__in=[entry.order_vendor_id for entry in entries]).select_related('tour'):
+    for item in OrderItems.objects.filter(order_vendor_id__in=[entry.order_vendor_id for entry in entries]).select_related('tour', 'tour__vendor'):
         items_by_vendor_order.setdefault(item.order_vendor_id, []).append(item)
     tours = {}
     for entry in entries:
@@ -56,9 +56,17 @@ def revenue_report(period, start_date=None, end_date=None):
         weight = sum((item.price_at_sale_time for item in items), Decimal('0'))
         remainder = int(entry.gross_amount)
         seen = set()
+        entry_vendor = getattr(entry.order_vendor, 'vendor', None)
         for index, item in enumerate(items):
             key = item.tour_id
-            row = tours.setdefault(key, {'tour_name': item.tour.title if item.tour else 'Sản phẩm khác', 'bookings_count': 0, 'revenue': 0})
+            tour_vendor = (getattr(item.tour, 'vendor', None) if item.tour else None) or entry_vendor
+            row = tours.setdefault(key, {
+                'tour_name': item.tour.title if item.tour else 'Sản phẩm khác',
+                'vendor_id': tour_vendor.id if tour_vendor else None,
+                'vendor_name': tour_vendor.brand_name if tour_vendor else 'Không rõ đối tác',
+                'bookings_count': 0,
+                'revenue': 0,
+            })
             amount = remainder if index == len(items) - 1 else int(entry.gross_amount * item.price_at_sale_time / weight) if weight else 0
             remainder -= amount
             row['revenue'] += amount
