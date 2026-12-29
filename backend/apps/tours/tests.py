@@ -594,10 +594,22 @@ class VendorCrudReviewsAndStaffStatsDbTests(TestCase):
     def test_vendor_can_update_suspend_resume_and_cannot_delete_published_tour(self):
         from apps.tours.models import Tours
         self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + self.vendor_token)
-        patch_resp = self.client.patch(f'/api/v1/vendors/tours/{self.tour.id}/', {'title': 'Updated Trail', 'price': 450000}, format='json')
+        patch_resp = self.client.patch(
+            f'/api/v1/vendors/tours/{self.tour.id}/',
+            {'title': 'Updated Trail', 'price': 450000, 'floor_price': 200000},
+            format='json',
+        )
         self.assertEqual(patch_resp.status_code, 200)
         self.tour.refresh_from_db()
         self.assertEqual(self.tour.title, 'Updated Trail')
+        self.assertEqual(int(self.tour.floor_price), 200000)
+        bad_floor_resp = self.client.patch(
+            f'/api/v1/vendors/tours/{self.tour.id}/',
+            {'floor_price': 500000},
+            format='json',
+        )
+        self.assertEqual(bad_floor_resp.status_code, 400)
+        self.assertIn('giá sàn', bad_floor_resp.data['message'].lower())
 
         # Published / booked tour cannot be deleted, must use suspend/resume instead
         blocked_del = self.client.delete(f'/api/v1/vendors/tours/{self.tour.id}/')

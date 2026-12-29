@@ -126,6 +126,18 @@ test('editing a tour uploads and persists the new cover URL', async () => {
   assert.equal(renderer.root.findAllByProps({ 'aria-labelledby': 'edit-exp-title' }).length, 0)
 })
 
+test('editing a tour persists the updated floor price', async () => {
+  await mount()
+  await act(async () => buttons().find(button => button.props.title === 'Chỉnh sửa thông tin tour').props.onClick())
+  const floorInput = renderer.root.findByProps({ id: 'edit-exp-floor' })
+  assert.equal(String(floorInput.props.value), '5000')
+  await act(async () => floorInput.props.onChange({ target: { value: '6000' } }))
+  const dialog = renderer.root.findByProps({ 'aria-labelledby': 'edit-exp-title' })
+  await act(async () => dialog.findByType('form').props.onSubmit({ preventDefault() {} }))
+  const update = requests.find(request => request.url === '/vendors/tours/6/' && request.method === 'patch')
+  assert.equal(JSON.parse(update.data).floor_price, 6000)
+})
+
 test('invalid replacement image blocks saving and displays the error', async () => {
   await mount()
   await act(async () => buttons().find(button => button.props.title === 'Chỉnh sửa thông tin tour').props.onClick())

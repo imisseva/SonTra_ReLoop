@@ -2,7 +2,7 @@ from django.db import transaction
 from django.db.models import BooleanField, Case, Exists, F, OuterRef, Prefetch, Q, Value, When
 from django.utils import timezone
 from django.utils.text import slugify
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import random
 import datetime
 
@@ -722,6 +722,20 @@ class TourService:
                 if price_val < 1000:
                     raise ValueError('Giá tour phải lớn hơn hoặc bằng 1.000 đ.')
                 tour_obj.price = Decimal(price_val)
+            if 'floor_price' in data and data['floor_price'] is not None:
+                try:
+                    floor_val = int(Decimal(str(data['floor_price'])))
+                except (InvalidOperation, TypeError, ValueError):
+                    raise ValueError('Giá sàn không hợp lệ.')
+                if floor_val < 1000:
+                    raise ValueError('Giá sàn phải lớn hơn hoặc bằng 1.000 đ.')
+                tour_obj.floor_price = Decimal(floor_val)
+            if tour_obj.price is not None and tour_obj.floor_price is not None:
+                if Decimal(str(tour_obj.floor_price)) > Decimal(str(tour_obj.price)):
+                    raise ValueError(
+                        f'Giá sàn ({int(tour_obj.floor_price):,} đ) không được lớn hơn '
+                        f'giá niêm yết ({int(tour_obj.price):,} đ).'
+                    )
             if 'max_capacity' in data and data['max_capacity'] is not None:
                 cap = int(data['max_capacity'])
                 if cap < 1 or cap > 100:

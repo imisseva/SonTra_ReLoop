@@ -787,12 +787,14 @@ class _VendorPortalPageState extends State<VendorPortalPage>
                               'title': 'Tên trải nghiệm',
                               'description': 'Mô tả',
                               'price': 'Giá niêm yết (đ)',
+                              'floor_price': 'Giá sàn (đ)',
                               'tour_type': 'Hình thức tham gia'
                             },
                             initial: {
                               'title': tour['title'],
                               'description': tour['description'],
                               'price': tour['price'],
+                              'floor_price': tour['floor_price'] ?? 170000,
                               'tour_type': tour['tour_type'] ?? 'individual'
                             },
                             choices: const {
@@ -802,7 +804,10 @@ class _VendorPortalPageState extends State<VendorPortalPage>
                                 'corporate': 'Doanh nghiệp'
                               }
                             },
-                            bounds: const {'price': (50000, 999999999)},
+                            bounds: const {
+                              'price': (50000, 999999999),
+                              'floor_price': (1000, 999999999)
+                            },
                             method: 'PATCH'),
                     child: const Text('Chỉnh sửa')),
                 TextButton(

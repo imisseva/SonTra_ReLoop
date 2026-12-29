@@ -161,6 +161,7 @@ export const VendorExperiencesPage = () => {
     title: "",
     description: "",
     price: 450000,
+    floor_price: 170000,
     max_capacity: 15,
     tour_type: "shared",
     difficulty_level: "moderate",
@@ -546,6 +547,7 @@ export const VendorExperiencesPage = () => {
       title: tour.title || "",
       description: tour.description || "",
       price: Number(tour.price || 450000),
+      floor_price: Number(tour.floor_price ?? 170000),
       max_capacity: Number(tour.max_capacity || 15),
       tour_type: tour.tour_type || "shared",
       difficulty_level: tour.difficulty_level || "moderate",
@@ -585,12 +587,23 @@ export const VendorExperiencesPage = () => {
   const handleUpdateTourSubmit = async (e) => {
     e.preventDefault();
     if (!editingTourId || savingEdit || uploadingEditCover || editCoverError) return;
+    const priceValue = Number(editTourForm.price);
+    const floorValue = Number(editTourForm.floor_price);
+    if (!Number.isFinite(floorValue) || floorValue < 1000) {
+      showToast("Giá sàn phải lớn hơn hoặc bằng 1.000 đ.");
+      return;
+    }
+    if (Number.isFinite(priceValue) && floorValue > priceValue) {
+      showToast("Giá sàn không được lớn hơn giá niêm yết.");
+      return;
+    }
     setSavingEdit(true);
     try {
       const res = await api.patch(`/vendors/tours/${editingTourId}/`, {
         title: editTourForm.title,
         description: editTourForm.description,
         price: Number(editTourForm.price),
+        floor_price: Number(editTourForm.floor_price),
         max_capacity: Number(editTourForm.max_capacity),
         tour_type: editTourForm.tour_type || "shared",
         difficulty_level: editTourForm.difficulty_level,
@@ -2009,16 +2022,29 @@ export const VendorExperiencesPage = () => {
                   onChange={(e) => setEditTourForm({ ...editTourForm, title: e.target.value })}
                 />
               </div>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div className="sr-field">
                   <label className="sr-field-label" htmlFor="edit-exp-price">Giá niêm yết (VND)</label>
                   <input
                     id="edit-exp-price"
                     type="number"
                     min="1000"
+                    step="1000"
                     className="sr-input"
                     value={editTourForm.price}
                     onChange={(e) => setEditTourForm({ ...editTourForm, price: e.target.value })}
+                  />
+                </div>
+                <div className="sr-field">
+                  <label className="sr-field-label" htmlFor="edit-exp-floor">Giá sàn (VNĐ/khách)</label>
+                  <input
+                    id="edit-exp-floor"
+                    type="number"
+                    min="1000"
+                    step="1000"
+                    className="sr-input"
+                    value={editTourForm.floor_price}
+                    onChange={(e) => setEditTourForm({ ...editTourForm, floor_price: e.target.value })}
                   />
                 </div>
                 <div className="sr-field">
