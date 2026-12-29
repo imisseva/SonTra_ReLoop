@@ -72,6 +72,7 @@ export default function MissionsFigmaPage() {
           evidence.latitude = location.coords.latitude;
           evidence.longitude = location.coords.longitude;
           evidence.gps_accuracy_m = location.coords.accuracy;
+          evidence.captured_at = new Date(location.timestamp).toISOString();
         }
       }
       const result = await claim(selectedTask, evidence);
@@ -150,7 +151,7 @@ export default function MissionsFigmaPage() {
               onClick={submitEvidence}
               className="sr-btn sr-btn-primary w-full justify-center"
             >
-              {submitting ? "Đang xác thực..." : "Gửi xác thực & nhận Points"}
+              {submitting ? "Đang xác thực..." : selectedTask.mission_type === "checkin_gps" ? "Gửi check-in" : "Gửi minh chứng"}
             </button>
           </section>
         </div>

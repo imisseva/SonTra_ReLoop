@@ -744,8 +744,6 @@ class GuideTripStartView(APIView):
             return Response({'status': 'error', 'message': 'Không tìm thấy chuyến được phân công.'}, status=status.HTTP_404_NOT_FOUND)
         if outcome == 'invalid_status':
             return Response({'status': 'error', 'message': 'Không thể bắt đầu chuyến đã hủy hoặc hoàn tất.'}, status=status.HTTP_409_CONFLICT)
-        if outcome == 'too_early':
-            return Response({'status': 'error', 'message': 'Chưa đến thời gian khởi hành; chỉ có thể bắt đầu chuyến trong ngày khởi hành (tối đa 2 giờ trước giờ xuất phát).'}, status=status.HTTP_409_CONFLICT)
         if outcome == 'incomplete_attendance':
             return Response({'message': 'Cần điểm danh toàn bộ danh sách và có ít nhất một người tham gia trước khi xuất phát.'}, status=409)
         return Response({
@@ -767,8 +765,6 @@ class GuideTripFinishView(APIView):
             return Response({'status': 'error', 'message': 'Không tìm thấy chuyến được phân công.'}, status=status.HTTP_404_NOT_FOUND)
         if outcome == 'not_in_progress':
             return Response({'status': 'error', 'message': 'Chỉ có thể kết thúc chuyến đang diễn ra.'}, status=status.HTTP_409_CONFLICT)
-        if outcome == 'too_early':
-            return Response({'status': 'error', 'message': 'Không thể hoàn thành chuyến trước ngày giờ khởi hành.'}, status=status.HTTP_409_CONFLICT)
         if outcome == 'unresolved_participants':
             return Response({
                 'status': 'error',

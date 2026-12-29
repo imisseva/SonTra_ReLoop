@@ -1,7 +1,7 @@
 import datetime
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase
 from django.utils import timezone
@@ -18,6 +18,7 @@ from apps.tours.services.tour_validation import (
     generate_schedule_code,
     generate_tour_code,
     validate_booking_steps,
+    validate_tour_publication,
     validate_vendor_tour_creation,
 )
 
@@ -124,6 +125,33 @@ class PricingAndValidationTests(SimpleTestCase):
         with self.assertRaises(TourValidationError) as ctx3:
             validate_vendor_tour_creation(good_vendor, bad_family)
         self.assertEqual(ctx3.exception.code, 'DIFFICULTY_NOT_ALLOWED')
+
+    @patch('apps.tours.services.tour_validation.TourSchedules.objects')
+    def test_publication_rechecks_geofence_and_open_months(self, schedules):
+        allowed = SimpleNamespace(
+            is_active=True,
+            restricted_geofences=[{'lat': 16.1, 'lng': 108.2, 'radius_m': 40, 'name': 'Khu bảo tồn thử'}],
+            season_windows=[{'months': [6], 'open': '06:00', 'close': '17:00'}],
+        )
+        checkpoints = Mock()
+        checkpoints.values.return_value = [{'latitude': 16.1, 'longitude': 108.2}]
+        route = SimpleNamespace(
+            start_latitude=16.0, start_longitude=108.2, end_latitude=16.2,
+            end_longitude=108.2, checkpoints=checkpoints,
+        )
+        tour = SimpleNamespace(allowed_route=allowed, routes=route)
+        with self.assertRaisesRegex(TourValidationError, 'Khu bảo tồn thử'):
+            validate_tour_publication(tour)
+        schedules.filter.assert_not_called()
+
+        checkpoints.values.return_value = [{'latitude': 16.15, 'longitude': 108.2}]
+        rows = schedules.filter.return_value.filter.return_value.values_list
+        rows.return_value = [(datetime.date(2090, 12, 1), datetime.time(8), datetime.time(12))]
+        with self.assertRaisesRegex(TourValidationError, 'ngoài khung giờ'):
+            validate_tour_publication(tour)
+
+        rows.return_value = [(datetime.date(2090, 6, 1), datetime.time(6), datetime.time(17))]
+        validate_tour_publication(tour)
 
     @patch('apps.tours.services.tour_validation.get_active_pricing_config', return_value=_mock_config())
     def test_booking_9_steps_pass_and_reject(self, _mock_cfg):

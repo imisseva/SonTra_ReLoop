@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'vite'
 
-let server, hasDetailedPolyline
+let server, hasDetailedPolyline, routeMapLayers
 const origWindow = globalThis.window
 const origDocument = globalThis.document
 
@@ -24,6 +24,7 @@ before(async () => {
     optimizeDeps: { noDiscovery: true },
   })
   ;({ hasDetailedPolyline } = await server.ssrLoadModule('/src/components/common/RouteMapPreview.jsx'))
+  ;({ routeMapLayers } = await server.ssrLoadModule('/src/components/common/routeMapLayers.js'))
 })
 
 after(async () => {
@@ -61,4 +62,10 @@ test('hasDetailedPolyline returns true when coordinates include intermediate rou
     [16.115, 108.28],
   ]
   assert.equal(hasDetailedPolyline(detailedCoords, checkpoints), true)
+})
+
+test('the street map uses OpenStreetMap tiles and attribution', () => {
+  assert.equal(routeMapLayers.roadmap.url, 'https://tile.openstreetmap.org/{z}/{x}/{y}.png')
+  assert.match(routeMapLayers.roadmap.attribution, /openstreetmap\.org\/copyright/)
+  assert.equal(routeMapLayers.roadmap.maxNativeZoom, 19)
 })

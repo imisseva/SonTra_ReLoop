@@ -23,6 +23,27 @@ Local HTTP is available only in debug builds on `10.0.2.2`, `localhost` or `127.
 flutter run --dart-define=API_BASE_URL=https://api.example.com
 ```
 
+### iOS
+
+The iOS target uses bundle ID `com.sontra.reloop`. On macOS with Xcode and
+CocoaPods, run these commands from `mobile` to build the Railway release:
+
+```sh
+flutter pub get
+flutter build ipa --release --dart-define=API_BASE_URL=https://sontrareloop-production.up.railway.app
+```
+
+Select the Apple development team for **Runner** in `ios/Runner.xcworkspace`
+before exporting. Use TestFlight or a signed export for registered iPhones.
+To compile for the simulator, use `flutter build ios --simulator` with the same
+`API_BASE_URL` definition. [Flutter iOS release guide](https://docs.flutter.dev/deployment/ios)
+
+For Google sign-in, register an OAuth client of type **iOS** for
+`com.sontra.reloop`. Set `GIDClientID` and the reversed client ID URL scheme
+in `ios/Runner/Info.plist`, and set `GIDServerClientID` to the Web OAuth
+client ID accepted by the Railway backend. Facebook sign-in currently
+supports Android and web. [Google iOS setup](https://developers.google.com/identity/sign-in/ios/start-integrating/)
+
 ### Authentication and deployment
 
 - Facebook uses App ID `1741111640521083`. Set `FACEBOOK_CLIENT_TOKEN` for that app in `android/local.properties` or in the Android build environment. In Meta, register Android package `com.sontra.reloop`, activity `com.sontra.reloop.MainActivity`, and the key hashes for the builds you distribute. If the app is in development mode, sign in with an account assigned to the Meta app.

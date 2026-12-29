@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, Polyline, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { routeMapLayers } from './routeMapLayers';
 
 // Fix icon marker mặc định của Leaflet trong Vite
 delete L.Icon.Default.prototype._getIconUrl;
@@ -79,28 +80,6 @@ function MapResizer() {
   return null;
 }
 
-
-// Cấu hình các lớp bản đồ Google Maps
-const GOOGLE_MAP_LAYERS = {
-  roadmap: {
-    name: 'Google Maps',
-    url: 'https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
-    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-    maxZoom: 20
-  },
-  satellite: {
-    name: 'Google vệ tinh',
-    url: 'https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-    maxZoom: 20
-  },
-  terrain: {
-    name: 'Google địa hình',
-    url: 'https://{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}',
-    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-    maxZoom: 20
-  }
-};
 
 const osrmRouteCache = new Map();
 
@@ -192,12 +171,7 @@ export default function RouteMapPreview({
         className="h-full w-full z-0"
       >
         <MapResizer />
-        <TileLayer
-          attribution='&copy; Google Maps'
-          url={GOOGLE_MAP_LAYERS[mapType].url}
-          subdomains={GOOGLE_MAP_LAYERS[mapType].subdomains}
-          maxZoom={20}
-        />
+        <TileLayer key={mapType} {...routeMapLayers[mapType]} />
 
         {/* Nối các điểm bằng đường Polyline */}
         {activePolyline.length > 1 && (
@@ -247,7 +221,7 @@ export default function RouteMapPreview({
         })}
       </MapContainer>
 
-      {/* Nút chuyển đổi kiểu bản đồ Google */}
+      {/* Nút chuyển đổi lớp bản đồ */}
       <div className="absolute bottom-2.5 left-2.5 z-1000 bg-white/95 backdrop-blur-xs p-1 rounded-xl shadow-md border border-[#C5CCC7] flex items-center gap-1 text-[10px] font-semibold text-[#191C1A]">
         <button
           type="button"
@@ -256,7 +230,7 @@ export default function RouteMapPreview({
             mapType === 'roadmap' ? 'bg-[#2F5D4A] text-white shadow-xs' : 'text-[#4A514C] hover:bg-gray-100'
           }`}
         >
-          Google Maps
+          OpenStreetMap
         </button>
         <button
           type="button"

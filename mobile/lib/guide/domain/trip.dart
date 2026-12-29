@@ -13,6 +13,7 @@ const tripLabels = {
   'almost_full': 'Sắp diễn ra',
   'full': 'Đã đủ chỗ',
   'in_progress': 'Đang đi',
+  'running': 'Đang đi',
   'completed': 'Đã kết thúc',
   'cancelled': 'Đã hủy',
   'canceled': 'Đã hủy',
@@ -48,27 +49,7 @@ class Trip {
   }
 
   bool get closed => ['completed', 'cancelled', 'canceled'].contains(status);
-  bool canStartAt([DateTime? now]) {
-    if (closed || active) return false;
-    final dateParts = date.split('-');
-    if (dateParts.length != 3) return true;
-    final year = int.tryParse(dateParts[0]);
-    final month = int.tryParse(dateParts[1]);
-    final day = int.tryParse(dateParts[2]);
-    if (year == null || month == null || day == null) return true;
-
-    final timeParts = text(json['start_time']).split(':');
-    final hour = timeParts.isNotEmpty ? int.tryParse(timeParts[0]) ?? 6 : 6;
-    final minute = timeParts.length > 1 ? int.tryParse(timeParts[1]) ?? 0 : 0;
-
-    final vnNow = (now ?? DateTime.now()).toUtc().add(const Duration(hours: 7));
-    final todayVn = DateTime.utc(vnNow.year, vnNow.month, vnNow.day);
-    final departureDay = DateTime.utc(year, month, day);
-    if (todayVn.isBefore(departureDay)) return false;
-
-    final startVn = DateTime.utc(year, month, day, hour, minute);
-    return !vnNow.isBefore(startVn.subtract(const Duration(hours: 2)));
-  }
+  DateTime? get endedAt => DateTime.tryParse(text(json['actual_ended_at']));
 
   bool isInHistoryAt(DateTime now) {
     if (closed) return true;
@@ -164,9 +145,24 @@ class Participant {
   Participant(this.json);
   final Json json;
   int get id => integer(json['id']);
-  String get name => text(json['full_name']).isEmpty
-      ? 'Thành viên #$id'
-      : text(json['full_name']);
+  String get name {
+    final fullName = text(json['full_name']).trim();
+    return fullName.isEmpty ? 'Thành viên #$id' : fullName;
+  }
+
+  String get phone => text(json['phone']).trim();
+  String get bookingContactName => _bookingContactValue('name');
+  String get bookingContactPhone => _bookingContactValue('phone');
+  String get bookingContactDetails => [bookingContactName, bookingContactPhone]
+      .where((value) => value.isNotEmpty)
+      .join(' · ');
+  String get contactPhone => phone.isEmpty ? bookingContactPhone : phone;
+
+  String _bookingContactValue(String key) => switch (json['booking_contact']) {
+        Map contact => text(contact[key]).trim(),
+        _ => '',
+      };
+
   List<Json> get logs => records(json['attendance_logs']);
   Json? get latest => json['latest_attendance'] is Map
       ? Map<String, dynamic>.from(json['latest_attendance'])

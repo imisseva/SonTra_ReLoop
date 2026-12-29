@@ -70,13 +70,14 @@ class MobileGuideReviewTests(TestCase):
         schedule.save(update_fields=['departure_date'])
         self.assertEqual(groups(self.guide.user), [])
         self.assertFalse(GuideTripService.assigned_schedules(self.guide.user_id).exists())
-        schedule.status = 'in_progress'
+        schedule.status = 'running'
         schedule.save(update_fields=['status'])
         self.assertEqual(len(groups(self.guide.user)), 1)
         self.assertTrue(GuideTripService.assigned_schedules(self.guide.user_id).exists())
         schedule.status = 'completed'
         schedule.save(update_fields=['status'])
         self.assertEqual(groups(self.guide.user), [])
+        self.assertTrue(GuideTripService.assigned_schedules(self.guide.user_id).filter(pk=schedule.pk).exists())
         schedule.status = 'open'
         schedule.departure_date = timezone.localdate() + timedelta(days=1)
         schedule.save(update_fields=['status', 'departure_date'])

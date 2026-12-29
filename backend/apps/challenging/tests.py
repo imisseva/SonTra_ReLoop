@@ -34,6 +34,7 @@ class MissionCompletionTests(SimpleTestCase):
             checkpoints = stack.enter_context(patch(module + 'ChallengeCheckpoints'))
             ledger = stack.enter_context(patch(module + 'PointsLedger'))
             stack.enter_context(patch(module + 'Badges'))
+            stack.enter_context(patch(module + 'CertificateService.issue_for_attempt', return_value=None))
             stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
             stack.enter_context(patch(module + 'transaction.set_rollback'))
             challenges.objects.get.return_value = challenge
@@ -125,6 +126,77 @@ class MissionCompletionTests(SimpleTestCase):
         set_rollback.assert_called_once_with(True)
         trash_subs.objects.create.assert_not_called()
         ledger.objects.create.assert_not_called()
+
+    def test_gps_saves_each_checkpoint_before_awarding_points_once(self):
+        user = Mock(id=7, is_authenticated=True, total_eco_points=100)
+        challenge = SimpleNamespace(
+            id=3, title='GPS Trek', reward_points=90, mission_type='checkin_gps', tour_id=12,
+            vendor=None, badge_name='Green', badge_description='', badge_icon_url='',
+            description='Trek', banner_url='',
+        )
+        attempt = Mock(status='in_progress', order_vendor_id=55)
+        checkpoints = [
+            SimpleNamespace(id=1, name='Trạm 1', latitude=16.1, longitude=108.2,
+                            radius_tolerance_m=30, require_photo=False),
+            SimpleNamespace(id=2, name='Trạm 2', latitude=16.2, longitude=108.2,
+                            radius_tolerance_m=30, require_photo=False),
+        ]
+        approved = set()
+
+        def save_checkin(*, challenge_attempt, checkpoint, defaults):
+            approved.add(checkpoint.id)
+            return SimpleNamespace(photo_url=None), True
+
+        module = 'apps.challenging.views.challenge_views.'
+        factory = APIRequestFactory()
+
+        def submit(**data):
+            request = factory.post('/', {'order_vendor_id': 55, 'latitude': 16.1, 'longitude': 108.2,
+                                         'gps_accuracy_m': 10, **data}, format='json')
+            force_authenticate(request, user=user)
+            return MissionCompleteView.as_view()(request, pk=3)
+
+        with ExitStack() as stack:
+            stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
+            stack.enter_context(patch(module + 'transaction.set_rollback'))
+            stack.enter_context(patch(module + 'Challenges')).objects.get.return_value = challenge
+            stack.enter_context(patch(module + 'Users')).objects.select_for_update.return_value.get.return_value = user
+            attempts = stack.enter_context(patch(module + 'ChallengeAttempts')).objects
+            attempts.filter.return_value.exists.side_effect = lambda: attempt.status == 'completed'
+            attempts.get_or_create.return_value = (attempt, False)
+            stack.enter_context(patch(module + 'OrderVendors')).objects.filter.return_value.first.return_value = SimpleNamespace(id=55)
+            stack.enter_context(patch(module + 'OrderItems')).objects.filter.return_value.exists.return_value = True
+            links = stack.enter_context(patch(module + 'ChallengeCheckpoints')).objects
+            links.filter.return_value.select_related.return_value.order_by.return_value = [
+                SimpleNamespace(checkpoint_id=checkpoint.id, checkpoint=checkpoint) for checkpoint in checkpoints
+            ]
+            checkins = stack.enter_context(patch(module + 'CheckinLogs')).objects
+            checkins.filter.return_value.values_list.side_effect = lambda *args, **kwargs: list(approved)
+            checkins.get_or_create.side_effect = save_checkin
+            ledger = stack.enter_context(patch(module + 'PointsLedger')).objects
+            stack.enter_context(patch(module + 'Badges'))
+            stack.enter_context(patch(module + 'CertificateService.issue_for_attempt', return_value=None))
+
+            for invalid in ({'is_mock_location': True}, {'gps_accuracy_m': 80}, {'latitude': 16.0},
+                            {'checkpoint_id': 999}, {'latitude': 'NaN'}):
+                with self.subTest(invalid=invalid):
+                    self.assertEqual(submit(**invalid).status_code, 400)
+            checkins.get_or_create.assert_not_called()
+            checkpoints[0].require_photo = True
+            self.assertEqual(submit().status_code, 400)
+            checkpoints[0].require_photo = False
+
+            first = submit()
+            self.assertEqual(first.status_code, 202)
+            self.assertEqual(first.data['task']['progress'], 50)
+            self.assertEqual(approved, {1})
+            ledger.create.assert_not_called()
+
+            second = submit(latitude=16.2)
+            self.assertEqual(second.status_code, 200)
+            self.assertEqual(approved, {1, 2})
+            self.assertEqual(submit(latitude=16.2).status_code, 400)
+            ledger.create.assert_called_once()
 
     def test_mission_review_returns_404_on_missing_attempt(self):
         staff = SimpleNamespace(id=1, role='staff', is_authenticated=True)
@@ -315,7 +387,7 @@ class AdminMissionManagementTests(SimpleTestCase):
                 'tour_id': 6,
                 'reward_points': 100,
                 'target_weight_kg': 2,
-                'checkpoint_ids': [],
+                'checkpoint_ids': [8],
             },
             format='json',
         )
@@ -351,10 +423,16 @@ class AdminMissionManagementTests(SimpleTestCase):
             stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
             tours_cls = stack.enter_context(patch(module + 'Tours'))
             challenges_cls = stack.enter_context(patch(module + 'Challenges'))
+            checkpoints_cls = stack.enter_context(patch(module + 'Checkpoints'))
+            links_cls = stack.enter_context(patch(module + 'ChallengeCheckpoints'))
             tours_cls.objects.select_related.return_value.filter.return_value.first.return_value = tour
             challenges_cls.objects.create.return_value = created_obj
+            checkpoints_cls.objects.filter.return_value.values_list.return_value = [8]
 
             resp = AdminMissionListCreateView.as_view()(req)
 
         self.assertEqual(resp.status_code, 201)
         self.assertIsNone(challenges_cls.objects.create.call_args.kwargs['target_weight_kg'])
+        links_cls.objects.create.assert_called_once_with(
+            challenge=created_obj, checkpoint_id=8, order_index=1, is_required=True,
+        )

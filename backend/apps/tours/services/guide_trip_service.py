@@ -1,4 +1,3 @@
-import datetime
 from django.db import transaction
 from django.utils import timezone
 from django.db.models import Count, OuterRef, Q, Subquery
@@ -6,6 +5,8 @@ from apps.orders.models.order_models import OrderVendors
 from ..models.field_event import TripFieldEvent
 
 from ..models.tour_models import (
+    ACTIVE_SCHEDULE_STATUSES,
+    RUNNING_SCHEDULE_STATUS,
     Checkpoints,
     TourAttendanceLogs,
     TourParticipants,
@@ -27,24 +28,6 @@ class GuideTripService:
         return {row['tour_schedule_id']: row['total'] or 0 for row in rows}
 
     @staticmethod
-    def _departure_window_status(schedule, now=None):
-        """Return 'too_early' if schedule hasn't reached its departure day/window."""
-        dep_date = getattr(schedule, 'departure_date', None)
-        if not isinstance(dep_date, datetime.date):
-            return None
-        local_now = timezone.localtime(now) if now else timezone.localtime()
-        start_time = getattr(schedule, 'start_time', None)
-        if not isinstance(start_time, datetime.time):
-            start_time = datetime.time(6, 0)
-        dep_dt = datetime.datetime.combine(dep_date, start_time)
-        if timezone.is_aware(local_now):
-            dep_dt = timezone.make_aware(dep_dt, timezone.get_current_timezone())
-        if local_now.date() < dep_date or local_now < (dep_dt - datetime.timedelta(hours=2)):
-            return 'too_early_to_start'
-        if local_now < dep_dt:
-            return 'before_departure'
-        return None
-    @staticmethod
     def confirmed_participants():
         # Refunds belong to refund_status, not the vendor_order_status enum.
         return TourParticipants.objects.filter(
@@ -56,18 +39,21 @@ class GuideTripService:
         ).select_related('order_item__order_vendor__order')
 
     @staticmethod
-    def visible_schedules(queryset):
+    def visible_schedules(queryset, *, include_history=False):
         now = timezone.localtime()
-        return queryset.exclude(status__in=('completed', 'cancelled', 'canceled')).filter(
-            Q(status__in=('in_progress', 'running'))
+        closed = Q(status__in=('completed', 'cancelled', 'canceled'))
+        current = (
+            Q(status__in=ACTIVE_SCHEDULE_STATUSES)
             | Q(departure_date__gt=now.date())
             | Q(departure_date=now.date(), end_time__gt=now.time())
         )
+        return queryset.filter((current | closed) if include_history else (current & ~closed))
 
     @staticmethod
     def assigned_schedules(user_id):
         return GuideTripService.visible_schedules(
-            TourSchedules.objects.filter(guide__user_id=user_id)
+            TourSchedules.objects.filter(guide__user_id=user_id),
+            include_history=True,
         ).select_related('tour', 'guide')
 
     @staticmethod
@@ -143,11 +129,10 @@ class GuideTripService:
         if schedule.status in {'completed', 'cancelled', 'canceled'}:
             raise ValueError('Chuyến đã kết thúc hoặc hủy.')
         stage = data['attendance_stage']
-        if stage == 'departure' and GuideTripService._departure_window_status(schedule) == 'too_early_to_start':
-            raise ValueError('Chưa đến thời gian khởi hành để điểm danh xuất phát (chỉ mở trong ngày đi, tối đa 2 giờ trước giờ xuất phát).')
-        if stage == 'departure' and schedule.status == 'in_progress':
+        active = schedule.status in ACTIVE_SCHEDULE_STATUSES
+        if stage == 'departure' and active:
             raise ValueError('Chuyến đã xuất phát; hãy dùng điểm danh checkpoint hoặc khi về.')
-        if stage != 'departure' and schedule.status != 'in_progress':
+        if stage != 'departure' and not active:
             raise ValueError('Chuyến chưa bắt đầu.')
         participant = GuideTripService.get_participants(schedule).filter(
             id=data['participant_id'],
@@ -201,8 +186,6 @@ class GuideTripService:
                 return schedule, 'invalid_status'
             if schedule.actual_started_at:
                 return schedule, 'already_started'
-            if cls._departure_window_status(schedule) == 'too_early_to_start':
-                return schedule, 'too_early'
 
             people = list(cls.get_participants(schedule))
             first_logs = [cls.latest_attendance_log(p) for p in people]
@@ -211,7 +194,7 @@ class GuideTripService:
             if not any(log.participant_status in {'present', 'late'} for log in first_logs):
                 return schedule, 'incomplete_attendance'
 
-            schedule.status = 'in_progress'
+            schedule.status = RUNNING_SCHEDULE_STATUS
             schedule.actual_started_at = timezone.now()
             schedule.save(update_fields=['status', 'actual_started_at', 'updated_at'])
             return schedule, 'started'
@@ -225,10 +208,8 @@ class GuideTripService:
             ).first()
             if not schedule:
                 return None, 'not_found', []
-            if not schedule.actual_started_at or schedule.status != 'in_progress':
+            if not schedule.actual_started_at or schedule.status not in ACTIVE_SCHEDULE_STATUSES:
                 return schedule, 'not_in_progress', []
-            if cls._departure_window_status(schedule) is not None:
-                return schedule, 'too_early', []
 
             participants = list(cls.get_participants(schedule))
             unresolved = []

@@ -13,29 +13,32 @@ class TripDetailPage extends StatefulWidget {
     required this.scheduleId,
     required this.guide,
     this.initialTab = 0,
+    this.tripRepository,
   });
   final int scheduleId;
   final bool guide;
   final int initialTab;
+  final TripRepository? tripRepository;
   @override
   State<TripDetailPage> createState() => _TripDetailPageState();
 }
 
 class _TripDetailPageState extends State<TripDetailPage>
     with WidgetsBindingObserver {
-  final _repo = TripRepository();
+  late final _repo = widget.tripRepository ?? TripRepository();
   final _searchController = TextEditingController();
   TripDetail? _detail;
   String? _error;
   String _query = '';
   String _peopleSort = 'pending';
   String _peopleFilter = 'all';
-  bool _busy = false, _loading = true, _sharing = false, _refreshing = false;
+  bool _busy = false, _loading = true, _sharing = false;
   int _pending = 0, _tab = 0;
   Timer? _refreshTimer, _locationTimer;
   String? _locationError;
   double _separationDistance = 300;
   Future<void>? _positionFlight;
+  Future<void>? _refreshing;
   int get id => widget.scheduleId;
   @override
   void initState() {
@@ -70,9 +73,12 @@ class _TripDetailPageState extends State<TripDetailPage>
     }
   }
 
-  Future<void> _refresh({bool quiet = false}) async {
-    if (_refreshing) return;
-    _refreshing = true;
+  Future<void> _refresh({bool quiet = false}) =>
+      _refreshing ??= _loadDetail(quiet: quiet).whenComplete(() {
+        _refreshing = null;
+      });
+
+  Future<void> _loadDetail({required bool quiet}) async {
     try {
       final detail = await _repo.detail(id);
       final count = await _pendingCount();
@@ -90,12 +96,14 @@ class _TripDetailPageState extends State<TripDetailPage>
         }
       }
       setState(() {
-        _detail = detail;
+        _detail = detail.cached && previous != null
+            ? TripDetail(previous.json, cached: true)
+            : detail;
         _error = null;
         _pending = count;
         _loading = false;
       });
-      if (detail.trip.closed) {
+      if (_detail!.trip.closed) {
         _locationTimer?.cancel();
         if (mounted) setState(() => _sharing = false);
       }
@@ -115,8 +123,6 @@ class _TripDetailPageState extends State<TripDetailPage>
           _loading = false;
         });
       }
-    } finally {
-      _refreshing = false;
     }
   }
 
@@ -131,6 +137,7 @@ class _TripDetailPageState extends State<TripDetailPage>
     setState(() => _busy = true);
     try {
       await action();
+      await _refreshing;
       await _refresh();
     } catch (e) {
       _message('$e');
@@ -143,6 +150,27 @@ class _TripDetailPageState extends State<TripDetailPage>
         });
       }
     }
+  }
+
+  Future<void> _startTrip() async {
+    final confirmed = await _confirm('Bắt đầu chuyến đi?',
+        'Kiểm tra điểm danh từng người, kể cả khách vắng hoặc hủy. Đoàn đã sẵn sàng xuất phát?');
+    if (!confirmed || !mounted) return;
+
+    await _run(() async {
+      final schedule = await _repo.start(id);
+      await _refreshing;
+      final detail = _detail;
+      if (!mounted || detail == null) return;
+      setState(() {
+        _detail = TripDetail({
+          ...detail.json,
+          'schedule': {...detail.trip.json, ...schedule},
+        });
+        _error = null;
+      });
+      _message('Đã bắt đầu chuyến đi.');
+    });
   }
 
   Future<int> _pendingCount() async {
@@ -269,11 +297,13 @@ class _TripDetailPageState extends State<TripDetailPage>
                     onTap: () => Navigator.pop(context, choice)),
             ])));
     if (status == null || !mounted) return;
-    final note = await _input('Ghi chú điểm danh',
-        required: ['early_return', 'left_group'].contains(status),
-        hint: status == 'early_return'
-            ? 'Ghi người nhận bàn giao, thời gian và lý do về sớm'
-            : 'Lý do hoặc tình trạng thành viên');
+    final note = status == 'present' || status == 'returned'
+        ? ''
+        : await _input('Ghi chú điểm danh',
+            required: ['early_return', 'left_group'].contains(status),
+            hint: status == 'early_return'
+                ? 'Ghi người nhận bàn giao, thời gian và lý do về sớm'
+                : 'Lý do hoặc tình trạng thành viên');
     if (note == null || !mounted) return;
     await _run(() async {
       final sent = await _repo.attendance(id, person.id, stage, status,
@@ -629,28 +659,12 @@ class _TripDetailPageState extends State<TripDetailPage>
       _info('Kết thúc thực tế', _date(trip.json['actual_ended_at'])),
       if (trip.closed)
         _info('Báo cáo chuyến đi', text(trip.json['trip_report'])),
-      if (widget.guide && !trip.closed && !trip.active) ...[
+      if (widget.guide && !trip.closed && !trip.active)
         FilledButton.icon(
             onPressed:
-                _busy || detail.cached || _pending > 0 || !trip.canStartAt()
-                    ? null
-                    : () async {
-                        if (await _confirm('Bắt đầu chuyến đi?',
-                            'Kiểm tra điểm danh từng người, kể cả khách vắng hoặc hủy. Đoàn đã sẵn sàng xuất phát?')) {
-                          await _run(() => _repo.start(id));
-                        }
-                      },
+                _busy || detail.cached || _pending > 0 ? null : _startTrip,
             icon: const Icon(Icons.play_arrow),
             label: const Text('Bắt đầu chuyến đi')),
-        if (!trip.canStartAt())
-          const Padding(
-            padding: EdgeInsets.only(top: 6),
-            child: Text(
-              'Chỉ có thể điểm danh xuất phát và bắt đầu chuyến trong ngày khởi hành (tối đa 2 giờ trước giờ xuất phát).',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
-            ),
-          ),
-      ],
       if (widget.guide && trip.active)
         FilledButton.icon(
             onPressed: _busy || detail.cached || _pending > 0
@@ -733,8 +747,9 @@ class _TripDetailPageState extends State<TripDetailPage>
             ['present', 'late'].contains(l['status'])))
         .length;
     final people = all.where((p) {
-      final matches = _sortName('${p.name} ${text(p.json['phone'])}')
-          .contains(_sortName(_query.trim()));
+      final matches =
+          _sortName('${p.name} ${p.phone} ${p.bookingContactDetails}')
+              .contains(_sortName(_query.trim()));
       return matches &&
           switch (_peopleFilter) {
             'pending' => p.latest == null,
@@ -745,13 +760,18 @@ class _TripDetailPageState extends State<TripDetailPage>
     }).toList();
     int compareName(Participant a, Participant b) =>
         _sortName(a.name).compareTo(_sortName(b.name));
+    int attendanceOrder(Participant person) {
+      final completed = trip.active ? person.resolved : person.latest != null;
+      return completed ? 1 : 0;
+    }
+
     people.sort((a, b) {
       final result = switch (_peopleSort) {
         'name' => compareName(a, b),
         'name_desc' => compareName(b, a),
         'booking' => integer(a.json['order_item_id'])
             .compareTo(integer(b.json['order_item_id'])),
-        _ => (a.latest == null ? 0 : 1).compareTo(b.latest == null ? 0 : 1),
+        _ => attendanceOrder(a).compareTo(attendanceOrder(b)),
       };
       if (result != 0) return result;
       final name = compareName(a, b);
@@ -807,12 +827,17 @@ class _TripDetailPageState extends State<TripDetailPage>
               const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         ),
-        items: const [
+        items: [
           DropdownMenuItem(
-              value: 'pending', child: Text('Chưa điểm danh trước')),
-          DropdownMenuItem(value: 'name', child: Text('Họ tên: A → Z')),
-          DropdownMenuItem(value: 'name_desc', child: Text('Họ tên: Z → A')),
-          DropdownMenuItem(value: 'booking', child: Text('Theo nhóm đặt vé')),
+              value: 'pending',
+              child: Text(trip.active
+                  ? 'Ưu tiên chưa xác nhận về'
+                  : 'Chưa điểm danh trước')),
+          const DropdownMenuItem(value: 'name', child: Text('Họ tên: A → Z')),
+          const DropdownMenuItem(
+              value: 'name_desc', child: Text('Họ tên: Z → A')),
+          const DropdownMenuItem(
+              value: 'booking', child: Text('Theo nhóm đặt vé')),
         ],
         onChanged: (value) {
           if (value != null) setState(() => _peopleSort = value);
@@ -886,8 +911,9 @@ class _TripDetailPageState extends State<TripDetailPage>
                       Text(
                           'Nhóm #${person.json['order_item_id']} · Khách ${person.json['participant_no']}',
                           style: Theme.of(context).textTheme.bodySmall),
-                      if (text(person.json['phone']).isNotEmpty)
-                        Text(text(person.json['phone'])),
+                      if (person.phone.isNotEmpty) Text(person.phone),
+                      if (person.bookingContactDetails.isNotEmpty)
+                        Text('Liên hệ đặt vé: ${person.bookingContactDetails}'),
                     ]),
               ),
               trailing: const Icon(Icons.chevron_right, size: 20),
@@ -913,13 +939,15 @@ class _TripDetailPageState extends State<TripDetailPage>
                     ),
                   ),
                   IconButton(
-                    onPressed: text(person.json['phone']).trim().isEmpty
+                    onPressed: person.contactPhone.isEmpty
                         ? null
-                        : () => _call(text(person.json['phone'])),
+                        : () => _call(person.contactPhone),
                     icon: const Icon(Icons.call_outlined, size: 20),
-                    tooltip: text(person.json['phone']).trim().isEmpty
+                    tooltip: person.contactPhone.isEmpty
                         ? 'Chưa có số điện thoại'
-                        : 'Gọi thành viên',
+                        : person.phone.isNotEmpty
+                            ? 'Gọi thành viên'
+                            : 'Gọi người đặt vé',
                   ),
                 ]),
               ),
@@ -1161,6 +1189,20 @@ class _ParticipantPageState extends State<ParticipantPage> {
   Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(title: Text(widget.participant.name)),
       body: ListView(padding: const EdgeInsets.all(20), children: [
+        if (widget.participant.bookingContactDetails.isNotEmpty)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Liên hệ đặt vé'),
+            subtitle: Text(widget.participant.bookingContactDetails),
+            trailing: widget.participant.bookingContactPhone.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Gọi người đặt vé',
+                    icon: const Icon(Icons.call_outlined),
+                    onPressed: () =>
+                        widget.onCall(widget.participant.bookingContactPhone),
+                  ),
+          ),
         for (final field in fields.entries)
           Padding(
               padding: const EdgeInsets.only(bottom: 16),

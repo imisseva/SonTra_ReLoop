@@ -42,17 +42,27 @@ class MissionRepositoryImpl implements MissionRepository {
     double? latitude,
     double? longitude,
     double? gpsAccuracy,
+    int? orderVendorId,
+    DateTime? capturedAt,
+    bool isMockLocation = false,
   }) async {
     final request = http.MultipartRequest('POST',
         Uri.parse('${Appconfig.challengingBaseUrl}/missions/$id/complete/'));
     request.headers.addAll(Map.of(AuthSession.headers)..remove('Content-Type'));
     request.fields['note'] = note;
+    if (orderVendorId != null) {
+      request.fields['order_vendor_id'] = '$orderVendorId';
+    }
     if (latitude != null && longitude != null) {
       request.fields['latitude'] = '$latitude';
       request.fields['longitude'] = '$longitude';
       if (gpsAccuracy != null) {
         request.fields['gps_accuracy_m'] = '$gpsAccuracy';
       }
+      if (capturedAt != null) {
+        request.fields['captured_at'] = capturedAt.toUtc().toIso8601String();
+      }
+      if (isMockLocation) request.fields['is_mock_location'] = 'true';
     }
     if (proofPath != null) {
       final png = proofPath.toLowerCase().endsWith('.png');
@@ -73,8 +83,8 @@ class MissionRepositoryImpl implements MissionRepository {
     if (task is! Map<String, dynamic>) {
       throw Exception('Phản hồi xác thực nhiệm vụ không hợp lệ.');
     }
-    final mission = Mission.fromJson(task);
-    AuthSession.notifyPointsChanged();
+    final mission = Mission.fromJson({...task, 'message': decoded['message']});
+    if (mission.isCompleted) AuthSession.notifyPointsChanged();
     return mission;
   }
 

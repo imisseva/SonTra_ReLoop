@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ..models.field_event import TripFieldEvent
-from ..models.tour_models import TourParticipants, TourSchedules
+from ..models.tour_models import ACTIVE_SCHEDULE_STATUSES, TourParticipants, TourSchedules
 from ..serializers.guide_trip_serializers import TourParticipantSerializer
 from ..serializers.tour_serializers import RouteSerializer
 from ..services.guide_trip_service import GuideTripService
@@ -156,7 +156,7 @@ class FieldTripView(APIView):
             request_id = data.pop('request_id')
             if kind == 'notice' and not guide:
                 raise PermissionDenied('Chỉ hướng dẫn viên được gửi thông báo.')
-            if kind == 'position' and (guide or schedule.status != 'in_progress'):
+            if kind == 'position' and (guide or schedule.status not in ACTIVE_SCHEDULE_STATUSES):
                 raise ValidationError('Chỉ chia sẻ vị trí thành viên trong chuyến đang diễn ra.')
             old = TripFieldEvent.objects.filter(request_id=request_id).first()
             if old:
@@ -233,7 +233,7 @@ class GuideAssignmentView(APIView):
             ).first()
             if not schedule:
                 raise NotFound('Không tìm thấy chuyến của đơn vị bạn.')
-            if schedule.status in {'in_progress', 'completed', 'cancelled', 'canceled'}:
+            if schedule.status in {*ACTIVE_SCHEDULE_STATUSES, 'completed', 'cancelled', 'canceled'}:
                 raise ValidationError('Chỉ thay đổi phân công trước khi chuyến bắt đầu.')
             if 'guide_id' not in request.data:
                 raise ValidationError('Cần cung cấp guide_id hoặc null để bỏ phân công.')

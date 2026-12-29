@@ -4,6 +4,7 @@ import L from 'leaflet';
 import { MapPin, Trash2, RotateCcw, Plus, Info, Navigation, Route, Sparkles } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
 import { SaasSelect } from '../ui/SaasPrimitives';
+import { routeMapLayers } from './routeMapLayers';
 
 // Fix icon marker mặc định của Leaflet trong Vite
 delete L.Icon.Default.prototype._getIconUrl;
@@ -105,28 +106,6 @@ function FitBoundsToPoints({ points }) {
   return null;
 }
 
-// Cấu hình các lớp bản đồ Google Maps
-const GOOGLE_MAP_LAYERS = {
-  roadmap: {
-    name: 'Google Maps',
-    url: 'https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
-    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-    maxZoom: 20
-  },
-  satellite: {
-    name: 'Google vệ tinh',
-    url: 'https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-    maxZoom: 20
-  },
-  terrain: {
-    name: 'Google địa hình',
-    url: 'https://{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}',
-    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-    maxZoom: 20
-  }
-};
-
 export default function RouteMapPicker({
   checkpoints = [],
   onChange,
@@ -135,7 +114,6 @@ export default function RouteMapPicker({
   onDetailedRoute,
   height = '380px'
 }) {
-  // Kiểu bản đồ: 'roadmap' (Mặc định - Đầy đủ địa danh Google Maps), 'satellite', 'terrain'
   const [mapType, setMapType] = useState('roadmap');
   
   // Bám theo đường đi bộ / đường mòn tự nhiên (Auto Snap-to-Road Routing)
@@ -401,12 +379,7 @@ export default function RouteMapPicker({
           className="h-full w-full z-0 cursor-crosshair"
         >
           <MapResizer />
-          <TileLayer
-            attribution='&copy; Google Maps'
-            url={GOOGLE_MAP_LAYERS[mapType].url}
-            subdomains={GOOGLE_MAP_LAYERS[mapType].subdomains}
-            maxZoom={20}
-          />
+          <TileLayer key={mapType} {...routeMapLayers[mapType]} />
 
           <MapClickHandler onMapClick={handleMapClick} />
           {checkpoints.length > 1 && <FitBoundsToPoints points={checkpoints} />}
@@ -465,7 +438,7 @@ export default function RouteMapPicker({
               mapType === 'roadmap' ? 'bg-[#2F5D4A] text-white shadow-xs' : 'text-[#4A514C] hover:bg-gray-100'
             }`}
           >
-            Google Maps
+            OpenStreetMap
           </button>
           <button
             type="button"

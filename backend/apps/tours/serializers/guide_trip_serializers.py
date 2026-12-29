@@ -6,6 +6,7 @@ from ..services.guide_trip_service import GuideTripService
 
 class TourParticipantSerializer(serializers.ModelSerializer):
     order_item_id = serializers.IntegerField(read_only=True)
+    booking_contact = serializers.SerializerMethodField()
     latest_attendance = serializers.SerializerMethodField()
     attendance_logs = serializers.SerializerMethodField()
 
@@ -13,29 +14,39 @@ class TourParticipantSerializer(serializers.ModelSerializer):
         model = TourParticipants
         fields = [
             'id', 'order_item_id', 'participant_no', 'full_name', 'phone',
-            'emergency_contact_name', 'emergency_contact_phone', 'special_notes',
+            'emergency_contact_name', 'emergency_contact_phone', 'special_notes', 'booking_contact',
             'latest_attendance',
             'attendance_logs',
         ]
 
     def to_representation(self, participant):
         data = super().to_representation(participant)
-        if (data['full_name'] or '').strip() or (data['phone'] or '').strip():
-            return data
-
         # Older single-ticket orders stored contact details only on the order.
-        # A group booking's contact cannot identify any particular participant.
-        item = participant.order_item
-        if participant.participant_no != 1 or item.quantity != 1:
-            return data
-
-        contact = item.order_vendor.order.shipping_address
-        if isinstance(contact, dict):
-            for field, key in (('full_name', 'customer_name'), ('phone', 'customer_phone')):
-                value = contact.get(key)
-                if isinstance(value, str) and value.strip():
-                    data[field] = value.strip()
+        contact = data['booking_contact']
+        if (
+            contact
+            and not (data['full_name'] or '').strip()
+            and not (data['phone'] or '').strip()
+            and participant.participant_no == 1
+            and participant.order_item.quantity == 1
+        ):
+            data['full_name'] = contact.get('name', data['full_name'])
+            data['phone'] = contact.get('phone', data['phone'])
+            data['booking_contact'] = None
         return data
+
+    def get_booking_contact(self, participant):
+        if (participant.full_name or '').strip() and (participant.phone or '').strip():
+            return None
+
+        contact = participant.order_item.order_vendor.order.shipping_address
+        if not isinstance(contact, dict):
+            return None
+        return {
+            field: contact[key].strip()
+            for field, key in (('name', 'customer_name'), ('phone', 'customer_phone'))
+            if isinstance(contact.get(key), str) and contact[key].strip()
+        } or None
 
     def get_latest_attendance(self, participant):
         log = GuideTripService.latest_attendance_log(participant)

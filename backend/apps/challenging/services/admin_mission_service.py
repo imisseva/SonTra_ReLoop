@@ -225,9 +225,19 @@ class AdminMissionService:
         checkpoint_ids = None
         if 'checkpoint_ids' in data:
             raw_ids = data.get('checkpoint_ids') or []
-            if not isinstance(raw_ids, list):
+            if not isinstance(raw_ids, list) or any(not str(cid).isdigit() for cid in raw_ids):
                 raise ValidationError({'checkpoint_ids': 'Danh sách checkpoint không hợp lệ.'})
-            checkpoint_ids = [int(cid) for cid in raw_ids if str(cid).isdigit()]
+            checkpoint_ids = list(dict.fromkeys(int(cid) for cid in raw_ids))
+        if mission_type == 'checkin_gps':
+            requires_new_checkpoints = not existing or existing.tour_id != tour.id or existing.mission_type != mission_type
+            if (requires_new_checkpoints or checkpoint_ids is not None) and not checkpoint_ids:
+                raise ValidationError({'checkpoint_ids': 'Chọn ít nhất một checkpoint của tour cho nhiệm vụ GPS.'})
+            if checkpoint_ids is not None:
+                valid_ids = set(Checkpoints.objects.filter(
+                    id__in=checkpoint_ids, route__tour=tour,
+                ).values_list('id', flat=True))
+                if valid_ids != set(checkpoint_ids):
+                    raise ValidationError({'checkpoint_ids': 'Checkpoint phải thuộc tour đã chọn.'})
 
         return {
             'title': title,
@@ -262,17 +272,8 @@ class AdminMissionService:
                 approved_by_admin=actor,
                 approved_at=timezone.now(),
             )
-            if cleaned['mission_type'] == 'checkin_gps' and checkpoint_ids:
-                valid_cps = list(Checkpoints.objects.filter(id__in=checkpoint_ids))
-                cp_by_id = {cp.id: cp for cp in valid_cps}
-                for idx, cid in enumerate(checkpoint_ids, start=1):
-                    if cid in cp_by_id:
-                        ChallengeCheckpoints.objects.create(
-                            challenge=challenge,
-                            checkpoint=cp_by_id[cid],
-                            order_index=idx,
-                            is_required=True,
-                        )
+            if cleaned['mission_type'] == 'checkin_gps':
+                cls._save_checkpoints(challenge, checkpoint_ids)
         return cls.serialize_mission(challenge)
 
     @classmethod
@@ -298,19 +299,17 @@ class AdminMissionService:
 
             if checkpoint_ids is not None:
                 ChallengeCheckpoints.objects.filter(challenge=challenge).delete()
-                if cleaned['mission_type'] == 'checkin_gps' and checkpoint_ids:
-                    valid_cps = list(Checkpoints.objects.filter(id__in=checkpoint_ids))
-                    cp_by_id = {cp.id: cp for cp in valid_cps}
-                    for idx, cid in enumerate(checkpoint_ids, start=1):
-                        if cid in cp_by_id:
-                            ChallengeCheckpoints.objects.create(
-                                challenge=challenge,
-                                checkpoint=cp_by_id[cid],
-                                order_index=idx,
-                                is_required=True,
-                            )
+                if cleaned['mission_type'] == 'checkin_gps':
+                    cls._save_checkpoints(challenge, checkpoint_ids)
 
         return cls.serialize_mission(challenge)
+
+    @staticmethod
+    def _save_checkpoints(challenge, checkpoint_ids):
+        for order, checkpoint_id in enumerate(checkpoint_ids, start=1):
+            ChallengeCheckpoints.objects.create(
+                challenge=challenge, checkpoint_id=checkpoint_id, order_index=order, is_required=True,
+            )
 
     @classmethod
     def delete_mission(cls, mission_id):

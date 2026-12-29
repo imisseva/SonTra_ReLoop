@@ -64,4 +64,32 @@ void main() {
             (error) => error.toString().contains('Mission unavailable'))));
     expect(AuthSession.pointsRevision.value, revision);
   });
+
+  test('GPS check-in sends its booking and preserves partial progress',
+      () async {
+    final revision = AuthSession.pointsRevision.value;
+    final repository =
+        MissionRepositoryImpl(client: MockClient((request) async {
+      expect(request.body, contains('name="order_vendor_id"'));
+      expect(request.body, contains('name="captured_at"'));
+      expect(request.body, contains('name="gps_accuracy_m"'));
+      return http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'message': 'Đã ghi nhận 1/3 checkpoint.',
+            'task': {'id': 3, 'status': 'in_progress', 'progress': 33},
+          })),
+          202);
+    }));
+    final result = await repository.completeMission(3,
+        orderVendorId: 55,
+        latitude: 16.1,
+        longitude: 108.2,
+        gpsAccuracy: 10,
+        capturedAt: DateTime.now());
+
+    expect(result.status, 'in_progress');
+    expect(result.progress, 33);
+    expect(result.submissionMessage, 'Đã ghi nhận 1/3 checkpoint.');
+    expect(AuthSession.pointsRevision.value, revision);
+  });
 }

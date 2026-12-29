@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -22,13 +23,55 @@ class _MissionVerifyPageState extends State<MissionVerifyPage> {
   final _imagePicker = ImagePicker();
   XFile? _evidenceImage;
   bool _isSubmitting = false;
+  bool _isCapturingGps = false;
+  bool _gpsFailed = false;
+  bool _needsLocationSettings = false;
+  bool _needsAppSettings = false;
   Position? _position;
-  String _gpsMessage = 'Chưa ghi nhận vị trí GPS';
+  late String _gpsMessage = widget.mission.isGps
+      ? 'Chưa ghi nhận vị trí GPS (bắt buộc)'
+      : 'Vị trí GPS (không bắt buộc)';
+
+  Future<Position?> _getPositionWithFallback() async {
+    try {
+      return await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 10),
+      );
+    } on TimeoutException {
+      try {
+        return await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.medium,
+          timeLimit: const Duration(seconds: 8),
+        );
+      } on TimeoutException {
+        return await Geolocator.getLastKnownPosition();
+      }
+    }
+  }
 
   Future<void> _captureLocation() async {
+    if (_isCapturingGps) return;
+    setState(() {
+      _isCapturingGps = true;
+      _gpsFailed = false;
+      _needsLocationSettings = false;
+      _needsAppSettings = false;
+      _gpsMessage = 'Đang lấy vị trí GPS...';
+    });
+
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        throw Exception('GPS đang tắt');
+        if (mounted) {
+          setState(() {
+            _position = null;
+            _gpsFailed = true;
+            _needsLocationSettings = true;
+            _gpsMessage =
+                'GPS đang tắt. Hãy bật Vị trí (Location) trên thiết bị rồi thử lại.';
+          });
+        }
+        return;
       }
       if (!mounted) return;
       var permission = await Geolocator.checkPermission();
@@ -37,28 +80,62 @@ class _MissionVerifyPageState extends State<MissionVerifyPage> {
         permission = await Geolocator.requestPermission();
       }
       if (!mounted) return;
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        throw Exception('Chưa cấp quyền vị trí');
-      }
-      final position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-        timeLimit: const Duration(seconds: 10),
-      );
-      if (mounted) {
+      if (permission == LocationPermission.denied) {
         setState(() {
-          _position = position;
-          _gpsMessage =
-              'Đã ghi nhận GPS (sai số ${position.accuracy.round()} m)';
+          _position = null;
+          _gpsFailed = true;
+          _gpsMessage = 'Chưa cấp quyền vị trí cho ứng dụng.';
         });
+        return;
       }
-    } catch (_) {
+      if (permission == LocationPermission.deniedForever) {
+        setState(() {
+          _position = null;
+          _gpsFailed = true;
+          _needsAppSettings = true;
+          _gpsMessage =
+              'Quyền vị trí đã bị từ chối vĩnh viễn. Hãy cấp quyền trong Cài đặt ứng dụng.';
+        });
+        return;
+      }
+
+      final position = await _getPositionWithFallback();
+      if (!mounted) return;
+      if (position == null) {
+        setState(() {
+          _position = null;
+          _gpsFailed = true;
+          _gpsMessage =
+              'Hết thời gian chờ tín hiệu GPS. Hãy kiểm tra vị trí trên thiết bị và thử lại.';
+        });
+        return;
+      }
+      setState(() {
+        _position = position;
+        _gpsFailed = false;
+        _gpsMessage =
+            'Đã ghi nhận GPS (sai số ${position.accuracy.round()} m)';
+      });
+    } on TimeoutException {
       if (mounted) {
         setState(() {
           _position = null;
-          _gpsMessage = 'Chưa lấy được GPS. Hãy bật vị trí và thử lại.';
+          _gpsFailed = true;
+          _gpsMessage =
+              'Hết thời gian chờ tín hiệu GPS. Hãy kiểm tra vị trí trên thiết bị và thử lại.';
         });
       }
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _position = null;
+          _gpsFailed = true;
+          _gpsMessage =
+              'Không lấy được GPS: ${error.toString().replaceFirst('Exception: ', '')}';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isCapturingGps = false);
     }
   }
 
@@ -75,19 +152,39 @@ class _MissionVerifyPageState extends State<MissionVerifyPage> {
           const SnackBar(content: Text('Vui lòng chụp ảnh minh chứng trước.')));
       return;
     }
+    if (widget.mission.isGps && widget.mission.orderVendorId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Nhiệm vụ GPS cần vé đã thanh toán của tour này.')));
+      return;
+    }
     setState(() => _isSubmitting = true);
     try {
-      await CompleteMissionUseCase(const MissionRepositoryImpl())(
+      if (widget.mission.isGps && _position == null) {
+        await _captureLocation();
+        if (!mounted) return;
+        if (_position == null) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(_gpsMessage)));
+          return;
+        }
+      }
+      final result =
+          await CompleteMissionUseCase(const MissionRepositoryImpl())(
         widget.mission.id,
         proofPath: _evidenceImage!.path,
         note: _noteController.text.trim(),
         latitude: _position?.latitude,
         longitude: _position?.longitude,
         gpsAccuracy: _position?.accuracy,
+        orderVendorId: widget.mission.orderVendorId,
+        capturedAt: _position?.timestamp,
+        isMockLocation: _position?.isMocked ?? false,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Đã xác thực nhiệm vụ và nhận RE-Points!')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(result.submissionMessage.isNotEmpty
+                ? result.submissionMessage
+                : 'Đã gửi xác thực nhiệm vụ.')));
         Navigator.pop(context, true);
       }
     } catch (error) {
@@ -109,7 +206,9 @@ class _MissionVerifyPageState extends State<MissionVerifyPage> {
       );
       if (mounted && image != null) {
         setState(() => _evidenceImage = image);
-        await _captureLocation();
+        if (widget.mission.isGps) {
+          await _captureLocation();
+        }
       }
     } catch (error) {
       if (mounted) {
@@ -148,15 +247,19 @@ class _MissionVerifyPageState extends State<MissionVerifyPage> {
                     borderRadius: BorderRadius.circular(16)),
                 clipBehavior: Clip.antiAlias,
                 child: _evidenceImage == null
-                    ? const Center(
+                    ? Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.camera_alt_outlined,
+                            const Icon(Icons.camera_alt_outlined,
                                 color: Color(0xFF89968F), size: 28),
-                            SizedBox(height: 8),
-                            Text('Chụp ảnh để xác thực tại Checkpoint GPS',
-                                style: TextStyle(color: Color(0xFF89968F))),
+                            const SizedBox(height: 8),
+                            Text(
+                              widget.mission.isGps
+                                  ? 'Chụp ảnh để xác thực tại Checkpoint GPS'
+                                  : 'Chụp ảnh minh chứng để hoàn thành nhiệm vụ',
+                              style: const TextStyle(color: Color(0xFF89968F)),
+                            ),
                           ],
                         ),
                       )
@@ -186,17 +289,60 @@ class _MissionVerifyPageState extends State<MissionVerifyPage> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                  color: const Color(0xFFE6EFEB),
+                  color: _gpsFailed
+                      ? const Color(0xFFFDF0ED)
+                      : const Color(0xFFE6EFEB),
                   borderRadius: BorderRadius.circular(10)),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_gpsMessage,
-                        style: const TextStyle(
-                            color: Color(0xFF4E7567), fontSize: 11)),
-                    TextButton(
-                        onPressed: _isSubmitting ? null : _captureLocation,
-                        child: const Text('Cập nhật vị trí GPS')),
+                    Row(
+                      children: [
+                        if (_isCapturingGps) ...[
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFF4E7567),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(
+                          child: Text(
+                            _gpsMessage,
+                            style: TextStyle(
+                              color: _gpsFailed
+                                  ? const Color(0xFFB33A2B)
+                                  : const Color(0xFF4E7567),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        TextButton(
+                          onPressed: _isSubmitting || _isCapturingGps
+                              ? null
+                              : _captureLocation,
+                          child: const Text('Cập nhật vị trí GPS'),
+                        ),
+                        if (_needsLocationSettings)
+                          TextButton(
+                            onPressed: Geolocator.openLocationSettings,
+                            child: const Text('Mở cài đặt vị trí'),
+                          ),
+                        if (_needsAppSettings)
+                          TextButton(
+                            onPressed: Geolocator.openAppSettings,
+                            child: const Text('Mở cài đặt ứng dụng'),
+                          ),
+                      ],
+                    ),
                   ]),
             ),
             const SizedBox(height: 18),
@@ -220,7 +366,9 @@ class _MissionVerifyPageState extends State<MissionVerifyPage> {
                   shape: const StadiumBorder()),
               child: Text(_isSubmitting
                   ? 'Đang gửi...'
-                  : 'Gửi xác thực & Nhận ${widget.mission.points} RE-Points'),
+                  : widget.mission.isGps
+                      ? 'Gửi check-in'
+                      : 'Gửi minh chứng'),
             ),
           ],
         ),

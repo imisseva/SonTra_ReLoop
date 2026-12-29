@@ -78,7 +78,9 @@ class _TripMapState extends State<TripMap> {
   @override
   void didUpdateWidget(covariant TripMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (jsonEncode(oldWidget.previewCoordinates) !=
+    if (oldWidget.detail?.cached != detail?.cached ||
+        oldWidget.detail?.trip.id != detail?.trip.id ||
+        jsonEncode(oldWidget.previewCoordinates) !=
             jsonEncode(widget.previewCoordinates) ||
         jsonEncode(oldWidget.previewCheckpoints ?? oldWidget.detail?.route) !=
             jsonEncode(widget.previewCheckpoints ?? widget.detail?.route)) {
@@ -101,8 +103,11 @@ class _TripMapState extends State<TripMap> {
     _routing = points.length >= 2;
     if (!_routing) return;
     try {
-      final geometry = await widget.repository
-          .getRoute(points, preview: previewCheckpoints != null);
+      final trip = detail;
+      final geometry = trip == null
+          ? await widget.repository.getRoute(points, preview: true)
+          : await widget.repository
+              .getTripRoute(trip.trip.id, points, offline: trip.cached);
       if (mounted && revision == _revision) {
         setState(() {
           _geometry = geometry.map((p) => mercator(p[0], p[1])).toList();
@@ -122,7 +127,8 @@ class _TripMapState extends State<TripMap> {
   @override
   Widget build(BuildContext context) {
     final points = _waypoints().map((p) => mercator(p[0], p[1])).toList();
-    final positions = (detail?.positions ?? <Json>[])
+    final offline = detail?.cached == true;
+    final positions = (offline ? <Json>[] : detail?.positions ?? <Json>[])
         .where((p) => p['payload'] is Map)
         .toList();
     final locations = <Offset>[];
@@ -146,9 +152,13 @@ class _TripMapState extends State<TripMap> {
             _routing
                 ? 'Đang tải lộ trình…'
                 : _routeError ??
-                    (previewCheckpoints != null
-                        ? 'Lộ trình tham khảo của tour'
-                        : 'Lộ trình đi bộ theo OpenStreetMap'),
+                    (offline
+                        ? (_geometry.isEmpty
+                            ? 'Ngoại tuyến · Các checkpoint đã lưu'
+                            : 'Ngoại tuyến · Lộ trình đã lưu')
+                        : previewCheckpoints != null
+                            ? 'Lộ trình tham khảo của tour'
+                            : 'Lộ trình đi bộ theo OpenStreetMap'),
             style: const TextStyle(fontSize: 12),
           )),
           if (_routeError != null)
@@ -186,19 +196,21 @@ class _TripMapState extends State<TripMap> {
                 return Stack(clipBehavior: Clip.hardEdge, children: [
                   const Positioned.fill(
                       child: ColoredBox(color: Color(0xFFE4EDE5))),
-                  for (var x = (origin.dx / 256).floor();
-                      x <= ((origin.dx + constraints.maxWidth) / 256).floor();
-                      x++)
-                    for (var y = (origin.dy / 256).floor();
-                        y <=
-                            ((origin.dy + constraints.maxHeight) / 256).floor();
-                        y++)
-                      Positioned(
-                          left: x * 256 - origin.dx,
-                          top: y * 256 - origin.dy,
-                          width: 256,
-                          height: 256,
-                          child: MapTile(zoom: zoom, x: x, y: y)),
+                  if (!offline)
+                    for (var x = (origin.dx / 256).floor();
+                        x <= ((origin.dx + constraints.maxWidth) / 256).floor();
+                        x++)
+                      for (var y = (origin.dy / 256).floor();
+                          y <=
+                              ((origin.dy + constraints.maxHeight) / 256)
+                                  .floor();
+                          y++)
+                        Positioned(
+                            left: x * 256 - origin.dx,
+                            top: y * 256 - origin.dy,
+                            width: 256,
+                            height: 256,
+                            child: MapTile(zoom: zoom, x: x, y: y)),
                   Positioned.fill(
                       child: CustomPaint(
                           painter:

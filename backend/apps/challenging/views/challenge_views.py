@@ -3,13 +3,16 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.core.files.storage import default_storage
 from decimal import Decimal, InvalidOperation
+from datetime import timedelta
 from math import asin, cos, radians, sin, sqrt
 import os
 import uuid
+from collections import defaultdict
 
 from apps.accounts.models.user_models import Users
 from apps.orders.models.order_models import OrderVendors, OrderItems
@@ -24,7 +27,82 @@ def _distance_metres(lat1, lng1, lat2, lng2):
     lat1, lng1, lat2, lng2 = map(radians, map(float, (lat1, lng1, lat2, lng2)))
     dlat, dlng = lat2 - lat1, lng2 - lng1
     value = sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlng / 2) ** 2
-    return 6371000 * 2 * asin(sqrt(value))
+    return 6371000 * 2 * asin(sqrt(min(1.0, value)))
+
+
+def _record_gps_checkpoint(challenge, attempt, data, *, has_photo):
+    try:
+        lat, lng, accuracy = (Decimal(str(data.get(key))) for key in (
+            'latitude', 'longitude', 'gps_accuracy_m',
+        ))
+        if not all(number.is_finite() for number in (lat, lng, accuracy)):
+            raise ValueError
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180 and accuracy >= 0):
+            raise ValueError
+    except (InvalidOperation, ValueError):
+        raise ValueError('Cần tọa độ GPS và sai số vị trí hợp lệ.') from None
+
+    if str(data.get('is_mock_location', '')).lower() in ('true', '1'):
+        raise ValueError('Vị trí giả lập không thể dùng để check-in.')
+    if accuracy <= 0:
+        raise ValueError('GPS chưa đủ chính xác. Hãy cập nhật vị trí và thử lại.')
+    if data.get('captured_at'):
+        now = timezone.now()
+        try:
+            captured = parse_datetime(str(data['captured_at']))
+        except ValueError:
+            captured = None
+        if (captured is None or timezone.is_naive(captured)
+                or not now - timedelta(minutes=2) <= captured <= now + timedelta(seconds=30)):
+            raise ValueError('Vị trí GPS đã cũ hoặc không hợp lệ. Hãy cập nhật vị trí.')
+
+    checkpoints = {
+        link.checkpoint_id: link.checkpoint for link in ChallengeCheckpoints.objects.filter(
+            challenge=challenge, is_required=True, checkpoint__route__tour_id=challenge.tour_id,
+        ).select_related('checkpoint').order_by('order_index', 'checkpoint_id')
+    }
+    if not checkpoints:
+        raise ValueError('Nhiệm vụ GPS chưa có checkpoint bắt buộc.')
+
+    approved_ids = set(CheckinLogs.objects.filter(
+        challenge_attempt=attempt, checkpoint_id__in=checkpoints,
+        is_valid=True, review_status__in=('auto_approved', 'approved'),
+    ).values_list('checkpoint_id', flat=True))
+    checkpoint_id = data.get('checkpoint_id')
+    if checkpoint_id is None:
+        checkpoint_id = next((key for key in checkpoints if key not in approved_ids), next(iter(checkpoints)))
+    else:
+        try:
+            checkpoint_id = int(str(checkpoint_id))
+        except ValueError:
+            raise ValueError('Checkpoint không hợp lệ.') from None
+    if checkpoint_id not in checkpoints:
+        raise ValueError('Checkpoint không thuộc nhiệm vụ này.')
+
+    checkpoint = checkpoints[checkpoint_id]
+    radius = checkpoint.radius_tolerance_m or 100
+    distance = _distance_metres(lat, lng, checkpoint.latitude, checkpoint.longitude)
+    if distance + float(accuracy) > radius:
+        raise ValueError(f'GPS chưa xác nhận bạn ở trong bán kính {radius} m của {checkpoint.name}.')
+    if checkpoint.require_photo and checkpoint_id not in approved_ids and not has_photo:
+        raise ValueError(f'{checkpoint.name} yêu cầu ảnh minh chứng.')
+
+    fields = {
+        'latitude': lat, 'longitude': lng, 'gps_accuracy_m': accuracy,
+        'distance_from_checkpoint_m': Decimal(str(round(distance, 2))),
+        'is_mock_location': False, 'is_flagged_for_manual_review': False,
+        'is_valid': True, 'review_status': 'auto_approved',
+    }
+    log, created = CheckinLogs.objects.get_or_create(
+        challenge_attempt=attempt, checkpoint=checkpoint, defaults=fields,
+    )
+    if not created and checkpoint_id not in approved_ids:
+        for field, value in fields.items():
+            setattr(log, field, value)
+        log.save(update_fields=list(fields))
+    approved_ids.add(checkpoint_id)
+    next_checkpoint = next((cp.name for key, cp in checkpoints.items() if key not in approved_ids), '')
+    return log, len(approved_ids), len(checkpoints), next_checkpoint
 
 
 class PublicMissionListView(APIView):
@@ -48,36 +126,66 @@ class PublicMissionListView(APIView):
 
         attempts_map = {}
         eligible_ov_by_tour = {}
+        required_checkpoints = defaultdict(set)
+        approved_checkpoints = defaultdict(set)
         if user:
-            user_attempts = ChallengeAttempts.objects.filter(customer=user)
-            for att in user_attempts:
-                attempts_map[att.challenge_id] = att
             tour_ids = [c.tour_id for c in challenges if c.tour_id]
+            valid_bookings = defaultdict(set)
             if tour_ids:
                 for tid, ov_id in OrderItems.objects.filter(
                     order_vendor__order__customer=user,
                     order_vendor__order__payment_status='paid',
                     order_vendor__status__in=['confirmed', 'in_progress', 'completed'],
                     tour_id__in=tour_ids,
-                ).order_by('-order_vendor_id').values_list('tour_id', 'order_vendor_id'):
+                ).exclude(order_vendor__refund_status='refunded').order_by('-order_vendor_id').values_list('tour_id', 'order_vendor_id'):
                     eligible_ov_by_tour.setdefault(tid, ov_id)
+                    valid_bookings[tid].add(ov_id)
+
+            gps_tours = {c.id: c.tour_id for c in challenges if c.mission_type == 'checkin_gps'}
+            for att in ChallengeAttempts.objects.filter(customer=user, challenge__in=challenges).order_by('id'):
+                if (att.challenge_id in gps_tours and att.status != 'completed'
+                        and att.order_vendor_id not in valid_bookings[gps_tours[att.challenge_id]]):
+                    continue
+                previous = attempts_map.get(att.challenge_id)
+                if not previous or previous.status != 'completed':
+                    attempts_map[att.challenge_id] = att
+
+            gps_attempts = [att for cid, att in attempts_map.items() if cid in gps_tours and att.status == 'in_progress']
+            if gps_attempts:
+                for cid, checkpoint_id, tour_id in ChallengeCheckpoints.objects.filter(
+                    challenge_id__in=[att.challenge_id for att in gps_attempts], is_required=True,
+                ).values_list('challenge_id', 'checkpoint_id', 'checkpoint__route__tour_id'):
+                    if gps_tours[cid] == tour_id:
+                        required_checkpoints[cid].add(checkpoint_id)
+                for attempt_id, checkpoint_id in CheckinLogs.objects.filter(
+                    challenge_attempt_id__in=[att.id for att in gps_attempts],
+                    is_valid=True, review_status__in=('auto_approved', 'approved'),
+                ).values_list('challenge_attempt_id', 'checkpoint_id'):
+                    approved_checkpoints[attempt_id].add(checkpoint_id)
 
         results = []
         for c in challenges:
             att = attempts_map.get(c.id)
             is_completed = att.status == 'completed' if att else False
+            progress = 100 if is_completed else (50 if att and att.status == 'pending_review' else 0)
+            required = required_checkpoints.get(c.id)
+            if att and required:
+                progress = len(required & approved_checkpoints[att.id]) * 100 // len(required)
+            booking_id = None
+            if c.mission_type == 'checkin_gps':
+                booking_id = att.order_vendor_id if att else eligible_ov_by_tour.get(c.tour_id)
             
             results.append({
                 'id': c.id,
                 'title': c.title,
                 'points': c.reward_points,
                 'status': att.status if att else 'available',
-                'progress': 100 if is_completed else (50 if att and att.status in ('in_progress', 'pending_review') else 0),
+                'progress': progress,
                 'mission_type': c.mission_type,
                 'scope': c.scope,
                 'requires_evidence': c.mission_type == 'eco_action',
                 'tour_id': c.tour_id,
-                'order_vendor_id': eligible_ov_by_tour.get(c.tour_id) if c.mission_type == 'checkin_gps' else None,
+                'order_vendor_id': booking_id,
                 'tag': c.badge_name or 'Nhiệm vụ Xanh',
                 'desc': c.description or '',
                 'completedDate': att.completed_at.strftime('%d/%m/%Y') if (att and att.completed_at) else None,
@@ -114,7 +222,12 @@ class MissionCompleteView(APIView):
             )
 
         try:
-            challenge = Challenges.objects.get(id=pk, is_active=True, deleted_at__isnull=True, approval_status='approved')
+            now = timezone.now()
+            challenge = Challenges.objects.get(
+                Q(valid_from__isnull=True) | Q(valid_from__lte=now),
+                Q(valid_to__isnull=True) | Q(valid_to__gte=now),
+                id=pk, is_active=True, deleted_at__isnull=True, approval_status='approved',
+            )
         except Challenges.DoesNotExist:
             return Response({'error': 'Nhiệm vụ không tồn tại hoặc đã đóng.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -154,7 +267,8 @@ class MissionCompleteView(APIView):
                     order__payment_status='paid',
                     status__in=['confirmed', 'in_progress', 'completed']
                 ).first()
-                if not order_vendor or not OrderItems.objects.filter(order_vendor=order_vendor, tour_id=challenge.tour_id).exists():
+                if (not order_vendor or getattr(order_vendor, 'refund_status', None) == 'refunded'
+                        or not OrderItems.objects.filter(order_vendor=order_vendor, tour_id=challenge.tour_id).exists()):
                     transaction.set_rollback(True)
                     return Response({'error': 'Booking không thuộc tour của nhiệm vụ.'}, status=status.HTTP_400_BAD_REQUEST)
                 attempt, created = ChallengeAttempts.objects.get_or_create(
@@ -186,92 +300,29 @@ class MissionCompleteView(APIView):
             longitude = request.data.get('longitude')
             gps_accuracy = request.data.get('gps_accuracy_m')
 
-            checkpoint_link = None
             checkin_log = None
-            if latitude and longitude:
-                qs = ChallengeCheckpoints.objects.filter(
-                    challenge=challenge,
-                    is_required=True,
-                ).select_related('checkpoint').order_by('order_index')
-                try:
-                    checkpoint_links = list(qs)
-                except TypeError:
-                    first_cp = qs.first()
-                    checkpoint_links = [first_cp] if first_cp else []
-
-                raw_cp_id = request.data.get('checkpoint_id')
-                if raw_cp_id is not None and str(raw_cp_id).strip().isdigit():
-                    target_cp_id = int(str(raw_cp_id).strip())
-                    checkpoint_link = next((c for c in checkpoint_links if c.checkpoint_id == target_cp_id), None)
-                if checkpoint_link is None and checkpoint_links:
-                    approved_cp_ids = set(CheckinLogs.objects.filter(
-                        challenge_attempt=attempt,
-                        is_valid=True,
-                        review_status__in=['auto_approved', 'approved'],
-                    ).values_list('checkpoint_id', flat=True))
-                    checkpoint_link = next(
-                        (c for c in checkpoint_links if c.checkpoint_id not in approved_cp_ids),
-                        checkpoint_links[0],
-                    )
-            if checkpoint_link and latitude and longitude:
-                checkpoint = checkpoint_link.checkpoint
-                try:
-                    distance = _distance_metres(latitude, longitude, checkpoint.latitude, checkpoint.longitude)
-                    lat_dec = Decimal(str(latitude))
-                    lng_dec = Decimal(str(longitude))
-                    acc_dec = Decimal(str(gps_accuracy)) if gps_accuracy else None
-                except (ValueError, TypeError, InvalidOperation):
-                    transaction.set_rollback(True)
-                    return Response({'error': 'Tọa độ GPS không hợp lệ.'}, status=status.HTTP_400_BAD_REQUEST)
-                within_radius = distance <= float(checkpoint.radius_tolerance_m or 100)
-                review_status = 'auto_approved' if within_radius else 'pending_review'
-                checkin_defaults = {
-                    'latitude': lat_dec,
-                    'longitude': lng_dec,
-                    'gps_accuracy_m': acc_dec,
-                    'distance_from_checkpoint_m': Decimal(str(round(distance, 2))),
-                    'is_mock_location': False,
-                    'is_flagged_for_manual_review': not within_radius,
-                    'photo_url': None,
-                    'is_valid': within_radius,
-                    'review_status': review_status,
-                }
-                checkin_log, created_log = CheckinLogs.objects.get_or_create(
-                    challenge_attempt=attempt,
-                    checkpoint=checkpoint,
-                    defaults=checkin_defaults,
-                )
-                if not created_log and not getattr(checkin_log, 'is_valid', False):
-                    for field_name, field_val in checkin_defaults.items():
-                        if field_name != 'photo_url':
-                            setattr(checkin_log, field_name, field_val)
-                    checkin_log.save(update_fields=[
-                        'latitude', 'longitude', 'gps_accuracy_m', 'distance_from_checkpoint_m',
-                        'is_mock_location', 'is_flagged_for_manual_review', 'is_valid', 'review_status',
-                    ])
-
+            checked = required = 0
             if challenge.mission_type == 'checkin_gps':
-                required = ChallengeCheckpoints.objects.filter(challenge=challenge, is_required=True).count()
-                checked = CheckinLogs.objects.filter(
-                    challenge_attempt=attempt,
-                    is_valid=True,
-                    review_status__in=['auto_approved', 'approved'],
-                ).count()
-                if required and checked < required:
+                try:
+                    checkin_log, checked, required, next_checkpoint = _record_gps_checkpoint(
+                        challenge, attempt, request.data, has_photo=sanitized_proof is not None,
+                    )
+                except ValueError as exc:
                     transaction.set_rollback(True)
-                    return Response({'error': 'Chưa hoàn thành đủ checkpoint bắt buộc.'}, status=status.HTTP_400_BAD_REQUEST)
+                    return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
             # Persist the optional proof uploaded by the user only after all validations succeed.
-            proof_url = ''
-            if sanitized_proof:
+            proof_url = (checkin_log.photo_url or '') if checkin_log else ''
+            if sanitized_proof and not proof_url:
                 proof_path = default_storage.save(
                     f"mission-proofs/{user.id}/{uuid.uuid4().hex}{sanitized_proof_ext}",
                     sanitized_proof,
                 )
                 proof_url = default_storage.url(proof_path)
-                if checkin_log and not checkin_log.photo_url:
+                if checkin_log:
                     checkin_log.photo_url = proof_url
                     checkin_log.save(update_fields=['photo_url'])
+            if sanitized_proof and not checkin_log:
                 reviewer = Users.objects.filter(
                     role__in=['staff', 'system_admin'],
                     status='active',
@@ -292,9 +343,23 @@ class MissionCompleteView(APIView):
                     },
                     evidence_photo_url=proof_url,
                     points_awarded=0,
-                    status='pending_review',
+                    status='pending',
                     challenge_attempt=attempt,
                 )
+
+            if checked < required:
+                attempt.status = 'in_progress'
+                attempt.started_at = attempt.started_at or timezone.now()
+                attempt.save(update_fields=['status', 'started_at', 'updated_at'])
+                return Response({
+                    'success': True,
+                    'message': f'Đã ghi nhận {checked}/{required} checkpoint. Trạm kế tiếp: {next_checkpoint}.',
+                    'status': 'in_progress',
+                    'task': {
+                        'id': challenge.id, 'title': challenge.title, 'status': 'in_progress',
+                        'progress': checked * 100 // required, 'points': challenge.reward_points,
+                    },
+                }, status=status.HTTP_202_ACCEPTED)
 
             if challenge.mission_type == 'eco_action':
                 attempt.status = 'pending_review'
@@ -346,7 +411,7 @@ class MissionCompleteView(APIView):
                 'certificate_code': cert.certificate_code if cert else None,
                 'evidence': {
                     'photo_url': proof_url,
-                    'gps_recorded': bool(checkpoint_link and latitude and longitude),
+                    'gps_recorded': checkin_log is not None,
                     'note': request.data.get('note', ''),
                 },
                 'task': {
@@ -436,7 +501,7 @@ class StaffDashboardStatsView(APIView):
 
         today = timezone.localdate()
         pending_attempts_count = ChallengeAttempts.objects.filter(status='pending_review').count()
-        pending_trash_agg = EcoTrashSubmissions.objects.filter(status='pending_review').aggregate(
+        pending_trash_agg = EcoTrashSubmissions.objects.filter(status='pending').aggregate(
             total_kg=Sum('total_weight_kg')
         )
         pending_trash_kg = float(pending_trash_agg['total_kg'] or 0)

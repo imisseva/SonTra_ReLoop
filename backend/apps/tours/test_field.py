@@ -1,5 +1,5 @@
 import uuid
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
@@ -32,7 +32,7 @@ class CheckpointArrivalTests(TestCase):
         checkpoint = Checkpoints.objects.create(route=route, name='Trạm 1', latitude=16.1,
                                                longitude=108.25, order_index=1, radius_tolerance_m=30)
         schedule = TourSchedules.objects.create(
-            tour=tour, guide=guide, departure_date=timezone.localdate(), status='in_progress',
+            tour=tour, guide=guide, departure_date=timezone.localdate(), status='running',
             actual_started_at=timezone.now() - timedelta(minutes=5),
         )
         order = Orders.objects.create(customer=customer, order_code='GPS', grand_total=50000,
@@ -130,12 +130,14 @@ class FieldValidationTests(SimpleTestCase):
     @patch('apps.tours.services.guide_trip_service.TripFieldEvent')
     @patch('apps.tours.services.guide_trip_service.OrderVendors')
     @patch('apps.tours.services.guide_trip_service.TourSchedules')
-    def test_finish_trip_marks_order_vendors_completed(
+    def test_finishing_early_marks_order_vendors_completed(
         self, mock_schedules, mock_order_vendors, mock_field_event, mock_atomic,
     ):
         schedule = MagicMock(
             id=10,
-            status='in_progress',
+            status='running',
+            departure_date=timezone.localdate() + timedelta(days=5),
+            start_time=time(6, 0),
             actual_started_at=timezone.now(),
         )
         mock_schedules.objects.select_for_update.return_value.filter.return_value.first.return_value = schedule
@@ -179,49 +181,90 @@ class FieldValidationTests(SimpleTestCase):
         details = TourParticipantSerializer(participant).data
         self.assertEqual(details['full_name'], 'Booking contact')
         self.assertEqual(details['phone'], '0901234567')
+        self.assertIsNone(details['booking_contact'])
         self.assertIsNone(participant.full_name)
 
         participant.full_name = 'Guide correction'
         details = TourParticipantSerializer(participant).data
         self.assertEqual(details['full_name'], 'Guide correction')
         self.assertIsNone(details['phone'])
+        self.assertEqual(details['booking_contact'], {'name': 'Booking contact', 'phone': '0901234567'})
 
         participant.full_name = None
-        item.quantity = 2
+        item.quantity = 3
+        for number in range(1, item.quantity + 1):
+            with self.subTest(participant_no=number):
+                participant.participant_no = number
+                details = TourParticipantSerializer(participant).data
+                self.assertIsNone(details['full_name'])
+                self.assertIsNone(details['phone'])
+                self.assertEqual(details['booking_contact'], {'name': 'Booking contact', 'phone': '0901234567'})
+
+        participant.full_name = 'Guide correction'
+        participant.phone = '0907654321'
         details = TourParticipantSerializer(participant).data
-        self.assertIsNone(details['full_name'])
-        self.assertIsNone(details['phone'])
+        self.assertEqual(details['full_name'], 'Guide correction')
+        self.assertEqual(details['phone'], '0907654321')
+        self.assertIsNone(details['booking_contact'])
 
     @patch('apps.tours.services.guide_trip_service.transaction.atomic')
     @patch('apps.tours.services.guide_trip_service.TourSchedules')
-    def test_guide_cannot_start_or_finish_trip_five_days_before_departure(self, mock_schedules, _mock_atomic):
-        import datetime
-
+    def test_guide_can_start_early_after_complete_attendance(self, mock_schedules, _mock_atomic):
         future_date = timezone.localdate() + timedelta(days=5)
         schedule = MagicMock(
             id=11,
             guide_id=7,
             status='open',
             departure_date=future_date,
-            start_time=datetime.time(6, 0),
+            start_time=time(6, 0),
             actual_started_at=None,
         )
         mock_schedules.objects.select_for_update.return_value.filter.return_value.first.return_value = schedule
+        present = Mock()
+        present.attendance_logs.first.return_value = SimpleNamespace(participant_status='present')
+        unconfirmed = Mock()
+        unconfirmed.attendance_logs.first.return_value = None
+
+        with patch.object(GuideTripService, 'get_participants', return_value=[present, unconfirmed]):
+            _, outcome = GuideTripService.start_trip(99, 11)
+            self.assertEqual(outcome, 'incomplete_attendance')
+            schedule.save.assert_not_called()
+
+            unconfirmed.attendance_logs.first.return_value = SimpleNamespace(participant_status='absent')
+            _, outcome = GuideTripService.start_trip(99, 11)
+            _, repeated_outcome = GuideTripService.start_trip(99, 11)
+
+        self.assertEqual(outcome, 'started')
+        self.assertEqual(repeated_outcome, 'already_started')
+        self.assertEqual(schedule.status, 'running')
+        self.assertLess(timezone.localdate(schedule.actual_started_at), future_date)
+        schedule.save.assert_called_once_with(update_fields=['status', 'actual_started_at', 'updated_at'])
+
+    @patch('apps.tours.services.guide_trip_service.TourAttendanceLogs')
+    @patch('apps.tours.services.guide_trip_service.TourSchedules')
+    def test_guide_can_take_departure_attendance_before_departure_day(self, mock_schedules, mock_logs):
+        now = timezone.make_aware(datetime(2026, 12, 29, 8))
+        schedule = SimpleNamespace(
+            id=11, guide_id=7, status='open',
+            departure_date=now.date() + timedelta(days=5), start_time=time(6, 0),
+        )
+        guide = SimpleNamespace(id=7)
+        participant = SimpleNamespace(id=1)
+        participants = Mock()
+        participants.filter.return_value.first.return_value = participant
         mock_schedules.objects.select_for_update.return_value.get.return_value = schedule
 
         with patch('django.db.transaction.Atomic.__enter__', return_value=None), \
              patch('django.db.transaction.Atomic.__exit__', return_value=False), \
-             self.assertRaisesRegex(ValueError, 'Chưa đến thời gian khởi hành'):
-            GuideTripService.record_attendance(
-                schedule,
-                SimpleNamespace(id=7, user_id=99),
+             patch('django.utils.timezone.now', return_value=now), \
+             patch.object(GuideTripService, 'get_participants', return_value=participants):
+            log = GuideTripService.record_attendance(
+                schedule, guide,
                 {'participant_id': 1, 'attendance_stage': 'departure', 'participant_status': 'present'},
             )
 
-        _, start_outcome = GuideTripService.start_trip(99, 11)
-        self.assertEqual(start_outcome, 'too_early')
-
-        schedule.status = 'in_progress'
-        schedule.actual_started_at = timezone.now()
-        _, finish_outcome, _ = GuideTripService.finish_trip(99, 11, 'Early finish')
-        self.assertEqual(finish_outcome, 'too_early')
+        self.assertIs(log, mock_logs.objects.create.return_value)
+        mock_logs.objects.create.assert_called_once_with(
+            participant=participant, checkpoint=None, attendance_stage='departure',
+            participant_status='present', confirmed_by_guide=guide, confirmed_at=now, note=None,
+        )

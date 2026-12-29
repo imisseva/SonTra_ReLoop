@@ -29,6 +29,7 @@ from .tour_validation import (
     generate_schedule_code,
     generate_tour_code,
     validate_booking_steps,
+    validate_tour_publication,
     validate_vendor_tour_creation,
 )
 from .route_utils import calculate_total_route_distance
@@ -700,6 +701,7 @@ class TourService:
                     raise ValueError('Tour này hiện không ở trạng thái tạm ngưng.')
                 if getattr(tour_obj, 'suspended_by_admin_id', None):
                     raise ValueError('Tour đang bị Ban Quản Lý tạm ngưng kiểm tra, vui lòng liên hệ BQL để mở lại.')
+                validate_tour_publication(tour_obj)
                 tour_obj.status = 'published'
                 tour_obj.suspended_at = None
                 tour_obj.suspended_reason = ''

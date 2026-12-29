@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../../auth/data/services/auth_session.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/network/api_client.dart';
+import '../../core/storage/private_cache.dart';
 
 class WalkingRouteRepository {
   const WalkingRouteRepository(
@@ -12,11 +14,55 @@ class WalkingRouteRepository {
   Future<List<List<double>>> getRoute(List<List<double>> points,
       {bool preview = false}) async {
     final data = await getRouteDetails(points, preview: preview);
-    final coordinates = data['coordinates'] as List;
-    return coordinates
-        .map<List<double>>((point) =>
-            [(point[0] as num).toDouble(), (point[1] as num).toDouble()])
-        .toList();
+    return _coordinates(data['coordinates'] as List);
+  }
+
+  List<List<double>> _coordinates(List coordinates) => coordinates
+      .map<List<double>>((point) =>
+          [(point[0] as num).toDouble(), (point[1] as num).toDouble()])
+      .toList();
+
+  Future<List<List<double>>> getTripRoute(int tripId, List<List<double>> points,
+      {required bool offline}) async {
+    final owner = AuthSession.userId;
+    final generation = AuthSession.generation;
+    if (owner == null) return offline ? [] : await getRoute(points);
+    final key = 'field_route_${owner}_$tripId';
+    final waypoints = jsonEncode(points);
+    if (offline) {
+      try {
+        final data = jsonDecode(await PrivateCache.read(key) ?? '{}');
+        final saved = DateTime.tryParse('${data['saved_at']}');
+        final age = saved == null ? null : DateTime.now().difference(saved);
+        if (age == null || age.isNegative || age >= const Duration(hours: 24)) {
+          await PrivateCache.delete(key);
+          return [];
+        }
+        if (generation == AuthSession.generation &&
+            data['waypoints'] == waypoints) {
+          return _coordinates(data['coordinates'] as List);
+        }
+      } catch (_) {
+        // An unreadable map cache does not affect the saved checkpoints.
+      }
+      return [];
+    }
+
+    final coordinates = await getRoute(points);
+    if (generation == AuthSession.generation) {
+      try {
+        await PrivateCache.write(
+            key,
+            jsonEncode({
+              'saved_at': DateTime.now().toUtc().toIso8601String(),
+              'waypoints': waypoints,
+              'coordinates': coordinates,
+            }));
+      } catch (_) {
+        // The route can still be rendered when storage is unavailable.
+      }
+    }
+    return coordinates;
   }
 
   Future<Map<String, dynamic>> getRouteDetails(List<List<double>> points,

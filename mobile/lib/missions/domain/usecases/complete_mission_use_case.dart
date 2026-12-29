@@ -13,6 +13,9 @@ class CompleteMissionUseCase {
     double? latitude,
     double? longitude,
     double? gpsAccuracy,
+    int? orderVendorId,
+    DateTime? capturedAt,
+    bool isMockLocation = false,
   }) =>
       _repository.completeMission(
         id,
@@ -21,5 +24,8 @@ class CompleteMissionUseCase {
         latitude: latitude,
         longitude: longitude,
         gpsAccuracy: gpsAccuracy,
+        orderVendorId: orderVendorId,
+        capturedAt: capturedAt,
+        isMockLocation: isMockLocation,
       );
 }

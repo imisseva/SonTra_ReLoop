@@ -8,6 +8,7 @@ from apps.vendors.models import Vendors
 from ..models import Tours
 from .tour_cache import invalidate_public_tour_cache
 from .tour_service import TourService
+from .tour_validation import TourValidationError, validate_tour_publication
 
 
 class TourReviewConflict(APIException):
@@ -82,6 +83,11 @@ class TourReviewService:
                 vendor.status != 'approved' or vendor.user.status != 'active' or vendor.user.deleted_at is not None
             ):
                 raise ValidationError('Chỉ xuất bản tour của đối tác đã được duyệt và có tài khoản đang hoạt động.')
+            if action == 'approve':
+                try:
+                    validate_tour_publication(tour)
+                except TourValidationError as exc:
+                    raise ValidationError({'detail': str(exc), 'code': exc.code}) from exc
 
             tour.status = 'published' if action == 'approve' else 'rejected'
             tour.approved_by_admin = actor if action == 'approve' else None

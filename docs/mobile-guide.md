@@ -67,8 +67,8 @@ Chỉ kết thúc khi toàn bộ thành viên đã về, đã bàn giao hoặc �
 - Hiển thị thời gian GPS, sai số và đánh dấu cũ sau 2 phút. Không phát cảnh báo từ cache.
 - Cảnh báo xa nhóm so với thiết bị gần nhất, ngưỡng 100–1000 m; cần ít nhất hai vị trí
   trong 2 phút với sai số không quá 100 m. HDV cần liên hệ để xác minh; không suy ra tình trạng an toàn từ cảnh báo.
-- Bản đồ OSM có đánh dấu vị trí và đường nối checkpoint, không phải chỉ dẫn đường mòn/GPX đầy đủ.
-  Bản đồ nền cần mạng; dữ liệu chuyến đã tải vẫn xem được khi offline trong 24 giờ.
+- Mở bản đồ chuyến khi có mạng để lưu đường đi bộ trong 24 giờ. Khi mất mạng, ứng dụng
+  vẽ lộ trình đã lưu và các checkpoint trên nền đơn giản. Nền OSM cần mạng.
 - Thông báo và SOS cập nhật bằng polling mỗi 20 giây khi mở màn hình, chưa có push khi app đóng.
 - SOS chỉ hiện hệ thống đã nhận khi API xác nhận; hướng dẫn viên tiếp tục xác nhận đã nhận rồi đã xử lý.
 - Khi không gửi được, giữ yêu cầu trong hàng đợi và cung cấp thao tác gọi hướng dẫn viên.

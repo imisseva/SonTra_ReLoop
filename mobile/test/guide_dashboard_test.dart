@@ -315,6 +315,55 @@ void main() {
     notifRepo.close();
   });
 
+  testWidgets('a finished trip appears first in schedule history on refresh',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final trip = {
+      ..._sampleTrips().first,
+      'tour_title': 'Chuyến demo vừa dẫn',
+    };
+    final trips = [trip];
+    final tripRepo = _tripRepoWith(trips);
+    final notifRepo = _notifRepoWith([]);
+    addTearDown(tripRepo.close);
+    addTearDown(notifRepo.close);
+
+    await tester.pumpWidget(MaterialApp(
+      home: GuideDashboardPage(
+        guide: true,
+        tripRepository: tripRepo,
+        notificationRepository: notifRepo,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lịch trình'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lịch sử'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chuyến demo vừa dẫn'), findsNothing);
+
+    trip['status'] = 'completed';
+    trip['actual_ended_at'] = '2026-12-29T10:00:00Z';
+    trips.insert(0, {
+      ...trip,
+      'id': 104,
+      'tour_title': 'Chuyến đã dẫn trước đó',
+      'actual_ended_at': '2026-12-29T04:00:00Z',
+    });
+    await tester.tap(find.text('Tải lại'));
+    await tester.pumpAndSettle();
+
+    final latest = find.text('Chuyến demo vừa dẫn');
+    final older = find.text('Chuyến đã dẫn trước đó');
+    expect(latest, findsOneWidget);
+    expect(older, findsOneWidget);
+    expect(tester.getTopLeft(latest).dy, lessThan(tester.getTopLeft(older).dy));
+    await tester.tap(find.text('Đang đi'));
+    await tester.pumpAndSettle();
+    expect(latest, findsNothing);
+  });
+
   testWidgets('stat cards, bottom nav, quick actions, and logout work',
       (tester) async {
     var loggedOut = false;

@@ -99,6 +99,7 @@ void main() {
     var state = 'online';
     final repo = TripRepository(client: MockClient((_) async {
       if (state == 'offline') throw http.ClientException('offline');
+      if (state == 'unavailable') return http.Response('{}', 503);
       if (state == 'revoked') {
         return http.Response('{"detail":"Forbidden"}', 403);
       }
@@ -111,6 +112,8 @@ void main() {
     }));
     expect((await repo.detail(1)).cached, false);
     state = 'offline';
+    expect((await repo.detail(1)).cached, true);
+    state = 'unavailable';
     expect((await repo.detail(1)).cached, true);
     state = 'revoked';
     await expectLater(repo.detail(1), throwsA(isA<TripApiException>()));
@@ -138,6 +141,134 @@ void main() {
           'latest_attendance': {'stage': 'return', 'status': 'early_return'}
         }).resolved,
         true);
+  });
+
+  testWidgets('Có mặt and Đã về save directly around a trip start',
+      (tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var recorded = false;
+    var started = false;
+    var returned = false;
+    final repo = TripRepository(client: MockClient((request) async {
+      if (request.url.path.endsWith('/attendance/')) {
+        final payload = jsonDecode(request.body) as Map;
+        expect(payload['participant_status'], started ? 'returned' : 'present');
+        expect(payload['attendance_stage'], started ? 'return' : 'departure');
+        expect(payload['note'], isEmpty);
+        if (started) {
+          returned = true;
+        } else {
+          recorded = true;
+        }
+        return http.Response('{}', 201);
+      }
+      if (request.url.path.endsWith('/start/')) {
+        expect(recorded, isTrue);
+        started = true;
+        return http.Response(
+            jsonEncode({
+              'data': {
+                'id': 2,
+                'status': 'running',
+                'actual_started_at': '2026-12-29T02:00:00Z',
+              },
+            }),
+            200);
+      }
+      expect(request.url.path, endsWith('/field/2/'));
+      if (started && !returned) return http.Response('{}', 503);
+      final departure = {'stage': 'departure', 'status': 'present'};
+      final arrival = {'stage': 'return', 'status': 'returned'};
+      return http.Response(
+          jsonEncode({
+            'schedule': {'id': 2, 'status': started ? 'running' : 'open'},
+            'participants': [
+              {
+                'id': 7,
+                'full_name': 'Guest',
+                'latest_attendance':
+                    returned ? arrival : (recorded ? departure : null),
+                'attendance_logs': [
+                  if (returned) arrival,
+                  if (recorded) departure
+                ],
+              },
+              {
+                'id': 8,
+                'full_name': 'Other guest',
+                'latest_attendance': departure,
+                'attendance_logs': [departure],
+              },
+            ],
+          }),
+          200);
+    }));
+
+    await tester.pumpWidget(MaterialApp(
+        home: TripDetailPage(
+      scheduleId: 2,
+      guide: true,
+      initialTab: 1,
+      tripRepository: repo,
+    )));
+    await tester.pumpAndSettle();
+    final guestCard =
+        find.ancestor(of: find.text('Guest'), matching: find.byType(Card));
+    await tester
+        .tap(find.descendant(of: guestCard, matching: find.text('Điểm danh')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('Có mặt'),
+    ));
+    await tester.pumpAndSettle();
+    expect(recorded, isTrue);
+    expect(find.text('Ghi chú điểm danh'), findsNothing);
+
+    await tester.tap(find.text('Tổng quan'));
+    await tester.pumpAndSettle();
+    final tripList = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byWidgetPredicate((widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down),
+    );
+    await tester.scrollUntilVisible(find.text('Bắt đầu chuyến đi'), 120,
+        scrollable: tripList);
+    await tester.tap(find.text('Bắt đầu chuyến đi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận'));
+    await tester.pumpAndSettle();
+
+    expect(started, isTrue);
+    expect(find.text('Bắt đầu chuyến đi'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Kết thúc và lưu báo cáo'), 120,
+        scrollable: tripList);
+    expect(find.text('Kết thúc và lưu báo cáo'), findsOneWidget);
+
+    await tester.tap(find.text('Thành viên'));
+    await tester.pumpAndSettle();
+    final confirmReturn = find.descendant(
+        of: guestCard, matching: find.text('Xác nhận về / rời đoàn'));
+    await tester.scrollUntilVisible(confirmReturn, 120, scrollable: tripList);
+    await tester.tap(confirmReturn);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('Đã về'),
+    ));
+    await tester.pumpAndSettle();
+    expect(returned, isTrue);
+    expect(find.text('Ghi chú điểm danh'), findsNothing);
+    expect(find.text('Đã về'), findsOneWidget);
+    expect(find.text('Ưu tiên chưa xác nhận về'), findsWidgets);
+    expect(tester.getTopLeft(find.text('Other guest')).dy,
+        lessThan(tester.getTopLeft(find.text('Guest')).dy));
+
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   test('group alerts ignore stale GPS and cached data', () {
@@ -191,15 +322,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('trip cannot be started 5 days before departure date', () {
-    final futureTrip = Trip({
-      'id': 1,
-      'status': 'open',
-      'departure_date': '2026-12-26',
-      'start_time': '06:00:00',
-    });
-    expect(futureTrip.canStartAt(DateTime.utc(2026, 12, 21, 5, 0)), false);
-    expect(futureTrip.canStartAt(DateTime.utc(2026, 12, 25, 20, 59)), false);
-    expect(futureTrip.canStartAt(DateTime.utc(2026, 12, 25, 21, 0)), true);
+  testWidgets('group guest details show and call the booking contact',
+      (tester) async {
+    String? calledPhone;
+    await tester.pumpWidget(MaterialApp(
+      home: ParticipantPage(
+        participant: Participant({
+          'id': 196,
+          'booking_contact': {
+            'name': 'Nguyễn Văn Thành',
+            'phone': '0901234567'
+          },
+        }),
+        editable: true,
+        onCall: (number) async => calledPhone = number,
+        onSave: (_) async {},
+      ),
+    ));
+
+    expect(find.text('Liên hệ đặt vé'), findsOneWidget);
+    expect(find.text('Nguyễn Văn Thành · 0901234567'), findsOneWidget);
+    final inputs = tester.widgetList<TextField>(find.byType(TextField));
+    expect(inputs.take(2).map((input) => input.controller!.text), ['', '']);
+    await tester.tap(find.byTooltip('Gọi người đặt vé'));
+    expect(calledPhone, '0901234567');
   });
 }

@@ -58,7 +58,7 @@ export const PUBLIC_TOURS_CATALOG = [
       'Không tự ý tách đoàn hoặc rẽ vào các lối mòn chưa được BQL Sơn Trà cấp phép.',
       'Giữ khoảng cách tối thiểu 30m, không gây tiếng ồn lớn và tuyệt đối không cho động vật hoang dã ăn.',
       'Trong trường hợp sương mù dày hoặc gió giật cấp 6 trên đỉnh, hướng dẫn viên có quyền rút ngắn thời gian dừng tại Đỉnh Bàn Cờ.',
-      'Mang toàn bộ chai nhựa và rác cá nhân xuống chân núi; có thể kích hoạt SOS ngoại tuyến trên ứng dụng Sơn Trà REloop khi cần hỗ trợ.',
+      'Mang toàn bộ chai nhựa và rác cá nhân xuống chân núi. Ứng dụng Sơn Trà REloop lưu yêu cầu SOS để đồng bộ khi có mạng.',
     ],
     faqs: [
       {

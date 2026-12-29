@@ -285,7 +285,7 @@ export function LandingPage() {
                 luôn an toàn.
               </h3>
               <p className="text-white/70 text-base">
-                Theo dõi lộ trình GPS, điểm danh theo đoàn trên ứng dụng di động và cảnh báo tách đoàn/SOS ngay cả khi mất sóng.
+                Theo dõi lộ trình GPS, điểm danh theo đoàn và cảnh báo tách đoàn khi có vị trí mới. Khi mất mạng, ứng dụng lưu yêu cầu SOS để đồng bộ sau.
               </p>
             </div>
 

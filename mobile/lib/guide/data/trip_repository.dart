@@ -82,7 +82,7 @@ class TripRepository {
     });
     return records(data)
         .map((v) => Trip(cached ? {...v, 'cached': true} : v))
-        .where((trip) => !guide || !trip.expiredForGuide)
+        .where((trip) => !guide || trip.closed || !trip.expiredForGuide)
         .toList();
   }
 
@@ -98,17 +98,19 @@ class TripRepository {
     final dynamic data;
     try {
       data = await load();
-    } on TripApiException catch (error) {
-      if (error.statusCode == 403 || error.statusCode == 404) {
-        try {
-          await PrivateCache.delete(key);
-        } catch (_) {
-          // Access remains denied if storage is temporarily unavailable.
-        }
-      }
-      rethrow;
     } catch (error) {
-      if (error is! TimeoutException && error is! http.ClientException) rethrow;
+      if (error is TripApiException) {
+        if (error.statusCode == 403 || error.statusCode == 404) {
+          try {
+            await PrivateCache.delete(key);
+          } catch (_) {
+            // Access remains denied if storage is temporarily unavailable.
+          }
+        }
+        if (!error.retryable) rethrow;
+      } else if (error is! TimeoutException && error is! http.ClientException) {
+        rethrow;
+      }
       if (_owner != null && _generation == AuthSession.generation) {
         try {
           final raw = await PrivateCache.read(key);
@@ -242,8 +244,14 @@ class TripRepository {
         await _save(queue);
       });
 
-  Future<void> start(int id) async {
-    await _request('POST', 'guide/schedules/$id/start/', {});
+  Future<Json> start(int id) async {
+    final response = await _request('POST', 'guide/schedules/$id/start/', {});
+    final schedule = response['data'];
+    if (schedule is! Json) {
+      throw TripApiException(
+          'Máy chủ trả thông tin chuyến bắt đầu không hợp lệ.');
+    }
+    return schedule;
   }
 
   Future<void> finish(int id, String report) async {

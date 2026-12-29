@@ -9,6 +9,9 @@ class Mission {
     required this.progress,
     required this.proofUrl,
     this.completedDate,
+    this.missionType = '',
+    this.orderVendorId,
+    this.submissionMessage = '',
   });
 
   factory Mission.fromJson(Map<String, dynamic> json) => Mission(
@@ -21,6 +24,9 @@ class Mission {
         progress: _int(json['progress']),
         proofUrl: _string(json['proofUrl']),
         completedDate: json['completedDate'] as String?,
+        missionType: _string(json['mission_type']),
+        orderVendorId: int.tryParse('${json['order_vendor_id']}'),
+        submissionMessage: _string(json['message']),
       );
 
   final int id;
@@ -32,8 +38,12 @@ class Mission {
   final int progress;
   final String proofUrl;
   final String? completedDate;
+  final String missionType;
+  final int? orderVendorId;
+  final String submissionMessage;
 
   bool get isCompleted => status == 'completed';
+  bool get isGps => missionType == 'checkin_gps';
 
   static String _string(dynamic value, [String fallback = '']) =>
       value is String && value.trim().isNotEmpty ? value.trim() : fallback;

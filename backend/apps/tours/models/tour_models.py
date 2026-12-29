@@ -175,6 +175,8 @@ class Products(models.Model):
 
 
 BOOKABLE_SCHEDULE_STATUSES = ('open', 'almost_full')
+RUNNING_SCHEDULE_STATUS = 'running'
+ACTIVE_SCHEDULE_STATUSES = (RUNNING_SCHEDULE_STATUS, 'in_progress')
 
 
 class TourSchedules(models.Model):

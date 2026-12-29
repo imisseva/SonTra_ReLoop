@@ -1,9 +1,11 @@
 import datetime
 import math
 from decimal import Decimal
+from django.db.models import Q
 from django.utils import timezone
 
-from apps.tours.models import AllowedRoutes
+from apps.tours.models import AllowedRoutes, TourSchedules
+from apps.tours.models.tour_models import BOOKABLE_SCHEDULE_STATUSES
 from .pricing_engine import (
     PricingValidationError,
     get_active_pricing_config,
@@ -53,8 +55,18 @@ def _check_geofence_violations(allowed_route, checkpoints):
             cp_lat = float(cp.get('lat', cp.get('latitude', 0)))
             cp_lng = float(cp.get('lng', cp.get('longitude', 0)))
             if _haversine_m(cp_lat, cp_lng, float(f_lat), float(f_lng)) <= float(f_rad):
-                return fence.get('name', 'Vùng cấm bảo tồn')
+                return fence.get('name') or 'Vùng cấm bảo tồn'
     return None
+
+
+def _validate_geofences(allowed_route, checkpoints):
+    violated_fence = _check_geofence_violations(allowed_route, checkpoints)
+    if violated_fence:
+        raise TourValidationError(
+            'ROUTE_NOT_ALLOWED',
+            f'Lộ trình đi vào khu vực cấm ({violated_fence}).',
+            field='checkpoints',
+        )
 
 
 def generate_tour_code(tour_type, route_code, session_code='S', seq=1):
@@ -119,13 +131,7 @@ def validate_vendor_tour_creation(vendor, data, checkpoints=None):
             field='allowed_route_id',
         )
 
-    violated_fence = _check_geofence_violations(allowed_route, checkpoints)
-    if violated_fence:
-        raise TourValidationError(
-            'ROUTE_NOT_ALLOWED',
-            f'Lộ trình đi vào khu vực cấm ({violated_fence}).',
-            field='checkpoints',
-        )
+    _validate_geofences(allowed_route, checkpoints)
 
     # 4. TYPE_PARAMS_INVALID
     tour_type = data.get('tour_type', 'shared')
@@ -214,10 +220,42 @@ def _is_within_season_window(allowed_route, departure_date, start_time, end_time
             matched = w
             break
     if not matched:
-        return True
+        return False
     open_t = datetime.time.fromisoformat(matched['open'])
     close_t = datetime.time.fromisoformat(matched['close'])
     return start_time >= open_t and end_time <= close_t
+
+
+def validate_tour_publication(tour):
+    allowed_route = tour.allowed_route
+    if allowed_route and not allowed_route.is_active:
+        raise TourValidationError(
+            'ROUTE_NOT_ALLOWED', 'Tuyến đường đã ngừng khai thác.', field='allowed_route_id',
+        )
+    if allowed_route and allowed_route.restricted_geofences:
+        route = getattr(tour, 'routes', None)
+        if not route:
+            raise TourValidationError(
+                'ROUTE_NOT_ALLOWED', 'Cần có tọa độ lộ trình để kiểm tra vùng cấm.', field='checkpoints',
+            )
+        points = [
+            {'latitude': route.start_latitude, 'longitude': route.start_longitude},
+            *route.checkpoints.values('latitude', 'longitude'),
+            {'latitude': route.end_latitude, 'longitude': route.end_longitude},
+        ]
+        _validate_geofences(allowed_route, points)
+
+    now = timezone.localtime()
+    upcoming = TourSchedules.objects.filter(tour=tour, status__in=(*BOOKABLE_SCHEDULE_STATUSES, 'full')).filter(
+        Q(departure_date__gt=now.date()) | Q(departure_date=now.date(), start_time__gt=now.time()),
+    )
+    for day, starts, ends in upcoming.values_list('departure_date', 'start_time', 'end_time'):
+        if ends <= starts or not _is_within_season_window(allowed_route, day, starts, ends):
+            raise TourValidationError(
+                'OUT_OF_TIME_WINDOW',
+                f'Lịch {day:%d/%m/%Y} ({starts:%H:%M}–{ends:%H:%M}) nằm ngoài khung giờ mở tuyến Sơn Trà.',
+                field='start_time',
+            )
 
 
 def validate_booking_steps(

@@ -194,7 +194,8 @@ export function UserEcoProvider({ children }) {
     try {
       const res = await missionService.completeMission(taskId, evidence);
       if (res.success) {
-        const { new_total_points, message, status } = res.data;
+        const { new_total_points, message, status, task } = res.data;
+        const nextStatus = status || task?.status || 'completed';
         
         // Update Points everywhere
         if (typeof new_total_points === 'number') updatePoints(new_total_points);
@@ -204,15 +205,15 @@ export function UserEcoProvider({ children }) {
           if (t.id === taskId) {
             return {
               ...t,
-              status: status || 'completed',
-              progress: status === 'pending_review' ? 50 : 100,
-              completedDate: new Date().toLocaleDateString('vi-VN')
+              status: nextStatus,
+              progress: task?.progress ?? (nextStatus === 'completed' ? 100 : 50),
+              completedDate: nextStatus === 'completed' ? new Date().toLocaleDateString('vi-VN') : null,
             };
           }
           return t;
         }));
 
-        return { success: true, message, new_total_points, status };
+        return { success: true, message, new_total_points, status: nextStatus };
       }
       return { success: false, error: res.error };
     } catch (e) {

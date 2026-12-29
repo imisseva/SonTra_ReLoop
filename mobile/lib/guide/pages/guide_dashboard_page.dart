@@ -461,7 +461,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
     final trips = _loadedTrips ?? const <Trip>[];
     final upcomingCount = trips.where((t) => !t.active && !t.closed).length;
     final activeCount = trips.where((t) => t.active).length;
-    final completedCount = trips.where((t) => t.closed).length;
+    final completedCount = trips.where((t) => t.status == 'completed').length;
     final totalAssignedCount = trips.length;
     final nearestTrip = _pickNearestTrip(trips);
     final imageUrls = nearestTrip?.imageCandidates ?? const <String>[];
@@ -525,7 +525,7 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
             locationName: locationName,
             onViewDetail:
                 nearestTrip == null ? null : () => _openTripDetail(nearestTrip),
-            onViewAll: trips.length > 1
+            onViewAll: upcomingCount + activeCount > 1
                 ? () => setState(() {
                       _filter = nearestTrip?.active == true ? 1 : 0;
                       _selectedTab = 2;
@@ -743,6 +743,13 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
               _ => t.closed,
             })
         .toList();
+    if (_filter == 2) {
+      trips.sort((a, b) {
+        final ended = (b.endedAt?.millisecondsSinceEpoch ?? 0)
+            .compareTo(a.endedAt?.millisecondsSinceEpoch ?? 0);
+        return ended != 0 ? ended : b.date.compareTo(a.date);
+      });
+    }
 
     return RefreshIndicator(
       color: GuideColors.primary,
@@ -868,7 +875,11 @@ class _GuideDashboardPageState extends State<GuideDashboardPage> {
         if (resolveGuideImageUrl(raw) case final url?) url,
     ];
     final statusBadge = trip.closed
-        ? ('Đã hoàn thành', EcoColors.background, EcoColors.secondaryText)
+        ? (
+            trip.status == 'completed' ? 'Đã hoàn thành' : trip.label,
+            EcoColors.background,
+            EcoColors.secondaryText,
+          )
         : trip.active
             ? ('Đang diễn ra', GuideColors.warningSoft, GuideColors.warning)
             : ('Sắp diễn ra', GuideColors.mint, GuideColors.primary);

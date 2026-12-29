@@ -10,5 +10,8 @@ abstract interface class MissionRepository {
     double? latitude,
     double? longitude,
     double? gpsAccuracy,
+    int? orderVendorId,
+    DateTime? capturedAt,
+    bool isMockLocation = false,
   });
 }
