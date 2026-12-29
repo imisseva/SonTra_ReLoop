@@ -11,7 +11,13 @@ from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 from apps.accounts.models.notification_models import Notifications
 from apps.accounts.models.user_models import Users
 from apps.orders.models.order_models import OrderItems, OrderVendors, Orders
-from apps.tours.models.tour_models import TourAttendanceLogs, TourParticipants, TourSchedules, Tours
+from apps.tours.models.tour_models import (
+    RUNNING_SCHEDULE_STATUS,
+    TourAttendanceLogs,
+    TourParticipants,
+    TourSchedules,
+    Tours,
+)
 from apps.tours.services.guide_trip_service import GuideTripService
 from apps.vendors.models.vendor_models import Guides, Vendors
 from apps.vendors.services.vendor_service import VendorService
@@ -82,6 +88,48 @@ class VendorTripAttendanceUnitTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.data['unresolved_participant_ids'], [11, 12])
+
+    def test_vendor_can_start_and_finish_future_schedule_without_two_hour_window(self):
+        future_date = timezone.localdate() + timedelta(days=5)
+        schedule = SimpleNamespace(
+            id=55,
+            status='open',
+            departure_date=future_date,
+            start_time=time(6, 0),
+            actual_started_at=None,
+            actual_ended_at=None,
+            trip_report=None,
+            save=lambda **kwargs: None,
+        )
+        participant = SimpleNamespace(
+            id=1,
+            order_item_id=None,
+            latest_attendance=None,
+        )
+        with patch('apps.tours.services.guide_trip_service.transaction.atomic'), \
+             patch('apps.tours.services.guide_trip_service.TourSchedules') as mock_schedules, \
+             patch('apps.tours.services.guide_trip_service.OrderItems') as mock_order_items, \
+             patch('apps.tours.services.guide_trip_service.TripFieldEvent'), \
+             patch.object(GuideTripService, 'get_participants', return_value=[participant]), \
+             patch.object(
+                 GuideTripService,
+                 'latest_attendance_log',
+                 side_effect=[
+                     SimpleNamespace(attendance_stage='departure', participant_status='present'),
+                     SimpleNamespace(attendance_stage='return', participant_status='returned'),
+                 ],
+             ):
+            mock_schedules.objects.select_for_update.return_value.filter.return_value.filter.return_value.first.return_value = schedule
+            mock_order_items.objects.filter.return_value.values_list.return_value = []
+
+            _, start_outcome = GuideTripService.start_trip_for_vendor(3, 55)
+            self.assertEqual(start_outcome, 'started')
+            self.assertEqual(schedule.status, RUNNING_SCHEDULE_STATUS)
+
+            _, finish_outcome, unresolved, _ = GuideTripService.finish_trip_for_vendor(3, 55, 'Done')
+            self.assertEqual(finish_outcome, 'finished')
+            self.assertEqual(unresolved, [])
+            self.assertEqual(schedule.status, 'completed')
 
 
 class VendorTripAttendanceIntegrationTests(TestCase):
@@ -198,7 +246,7 @@ class VendorTripAttendanceIntegrationTests(TestCase):
         start_resp = self.client.post(f'/api/v1/vendors/schedules/{self.schedule.id}/start/')
         self.assertEqual(start_resp.status_code, 200)
         self.schedule.refresh_from_db()
-        self.assertEqual(self.schedule.status, 'in_progress')
+        self.assertEqual(self.schedule.status, RUNNING_SCHEDULE_STATUS)
 
         # Cannot finish before return attendance
         early_finish = self.client.post(

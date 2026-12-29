@@ -11,6 +11,7 @@ let server;
 let axiosMod;
 let VendorDataContextMod;
 let VendorBookingsPage;
+let VendorTripAttendanceModal;
 let originalApiGet;
 let originalApiPost;
 let originalApiPatch;
@@ -64,6 +65,7 @@ before(async () => {
   axiosMod = await server.ssrLoadModule('/src/lib/axios.js');
   VendorDataContextMod = await server.ssrLoadModule('/src/context/VendorDataContext.jsx');
   ({ default: VendorBookingsPage } = await server.ssrLoadModule('/src/features/vendor/pages/VendorBookingsPage.jsx'));
+  ({ default: VendorTripAttendanceModal } = await server.ssrLoadModule('/src/features/vendor/components/VendorTripAttendanceModal.jsx'));
 
   originalApiGet = axiosMod.api.get;
   originalApiPost = axiosMod.api.post;
@@ -387,4 +389,74 @@ test('VendorBookingsPage Calendar runs mobile-parity 3-step attendance flow and 
   assert.equal(apiCalls[2].body.participant_status, 'returned');
   assert.equal(apiCalls[3].path, '/vendors/schedules/901/finish/');
   assert.equal(apiCalls[3].body.trip_report, 'Đoàn về an toàn, đủ người.');
+});
+
+test('VendorTripAttendanceModal allows starting future schedule without 2-hour window restriction', async () => {
+  const future = new Date(Date.now() + (5 * 24 + 7) * 3600 * 1000);
+  const futureIso = `${future.getUTCFullYear()}-${String(future.getUTCMonth() + 1).padStart(2, '0')}-${String(future.getUTCDate()).padStart(2, '0')}`;
+  axiosMod.api.get = async (url) => {
+    if (String(url).includes('/vendors/schedules/902/trip/')) {
+      return {
+        data: {
+          status: 'success',
+          data: {
+            schedule: {
+              id: 902,
+              tour_id: 55,
+              tour_title: 'Trekking Tương Lai',
+              departure_date: futureIso,
+              start_time: '08:00:00',
+              end_time: '12:00:00',
+              time_slot: '08:00 - 12:00',
+              status: 'open',
+              booked_count: 1,
+              max_capacity: 10,
+              duration_hours: '4.0',
+              guide_id: 12,
+              guide_name: 'HDV Minh',
+            },
+            route: { checkpoints: [] },
+            participants: [
+              {
+                id: 7002,
+                order_item_id: 8002,
+                participant_no: 1,
+                full_name: 'Tran Future',
+                phone: '0905123456',
+                latest_attendance: { stage: 'departure', status: 'present' },
+                attendance_logs: [{ stage: 'departure', status: 'present' }],
+              },
+            ],
+            available_guides: [{ id: 12, name: 'HDV Minh', phone: '0905111000' }],
+          },
+        },
+      };
+    }
+    return { data: { status: 'success', data: [] } };
+  };
+
+  const renderer = TestRenderer.create(
+    React.createElement(VendorTripAttendanceModal, { scheduleId: 902, onClose() {} })
+  );
+  mountedRenderers.add(renderer);
+  await act(async () => { await flushAsync(50); });
+
+  const peopleText = collectText(renderer.root);
+  assert.ok(!peopleText.includes('2 giờ trước giờ xuất phát'));
+
+  const overviewTab = renderer.root.find(
+    (n) => n.type === 'button' && collectText(n).includes('Tổng quan & Chốt chuyến')
+  );
+  await act(async () => {
+    overviewTab.props.onClick();
+    await flushAsync(20);
+  });
+
+  const overviewText = collectText(renderer.root);
+  assert.ok(!overviewText.includes('2 giờ trước giờ xuất phát'));
+
+  const startBtn = renderer.root.find(
+    (n) => n.type === 'button' && collectText(n).includes('Bắt đầu chuyến đi')
+  );
+  assert.equal(startBtn.props.disabled, false);
 });

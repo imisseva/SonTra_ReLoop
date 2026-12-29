@@ -203,9 +203,9 @@ class GuideTripService:
         schedule = TourSchedules.objects.select_for_update().get(id=schedule.id)
         if require_assigned_guide and schedule.guide_id != guide.id:
             raise ValueError('Bạn không còn được phân công chuyến này.')
-        receipt_user_id = actor_user_id if actor_user_id is not None else guide.user_id
         request_id = data.get('request_id')
         if request_id:
+            receipt_user_id = actor_user_id if actor_user_id is not None else guide.user_id
             receipt = TripFieldEvent.objects.filter(request_id=request_id).first()
             if receipt:
                 if receipt.user_id != receipt_user_id or receipt.schedule_id != schedule.id or receipt.kind != 'attendance' or receipt.participant_id != data['participant_id']:
@@ -266,8 +266,6 @@ class GuideTripService:
             return schedule, 'invalid_status'
         if schedule.actual_started_at:
             return schedule, 'already_started'
-        if cls._departure_window_status(schedule) == 'too_early_to_start':
-            return schedule, 'too_early'
 
         people = list(cls.get_participants(schedule))
         first_logs = [cls.latest_attendance_log(p) for p in people]
@@ -276,7 +274,7 @@ class GuideTripService:
         if not any(log.participant_status in {'present', 'late'} for log in first_logs):
             return schedule, 'incomplete_attendance'
 
-        schedule.status = 'in_progress'
+        schedule.status = RUNNING_SCHEDULE_STATUS
         schedule.actual_started_at = timezone.now()
         schedule.save(update_fields=['status', 'actual_started_at', 'updated_at'])
         return schedule, 'started'
@@ -303,10 +301,8 @@ class GuideTripService:
     def _finish_trip_locked(cls, schedule, report, *, vendor_mode=False):
         if not schedule:
             return None, 'not_found', [], {}
-        if not schedule.actual_started_at or schedule.status != 'in_progress':
+        if not schedule.actual_started_at or schedule.status not in ACTIVE_SCHEDULE_STATUSES:
             return schedule, 'not_in_progress', [], {}
-        if cls._departure_window_status(schedule) is not None:
-            return schedule, 'too_early', [], {}
 
         participants = list(cls.get_participants(schedule))
         unresolved = []

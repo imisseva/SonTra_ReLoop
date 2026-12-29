@@ -92,28 +92,6 @@ function formatDateTime(value) {
   }).format(d);
 }
 
-function canStartScheduleAt(schedule, nowDate = new Date()) {
-  if (!schedule) return false;
-  const status = String(schedule.status || "").toLowerCase();
-  if (["completed", "cancelled", "canceled", "in_progress", "running"].includes(status)) {
-    return false;
-  }
-  const dateParts = String(schedule.departure_date || "").split("-").map(Number);
-  if (dateParts.length !== 3 || dateParts.some(Number.isNaN)) return true;
-  const [year, month, day] = dateParts;
-  const timeParts = String(schedule.start_time || "06:00").split(":").map(Number);
-  const hour = Number.isFinite(timeParts[0]) ? timeParts[0] : 6;
-  const minute = Number.isFinite(timeParts[1]) ? timeParts[1] : 0;
-
-  const vnNowMs = nowDate.getTime() + 7 * 3600 * 1000;
-  const vnNow = new Date(vnNowMs);
-  const todayVnMs = Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate());
-  const depDayMs = Date.UTC(year, month - 1, day);
-  if (todayVnMs < depDayMs) return false;
-  const startVnMs = Date.UTC(year, month - 1, day, hour, minute);
-  return vnNowMs >= startVnMs - 2 * 3600 * 1000;
-}
-
 function isParticipantResolved(p) {
   const latest = p.latest_attendance;
   if (!latest) return false;
@@ -253,8 +231,6 @@ export const VendorTripAttendanceModal = ({ scheduleId, onClose, onTripChanged }
   }, [participants, query, peopleFilter, peopleSort]);
 
   if (!scheduleId) return null;
-
-  const canStart = canStartScheduleAt(schedule);
 
   const handleSaveAttendance = async (e) => {
     e.preventDefault();
@@ -572,7 +548,7 @@ export const VendorTripAttendanceModal = ({ scheduleId, onClose, onTripChanged }
                   {!confirmStart ? (
                     <button
                       type="button"
-                      disabled={busy || !canStart || participants.length === 0 || stats.pending > 0 || stats.departed === 0}
+                      disabled={busy || participants.length === 0 || stats.pending > 0 || stats.departed === 0}
                       onClick={() => setConfirmStart(true)}
                       className="sr-btn sr-btn-primary self-start"
                     >
@@ -604,12 +580,7 @@ export const VendorTripAttendanceModal = ({ scheduleId, onClose, onTripChanged }
                     </div>
                   )}
 
-                  {!canStart && (
-                    <p className="text-xs text-[var(--sr-text-muted)] m-0">
-                      Chỉ có thể điểm danh xuất phát và bắt đầu chuyến trong ngày khởi hành (tối đa 2 giờ trước giờ xuất phát).
-                    </p>
-                  )}
-                  {canStart && (stats.pending > 0 || stats.departed === 0) && (
+                  {(stats.pending > 0 || stats.departed === 0) && (
                     <p className="text-xs text-[var(--sr-warn)] m-0">
                       Cần điểm danh toàn bộ thành viên và có ít nhất 1 người có mặt/đến trễ trước khi bắt đầu chuyến.
                     </p>
@@ -707,16 +678,6 @@ export const VendorTripAttendanceModal = ({ scheduleId, onClose, onTripChanged }
                   />
                 </div>
               </div>
-
-              {!isClosed && !isActive && !canStart && schedule && (
-                <div className="sr-callout sr-callout-warn text-xs">
-                  <Clock size={15} className="shrink-0" aria-hidden="true" />
-                  <span>
-                    Chuyến khởi hành ngày <strong>{formatViDate(schedule.departure_date)}</strong> ({schedule.time_slot}).
-                    Điểm danh xuất phát sẽ mở trong ngày đi (tối đa 2 giờ trước giờ xuất phát); hiện tại bạn có thể xem và chỉnh sửa thông tin từng thành viên.
-                  </span>
-                </div>
-              )}
 
               {/* Search + Sort + Filter chips matching Mobile */}
               <div className="flex flex-wrap items-center gap-2">

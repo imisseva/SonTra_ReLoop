@@ -227,14 +227,6 @@ class VendorScheduleTripStartView(APIView):
                 {'status': 'error', 'message': 'Không thể bắt đầu chuyến đã hủy hoặc hoàn tất.'},
                 status=status.HTTP_409_CONFLICT,
             )
-        if outcome == 'too_early':
-            return Response(
-                {
-                    'status': 'error',
-                    'message': 'Chưa đến thời gian khởi hành; chỉ có thể bắt đầu chuyến trong ngày khởi hành (tối đa 2 giờ trước giờ xuất phát).',
-                },
-                status=status.HTTP_409_CONFLICT,
-            )
         if outcome == 'incomplete_attendance':
             return Response(
                 {
@@ -274,11 +266,6 @@ class VendorScheduleTripFinishView(APIView):
         if outcome == 'not_in_progress':
             return Response(
                 {'status': 'error', 'message': 'Chỉ có thể kết thúc chuyến đang diễn ra.'},
-                status=status.HTTP_409_CONFLICT,
-            )
-        if outcome == 'too_early':
-            return Response(
-                {'status': 'error', 'message': 'Không thể hoàn thành chuyến trước ngày giờ khởi hành.'},
                 status=status.HTTP_409_CONFLICT,
             )
         if outcome == 'unresolved_participants':
