@@ -13,6 +13,7 @@ class CartQuoteSerializer(serializers.Serializer):
     items = CartItemInputSerializer(many=True, allow_empty=False)
     voucher_code = serializers.CharField(max_length=100, required=False, allow_blank=True, default='')
     platform_voucher_code = serializers.CharField(max_length=100, required=False, allow_blank=True, allow_null=True)
+    vendor_voucher_code = serializers.CharField(max_length=100, required=False, allow_blank=True, allow_null=True)
     use_points_discount = serializers.BooleanField(required=False, default=False)
     device_id = serializers.CharField(max_length=255, required=False, allow_blank=True, allow_null=True)
 

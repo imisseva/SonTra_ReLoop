@@ -6,14 +6,23 @@
 @import './styles/motion.css';
 
 @theme {
-  --color-forest-900: #19392D;
-  --color-forest-800: #254B3C;
-  --color-forest-700: #2F5D4A;
-  --color-forest-600: #3E6E59;
-  --color-forest-500: #527F69;
-  --color-forest-200: #B8D0C2;
-  --color-forest-100: #DCEBE3;
-  --color-forest-50: #F2F5F1;
+  --color-surface-canvas: #F1F5F2;
+  --color-surface-card: #FFFFFF;
+
+  --color-forest-900: #1A3326;
+  --color-forest-800: #214030;
+  --color-forest-700: #254D39;
+  --color-forest-600: #2F6148;
+  --color-forest-500: #3E785B;
+  --color-forest-200: #BBD4C4;
+  --color-forest-100: #D8E8DC;
+  --color-forest-50: #EFF6F1;
+
+  --color-terra-700: #9E4B1E;
+  --color-terra-600: #C4622B;
+  --color-terra-500: #E07A3F;
+  --color-terra-100: #FAE4D3;
+  --color-terra-50: #FDF4ED;
 
   --color-sun-700: #6D3E00;
   --color-sun-600: #8B5000;
@@ -270,7 +279,7 @@ input {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F2F5F1;
+  background: #F1F5F2;
 }
 ::-webkit-scrollbar-thumb {
   background: #C5CCC7;

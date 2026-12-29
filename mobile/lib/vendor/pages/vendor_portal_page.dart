@@ -1028,6 +1028,96 @@ class _VendorTripChatPageState extends State<VendorTripChatPage> {
     }
   }
 
+  bool _isSystemMessage(Map<String, dynamic> message) =>
+      message['message_type'] == 'system_message' ||
+      message['sender_role'] == 'system' ||
+      message['sender_type'] == 'system' ||
+      message['is_departure_notice'] == true;
+
+  Widget _buildSystemMessageCard(Map<String, dynamic> message) {
+    final label = '${message['system_label'] ?? 'Thông báo tự động'}'.trim();
+    final content = '${message['content'] ?? ''}'.trim();
+    final timeFormatted = '${message['time_formatted'] ?? ''}'.trim();
+    return Card(
+      color: const Color(0xFFEEF7F1),
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: const Color(0xFF2F6148).withValues(alpha: 0.25),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.verified_rounded,
+                  color: Color(0xFF2F6148),
+                  size: 18,
+                ),
+                const SizedBox(width: 6),
+                const Text(
+                  'SONTRARELOOP',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                    color: Color(0xFF1A3326),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2F6148),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      label.isEmpty ? 'Thông báo tự động' : label,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              content,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                color: Color(0xFF1A3326),
+              ),
+            ),
+            if (timeFormatted.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                timeFormatted,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Color(0xFF52645A),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
       appBar: AppBar(title: Text('${widget.trip['tour_title']}')),
@@ -1052,24 +1142,27 @@ class _VendorTripChatPageState extends State<VendorTripChatPage> {
         Expanded(
             child: ListView(children: [
           for (final message in vendorRecords(_data['messages']))
-            Card(
-                color: message['message_type'] == 'bql_alert'
-                    ? Colors.red.shade50
-                    : message['message_type'] == 'guide_note'
-                        ? Colors.green.shade50
-                        : null,
-                child: ListTile(
-                    leading: IdentityAvatar(
-                        url: message['sender_avatar_url'] as String?),
-                    onTap: () => showIdentityDetails(context, {
-                          'id': message['sender_id'],
-                          'name': message['sender_name'],
-                          'avatar_url': message['sender_avatar_url'],
-                          'role': message['sender_role'],
-                        }),
-                    title: Text('${message['content'] ?? ''}'),
-                    subtitle: Text(
-                        '${message['sender_name'] ?? ''} • ${message['time_formatted'] ?? ''}')))
+            if (_isSystemMessage(message))
+              _buildSystemMessageCard(message)
+            else
+              Card(
+                  color: message['message_type'] == 'bql_alert'
+                      ? Colors.red.shade50
+                      : message['message_type'] == 'guide_note'
+                          ? Colors.green.shade50
+                          : null,
+                  child: ListTile(
+                      leading: IdentityAvatar(
+                          url: message['sender_avatar_url'] as String?),
+                      onTap: () => showIdentityDetails(context, {
+                            'id': message['sender_id'],
+                            'name': message['sender_name'],
+                            'avatar_url': message['sender_avatar_url'],
+                            'role': message['sender_role'],
+                          }),
+                      title: Text('${message['content'] ?? ''}'),
+                      subtitle: Text(
+                          '${message['sender_name'] ?? ''} • ${message['time_formatted'] ?? ''}')))
         ])),
         Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

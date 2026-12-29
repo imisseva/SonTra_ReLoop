@@ -101,7 +101,7 @@ export default function GuideSchedulePage() {
 
   return (
     <div className="min-h-screen bg-[var(--sr-bg-page)] text-[var(--sr-text-primary)]">
-      <header className="border-b border-[var(--sr-border)] bg-[var(--sr-bg-surface)] px-4 sm:px-8 py-3.5">
+      <header className="relative border-b border-[var(--sr-border)] bg-[var(--sr-bg-surface)] px-4 sm:px-8 py-3.5">
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <BrandLogo className="w-9 h-9 rounded-xl object-contain border border-[var(--sr-border)] bg-white" alt="Logo Sơn Trà REloop" />
@@ -133,6 +133,7 @@ export default function GuideSchedulePage() {
             </button>
           </div>
         </div>
+        <div className="sr-topbar-accent-bar" aria-hidden="true" />
       </header>
 
       <main className="max-w-5xl mx-auto px-4 sm:px-8 py-6 flex flex-col gap-5">
@@ -145,7 +146,7 @@ export default function GuideSchedulePage() {
                 role="tab"
                 aria-selected={tab === item.id}
                 onClick={() => setTab(item.id)}
-                className={`sr-btn sr-btn-sm ${tab === item.id ? 'sr-btn-primary' : 'sr-btn-secondary'}`}
+                className={`sr-tab ${tab === item.id ? 'is-selected' : ''}`}
               >
                 <span>{item.label}</span>
                 <span className="sr-tabular opacity-80">({counts[item.id]})</span>

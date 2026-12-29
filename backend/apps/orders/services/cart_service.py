@@ -15,6 +15,7 @@ from apps.tours.services.pricing_engine import (
     _compute_voucher_discount,
     calculate_tour_pricing,
     get_active_pricing_config,
+    validate_platform_and_combined_discount,
 )
 from apps.tours.services.tour_cache import invalidate_public_tour_cache
 from apps.tours.services.tour_validation import (
@@ -282,13 +283,221 @@ class CartService:
 
         return resolved
 
+    @staticmethod
+    def _extract_cart_voucher_codes(data):
+        clean_legacy = str(data.get('voucher_code') or '').strip()
+        clean_platform = str(data.get('platform_voucher_code') or '').strip()
+        clean_vendor = str(data.get('vendor_voucher_code') or '').strip()
+        if clean_legacy and (clean_platform or clean_vendor):
+            if clean_legacy not in {clean_platform, clean_vendor}:
+                raise PricingValidationError(
+                    'VOUCHER_STACKING_NOT_ALLOWED',
+                    'Không được áp dụng nhiều mã voucher cùng loại trên một đơn giỏ hàng.',
+                    field='voucher',
+                )
+        return clean_platform, clean_vendor, clean_legacy
+
+    @classmethod
+    def _apply_cart_vouchers(
+        cls,
+        *,
+        customer,
+        data,
+        resolved,
+        subtotal,
+        has_flash,
+        use_points,
+        now,
+        consume,
+    ):
+        clean_platform, clean_vendor, clean_legacy = cls._extract_cart_voucher_codes(data)
+        device_id = data.get('device_id')
+
+        vendor_uv = None
+        vendor_disc = 0
+        vendor_indices = []
+        platform_uv = None
+        platform_disc = 0
+        platform_indices = []
+
+        if clean_vendor:
+            vendor_uv, vendor_disc, vendor_indices = _resolve_cart_voucher(
+                customer=customer,
+                raw_code=clean_vendor,
+                resolved_items=resolved,
+                total_subtotal=subtotal,
+                has_flash_sale=has_flash,
+                device_id=device_id,
+                now=now,
+                consume=False,
+            )
+            if getattr(vendor_uv.voucher, 'funding_source', 'platform') != 'vendor':
+                raise PricingValidationError(
+                    'INVALID_VENDOR_VOUCHER',
+                    'Mã truyền vào vendor_voucher_code không phải voucher của nhà cung cấp.',
+                    field='vendor_voucher_code',
+                )
+
+        if clean_platform:
+            platform_uv, platform_disc, platform_indices = _resolve_cart_voucher(
+                customer=customer,
+                raw_code=clean_platform,
+                resolved_items=resolved,
+                total_subtotal=subtotal,
+                has_flash_sale=has_flash,
+                device_id=device_id,
+                now=now,
+                consume=False,
+            )
+            if getattr(platform_uv.voucher, 'funding_source', 'platform') == 'vendor':
+                raise PricingValidationError(
+                    'INVALID_PLATFORM_VOUCHER',
+                    'Mã truyền vào platform_voucher_code không phải voucher sàn.',
+                    field='platform_voucher_code',
+                )
+
+        if clean_legacy and not (vendor_uv or platform_uv):
+            leg_uv, leg_disc, leg_indices = _resolve_cart_voucher(
+                customer=customer,
+                raw_code=clean_legacy,
+                resolved_items=resolved,
+                total_subtotal=subtotal,
+                has_flash_sale=has_flash,
+                device_id=device_id,
+                now=now,
+                consume=False,
+            )
+            if getattr(leg_uv.voucher, 'funding_source', 'platform') == 'vendor':
+                vendor_uv, vendor_disc, vendor_indices = leg_uv, leg_disc, leg_indices
+            else:
+                platform_uv, platform_disc, platform_indices = leg_uv, leg_disc, leg_indices
+
+        if vendor_uv and platform_uv:
+            if (getattr(vendor_uv, 'id', None) is not None and vendor_uv.id == getattr(platform_uv, 'id', None)) or (
+                getattr(vendor_uv.voucher, 'id', None) is not None
+                and vendor_uv.voucher.id == getattr(platform_uv.voucher, 'id', None)
+            ):
+                raise PricingValidationError(
+                    'VOUCHER_STACKING_NOT_ALLOWED',
+                    'Không thể áp dụng trùng lặp cùng một mã voucher trên một đơn giỏ hàng.',
+                    field='voucher',
+                )
+
+        if vendor_uv is None and platform_uv is None and not use_points:
+            return {
+                'vendor_uv': None,
+                'platform_uv': None,
+                'vendor_discount': 0,
+                'platform_voucher_discount': 0,
+                'voucher_discount': 0,
+                'points_discount': 0,
+                'vendor_allocs': [0 for _ in resolved],
+                'platform_allocs': [0 for _ in resolved],
+                'vendor_indices': [],
+                'platform_indices': [],
+                'applied_label': '',
+            }
+
+        from apps.tours.services import pricing_engine
+        cfg = pricing_engine.get_active_pricing_config(at_time=now)
+        default_floor = Decimal(str(cfg.get('default_floor_price', 170000)))
+        default_platform_rate = Decimal(str(cfg.get('platform_rate', 0.05)))
+
+        # Allocate vendor discount and enforce per-item floor_price
+        vendor_set = set(vendor_indices)
+        vendor_allocs = _allocate_proportionally(
+            vendor_disc,
+            [it['subtotal'] if idx in vendor_set else 0 for idx, it in enumerate(resolved)],
+        )
+        if vendor_disc > 0:
+            for idx in vendor_indices:
+                it = resolved[idx]
+                item_floor = Decimal(str(getattr(it['tour'], 'floor_price', None) or default_floor))
+                net_after_v = max(0, it['subtotal'] - vendor_allocs[idx])
+                guests = max(1, int(it['guests']))
+                if (Decimal(net_after_v) / Decimal(guests)) < item_floor:
+                    raise PricingValidationError(
+                        'PRICE_BELOW_FLOOR',
+                        f'Giá sau giảm cho "{it["tour"].title}" ({int(Decimal(net_after_v) / Decimal(guests)):,} đ/khách) thấp hơn giá sàn ({int(item_floor):,} đ).',
+                        field='voucher',
+                    )
+
+        # Recompute platform voucher on eligible net amount after vendor discount
+        platform_set = set(platform_indices)
+        if platform_uv is not None:
+            eligible_net = sum(
+                max(0, resolved[idx]['subtotal'] - vendor_allocs[idx])
+                for idx in platform_indices
+            )
+            platform_disc = int(_compute_voucher_discount(platform_uv.voucher, Decimal(eligible_net)))
+            # Weighted platform rate (use lowest rate among eligible vendors to stay conservative)
+            eff_rates = []
+            for idx in platform_indices:
+                v_obj = getattr(resolved[idx]['tour'], 'vendor', None)
+                override = getattr(v_obj, 'commission_rate', None) if v_obj else None
+                eff_rates.append(Decimal(str(override if override is not None else default_platform_rate)))
+            effective_platform_rate = min(eff_rates) if eff_rates else default_platform_rate
+        else:
+            eligible_net = max(0, subtotal - vendor_disc)
+            effective_platform_rate = default_platform_rate
+
+        voucher_discount = vendor_disc + platform_disc
+        points_discount = 0
+        if use_points:
+            points_discount = min(40000, max(0, subtotal - voucher_discount))
+
+        validate_platform_and_combined_discount(
+            subtotal_before_vouchers=Decimal(subtotal),
+            price_vendor_net=Decimal(eligible_net),
+            vendor_discount=Decimal(vendor_disc),
+            platform_voucher=platform_uv.voucher if platform_uv else None,
+            platform_voucher_discount=Decimal(platform_disc),
+            eco_points_discount=Decimal(points_discount),
+            platform_rate=effective_platform_rate,
+        )
+
+        if consume:
+            for uv_to_use in (vendor_uv, platform_uv):
+                if uv_to_use is None:
+                    continue
+                uv_to_use.status = 'used'
+                uv_to_use.used_at = now
+                uv_to_use.save(update_fields=['status', 'used_at'])
+                if uv_to_use.voucher.code in ('SR-NEW-10K', 'SR-REF-10K'):
+                    VoucherClaims.objects.create(
+                        voucher_code=uv_to_use.voucher.code,
+                        user=customer,
+                        phone=getattr(customer, 'phone', None),
+                        device_id=device_id,
+                    )
+
+        platform_allocs = _allocate_proportionally(
+            platform_disc,
+            [max(0, resolved[idx]['subtotal'] - vendor_allocs[idx]) if idx in platform_set else 0 for idx in range(len(resolved))],
+        )
+        applied_label = ' + '.join(
+            uv.voucher.code for uv in (vendor_uv, platform_uv) if uv is not None
+        )
+        return {
+            'vendor_uv': vendor_uv,
+            'platform_uv': platform_uv,
+            'vendor_discount': vendor_disc,
+            'platform_voucher_discount': platform_disc,
+            'voucher_discount': voucher_discount,
+            'points_discount': points_discount,
+            'vendor_allocs': vendor_allocs,
+            'platform_allocs': platform_allocs,
+            'vendor_indices': vendor_indices,
+            'platform_indices': platform_indices,
+            'applied_label': applied_label or clean_legacy or clean_platform or clean_vendor,
+        }
+
     @classmethod
     def quote_cart(cls, data, *, customer):
         if not customer or not getattr(customer, 'is_authenticated', False):
             raise ValueError('Vui lòng đăng nhập lại để xem báo giá giỏ hàng.')
 
         now = timezone.now()
-        raw_voucher = (data.get('platform_voucher_code') or data.get('voucher_code') or '').strip()
         use_points = bool(data.get('use_points_discount'))
 
         with transaction.atomic():
@@ -302,23 +511,24 @@ class CartService:
             subtotal = sum(it['subtotal'] for it in resolved)
             has_flash = any(it['campaign_item'] is not None for it in resolved)
 
-            _, voucher_discount, _ = _resolve_cart_voucher(
-                customer=customer,
-                raw_code=raw_voucher,
-                resolved_items=resolved,
-                total_subtotal=subtotal,
-                has_flash_sale=has_flash,
-                device_id=data.get('device_id'),
-                now=now,
-                consume=False,
-            )
-
-            points_discount = 0
             if use_points:
                 current_points = int(getattr(customer, 'total_eco_points', 0) or 0)
                 if current_points < 200:
                     raise ValueError('Số dư RE-Points không đủ 200 điểm để áp dụng giảm giá.')
-                points_discount = min(40000, max(0, subtotal - voucher_discount))
+
+            voucher_res = cls._apply_cart_vouchers(
+                customer=customer,
+                data=data,
+                resolved=resolved,
+                subtotal=subtotal,
+                has_flash=has_flash,
+                use_points=use_points,
+                now=now,
+                consume=False,
+            )
+            voucher_discount = voucher_res['voucher_discount']
+            points_discount = voucher_res['points_discount']
+            raw_voucher = voucher_res['applied_label']
 
             total_discount = min(subtotal, voucher_discount + points_discount)
             grand_total = max(0, subtotal - total_discount)
@@ -367,7 +577,6 @@ class CartService:
         expire_unpaid_bookings()
 
         now = timezone.now()
-        raw_voucher = (data.get('platform_voucher_code') or data.get('voucher_code') or '').strip()
         use_points = bool(data.get('use_points_discount'))
         customer_name = data['customer_name'].strip()
         customer_phone = data['customer_phone'].strip()
@@ -387,25 +596,33 @@ class CartService:
             subtotal = sum(it['subtotal'] for it in resolved)
             has_flash = any(it['campaign_item'] is not None for it in resolved)
 
-            applied_uv, voucher_discount, eligible_indices = _resolve_cart_voucher(
-                customer=customer,
-                raw_code=raw_voucher,
-                resolved_items=resolved,
-                total_subtotal=subtotal,
-                has_flash_sale=has_flash,
-                device_id=data.get('device_id'),
-                now=now,
-                consume=True,
-            )
-
-            points_discount = 0
             locked_customer = None
             if use_points:
                 locked_customer = Users.objects.select_for_update().filter(id=customer.id).first() or customer
                 current_points = int(getattr(locked_customer, 'total_eco_points', 0) or 0)
                 if current_points < 200:
                     raise ValueError('Số dư RE-Points không đủ 200 điểm để áp dụng giảm giá.')
-                points_discount = min(40000, max(0, subtotal - voucher_discount))
+
+            voucher_res = cls._apply_cart_vouchers(
+                customer=customer,
+                data=data,
+                resolved=resolved,
+                subtotal=subtotal,
+                has_flash=has_flash,
+                use_points=use_points,
+                now=now,
+                consume=True,
+            )
+            vendor_uv = voucher_res['vendor_uv']
+            platform_uv = voucher_res['platform_uv']
+            applied_uv = vendor_uv or platform_uv
+            voucher_discount = voucher_res['voucher_discount']
+            points_discount = voucher_res['points_discount']
+            vendor_allocations = voucher_res['vendor_allocs']
+            platform_allocations = voucher_res['platform_allocs']
+            vendor_anchor_idx = voucher_res['vendor_indices'][0] if voucher_res['vendor_indices'] else -1
+            platform_anchor_idx = voucher_res['platform_indices'][0] if voucher_res['platform_indices'] else -1
+            raw_voucher = voucher_res['applied_label']
 
             total_discount = min(subtotal, voucher_discount + points_discount)
             grand_total = max(0, subtotal - total_discount)
@@ -484,11 +701,10 @@ class CartService:
                 },
             )
 
-            eligible_set = set(eligible_indices)
-            voucher_allocations = _allocate_proportionally(
-                voucher_discount,
-                [it['subtotal'] if idx in eligible_set else 0 for idx, it in enumerate(resolved)],
-            )
+            voucher_allocations = [
+                vendor_allocations[idx] + platform_allocations[idx]
+                for idx in range(len(resolved))
+            ]
             points_allocations = _allocate_proportionally(
                 points_discount,
                 [max(0, it['subtotal'] - voucher_allocations[idx]) for idx, it in enumerate(resolved)],
@@ -499,7 +715,6 @@ class CartService:
             ]
 
             first_ov = None
-            voucher_anchor_idx = eligible_indices[0] if eligible_indices else 0
             for idx, it in enumerate(resolved):
                 tour_obj = it['tour']
                 sch = it['schedule']
@@ -508,20 +723,16 @@ class CartService:
                 item_grand = max(0, item_sub - item_disc)
 
                 ov_extra = {}
-                if idx == voucher_anchor_idx and applied_uv is not None:
-                    src = getattr(applied_uv.voucher, 'funding_source', 'platform')
-                    ov_extra['user_voucher'] = applied_uv
-                    if src == 'vendor':
-                        ov_extra['vendor_user_voucher'] = applied_uv
-                    else:
-                        ov_extra['platform_user_voucher'] = applied_uv
+                if idx == vendor_anchor_idx and vendor_uv is not None:
+                    ov_extra['vendor_user_voucher'] = vendor_uv
+                    ov_extra['user_voucher'] = vendor_uv
+                if idx == platform_anchor_idx and platform_uv is not None:
+                    ov_extra['platform_user_voucher'] = platform_uv
+                    ov_extra.setdefault('user_voucher', platform_uv)
                 if item_disc > 0:
                     ov_extra['discount_amount'] = Decimal(item_disc)
 
-                is_vendor_funded = bool(
-                    applied_uv is not None and getattr(applied_uv.voucher, 'funding_source', 'platform') == 'vendor'
-                )
-                vendor_disc_for_item = voucher_allocations[idx] if is_vendor_funded else 0
+                vendor_disc_for_item = vendor_allocations[idx]
                 price_vendor_net = max(0, item_sub - vendor_disc_for_item)
                 platform_disc_for_item = max(0, item_disc - vendor_disc_for_item)
 

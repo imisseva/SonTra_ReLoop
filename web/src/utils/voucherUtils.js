@@ -14,32 +14,46 @@ function fallbackItemSubtotal(item) {
 }
 
 export const computeVoucherDiscount = (voucher, subtotal) => {
-  if (!voucher || subtotal <= 0) return 0;
+  const safeSubtotal = Number(subtotal || 0);
+  if (!voucher || safeSubtotal <= 0) return 0;
+
+  const hasPct = Number(voucher.discount_percent || 0) > 0;
+  const hasAmt = Number(voucher.discount_amount || 0) > 0;
   let discount = 0;
-  if (voucher.discount_percent) {
-    discount = Math.round((subtotal * Number(voucher.discount_percent)) / 100);
-  } else if (voucher.discount_amount) {
+
+  if (voucher.discount_type === 'percent' || (hasPct && !hasAmt)) {
+    if (!hasPct) return 0;
+    discount = Math.round((safeSubtotal * Number(voucher.discount_percent)) / 100);
+  } else if (hasAmt) {
     discount = Math.round(Number(voucher.discount_amount));
   } else {
-    discount = Math.round(subtotal * 0.15);
+    return 0;
   }
+
   const maxDiscount = Number(voucher.max_discount || 0);
   if (maxDiscount > 0) {
     discount = Math.min(discount, Math.round(maxDiscount));
   }
-  return Math.min(discount, Math.round(subtotal));
+  return Math.max(0, Math.min(discount, Math.round(safeSubtotal)));
 };
 
 function evaluateCommonVoucherRules(voucher, subtotal) {
   if (!voucher) return { eligible: false, reason: 'Voucher không hợp lệ' };
   const now = Date.now();
-  if (voucher.is_active === false) {
+  if (voucher.status === 'used' || voucher.effective_status === 'used') {
+    return { eligible: false, reason: 'Voucher đã được sử dụng' };
+  }
+  if (voucher.reward_type === 'gift' || voucher.reward_type === 'donation' || voucher.type === 'gift' || voucher.type === 'donation') {
+    return { eligible: false, reason: 'Voucher quà tặng/quyên góp không dùng giảm giá đơn tour' };
+  }
+  if (voucher.is_active === false || voucher.effective_status === 'inactive') {
     return { eligible: false, reason: 'Voucher tạm ngừng áp dụng' };
   }
   if (voucher.effective_from && new Date(voucher.effective_from).getTime() > now) {
     return { eligible: false, reason: 'Chưa đến thời gian áp dụng' };
   }
-  if (voucher.effective_to && new Date(voucher.effective_to).getTime() < now) {
+  const expiryRaw = voucher.expires_at_iso || voucher.effective_to;
+  if (expiryRaw && new Date(expiryRaw).getTime() < now) {
     return { eligible: false, reason: 'Voucher đã hết hạn' };
   }
   if (subtotal <= 0) {
@@ -52,9 +66,48 @@ function evaluateCommonVoucherRules(voucher, subtotal) {
   return { eligible: true, reason: '' };
 }
 
+function evaluateDiscountCapRule(voucher, subtotal) {
+  if (!voucher || subtotal <= 0) return { eligible: true, reason: '' };
+  const trigger = voucher.trigger || 'manual';
+  if (trigger === 'weather_cancel') return { eligible: true, reason: '' };
+
+  const source = voucher.funding_source || 'platform';
+  const discount = computeVoucherDiscount(voucher, subtotal);
+  if (discount <= 0) {
+    return { eligible: false, reason: 'Voucher chưa được cấu hình mức giảm hợp lệ' };
+  }
+  if (source === 'platform') {
+    const cap = Math.round(subtotal * 0.05);
+    if (discount > cap) {
+      return {
+        eligible: false,
+        reason: `Mức giảm (${formatMoney(discount)}) vượt giới hạn phí sàn 5% (${formatMoney(cap)})`,
+      };
+    }
+  } else if (source === 'eco_budget') {
+    const cap = Math.round(subtotal * 0.15);
+    if (discount > cap) {
+      return {
+        eligible: false,
+        reason: `Mức giảm quỹ Eco (${formatMoney(discount)}) vượt giới hạn 15% (${formatMoney(cap)})`,
+      };
+    }
+  }
+  return { eligible: true, reason: '' };
+}
+
 export const evaluateVoucherEligibility = (voucher, subtotal, tour) => {
   const base = evaluateCommonVoucherRules(voucher, subtotal);
   if (!base.eligible) return base;
+  if (Array.isArray(voucher.applicable_tour_types) && voucher.applicable_tour_types.length > 0) {
+    const tourType = tour?.tour_type || 'shared';
+    if (!voucher.applicable_tour_types.includes(tourType)) {
+      return {
+        eligible: false,
+        reason: `Không áp dụng cho loại tour ${tourType}`,
+      };
+    }
+  }
   if (voucher.applicable_tour_id != null && Number(voucher.applicable_tour_id) !== Number(tour?.id)) {
     return {
       eligible: false,
@@ -67,6 +120,16 @@ export const evaluateVoucherEligibility = (voucher, subtotal, tour) => {
       reason: `Chỉ áp dụng cho ${voucher.vendor_name || 'nhà cung cấp khác'}`,
     };
   }
+  const hasFlash = Boolean(tour?.campaign_item_id);
+  const isPlatformLike = (voucher.funding_source || 'platform') !== 'vendor';
+  if (isPlatformLike && hasFlash && !voucher.stackable_with_flash) {
+    return {
+      eligible: false,
+      reason: 'Voucher sàn/quỹ Eco không dùng chung với suất Flash Sale',
+    };
+  }
+  const capCheck = evaluateDiscountCapRule(voucher, subtotal);
+  if (!capCheck.eligible) return capCheck;
   return { eligible: true, reason: '' };
 };
 
@@ -129,9 +192,14 @@ export const evaluateCartVoucherEligibility = (voucher, subtotal, cartItems = []
   if (isPlatform && hasFlash && !voucher.stackable_with_flash) {
     return {
       eligible: false,
-      reason: 'Voucher sàn không dùng chung với suất Flash Sale',
+      reason: 'Voucher sàn/quỹ Eco không dùng chung với suất Flash Sale',
       eligibleSubtotal,
     };
+  }
+
+  const capCheck = evaluateDiscountCapRule(voucher, eligibleSubtotal);
+  if (!capCheck.eligible) {
+    return { ...capCheck, eligibleSubtotal };
   }
 
   return {

@@ -314,11 +314,15 @@ export default function CommunityFigmaPage() {
 
   return (
     <div className="sr-page">
-      <PageHeader
-        title="Cộng đồng Sơn Trà ReLoop"
-        subtitle="Chia sẻ nhật ký trekking xanh, theo dõi thông báo từ Ban Quản Lý và phản ánh sự cố thực địa"
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
+      <PageHeader title="Cộng đồng Sơn Trà ReLoop" />
+
+      {/* Unified Control Card: Description + Actions + Filter Tabs */}
+      <section className="sr-surface p-5 md:p-6 flex flex-col gap-4" aria-label="Điều khiển bảng tin cộng đồng">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <p className="text-base text-[var(--sr-text-secondary)] m-0 leading-relaxed max-w-2xl">
+            Chia sẻ nhật ký trekking xanh, theo dõi thông báo từ Ban Quản Lý và phản ánh sự cố thực địa.
+          </p>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setIncidentOpen(true)}
@@ -342,11 +346,28 @@ export default function CommunityFigmaPage() {
               <span>Đăng bài chia sẻ</span>
             </button>
           </div>
-        }
-      />
+        </div>
+
+        <div className="pt-3 border-t border-[var(--sr-border)]">
+          <div className="sr-tabs" role="tablist" aria-label="Lọc bảng tin cộng đồng">
+            {FEED_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={feedType === t.id}
+                onClick={() => setFeedType(t.id)}
+                className={`sr-tab ${feedType === t.id ? "is-selected" : ""}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {!canPost && (
-        <div className="sr-callout sr-callout-warn text-xs">
+        <div className="sr-callout sr-callout-warn text-sm">
           <span>
             Bạn cần hoàn thành ít nhất <strong>1 chuyến trekking</strong> trên Sơn Trà ReLoop để mở khóa tính năng đăng bài chia sẻ cộng đồng.
           </span>
@@ -366,21 +387,6 @@ export default function CommunityFigmaPage() {
           </button>
         </div>
       )}
-
-      <div className="sr-tabs" role="tablist" aria-label="Lọc bảng tin cộng đồng">
-        {FEED_TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={feedType === t.id}
-            onClick={() => setFeedType(t.id)}
-            className={`sr-tab ${feedType === t.id ? "is-selected" : ""}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
 
       <div className="sr-split-detail">
         {/* Main Feed */}
@@ -421,7 +427,7 @@ export default function CommunityFigmaPage() {
                       </span>
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <strong className="text-sm text-[var(--sr-text-primary)]">
+                          <strong className="text-[15px] font-bold text-[var(--sr-text-primary)]">
                             {post.author_name || "Du khách Sơn Trà"}
                           </strong>
                           <span className="sr-badge sr-badge-neutral">{post.role_badge}</span>
@@ -438,14 +444,18 @@ export default function CommunityFigmaPage() {
                       </div>
                     </div>
                     {post.points_reward && (
-                      <span className="text-xs font-semibold text-[var(--sr-accent)] shrink-0">
+                      <span className="sr-terra-pill px-2.5 py-1 rounded-full text-xs font-semibold shrink-0">
                         {post.points_reward}
                       </span>
                     )}
                   </header>
 
-                  {post.title && <h3 className="sr-h2 m-0">{post.title}</h3>}
-                  <p className="text-sm text-[var(--sr-text-secondary)] m-0 whitespace-pre-line">
+                  {post.title && (
+                    <h3 className="text-lg md:text-xl font-bold text-[var(--sr-text-primary)] m-0 leading-snug">
+                      {post.title}
+                    </h3>
+                  )}
+                  <p className="text-[15px] leading-relaxed text-[var(--sr-text-secondary)] m-0 whitespace-pre-line">
                     {post.content}
                   </p>
 
@@ -540,37 +550,37 @@ export default function CommunityFigmaPage() {
         </section>
 
         {/* Right Sidebar: Eco-Hero Leaderboard */}
-        <aside className="sr-surface flex flex-col gap-4" aria-label="Bảng xếp hạng Eco-Hero">
-          <div className="flex items-center gap-2">
-            <Sparkles size={16} className="text-[var(--sr-accent)]" aria-hidden="true" />
+        <aside className="sr-surface p-5 md:p-6 flex flex-col gap-4" aria-label="Bảng xếp hạng Eco-Hero">
+          <div className="flex items-center gap-2.5">
+            <Sparkles size={19} className="text-[var(--sr-terra)]" aria-hidden="true" />
             <h2 className="sr-h2 m-0">Bảng xếp hạng Eco-Hero</h2>
           </div>
-          <p className="text-xs text-[var(--sr-text-muted)] m-0">
+          <p className="text-sm text-[var(--sr-text-secondary)] m-0 leading-relaxed">
             Top thành viên tích lũy RE-Points bảo tồn bán đảo Sơn Trà.
           </p>
           {leaders.length === 0 ? (
-            <p className="text-xs text-[var(--sr-text-muted)] m-0">Chưa có dữ liệu xếp hạng.</p>
+            <p className="text-sm text-[var(--sr-text-muted)] m-0">Chưa có dữ liệu xếp hạng.</p>
           ) : (
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col">
               {leaders.map((leader, index) => (
                 <div
                   key={leader.id || leader.rank || index}
-                  className="flex items-center justify-between gap-3 py-2 border-b border-[var(--sr-border)] last:border-b-0"
+                  className="flex items-center justify-between gap-3 py-3 border-b border-[var(--sr-border)] last:border-b-0"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-xs font-bold text-[var(--sr-accent)] w-5 sr-tabular">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="text-sm font-extrabold text-[var(--sr-accent)] w-7 sr-tabular shrink-0">
                       #{leader.rank || index + 1}
                     </span>
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[var(--sr-text-primary)] truncate">
+                      <div className="text-[15px] font-semibold text-[var(--sr-text-primary)] truncate">
                         {leader.name || leader.user_name}
                       </div>
-                      <div className="text-xs text-[var(--sr-text-muted)] truncate">
+                      <div className="text-xs text-[var(--sr-text-muted)] mt-0.5 truncate">
                         {leader.stats}
                       </div>
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-[var(--sr-accent)] sr-tabular shrink-0">
+                  <span className="sr-terra-pill px-2.5 py-1 rounded-full text-xs font-bold sr-tabular shrink-0">
                     {Number(leader.points || 0).toLocaleString("vi-VN")} pts
                   </span>
                 </div>

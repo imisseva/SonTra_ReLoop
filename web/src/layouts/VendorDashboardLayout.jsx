@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Compass,
   LayoutDashboard,
-  Menu,
   MessageSquare,
   Search,
   Sparkles,
@@ -27,7 +26,7 @@ import BrandLogo from "../components/BrandLogo";
 import ForceChangePasswordModal from "../features/vendor/components/ForceChangePasswordModal";
 import { VENDOR_LABELS } from "../constants/labels";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
-import { SidebarRailTooltip, SidebarUserMenu } from "../components/ui/SaasPrimitives";
+import { PortalTopbar, SidebarRailTooltip, SidebarUserMenu } from "../components/ui/SaasPrimitives";
 import "../styles/user-saas.css";
 import "../styles/vendor-saas.css";
 import { PageTitleProvider, usePageTitleValue } from "../context/PageTitleContext";
@@ -304,11 +303,11 @@ function VendorDashboardLayoutContent() {
               onFocus={() => prefetchPortalRoute("/vendor/dashboard", queryClient || undefined)}
               onClick={() => setSidebarOpen(false)}
             >
-              <span className="sr-brand-mark overflow-hidden bg-transparent" aria-hidden="true">
+              <span className="sr-brand-mark overflow-hidden" aria-hidden="true">
                 <BrandLogo className="w-full h-full object-contain" alt="" />
               </span>
               <span className="sr-brand-copy">
-                <span className="sr-brand-name">Sơn Trà REloop</span>
+                <span className="sr-brand-name">Sơn Trà ReLoop</span>
                 <span className="sr-brand-sub">{VENDOR_LABELS.PORTAL_TITLE}</span>
               </span>
             </Link>
@@ -319,7 +318,7 @@ function VendorDashboardLayoutContent() {
               className="sr-drawer-close"
               onClick={() => setSidebarOpen(false)}
             >
-              <X size={16} />
+              <X size={18} strokeWidth={1.75} />
             </button>
           </div>
 
@@ -353,7 +352,7 @@ function VendorDashboardLayoutContent() {
                   }}
                   className={`sr-nav-item ${active ? "is-selected" : ""}`}
                 >
-                  <IconComp size={15} className="sr-nav-icon" aria-hidden="true" />
+                  <IconComp size={18} strokeWidth={1.75} className="sr-nav-icon" aria-hidden="true" />
                   <span className="sr-nav-label truncate">{item.label}</span>
                 </button>
               );
@@ -411,42 +410,35 @@ function VendorDashboardLayoutContent() {
       </aside>
 
       <div className="sr-workspace">
-        <header className="sr-topbar">
-          <div className="sr-topbar-left">
-            <button
-              type="button"
-              aria-label="Mở menu đối tác"
-              className="sr-menu-btn"
-              onClick={() => setSidebarOpen(true)}
-            >
-              <Menu size={18} />
-            </button>
-
-            <h1 className="sr-topbar-title m-0">{pageTitle || getContextTitle()}</h1>
-
+        <PortalTopbar
+          title={pageTitle || getContextTitle()}
+          menuAriaLabel="Mở menu đối tác"
+          onOpenMenu={() => setSidebarOpen(true)}
+          leftExtra={
             <span className="sr-badge sr-badge-moss hidden sm:inline-flex">
               <span className="sr-badge-dot" aria-hidden="true" />
               <span>{VENDOR_LABELS.ROLE_LABEL}</span>
             </span>
-          </div>
+          }
+          rightContent={
+            <>
+              {!isFlushPage && (
+                <div className="sr-search-box">
+                  <Search size={16} aria-hidden="true" />
+                  <input
+                    type="text"
+                    aria-label="Tìm mã đơn, tuyến tour"
+                    placeholder="Tìm mã đơn, tuyến tour..."
+                    value={globalSearch}
+                    onChange={(e) => setGlobalSearch(e.target.value)}
+                  />
+                </div>
+              )}
 
-          <div className="sr-topbar-right">
-            {!isFlushPage && (
-              <div className="sr-search-box">
-                <Search size={14} aria-hidden="true" />
-                <input
-                  type="text"
-                  aria-label="Tìm mã đơn, tuyến tour"
-                  placeholder="Tìm mã đơn, tuyến tour..."
-                  value={globalSearch}
-                  onChange={(e) => setGlobalSearch(e.target.value)}
-                />
-              </div>
-            )}
-
-            <NotificationBell role="vendor" />
-          </div>
-        </header>
+              <NotificationBell role="vendor" />
+            </>
+          }
+        />
 
         <main className={`sr-main ${isFlushPage ? "is-flush" : ""}`}>
           <Outlet

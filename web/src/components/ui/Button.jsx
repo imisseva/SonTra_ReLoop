@@ -11,7 +11,7 @@ export function Button({
   disabled = false,
   ...props
 }) {
-  const supportedVariants = ["primary", "secondary", "outline", "danger", "sun", "ghost"];
+  const supportedVariants = ["primary", "secondary", "outline", "danger", "sun", "terra", "ghost"];
   const supportedSizes = ["sm", "md", "lg"];
   const safeVariant = supportedVariants.includes(variant) ? variant : "primary";
   const safeSize = supportedSizes.includes(size) ? size : "md";

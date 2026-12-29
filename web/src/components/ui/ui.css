@@ -31,6 +31,8 @@
 .ui-button--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-error) 12%, var(--md-sys-color-error-container)); }
 .ui-button--sun { background: var(--md-sys-color-warning); color: var(--md-sys-color-on-warning); }
 .ui-button--sun:hover:not(:disabled) { background: #6d3e00; }
+.ui-button--terra { background: var(--sr-terra, #e07a3f); color: #ffffff; }
+.ui-button--terra:hover:not(:disabled) { background: var(--sr-terra-hover, #c4622b); }
 .ui-button--ghost { background: transparent; color: var(--md-sys-color-primary); }
 .ui-button--ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent); box-shadow: none; }
 .ui-button--sm { min-height: 2.5rem; padding-inline: 1rem; font-size: var(--md-sys-typescale-label-medium-size); }
@@ -54,5 +56,5 @@
 .ui-field__message { margin: 0 1rem; color: var(--md-sys-color-on-surface-variant); font-size: var(--md-sys-typescale-label-medium-size); line-height: 1rem; }
 .ui-field__message--error { color: var(--md-sys-color-error); }
 
-.ui-card { width: 100%; padding: 2rem; background: var(--md-sys-color-surface-container-lowest); border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-corner-extra-large); box-shadow: var(--md-sys-elevation-level-1); }
-@media (max-width: 40rem) { .ui-card { padding: 1.25rem; border-radius: var(--md-sys-shape-corner-large); } .ui-button--lg { width: 100%; } }
+.ui-card { width: 100%; padding: 2rem; background: var(--sr-bg-surface, #ffffff); border: 0; border-radius: 1rem; box-shadow: var(--sr-card-shadow, 0 1px 2px rgba(26, 51, 38, 0.05), 0 0 0 1px rgba(26, 51, 38, 0.06)); }
+@media (max-width: 40rem) { .ui-card { padding: 1.25rem; border-radius: 1rem; } .ui-button--lg { width: 100%; } }

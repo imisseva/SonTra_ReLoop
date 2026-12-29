@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Building2, Check, ChevronDown, ChevronsUpDown, LogOut, User } from "lucide-react";
+import { Building2, Check, ChevronDown, ChevronsUpDown, LogOut, Menu, User } from "lucide-react";
 import { usePageTitle, usePageTitleValue } from "../../context/PageTitleContext";
 
 /**
@@ -185,6 +185,41 @@ export function PageHeader({ title, subtitle, actions }) {
 }
 
 /**
+ * Unified sticky topbar shared across User, Vendor, and Admin portals.
+ */
+export function PortalTopbar({
+  title,
+  menuAriaLabel = "Mở menu điều hướng",
+  onOpenMenu,
+  leftExtra = null,
+  rightContent = null,
+}) {
+  return (
+    <header className="sr-topbar">
+      <div className="sr-topbar-left">
+        <button
+          type="button"
+          aria-label={menuAriaLabel}
+          className="sr-menu-btn"
+          onClick={onOpenMenu}
+        >
+          <Menu size={18} strokeWidth={1.75} />
+        </button>
+
+        <div className="sr-topbar-heading">
+          <h1 className="sr-topbar-title m-0">{title}</h1>
+          <span className="sr-topbar-accent-bar" aria-hidden="true" />
+        </div>
+
+        {leftExtra}
+      </div>
+
+      <div className="sr-topbar-right">{rightContent}</div>
+    </header>
+  );
+}
+
+/**
  * Floating tooltip rendered next to collapsed sidebar rail icons.
  */
 export function SidebarRailTooltip({ tooltip }) {
@@ -244,7 +279,7 @@ export function SidebarUserMenu({
         <div
           role="menu"
           aria-label={ariaLabel}
-          className="absolute bottom-full left-0 mb-2 min-w-[216px] w-full rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] shadow-xl p-1.5 z-50 motion-popover-enter"
+          className="absolute bottom-full left-0 mb-2 min-w-[216px] w-full rounded-2xl border border-[var(--sr-border-strong)] bg-[var(--sr-bg-surface)] shadow-xl p-1.5 z-50 motion-popover-enter"
         >
           <button
             type="button"
@@ -297,7 +332,7 @@ export function SidebarUserMenu({
         <ChevronsUpDown
           size={14}
           strokeWidth={1.75}
-          className="sr-user-chevron text-[var(--sr-text-muted)] shrink-0 ml-auto"
+          className="sr-user-chevron shrink-0 ml-auto"
           aria-hidden="true"
         />
       </button>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, MessageSquare, Pencil, RefreshCw, RotateCcw, Star } from "lucide-react";
+import { AlertTriangle, CalendarCheck, MessageSquare, Pencil, RefreshCw, RotateCcw, Star } from "lucide-react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { api } from "../../../lib/axios";
 import { useSyncedQueryState } from "../../../lib/queryClient";
@@ -8,6 +8,7 @@ import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { useUserEco } from "../../../context/UserEcoContext";
 import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
+import { UserEmptyState } from "../../../components/ui/UserPrimitives";
 import TourGuideReviewForm, { STAR_RATING_LABELS } from "../../../components/reviews/TourGuideReviewForm";
 import { extractErrorMessage } from "../../../utils/apiError";
 
@@ -277,22 +278,24 @@ export default function BookingsPage() {
           </button>
         </div>
       ) : filteredBookings.length === 0 ? (
-        <div className="sr-surface flex flex-col items-start gap-4">
-          <h2 className="sr-h2">Chưa có đơn đặt tour nào trong mục này</h2>
-          <p className="sr-subtitle">
-            Khám phá các tuyến trekking đang mở tại bán đảo Sơn Trà để lên lịch hành trình mới.
-          </p>
-          <button
-            type="button"
-            className="sr-btn sr-btn-primary"
-            onClick={() => navigate("/dashboard/trekking")}
-          >
-            Khám phá tour ngay
-          </button>
-        </div>
+        <UserEmptyState
+          icon={CalendarCheck}
+          title="Chưa có đơn đặt tour nào trong mục này"
+          description="Khám phá các tuyến trekking đang mở tại bán đảo Sơn Trà để lên lịch hành trình mới."
+          action={
+            <button
+              type="button"
+              className="sr-btn sr-btn-primary"
+              onClick={() => navigate("/dashboard/trekking")}
+            >
+              Khám phá tour ngay
+            </button>
+          }
+        />
       ) : (
         <section className="sr-split-detail" aria-label="Danh sách và chi tiết đơn đặt">
-          <div className="sr-table-wrap">
+          <div className="sr-table-card">
+            <div className="sr-table-wrap">
             <table className="sr-table">
               <caption className="sr-only">Danh sách đơn đặt tour của bạn</caption>
               <thead>
@@ -334,13 +337,21 @@ export default function BookingsPage() {
                       <td>
                         <div className="flex flex-col items-start gap-1">
                           <span
-                            className={
+                            className={`sr-badge ${
                               booking.status === "confirmed"
-                                ? "text-[var(--sr-accent)] font-medium"
-                                : "text-[var(--sr-text-muted)]"
-                            }
+                                ? "sr-badge-moss"
+                                : booking.status === "cancelled"
+                                  ? "sr-badge-urgent"
+                                  : booking.status === "waiting_confirmation"
+                                    ? "sr-badge-terra"
+                                    : booking.status === "waiting_payment" ||
+                                        booking.status === "pending"
+                                      ? "sr-badge-warn"
+                                      : "sr-badge-neutral"
+                            }`}
                           >
-                            {getStatusLabel(booking.status)}
+                            <span className="sr-badge-dot" aria-hidden="true" />
+                            <span>{getStatusLabel(booking.status)}</span>
                           </span>
                           {booking.refund_status && booking.refund_status !== "none" && (
                             <span
@@ -359,6 +370,7 @@ export default function BookingsPage() {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
 
           {activeItem && (

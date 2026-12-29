@@ -41,7 +41,7 @@ const PAYMENT_STATUS_OPTIONS = [
 ];
 
 const STATUS_BADGE_MAP = {
-  waiting_confirmation: [VENDOR_LABELS.STATUS_WAITING, "sr-badge-warn"],
+  waiting_confirmation: [VENDOR_LABELS.STATUS_WAITING, "sr-badge-terra"],
   waiting_payment: [VENDOR_LABELS.STATUS_WAITING, "sr-badge-warn"],
   confirmed: [VENDOR_LABELS.STATUS_CONFIRMED, "sr-badge-moss"],
   completed: [VENDOR_LABELS.STATUS_COMPLETED, "sr-badge-neutral"],
@@ -703,13 +703,13 @@ export const VendorBookingsPage = () => {
             />
           ) : (
             <div className="sr-split-detail">
-            <section className="sr-surface flex flex-col gap-4">
+            <section className="sr-table-card flex flex-col">
               {loading ? (
-                <p role="status" className="py-10 text-center text-sm text-[var(--sr-text-muted)]">
+                <p role="status" className="py-10 px-6 text-center text-sm text-[var(--sr-text-muted)]">
                   Đang tải danh sách đơn đặt...
                 </p>
               ) : filteredBookings.length === 0 ? (
-                <div className="py-10 text-center flex flex-col items-center gap-2">
+                <div className="py-10 px-6 text-center flex flex-col items-center gap-2">
                   <CalendarIcon size={24} className="text-[var(--sr-text-muted)]" aria-hidden="true" />
                   <p className="font-semibold text-[var(--sr-text-primary)]">
                     Không tìm thấy đơn đặt phù hợp
@@ -751,7 +751,7 @@ export const VendorBookingsPage = () => {
                               <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--sr-text-primary)]">
                                 <span>{b.customer_name}</span>
                                 {b.is_flash_sale && (
-                                  <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                  <span className="sr-terra-pill !text-[10px] !px-1.5 !py-0.5">
                                     <Zap size={10} aria-hidden="true" />
                                     Flash Sale
                                   </span>

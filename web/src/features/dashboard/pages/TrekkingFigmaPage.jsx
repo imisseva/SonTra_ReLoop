@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, BadgeCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, List, MessageSquare, Minus, Navigation, Pencil, Plus, RefreshCw, ShoppingCart, Star, UserCheck, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BadgeCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, List, MessageSquare, Minus, Navigation, Pencil, Plus, RefreshCw, ShoppingCart, Sparkles, Star, UserCheck, X } from "lucide-react";
 import TourGuideReviewForm from "../../../components/reviews/TourGuideReviewForm";
 import { api } from "../../../lib/axios";
 import { useAppQuery, useSyncedQueryState } from "../../../lib/queryClient";
@@ -1290,7 +1290,15 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
     );
     const selectedVoucherObj = selectedVoucherItem?.eligible ? selectedVoucherItem.v : null;
     const voucherDiscount = selectedVoucherObj ? selectedVoucherItem.discountPreview : 0;
-    const pointsDiscount = usePointsDiscount && points >= 200 ? 40000 : 0;
+    const pointsDiscount = usePointsDiscount && points >= 200
+      ? Math.min(40000, Math.max(0, subtotal - voucherDiscount))
+      : 0;
+    const isCombinedCapExceeded = Boolean(
+      selectedVoucherObj &&
+        selectedVoucherObj.trigger !== "weather_cancel" &&
+        subtotal > 0 &&
+        voucherDiscount + pointsDiscount > Math.floor(subtotal * 0.3)
+    );
     const finalTotal = Math.max(0, subtotal - voucherDiscount - pointsDiscount);
 
     const effectiveTotalReviews = Number(reviewStats.total_reviews ?? selected.total_reviews ?? tourReviews.length ?? 0);
@@ -2166,9 +2174,18 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                             <span className="text-xs text-[var(--sr-text-muted)] truncate">
                               {!eligible
                                 ? reason
-                                : v.min_order_value && Number(v.min_order_value) > 0
-                                  ? `Đơn tối thiểu ${money(v.min_order_value)} · Giảm ${money(discountPreview)}`
-                                  : `Giảm ${money(discountPreview)}${v.expires_at ? ` · HSD ${v.expires_at}` : ""}`}
+                                : [
+                                    v.discount_percent && v.max_discount && Number(v.max_discount) > 0
+                                      ? `Tối đa ${money(v.max_discount)}`
+                                      : "",
+                                    v.min_order_value && Number(v.min_order_value) > 0
+                                      ? `Đơn từ ${money(v.min_order_value)}`
+                                      : "",
+                                    `Giảm ${money(discountPreview)}`,
+                                    v.expires_at ? `HSD ${v.expires_at}` : "",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
                             </span>
                           </div>
                           <span className="shrink-0 font-semibold text-[var(--sr-accent)]">
@@ -2356,6 +2373,14 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                   <span className="sr-tabular">-{money(pointsDiscount)}</span>
                 </div>
               )}
+              {isCombinedCapExceeded && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-[var(--sr-terra-border)] bg-[var(--sr-terra-soft)] px-2.5 py-2 text-xs text-[var(--sr-terra-ink)]"
+                >
+                  Tổng giảm giá (voucher + RE-Points) vượt trần tối đa 30% giá trị đơn. Vui lòng bỏ chọn RE-Points hoặc đổi voucher khác.
+                </div>
+              )}
               {["group", "organized"].includes(selected.tour_type) && (
                 <div className="rounded-lg border border-[var(--sr-border)] bg-[var(--sr-bg-page)] p-2.5 text-xs space-y-2">
                   <label className="flex items-center gap-2 cursor-pointer font-medium text-[var(--sr-text-primary)]">
@@ -2420,7 +2445,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                 <button
                   type="button"
                   className="sr-btn sr-btn-primary sr-btn-lg sr-btn-block"
-                  disabled={submitting || selectedSchedules.length === 0}
+                  disabled={submitting || selectedSchedules.length === 0 || isCombinedCapExceeded}
                   onClick={() => validateAndSubmitBooking()}
                 >
                   {submitting ? "Đang xử lý đơn đặt..." : "Xác nhận & Thanh toán"}
@@ -2486,7 +2511,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
           }
         >
           <div
-            className="flex items-start gap-3 rounded-xl border border-[#ead5ad] bg-[var(--sr-warn-soft)] p-3.5 text-sm text-[#6b4914]"
+            className="flex items-start gap-3 rounded-xl border border-[var(--sr-terra-border)] bg-[var(--sr-warn-soft)] p-3.5 text-sm text-[var(--sr-terra-ink)]"
             role="alert"
           >
             <AlertTriangle size={18} className="shrink-0 mt-0.5 text-[var(--sr-warn)]" aria-hidden="true" />
@@ -2566,34 +2591,38 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
         <PageHeader
           title="Flash Sale suất khởi hành"
           subtitle="Giá ưu đãi theo số chỗ trống thực tế từ các đơn vị lữ hành Sơn Trà"
-          actions={
+        />
+
+        {/* Unified Session Info Banner & Layout Switcher Card */}
+        <section className="sr-fs-session-banner" aria-label="Thông tin phiên Flash Sale">
+          <div className="flex flex-col gap-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
               {currentFlashSession ? (
-                <div
-                  className="inline-flex items-center gap-2 rounded-full border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] px-3.5 py-1.5 text-xs"
-                  aria-label="Phiên Flash Sale hiện tại"
-                >
-                  <Clock size={13} className="text-[var(--sr-accent)] shrink-0" aria-hidden="true" />
-                  <span className="font-semibold text-[var(--sr-text-primary)]">
-                    {currentFlashSession.session_name || "Phiên giờ vàng"}
-                  </span>
+                <div className="inline-flex items-center gap-2 text-base font-bold text-[var(--sr-text-primary)]">
+                  <Clock size={18} className="text-[var(--sr-terra)] shrink-0" aria-hidden="true" />
+                  <span>{currentFlashSession.session_name || "Phiên giờ vàng"}</span>
                   {currentSessionWindowLabel && (
-                    <span className="text-[var(--sr-text-muted)] sr-tabular">
+                    <span className="text-sm font-medium text-[var(--sr-text-muted)] sr-tabular">
                       ({currentSessionWindowLabel})
                     </span>
                   )}
                 </div>
-              ) : null}
-              <div className="flex items-center gap-2">
-                <span
-                  className={`sr-badge ${
-                    flashMode === "book"
-                      ? "sr-badge-moss"
-                      : flashMode === "remind"
-                        ? "sr-badge-warn"
-                        : "sr-badge-neutral"
-                  }`}
-                >
+              ) : (
+                <span className="text-base font-bold text-[var(--sr-text-primary)]">
+                  Flash Sale Sơn Trà
+                </span>
+              )}
+              <span
+                className={`sr-badge ${
+                  flashMode === "book"
+                    ? "sr-badge-moss"
+                    : flashMode === "remind"
+                      ? "sr-badge-terra"
+                      : "sr-badge-neutral"
+                }`}
+              >
+                <span className="sr-badge-dot" aria-hidden="true" />
+                <span>
                   {flashMode === "book"
                     ? "Đang diễn ra"
                     : flashMode === "remind"
@@ -2602,38 +2631,38 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                         ? "Đã kết thúc"
                         : "Chưa mở phiên"}
                 </span>
-                {currentFlashSession && flashMode !== "expired" && (
-                  <span className="sr-urgent-text text-sm sr-tabular" role="timer" aria-live="off">
-                    {slotCountdownLabel}
-                  </span>
-                )}
-              </div>
-              {nextFlashSession && (
-                <span className="text-xs text-[var(--sr-text-muted)] sr-tabular">
-                  Tiếp theo: {nextFlashSession.session_name} ({formatSessionWindow(nextFlashSession)})
+              </span>
+              {currentFlashSession && flashMode !== "expired" && (
+                <span className="sr-terra-pill px-2.5 py-0.5 rounded-full text-sm font-bold sr-tabular" role="timer" aria-live="off">
+                  {slotCountdownLabel}
                 </span>
               )}
             </div>
-          }
-        />
 
-        {/* Toolbar: Count + Grid/List Layout Switcher */}
-        <div className="sr-fs-toolbar">
-          <p className="sr-fs-count">
-            {loadingList
-              ? "Đang tải danh sách suất ưu đãi..."
-              : currentFlashSession
-                ? `${visibleTours.length} suất khởi hành trong phiên "${currentFlashSession.session_name}"`
-                : "Hiện chưa có phiên Flash Sale nào đang mở"}
-          </p>
-          <div className="sr-fs-view-toggle" role="group" aria-label="Kiểu hiển thị">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--sr-text-secondary)]">
+              <p className="m-0">
+                {loadingList
+                  ? "Đang tải danh sách suất ưu đãi..."
+                  : currentFlashSession
+                    ? `${visibleTours.length} suất khởi hành trong phiên "${currentFlashSession.session_name}"`
+                    : "Hiện chưa có phiên Flash Sale nào đang mở"}
+              </p>
+              {nextFlashSession && (
+                <span className="text-[var(--sr-text-muted)] sr-tabular">
+                  · Tiếp theo: {nextFlashSession.session_name} ({formatSessionWindow(nextFlashSession)})
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="sr-fs-view-toggle shrink-0" role="group" aria-label="Kiểu hiển thị">
             <button
               type="button"
               onClick={() => setFlashLayout("grid")}
               aria-pressed={flashLayout === "grid"}
               className={`sr-fs-view-btn ${flashLayout === "grid" ? "is-active" : ""}`}
             >
-              <LayoutGrid size={14} aria-hidden="true" />
+              <LayoutGrid size={15} aria-hidden="true" />
               <span>Thẻ</span>
             </button>
             <button
@@ -2642,11 +2671,11 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
               aria-pressed={flashLayout === "list"}
               className={`sr-fs-view-btn ${flashLayout === "list" ? "is-active" : ""}`}
             >
-              <List size={14} aria-hidden="true" />
+              <List size={15} aria-hidden="true" />
               <span>Danh sách</span>
             </button>
           </div>
-        </div>
+        </section>
 
         {/* Flash Sale Cards / List */}
         {loadingList ? (
@@ -2768,6 +2797,51 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                 </article>
               );
             })}
+
+            {visibleTours.length > 0 && visibleTours.length < 3 && (
+              <aside
+                aria-label="Mẹo săn Flash Sale giờ vàng"
+                className={`sr-surface p-6 flex flex-col justify-between gap-4 ${
+                  visibleTours.length === 1 ? "lg:col-span-2" : "lg:col-span-1"
+                }`}
+              >
+                <div className="flex flex-col gap-3">
+                  <div className="inline-flex items-center gap-2 self-start sr-terra-pill px-3 py-1 rounded-full text-xs font-semibold">
+                    <Sparkles size={13} aria-hidden="true" />
+                    <span>Mẹo săn suất giờ vàng</span>
+                  </div>
+                  <h2 className="sr-h2 m-0">Đặt sớm — giữ giá ưu đãi thực tế</h2>
+                  <p className="text-[15px] leading-relaxed text-[var(--sr-text-secondary)] m-0 max-w-xl">
+                    Giá Flash Sale cập nhật theo số chỗ trống còn lại từ đơn vị lữ hành Sơn Trà. Suất ưu đãi có thể hết nhanh khi đoàn gần đủ khách.
+                  </p>
+                  <ul className="m-0 pl-5 flex flex-col gap-1.5 text-sm text-[var(--sr-text-secondary)]">
+                    <li>Kiểm tra lịch khởi hành và điểm tập kết trước khi thanh toán.</li>
+                    <li>Mỗi chuyến hoàn thành vẫn được cộng đủ RE-Points và chứng nhận xanh.</li>
+                    {nextFlashSession && (
+                      <li>
+                        Phiên kế tiếp: <strong className="text-[var(--sr-text-primary)]">{nextFlashSession.session_name}</strong> ({formatSessionWindow(nextFlashSession)}).
+                      </li>
+                    )}
+                  </ul>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    className="sr-btn sr-btn-primary"
+                    onClick={() => navigate("/dashboard/trekking")}
+                  >
+                    Khám phá tất cả tuyến trekking
+                  </button>
+                  <button
+                    type="button"
+                    className="sr-btn sr-btn-secondary"
+                    onClick={() => navigate("/dashboard/marketplace")}
+                  >
+                    Xem voucher khả dụng
+                  </button>
+                </div>
+              </aside>
+            )}
           </section>
         ) : (
           <section className="sr-fs-list" aria-label="Danh sách suất Flash Sale dạng hàng">
@@ -2929,7 +3003,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
       {leadExploreTour && (
         <section className="sr-photo-showcase" aria-label="Tuyến nổi bật">
           <article
-            className="flex flex-col gap-3 cursor-pointer"
+            className="sr-surface p-5 md:p-6 flex flex-col gap-4 cursor-pointer hover:shadow-md transition-shadow"
             onClick={() => openDetail(leadExploreTour)}
           >
             <div className="relative">
@@ -2984,24 +3058,28 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
             </div>
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="sr-h2">{leadExploreTour.title}</h2>
-                <p className="sr-feature-meta">
+                <h2 className="text-xl md:text-2xl font-bold text-[var(--sr-text-primary)] m-0 leading-snug tracking-tight">
+                  {leadExploreTour.title}
+                </h2>
+                <p className="text-[15px] text-[var(--sr-text-secondary)] m-0 mt-1">
                   {leadExploreTour.distance} km · {leadExploreTour.duration_hours} giờ · {leadExploreTour.vendor_name} ·{" "}
                   {leadExploreTour.total_reviews > 0
                     ? `★ ${leadExploreTour.avg_rating.toFixed(1)} (${leadExploreTour.total_reviews})`
                     : "Tuyến mới · Đã duyệt BQL"}
                 </p>
               </div>
-              <div className="text-right shrink-0">
-                <div className="font-semibold sr-tabular">{money(leadExploreTour.promo_price)}</div>
-                <span className="text-xs font-medium text-[var(--sr-accent)]">Xem chi tiết</span>
+              <div className="text-right shrink-0 flex flex-col items-end gap-1.5">
+                <div className="text-xl md:text-2xl font-extrabold text-[var(--sr-text-primary)] sr-tabular">
+                  {money(leadExploreTour.promo_price)}
+                </div>
+                <span className="sr-btn sr-btn-primary sr-btn-sm">Xem chi tiết</span>
               </div>
             </div>
           </article>
 
           <aside
             aria-label="Đánh giá tuyến nổi bật"
-            className="rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 flex flex-col justify-between gap-3"
+            className="rounded-2xl bg-[var(--sr-bg-surface)] shadow-sm ring-1 ring-forest-900/5 p-5 flex flex-col justify-between gap-3"
           >
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--sr-border)]">
@@ -3068,7 +3146,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
             <button
               type="button"
               onClick={() => openDetail(leadExploreTour)}
-              className="sr-btn sr-btn-secondary sr-btn-sm w-full justify-center"
+              className="sr-btn sr-btn-primary sr-btn-sm w-full justify-center"
             >
               Xem chi tiết & tất cả đánh giá
             </button>
@@ -3077,11 +3155,11 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
       )}
 
       {/* Vendor-Grouped All-Tours Accordion */}
-      <section className="flex flex-col gap-3 pt-5 border-t border-[var(--sr-border)]">
+      <section className="sr-surface p-5 md:p-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="sr-h2 m-0">Tất cả tuyến đang mở đặt chỗ</h2>
           {!loadingTours && !toursError && visibleTours.length > 0 && (
-            <span className="text-xs text-[var(--sr-text-muted)]">
+            <span className="text-sm text-[var(--sr-text-secondary)]">
               {vendorGroups.length} đơn vị · {visibleTours.length} tuyến · Bấm vào đơn vị để xem các tour
             </span>
           )}
@@ -3153,8 +3231,10 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
               return (
                 <div
                   key={group.key}
-                  className={`rounded-2xl border bg-[var(--sr-surface)] overflow-hidden transition-colors ${
-                    isExpanded ? "border-[var(--sr-accent)]" : "border-[var(--sr-border)]"
+                  className={`rounded-2xl overflow-hidden transition-shadow ${
+                    isExpanded
+                      ? "bg-[var(--sr-bg-surface)] ring-2 ring-[var(--sr-accent)] shadow-sm"
+                      : "bg-[var(--sr-bg-page)]/55 ring-1 ring-forest-900/8"
                   }`}
                 >
                   <div
@@ -3189,7 +3269,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                               e.stopPropagation();
                               setVendorModalTarget(group.sampleTour);
                             }}
-                            className="text-sm font-semibold text-[var(--sr-text-primary)] hover:text-[var(--sr-accent)] hover:underline truncate bg-transparent border-0 p-0 cursor-pointer text-left"
+                            className="text-base font-bold text-[var(--sr-text-primary)] hover:text-[var(--sr-accent)] hover:underline truncate bg-transparent border-0 p-0 cursor-pointer text-left"
                           >
                             {group.vendor_name}
                           </button>
@@ -3263,7 +3343,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                         <tbody>
                           {group.tours.map((tour) => (
                             <tr key={tour.id}>
-                              <td className="font-medium text-[var(--sr-text-primary)]">
+                              <td className="font-semibold text-[15px] text-[var(--sr-text-primary)]">
                                 <div>{tour.title}</div>
                                 <div className="flex flex-wrap items-center gap-1.5 text-xs font-normal text-[var(--sr-text-muted)]">
                                   <span>{tour.tour_type_label}</span>
@@ -3293,16 +3373,16 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                               <td className="sr-hide-mobile text-[var(--sr-accent)] font-medium">
                                 Còn {tour.remaining_slots} chỗ
                               </td>
-                              <td className="font-semibold text-[var(--sr-text-primary)] sr-tabular">
+                              <td className="text-base font-bold text-[var(--sr-text-primary)] sr-tabular">
                                 {money(tour.promo_price)}
                               </td>
                               <td>
                                 <button
                                   type="button"
-                                  className="sr-btn sr-btn-secondary sr-btn-sm"
+                                  className="sr-btn sr-btn-primary sr-btn-sm"
                                   onClick={() => openDetail(tour)}
                                 >
-                                  Chi tiết
+                                  Xem chi tiết
                                 </button>
                               </td>
                             </tr>

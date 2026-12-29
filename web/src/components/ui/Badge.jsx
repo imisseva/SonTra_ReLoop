@@ -9,11 +9,12 @@ export function Badge({
   ...props
 }) {
   const variantStyles = {
-    forest: "bg-forest-50 text-forest-700 border border-forest-200",
-    sun: "bg-sun-50 text-sun-700 border border-sun-100",
-    danger: "bg-danger-50 text-danger-700 border border-danger-100",
-    neutral: "bg-slate-100 text-slate-700 border border-slate-200",
-    outline: "bg-transparent text-slate-700 border border-slate-300"
+    forest: "bg-forest-50 text-forest-700 ring-1 ring-inset ring-forest-600/15",
+    terra: "bg-terra-50 text-terra-600 ring-1 ring-inset ring-terra-500/20",
+    sun: "bg-terra-50 text-terra-600 ring-1 ring-inset ring-terra-500/20",
+    danger: "bg-danger-50 text-danger-700 ring-1 ring-inset ring-danger-600/20",
+    neutral: "bg-forest-50/60 text-forest-900/80 ring-1 ring-inset ring-forest-900/10",
+    outline: "bg-transparent text-forest-900 ring-1 ring-inset ring-forest-900/20"
   };
 
   const sizeStyles = {

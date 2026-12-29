@@ -46,7 +46,7 @@ class _FakeCartBookingRepo extends BookingRepository {
       'subtotal': sub,
       'voucher_discount': 0,
       'points_discount': pts,
-      'total_price': total,
+      'grand_total': total,
       'items': quotedItems,
     };
   }
@@ -299,6 +299,67 @@ void main() {
       final elig = evaluateCartVoucherEligibility(voucher, 150000, items);
       expect(elig.eligible, isFalse);
       expect(elig.reason, contains('Flash Sale'));
+    });
+
+    test('enforces effective_status, gift rejection, expires_at_iso, and 5% platform cap',
+        () {
+      final items = [
+        _sampleItem(tourId: 1, scheduleId: 1, unitPrice: 200000),
+      ];
+      final usedElig = evaluateCartVoucherEligibility(
+        {
+          'code': 'USED5',
+          'funding_source': 'platform',
+          'discount_type': 'percent',
+          'discount_percent': 5,
+          'effective_status': 'used',
+          'is_active': true,
+        },
+        200000,
+        items,
+      );
+      expect(usedElig.eligible, isFalse);
+
+      final giftElig = evaluateCartVoucherEligibility(
+        {
+          'code': 'GIFT1',
+          'reward_type': 'gift',
+          'discount_amount': 10000,
+          'is_active': true,
+        },
+        200000,
+        items,
+      );
+      expect(giftElig.eligible, isFalse);
+
+      final overCapElig = evaluateCartVoucherEligibility(
+        {
+          'code': 'PLAT10',
+          'funding_source': 'platform',
+          'discount_type': 'percent',
+          'discount_percent': 10,
+          'is_active': true,
+        },
+        200000,
+        items,
+      );
+      expect(overCapElig.eligible, isFalse);
+      expect(overCapElig.reason, contains('5%'));
+
+      final validElig = evaluateCartVoucherEligibility(
+        {
+          'code': 'PLAT5',
+          'funding_source': 'platform',
+          'discount_type': 'percent',
+          'discount_percent': 5,
+          'max_discount': 10000,
+          'is_active': true,
+        },
+        200000,
+        items,
+      );
+      expect(validElig.eligible, isTrue);
+      expect(computeCartVoucherDiscount({'discount_type': 'percent', 'discount_percent': 5, 'max_discount': 10000}, 200000), 10000);
     });
   });
 

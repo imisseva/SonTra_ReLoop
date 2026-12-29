@@ -1875,7 +1875,7 @@ test('routePrefetch admin and staff specs match page defaults, unwrap payloads, 
   assert.equal(client.getQueryData(queryKeys.qk.adminUsers('customer'))?.results?.[0]?.name, 'User 9')
   assert.equal(client.getQueryData(queryKeys.qk.adminContent('moderation', { status: 'all' }))?.[0]?.title, 'Post 51')
   assert.equal(client.getQueryData(queryKeys.qk.adminCampaigns())?.campaigns?.[0]?.id, 61)
-  assert.equal(client.getQueryData(queryKeys.qk.adminVouchers({ filterType: '' }))?.[0]?.code, 'ECO71')
+  assert.equal(client.getQueryData(queryKeys.qk.adminVouchers({ filterType: '' }))?.results?.[0]?.code, 'ECO71')
   assert.equal(client.getQueryData(queryKeys.qk.adminMissions())?.missions?.[0]?.title, 'Mission 1')
   assert.equal(client.getQueryData(queryKeys.qk.staffStats())?.pending_trash_count, 2)
 

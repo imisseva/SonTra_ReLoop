@@ -1853,10 +1853,37 @@ class TourService:
                 grand_total = int(pricing_res['amount_due'])
                 pricing_snapshots = [pricing_res['pricing_snapshot']] * num_schedules
             else:
-                from apps.tours.services.pricing_engine import _compute_voucher_discount, round_vnd
+                from apps.tours.services.pricing_engine import (
+                    PricingValidationError,
+                    _compute_voucher_discount,
+                    validate_platform_and_combined_discount,
+                )
                 v_disc = int(_compute_voucher_discount(resolved_vouchers['vendor_voucher'], Decimal(subtotal_before_discount)))
                 price_vendor_net = max(0, subtotal_before_discount - v_disc)
+                fs_cfg = get_active_pricing_config(at_time=now)
+                total_pax = max(1, int(total_adults) + int(total_children))
+                default_floor = Decimal(str(fs_cfg.get('default_floor_price', 170000)))
+                floor_price = Decimal(str(getattr(tour_obj, 'floor_price', None) or default_floor))
+                if v_disc > 0 and (Decimal(price_vendor_net) / Decimal(total_pax)) < floor_price:
+                    raise PricingValidationError(
+                        'PRICE_BELOW_FLOOR',
+                        f'Giá sau giảm Flash Sale mỗi khách ({int(Decimal(price_vendor_net) / Decimal(total_pax)):,} đ) thấp hơn giá sàn ({int(floor_price):,} đ).',
+                        field='vendor_voucher_code',
+                    )
                 p_disc = int(_compute_voucher_discount(resolved_vouchers['platform_voucher'], Decimal(price_vendor_net)))
+                vendor_override_rate = getattr(getattr(tour_obj, 'vendor', None), 'commission_rate', None)
+                platform_rate = Decimal(
+                    str(vendor_override_rate if vendor_override_rate is not None else fs_cfg['platform_rate'])
+                )
+                validate_platform_and_combined_discount(
+                    subtotal_before_vouchers=Decimal(subtotal_before_discount),
+                    price_vendor_net=Decimal(price_vendor_net),
+                    vendor_discount=Decimal(v_disc),
+                    platform_voucher=resolved_vouchers['platform_voucher'],
+                    platform_voucher_discount=Decimal(p_disc),
+                    eco_points_discount=Decimal(points_discount),
+                    platform_rate=platform_rate,
+                )
                 platform_discount = min(price_vendor_net, p_disc + points_discount)
                 voucher_discount = v_disc + p_disc
                 total_discount = min(subtotal_before_discount, v_disc + platform_discount)

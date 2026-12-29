@@ -29,7 +29,7 @@ export default function VendorAvatar({
         onError={() => setFailed(true)}
         className={
           imgClassName ||
-          `${className} object-cover bg-white border border-[var(--sr-border)]`
+          `${className} object-cover !bg-white border border-[var(--sr-border)]`
         }
       />
     );

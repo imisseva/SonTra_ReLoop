@@ -340,7 +340,9 @@ export const AdminDashboardPage = () => {
         0
     );
     const vouchers = Array.isArray(collabData?.vouchers) ? collabData.vouchers : [];
-    const activeVouchersCount = vouchers.filter((v) => v.is_active !== false).length;
+    const activeVouchersCount = vouchers.filter((v) =>
+      v.runtime_status ? v.runtime_status === "active" : v.is_active !== false
+    ).length;
     const openIncidentsCount = Number(collabData?.openIncidentsCount ?? 0);
 
     const collabKpiCards = [
