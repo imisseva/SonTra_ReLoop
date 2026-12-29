@@ -155,7 +155,7 @@ class VendorCompleteBookingFlowTests(TestCase):
         self.assertIsNotNone(self.ov.completed_at)
 
         notif = Notifications.objects.filter(
-            user=self.customer, notification_type='booking_completed'
+            user=self.customer, notification_type='system', title__icontains='Hoàn thành chuyến đi'
         ).first()
         self.assertIsNotNone(notif)
         self.assertIn(self.order.order_code, notif.title)

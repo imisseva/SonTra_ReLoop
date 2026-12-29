@@ -150,7 +150,7 @@ def request_customer_refund(customer, order_vendor_id, reason, bank_info=None):
             date_str = ov.scheduled_date.strftime('%d/%m/%Y') if ov.scheduled_date else 'sắp tới'
             Notifications.objects.create(
                 user_id=ov.vendor.user_id,
-                notification_type='refund_requested',
+                notification_type='system',
                 title=f"Yêu cầu hoàn tiền đơn #{ov.order.order_code}",
                 body=f"Du khách vừa gửi yêu cầu hủy & hoàn tiền cho chuyến ngày {date_str}. Lý do: {clean_reason[:120]}",
             )
@@ -308,7 +308,7 @@ def process_admin_refund(order_vendor_id, decision, admin_note='', amount_vnd=No
                 reason_suffix = f" Lý do: {clean_note}" if clean_note else ""
                 Notifications.objects.create(
                     user_id=ov.order.customer_id,
-                    notification_type='refund_rejected',
+                    notification_type='system',
                     title=f"Từ chối hoàn tiền đơn #{ov.order.order_code}",
                     body=f"Yêu cầu hoàn tiền cho đơn #{ov.order.order_code} chưa được BQL chấp thuận.{reason_suffix}",
                 )
@@ -484,14 +484,14 @@ def process_admin_refund(order_vendor_id, decision, admin_note='', amount_vnd=No
         if getattr(ov.order, 'customer_id', None):
             Notifications.objects.create(
                 user_id=ov.order.customer_id,
-                notification_type='refund_completed',
+                notification_type='system',
                 title=f"Đã hoàn tiền {amount_fmt} · Đơn #{order_code}",
                 body=f"BQL đã hoàn {amount_fmt} cho đơn #{order_code} (mã tham chiếu: {refund_ref}).",
             )
         if getattr(ov.vendor, 'user_id', None):
             Notifications.objects.create(
                 user_id=ov.vendor.user_id,
-                notification_type='refund_completed',
+                notification_type='system',
                 title=f"Đơn #{order_code} đã hủy & hoàn tiền",
                 body=f"BQL đã hoàn {amount_fmt} cho khách và giải phóng lại chỗ trên lịch khởi hành.",
             )

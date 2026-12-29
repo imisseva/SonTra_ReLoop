@@ -758,7 +758,7 @@ class VendorService:
             issue_event_voucher(trigger='order_completed', user=customer, vendor=vendor)
             Notifications.objects.create(
                 user=customer,
-                notification_type='booking_completed',
+                notification_type='system',
                 title=f'Hoàn thành chuyến đi #{order_code}',
                 body='Đơn vị lữ hành đã xác nhận hoàn thành chuyến đi. Bạn có thể gửi đánh giá trải nghiệm để nhận RE-Points.',
             )

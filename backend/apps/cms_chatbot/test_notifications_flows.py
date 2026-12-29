@@ -150,6 +150,14 @@ class NotificationFlowStandardizationTests(TestCase):
         admin_after = CommunityService.get_notifications(role='admin', user=self.admin)
         self.assertFalse(any(i['id'] == f'notif-refund-pending-{self.ov.id}' for i in admin_after))
 
+        allowed_types = {
+            'mission_assigned', 'mission_suggested', 'checkin_review_result',
+            'points_awarded', 'reward_redeemed', 'system',
+        }
+        self.assertTrue(
+            set(Notifications.objects.values_list('notification_type', flat=True)).issubset(allowed_types)
+        )
+
     def test_refund_rejection_notifies_customer(self):
         request_customer_refund(self.customer, self.ov.id, 'Muốn hủy')
         process_admin_refund(self.ov.id, 'reject', admin_note='Quá hạn hoàn miễn phí')
@@ -160,6 +168,9 @@ class NotificationFlowStandardizationTests(TestCase):
         self.assertEqual(rej['category'], 'refund')
         self.assertEqual(rej['link'], '/dashboard/bookings')
         self.assertIn('Quá hạn hoàn miễn phí', rej['content'])
+        self.assertTrue(
+            Notifications.objects.filter(user=self.customer, notification_type='system').exists()
+        )
 
     def test_customer_receives_db_notifications_and_accurate_pending_order_status(self):
         Notifications.objects.create(

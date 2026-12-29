@@ -536,7 +536,7 @@ class CommunityService:
             return 'system_alert', 'Thông báo BQL', '/vendor/dashboard'
 
         # customer
-        if ntype == 'booking_completed':
+        if ntype == 'booking_completed' or 'hoàn thành chuyến đi' in title_lower:
             return 'booking', 'Hoàn Thành Tour', '/dashboard/bookings'
         if ntype.startswith('refund') or 'hoàn tiền' in combined or 'sr-wx-105' in combined:
             return 'refund', 'Hoàn Tiền', '/dashboard/bookings'

@@ -220,16 +220,19 @@ class VendorTripAttendanceIntegrationTests(TestCase):
         )
         self.assertEqual(ret_resp.status_code, 201)
 
-        finish_resp = self.client.post(
-            f'/api/v1/vendors/schedules/{self.schedule.id}/finish/',
-            {'trip_report': 'Hoàn thành an toàn'},
-            format='json',
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            finish_resp = self.client.post(
+                f'/api/v1/vendors/schedules/{self.schedule.id}/finish/',
+                {'trip_report': 'Hoàn thành an toàn'},
+                format='json',
+            )
         self.assertEqual(finish_resp.status_code, 200)
         self.schedule.refresh_from_db()
         self.ov.refresh_from_db()
         self.assertEqual(self.schedule.status, 'completed')
         self.assertEqual(self.ov.status, 'completed')
         self.assertTrue(
-            Notifications.objects.filter(user=self.customer, notification_type='booking_completed').exists()
+            Notifications.objects.filter(
+                user=self.customer, notification_type='system', title__icontains='Hoàn thành chuyến đi'
+            ).exists()
         )
