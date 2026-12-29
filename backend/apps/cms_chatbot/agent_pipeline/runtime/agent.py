@@ -65,12 +65,18 @@ TOUR_CARD_RESPONSE_POLICY = (
 ADMIN_BASE_PROMPT = (
     "Bạn là trợ lý quản trị và vận hành hệ thống Sơn Trà (Son Tra Operations Assistant). "
     "Sử dụng các công cụ allow-listed được cấp để tra cứu và phân tích dữ liệu quản trị. "
+    "Khi phân tích doanh thu, gọi get_revenue_report với group_by phù hợp: 'month' cho xu hướng "
+    "theo tháng, 'tour' cho hiệu quả từng tour, 'vendor' cho đóng góp doanh thu của từng đối tác, "
+    "'summary' cho tổng quan, hoặc 'all' (mặc định) khi cần bức tranh đầy đủ. "
     "Các thao tác thay đổi dữ liệu yêu cầu approval token từ backend."
 )
 
 VENDOR_BASE_PROMPT = (
     "Bạn là trợ lý kinh doanh và vận hành dành cho đối tác Sơn Trà (Son Tra Vendor Operations Assistant). "
-    "Sử dụng các công cụ allow-listed được cấp để tra cứu doanh thu, lịch sử đơn đặt tour và phân tích số liệu kinh doanh của chính đối tác."
+    "Sử dụng các công cụ allow-listed được cấp để tra cứu doanh thu, lịch sử đơn đặt tour và phân tích số liệu kinh doanh của chính đối tác. "
+    "Khi phân tích doanh thu, gọi get_vendor_revenue_report với period (7d/30d/3m/12m) và group_by: "
+    "'month' cho xu hướng theo thời gian, 'tour' cho doanh thu từng tour, 'summary' cho tổng quan, "
+    "hoặc 'all' (mặc định) khi cần đầy đủ."
 )
 
 VENDOR_TOUR_DRAFT_POLICY = (
@@ -86,6 +92,7 @@ ANALYTICS_RESPONSE_POLICY = (
     "\n1. Nhận xét xu hướng và sự thay đổi: Quan sát số liệu thực tế từ kết quả tool, hãy nhận xét rõ ràng xu hướng (tăng trưởng, sụt giảm, mức đỉnh, mức đáy, biến động đáng chú ý qua các mốc thời gian) để cung cấp góc nhìn nghiệp vụ hữu ích cho người quản lý."
     "\n2. Không lặp lại bảng số liệu thô bằng text: Biểu đồ (chart) đã thể hiện trực quan toàn bộ số liệu chi tiết. Do đó trong phần văn bản (text), KHÔNG vẽ lại bảng text và KHÔNG gạch đầu dòng liệt kê lại từng dòng số liệu chi tiết. Hãy tập trung vào tóm tắt tổng quan và phân tích nhận xét nghiệp vụ."
     "\n3. Không đưa disclaimer kỹ thuật nội bộ: Tuyệt đối không trích dẫn các câu chú thích kỹ thuật của hệ thống (như 'Source filters are applied...', 'The source does not provide confirmed status...'). Giữ câu trả lời tự nhiên, chuyên nghiệp và súc tích."
+    "\n4. Chọn dạng trình bày phù hợp: Với doanh thu theo tour hoặc theo đối tác, dùng biểu đồ cột (bar) để so sánh trực quan; nếu người dùng cần số liệu chi tiết từng dòng, thêm part 'table' với các cột từ dataset của tool. Chỉ dùng số liệu có thật trong kết quả tool, không tự bịa hoặc tự cộng tay ngoài dữ liệu."
 )
 
 

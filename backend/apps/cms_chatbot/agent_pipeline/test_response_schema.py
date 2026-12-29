@@ -11,6 +11,7 @@ from .runtime.history import load_chat_history, save_chat_turn
 from .runtime.response_schema import (
     parse_and_validate_response,
     validate_and_normalize_chart,
+    validate_and_normalize_table,
 )
 
 
@@ -133,6 +134,60 @@ class ResponseSchemaTests(unittest.TestCase):
         parts, answer = parse_and_validate_response(raw)
         self.assertEqual(len(parts), 1)
         self.assertEqual(parts[0]["type"], "text")
+
+    def test_json_with_text_and_table_matches_schema(self):
+        raw = json.dumps({
+            "parts": [
+                {"type": "text", "text": "Doanh thu theo đối tác:"},
+                {
+                    "type": "table",
+                    "table": {
+                        "title": "Đóng góp của đối tác",
+                        "description": "Đơn vị: VND",
+                        "columns": [
+                            {"key": "name", "label": "Đối tác", "type": "string", "unit": ""},
+                            {"key": "revenue", "label": "Doanh thu", "type": "number", "unit": "VND"},
+                        ],
+                        "rows": [{"name": "Vendor X", "revenue": 1713500}],
+                    },
+                },
+            ]
+        })
+        parts, answer = parse_and_validate_response(raw)
+        self.assertEqual(len(parts), 2)
+        self.assertEqual(parts[0]["type"], "text")
+        self.assertEqual(parts[1]["type"], "table")
+        table = parts[1]["table"]
+        self.assertEqual(table["title"], "Đóng góp của đối tác")
+        self.assertEqual(table["columns"][0]["key"], "name")
+        self.assertEqual(table["columns"][1]["unit"], "VND")
+        self.assertEqual(table["rows"][0]["revenue"], 1713500)
+        self.assertEqual(answer, "Doanh thu theo đối tác:")
+
+    def test_table_columns_are_inferred_and_invalid_tables_dropped(self):
+        normalized = validate_and_normalize_table({
+            "title": "Theo tour",
+            "rows": [{"tour_name": "Tour A", "revenue": 100, "pct": 80.5}],
+        })
+        self.assertIsNotNone(normalized)
+        self.assertEqual([c["key"] for c in normalized["columns"]], ["tour_name", "revenue", "pct"])
+        self.assertEqual([c["type"] for c in normalized["columns"]], ["string", "number", "number"])
+        self.assertIsNone(validate_and_normalize_table({"columns": [{"key": "name"}]}))
+
+        parts, answer = parse_and_validate_response(json.dumps({
+            "parts": [{"type": "table", "table": {"title": "Rỗng", "rows": []}}]
+        }))
+        self.assertEqual(len(parts), 1)
+        self.assertEqual(parts[0]["type"], "text")
+
+        parts, answer = parse_and_validate_response(json.dumps({
+            "parts": [{"type": "table", "table": {
+                "title": "Bảng doanh thu",
+                "rows": [{"name": "A", "revenue": 1}],
+            }}]
+        }))
+        self.assertEqual(parts[0]["type"], "table")
+        self.assertEqual(answer, "Bảng doanh thu")
 
     def test_agent_loop_returns_validated_parts(self):
         provider = MockQueueProvider([

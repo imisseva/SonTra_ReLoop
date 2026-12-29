@@ -10,7 +10,7 @@ VALID_CHART_TYPES = frozenset(
 CHART_RESPONSE_SCHEMA_INSTRUCTION = (
     "\n\nĐỊNH DẠNG PHẢN HỒI (RESPONSE SCHEMA):"
     "\nBạn có thể trả lời bằng văn bản thuần túy hoặc cấu trúc JSON có chứa biểu đồ/dữ liệu trực quan khi phù hợp."
-    "\nKhi cần trình bày dữ liệu dạng biểu đồ (chart), hãy trả về một đối tượng JSON duy nhất có trường 'parts' với cấu trúc sau:"
+    "\nKhi cần trình bày dữ liệu dạng biểu đồ (chart) hoặc bảng (table), hãy trả về một đối tượng JSON duy nhất có trường 'parts' với cấu trúc sau:"
     "\n{"
     '\n  "parts": ['
     '\n    {"type": "text", "text": "Phần nhận xét xu hướng, đánh giá sự thay đổi và tóm tắt tổng quan súc tích (không vẽ bảng hay liệt kê lại từng dòng số liệu)..." },'
@@ -33,10 +33,25 @@ CHART_RESPONSE_SCHEMA_INSTRUCTION = (
     '\n          {"label": "Tháng 2", "revenue": 1500000}'
     '\n        ]'
     '\n      }'
+    '\n    },'
+    '\n    {'
+    '\n      "type": "table",'
+    '\n      "table": {'
+    '\n        "title": "Tiêu đề bảng",'
+    '\n        "description": "Mô tả ngắn (ví dụ: Đơn vị: VND)",'
+    '\n        "columns": ['
+    '\n          {"key": "name", "label": "Đối tác", "type": "string", "unit": ""},'
+    '\n          {"key": "revenue", "label": "Doanh thu", "type": "number", "unit": "VND"}'
+    '\n        ],'
+    '\n        "rows": ['
+    '\n          {"name": "Đối tác A", "revenue": 1000000}'
+    '\n        ]'
+    '\n      }'
     '\n    }'
     '\n  ]'
     "\n}"
     "\nLưu ý: Chỉ trực quan hóa dữ liệu có thật từ tin nhắn của người dùng hoặc kết quả từ công cụ (tools)."
+    "\nKhông cần dùng chart/table cho câu trả lời văn bản thông thường; không lặp lại toàn bộ bảng số liệu trong text."
 )
 
 
@@ -122,6 +137,78 @@ def validate_and_normalize_chart(chart_obj: Any) -> dict[str, Any] | None:
     }
 
 
+def validate_and_normalize_table(table_obj: Any) -> dict[str, Any] | None:
+    """Validate and normalize a table object for assistant message parts.
+
+    Returns {"title", "description", "columns", "rows"} or None when invalid.
+    """
+    if not isinstance(table_obj, dict):
+        return None
+    title = str(table_obj.get("title", "")).strip()
+    description = str(table_obj.get("description", "")).strip()
+
+    raw_rows = table_obj.get("rows")
+    rows = [row for row in raw_rows if isinstance(row, dict)] if isinstance(raw_rows, list) else []
+    if not rows:
+        return None
+    rows = rows[:100]
+
+    raw_columns = table_obj.get("columns")
+    columns: list[dict[str, Any]] = []
+    if isinstance(raw_columns, list):
+        seen = set()
+        for col in raw_columns:
+            if isinstance(col, dict):
+                key = str(col.get("key") or col.get("name") or "").strip()
+                if not key or key in seen:
+                    continue
+                label = str(col.get("label") or col.get("name") or key).strip()
+                ctype = str(col.get("type") or "").strip().lower()
+                unit = str(col.get("unit") or "").strip()
+            elif isinstance(col, str) and col.strip():
+                key = label = col.strip()
+                ctype, unit = "", ""
+            else:
+                continue
+            if ctype not in ("string", "number"):
+                sample = next((row.get(key) for row in rows if row.get(key) is not None), None)
+                ctype = "number" if isinstance(sample, (int, float)) and not isinstance(sample, bool) else "string"
+            columns.append({"key": key, "label": label, "type": ctype, "unit": unit})
+            seen.add(key)
+
+    if not columns:
+        keys: list[str] = []
+        for row in rows[:20]:
+            for key in row.keys():
+                if key not in keys:
+                    keys.append(key)
+        for key in keys:
+            sample = next((row.get(key) for row in rows if row.get(key) is not None), None)
+            ctype = "number" if isinstance(sample, (int, float)) and not isinstance(sample, bool) else "string"
+            columns.append({"key": key, "label": key, "type": ctype, "unit": ""})
+
+    if not columns:
+        return None
+
+    normalized_rows = []
+    for row in rows:
+        item = {}
+        for col in columns:
+            value = row.get(col["key"])
+            if value is None or isinstance(value, (int, float, str, bool)):
+                item[col["key"]] = value
+            else:
+                item[col["key"]] = str(value)
+        normalized_rows.append(item)
+
+    return {
+        "title": title,
+        "description": description,
+        "columns": columns,
+        "rows": normalized_rows,
+    }
+
+
 def validate_and_normalize_part(part: Any) -> dict[str, Any] | None:
     """Validate and normalize an individual message part."""
     if not isinstance(part, dict):
@@ -129,7 +216,7 @@ def validate_and_normalize_part(part: Any) -> dict[str, Any] | None:
 
     part_type = str(part.get("type", "")).strip().lower()
 
-    if part_type == "text" or ("text" in part and "chart" not in part):
+    if part_type == "text" or ("text" in part and "chart" not in part and "table" not in part):
         text_val = str(part.get("text", "")).strip()
         if text_val:
             return {"type": "text", "text": text_val}
@@ -142,6 +229,15 @@ def validate_and_normalize_part(part: Any) -> dict[str, Any] | None:
         normalized_chart = validate_and_normalize_chart(raw_chart)
         if normalized_chart is not None:
             return {"type": "chart", "chart": normalized_chart}
+        return None
+
+    if part_type == "table" or "table" in part:
+        if "table" in part and not isinstance(part["table"], dict):
+            return None
+        raw_table = part.get("table") if isinstance(part.get("table"), dict) else part
+        normalized_table = validate_and_normalize_table(raw_table)
+        if normalized_table is not None:
+            return {"type": "table", "table": normalized_table}
         return None
 
     return None
@@ -216,11 +312,24 @@ def parse_and_validate_response(content: str) -> tuple[list[dict[str, Any]], str
             norm_chart = validate_and_normalize_chart(extracted_json["chart"])
             if norm_chart:
                 parts.append({"type": "chart", "chart": norm_chart})
+        elif "table" in extracted_json:
+            if "text" in extracted_json or "answer" in extracted_json:
+                txt = str(extracted_json.get("text") or extracted_json.get("answer", "")).strip()
+                if txt:
+                    parts.append({"type": "text", "text": txt})
+            norm_table = validate_and_normalize_table(extracted_json["table"])
+            if norm_table:
+                parts.append({"type": "table", "table": norm_table})
         elif "series" in extracted_json and "data" in extracted_json:
             # Chart object given at top-level
             norm_chart = validate_and_normalize_chart(extracted_json)
             if norm_chart:
                 parts.append({"type": "chart", "chart": norm_chart})
+        elif "columns" in extracted_json and "rows" in extracted_json:
+            # Table object given at top-level
+            norm_table = validate_and_normalize_table(extracted_json)
+            if norm_table:
+                parts.append({"type": "table", "table": norm_table})
         elif "text" in extracted_json or "answer" in extracted_json:
             txt = str(extracted_json.get("text") or extracted_json.get("answer", "")).strip()
             if txt:
@@ -246,9 +355,13 @@ def parse_and_validate_response(content: str) -> tuple[list[dict[str, Any]], str
     text_pieces = [p["text"] for p in parts if p["type"] == "text"]
     if text_pieces:
         answer = "\n\n".join(text_pieces)
-    else:
-        # If only chart parts exist, use the chart's title or default description
+    elif parts[0]["type"] == "chart":
         first_chart = parts[0]["chart"]
         answer = first_chart.get("title") or first_chart.get("description") or "Biểu đồ dữ liệu"
+    elif parts[0]["type"] == "table":
+        first_table = parts[0]["table"]
+        answer = first_table.get("title") or first_table.get("description") or "Bảng dữ liệu"
+    else:
+        answer = ""
 
     return parts, answer

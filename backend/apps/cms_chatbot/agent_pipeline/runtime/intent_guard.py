@@ -106,6 +106,8 @@ ROLE_INTENT_SAMPLES = {
                 "Phân tích khách hàng của tôi",
                 "Báo cáo booking của đối tác",
                 "Doanh thu theo tour",
+                "Tour nào bán tốt nhất",
+                "So sánh doanh thu các tour của tôi",
                 "Tỷ lệ lấp đầy tour",
                 "Khách hàng quay lại",
             ],
@@ -172,6 +174,9 @@ ROLE_INTENT_SAMPLES = {
             [
                 "Doanh thu hệ thống",
                 "Báo cáo tài chính",
+                "Doanh thu theo tour",
+                "Doanh thu theo đối tác",
+                "Phân tích doanh thu theo vendor",
                 "Giải ngân cho đối tác",
                 "Quỹ bảo tồn",
                 "Đối soát thanh toán",
@@ -232,6 +237,8 @@ ROLE_INTENT_SAMPLES = {
             [
                 "Doanh thu hệ thống",
                 "Báo cáo tài chính",
+                "Doanh thu theo tour",
+                "Doanh thu theo đối tác",
                 "Giải ngân cho đối tác",
                 "Quỹ bảo tồn",
             ],
