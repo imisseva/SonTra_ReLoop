@@ -157,8 +157,7 @@ test('BookingsPage hides customer self-complete button and unlocks review only w
   assert.ok(!text.includes('Đánh giá chuyến đi'));
 });
 
-test('VendorBookingsPage marks confirmed booking completed via PATCH /vendors/bookings/:id/status/', async () => {
-  const patchCalls = [];
+test('VendorBookingsPage hides manual mark-completed button and relies on trip attendance for confirmed bookings', async () => {
   axiosMod.api.get = async (url) => {
     if (String(url).includes('/vendors/bookings/')) {
       return {
@@ -173,6 +172,7 @@ test('VendorBookingsPage marks confirmed booking completed via PATCH /vendors/bo
                 customer_phone: '0905111222',
                 customer_email: 'a@example.com',
                 experience_name: 'Tour Suối Đá',
+                tour_schedule_id: 99,
                 booking_date: '2026-12-30',
                 booking_date_formatted: '30/12/2026',
                 time_slot: '06:00 - 10:30',
@@ -193,15 +193,6 @@ test('VendorBookingsPage marks confirmed booking completed via PATCH /vendors/bo
     }
     return { data: { status: 'success', data: [] } };
   };
-  axiosMod.api.patch = async (url, body) => {
-    patchCalls.push({ url, body });
-    return {
-      data: {
-        status: 'success',
-        data: { id: '501', status: 'completed', status_label: 'Hoàn thành' },
-      },
-    };
-  };
 
   const renderer = TestRenderer.create(
     React.createElement(
@@ -217,20 +208,16 @@ test('VendorBookingsPage marks confirmed booking completed via PATCH /vendors/bo
   mountedRenderers.add(renderer);
   await act(async () => { await flushAsync(40); });
 
-  const completeBtn = renderer.root.find(
-    (n) => n.type === 'button' && collectText(n).includes('Đánh dấu hoàn thành')
-  );
-  await act(async () => {
-    completeBtn.props.onClick();
-    await flushAsync(40);
-  });
-
-  assert.equal(patchCalls.length, 1);
-  assert.equal(patchCalls[0].url, '/vendors/bookings/501/status/');
-  assert.deepEqual(patchCalls[0].body, { status: 'completed' });
-  assert.ok(collectText(renderer.root).includes('Đã cập nhật đơn #501 thành "Đã hoàn thành"'));
   assert.equal(
     renderer.root.findAll((n) => n.type === 'button' && collectText(n).includes('Đánh dấu hoàn thành')).length,
     0
   );
+  assert.equal(
+    renderer.root.findAll((n) => n.type === 'button' && collectText(n).includes('Điểm danh từng người & Chốt chuyến')).length,
+    1
+  );
+  const cancelBtn = renderer.root.find(
+    (n) => n.type === 'button' && collectText(n).includes('Hủy đơn')
+  );
+  assert.ok(String(cancelBtn.props.className).includes('w-full'));
 });

@@ -340,6 +340,9 @@ export const VendorBookingsPage = () => {
     selectedBooking && filteredBookings.some((b) => b.id === selectedBooking.id)
       ? selectedBooking
       : filteredBookings[0] || null;
+  const canConfirmActiveDetail =
+    activeDetail?.status === "waiting_confirmation" ||
+    activeDetail?.status === "waiting_payment";
 
   const experienceOptions = experiences.map((exp) => ({
     value: String(exp.id),
@@ -895,14 +898,15 @@ export const VendorBookingsPage = () => {
                       type="button"
                       disabled={updatingStatusId === activeDetail.id}
                       onClick={() => handleUpdateStatus(activeDetail.id, "cancelled")}
-                      className="sr-btn sr-btn-destructive"
+                      className={`sr-btn sr-btn-destructive ${
+                        canConfirmActiveDetail ? "" : "w-full"
+                      }`.trim()}
                     >
                       <XCircle size={15} aria-hidden="true" />
                       <span>Hủy đơn</span>
                     </button>
 
-                    {activeDetail.status === "waiting_confirmation" ||
-                    activeDetail.status === "waiting_payment" ? (
+                    {canConfirmActiveDetail && (
                       <button
                         type="button"
                         disabled={updatingStatusId === activeDetail.id}
@@ -914,23 +918,7 @@ export const VendorBookingsPage = () => {
                           {updatingStatusId === activeDetail.id ? "Đang cập nhật..." : "Xác nhận đơn"}
                         </span>
                       </button>
-                    ) : !["requested", "in_review", "approved", "refunded"].includes(
-                        activeDetail.refund_status
-                      ) ? (
-                      <button
-                        type="button"
-                        disabled={updatingStatusId === activeDetail.id}
-                        onClick={() => handleUpdateStatus(activeDetail.id, "completed")}
-                        className="sr-btn sr-btn-primary flex-1"
-                      >
-                        <UserCheck size={15} aria-hidden="true" />
-                        <span>
-                          {updatingStatusId === activeDetail.id
-                            ? "Đang cập nhật..."
-                            : "Đánh dấu hoàn thành"}
-                        </span>
-                      </button>
-                    ) : null}
+                    )}
                   </div>
                 )}
 
