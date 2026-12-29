@@ -1,18 +1,23 @@
-import React, { useEffect, useState } from "react";
-import { Award, CheckCircle2, Printer, ShieldAlert } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Award, CheckCircle2, Compass, Download, Printer, ShieldAlert } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import rewardService from "../../../services/rewardService";
+import EcoCertificateCard, { exportCertificateToPdf } from "../../dashboard/components/EcoCertificateCard";
 
 export default function CertificateVerifyPage() {
   const { code } = useParams();
   const [loading, setLoading] = useState(true);
   const [cert, setCert] = useState(null);
   const [error, setError] = useState("");
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfMessage, setPdfMessage] = useState("");
+  const certRef = useRef(null);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
+    setPdfMessage("");
     rewardService
       .verifyCertificate(code)
       .then((data) => {
@@ -32,13 +37,31 @@ export default function CertificateVerifyPage() {
 
   const currentUrl = typeof window !== "undefined" ? window.location.href : "";
 
+  const handleDownloadPdf = async () => {
+    if (!cert || !certRef.current || exportingPdf) return;
+    setExportingPdf(true);
+    setPdfMessage("");
+    try {
+      await exportCertificateToPdf(certRef.current, cert.certificate_code);
+      setPdfMessage(`Đã tải file PDF chứng nhận ${cert.certificate_code}.`);
+    } catch (err) {
+      console.warn("PDF export failed, opening print dialog:", err);
+      setPdfMessage("Trình duyệt chưa xuất trực tiếp được PDF, đã mở hộp thoại In / Lưu PDF.");
+      if (typeof window !== "undefined") window.print();
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#F5F7F4] px-4 py-12 flex items-center justify-center">
-      <div className="w-full max-w-xl rounded-3xl bg-white p-8 shadow-xl border border-[#DCE5DF]">
+    <div className="min-h-screen bg-gradient-to-br from-[#F3F8F4] via-[#FAFBF8] to-[#EEF5F0] px-4 py-8 sm:py-12">
+      <div className="mx-auto w-full max-w-5xl space-y-5">
         {loading ? (
-          <p className="text-center text-sm text-[#4A514C]">Đang xác thực chứng nhận {code}...</p>
+          <div className="rounded-3xl bg-white p-12 text-center shadow-lg border border-[#DCE5DF]">
+            <p className="text-sm text-[#4A514C] m-0">Đang xác thực chứng nhận {code}...</p>
+          </div>
         ) : error || !cert?.is_valid ? (
-          <div className="text-center space-y-3">
+          <div className="mx-auto max-w-lg rounded-3xl bg-white p-8 text-center shadow-xl border border-[#DCE5DF] space-y-3">
             <ShieldAlert className="mx-auto h-12 w-12 text-amber-600" />
             <h1 className="text-xl font-bold text-[#191C1A] font-fraunces m-0">
               Chứng nhận không hợp lệ
@@ -46,72 +69,78 @@ export default function CertificateVerifyPage() {
             <p className="text-sm text-[#4A514C] m-0">{error}</p>
             <Link
               to="/"
-              className="inline-block mt-3 rounded-xl bg-[#2F5D4A] px-5 py-2.5 text-xs font-semibold text-white no-underline"
+              className="inline-block mt-3 rounded-xl bg-[#1B5E3A] px-5 py-2.5 text-xs font-semibold text-white no-underline hover:bg-[#14472C]"
             >
               Về trang chủ Sơn Trà ReLoop
             </Link>
           </div>
         ) : (
-          <div className="space-y-6">
-            <div className="flex items-start justify-between gap-4 border-b border-[#E6ECE8] pb-5">
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DCEBE3] px-3 py-1 text-xs font-bold text-[#2F5D4A]">
-                  <CheckCircle2 className="h-4 w-4" /> Chứng nhận đã xác thực
+          <>
+            {/* Verification Status Banner */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3.5 shadow-xs border border-[#CFE2D5]">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#E7F4EC] text-[#1B5E3A]">
+                  <CheckCircle2 className="h-5 w-5" />
                 </span>
-                <h1 className="mt-3 text-2xl font-bold text-[#191C1A] font-fraunces m-0">
-                  {cert.challenge_title}
-                </h1>
-                <p className="mt-1 text-sm text-[#4A514C] m-0">
-                  Cấp cho: <strong className="text-[#191C1A]">{cert.customer_name}</strong>
-                </p>
+                <div>
+                  <div className="text-sm font-bold text-[#1B5E3A]">
+                    Chứng nhận điện tử đã xác thực chính thức
+                  </div>
+                  <div className="text-xs text-[#5B6E63]">
+                    Mã chứng nhận: <strong className="font-mono text-[#1B3326]">{cert.certificate_code}</strong> · Cấp ngày {cert.issued_date || "—"}
+                  </div>
+                </div>
               </div>
-              <div className="rounded-xl bg-[#F7F9F7] p-2 border border-[#DCE5DF] text-center shrink-0">
-                <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=96x96&data=${encodeURIComponent(currentUrl)}`}
-                  alt={`QR ${cert.certificate_code}`}
-                  className="h-20 w-20 block"
-                />
-                <span className="mt-1 block text-[10px] font-mono text-[#4A514C]">
-                  {cert.certificate_code}
-                </span>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#C6D6CB] bg-white px-3.5 py-2 text-xs font-semibold text-[#1B3326] cursor-pointer hover:bg-[#F1F7F3]"
+                >
+                  <Printer className="h-3.5 w-3.5" /> In
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={exportingPdf}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B5E3A] px-4 py-2 text-xs font-semibold text-white border-0 cursor-pointer hover:bg-[#14472C] disabled:opacity-60"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {exportingPdf ? "Đang xuất PDF..." : "Tải chứng nhận PDF"}
+                </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div className="rounded-2xl bg-[#F7F9F7] p-3.5">
-                <span className="block text-xs text-[#6B7A72]">Mã chứng nhận</span>
-                <strong className="font-mono text-[#191C1A]">{cert.certificate_code}</strong>
+            {pdfMessage && (
+              <div className="rounded-xl bg-[#E7F4EC] px-4 py-2 text-xs font-medium text-[#1B5E3A]">
+                {pdfMessage}
               </div>
-              <div className="rounded-2xl bg-[#F7F9F7] p-3.5">
-                <span className="block text-xs text-[#6B7A72]">Ngày cấp</span>
-                <strong className="text-[#191C1A]">{cert.issued_date || "—"}</strong>
-              </div>
-              <div className="rounded-2xl bg-[#F7F9F7] p-3.5">
-                <span className="block text-xs text-[#6B7A72]">Điểm đóng góp xanh</span>
-                <strong className="text-[#2F5D4A]">+{cert.reward_points || 0} RE-Points</strong>
-              </div>
-              <div className="rounded-2xl bg-[#F7F9F7] p-3.5">
-                <span className="block text-xs text-[#6B7A72]">Rác đã thu gom</span>
-                <strong className="text-[#191C1A]">
-                  {cert.trash_kg > 0 ? `${cert.trash_kg} kg` : "Hoàn thành nhiệm vụ"}
-                </strong>
-              </div>
-            </div>
+            )}
 
-            <div className="flex items-center justify-between pt-2">
-              <div className="flex items-center gap-2 text-xs text-[#6B7A72]">
-                <Award className="h-4 w-4 text-[#2F5D4A]" />
-                <span>Sơn Trà ReLoop · Du lịch sinh thái tuần hoàn</span>
+            {/* Full Luxury Certificate */}
+            <EcoCertificateCard
+              ref={certRef}
+              certificate={cert}
+              verifyUrl={currentUrl}
+            />
+
+            {/* Encouraging footer CTA */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-5 py-3.5 border border-[#DCE5DF] text-xs text-[#516159]">
+              <div className="flex items-center gap-2">
+                <Award className="h-4 w-4 text-[#C89B3C]" />
+                <span>
+                  Khám phá thêm hành trình xanh tại Bán đảo Sơn Trà để sưu tầm trọn bộ huy hiệu &amp; tích lũy RE-Points.
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2F5D4A] px-4 py-2 text-xs font-semibold text-white border-0 cursor-pointer hover:bg-[#244A3A]"
+              <Link
+                to="/tour"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#E7F4EC] px-3.5 py-2 font-semibold text-[#1B5E3A] no-underline hover:bg-[#D4ECE0]"
               >
-                <Printer className="h-3.5 w-3.5" /> In / Lưu PDF
-              </button>
+                <Compass className="h-3.5 w-3.5" /> Khám phá tour xanh
+              </Link>
             </div>
-          </div>
+          </>
         )}
       </div>
     </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, BadgeCheck, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, List, MessageSquare, Minus, Navigation, Pencil, Plus, RefreshCw, ShoppingCart, Star, UserCheck, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BadgeCheck, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, List, MessageSquare, Minus, Navigation, Pencil, Plus, RefreshCw, ShoppingCart, Sparkles, Star, UserCheck, X } from "lucide-react";
 import TourGuideReviewForm from "../../../components/reviews/TourGuideReviewForm";
 import { api } from "../../../lib/axios";
 import { useAppQuery, useSyncedQueryState } from "../../../lib/queryClient";
@@ -15,16 +15,25 @@ import {
   useFlashSaleRealtime,
   useNowTick,
 } from "../../../hooks/useFlashSaleRealtime";
+import {
+  formatRealtimeCountdown,
+  formatSessionWindow,
+  resolveRealFlashSession,
+} from "../../../utils/flashSaleSession";
 import rewardService from "../../../services/rewardService";
 import RouteMapPreview from "../../../components/common/RouteMapPreview";
 import PayOSPaymentModal from "../components/PayOSPaymentModal";
 import { extractErrorMessage } from "../../../utils/apiError";
 import { calculateClientTierQuote } from "../../../utils/flashSalePricing";
+import {
+  collectCustomerBookingSlots,
+  findCustomerScheduleConflict,
+} from "../../../utils/guideSchedule";
 import { computeVoucherDiscount, evaluateVoucherEligibility } from "../../../utils/voucherUtils";
 import { paypalService, openPayPalCheckout } from "../../../services/paypalService";
 import { vnpayService, openVNPayCheckout } from "../../../services/vnpayService";
 import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
-import { UserEmptyState } from "../../../components/ui/UserPrimitives";
+import { UserEmptyState, UserModalShell } from "../../../components/ui/UserPrimitives";
 import { resolveTrailImage } from "../../../utils/trailImages";
 import { trackBookingComplete } from "../../../utils/analytics";
 import VendorProfileModal from "../components/VendorProfileModal";
@@ -63,15 +72,6 @@ const SORT_OPTIONS = [
   { value: "price_asc", label: "Giá thấp đến cao" },
   { value: "price_desc", label: "Giá cao đến thấp" },
 ];
-const FLASH_SLOTS = ["07:00", "09:00", "11:00", "13:00", "15:00"];
-
-const formatCountdown = (seconds) => {
-  const safe = Math.max(0, Number(seconds) || 0);
-  const h = Math.floor(safe / 3600);
-  const m = Math.floor((safe % 3600) / 60);
-  const s = safe % 60;
-  return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
-};
 
 export default function TrekkingFigmaPage({ flashOnly = false }) {
   const navigate = useNavigate();
@@ -81,6 +81,21 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
   const { user, points = 0, refreshEcoData } = useUserEco();
   const [searchParams] = useSearchParams();
   const initialTour = tourId ? location.state?.tour || null : null;
+
+  const userBookingsQuery = useAppQuery({
+    queryKey: qk.userBookings(),
+    enabled: Boolean(user?.id),
+    queryFn: async () => {
+      const res = await api.get("/tours/my-bookings/");
+      const data = res.data?.status === "success" ? res.data?.data : res.data;
+      return Array.isArray(data) ? data : [];
+    },
+    ...QUERY_TIERS.PORTAL,
+  });
+  const activeCustomerSlots = useMemo(
+    () => collectCustomerBookingSlots(userBookingsQuery.data || []),
+    [userBookingsQuery.data]
+  );
 
   const [filter, setFilter] = useState(searchParams.get("gps") ? "gps" : "all");
   const [tourTypeFilter, setTourTypeFilter] = useState("all");
@@ -187,6 +202,34 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
   const [bookingError, setBookingError] = useState("");
   const [cartFeedback, setCartFeedback] = useState("");
   const tourCart = useTourCart();
+
+  const activeCartSlots = useMemo(
+    () =>
+      collectCustomerBookingSlots(
+        (tourCart?.items || []).map((it) => ({
+          ...it,
+          status: "cart",
+          payment_status: "pending",
+          refund_status: "none",
+        }))
+      ),
+    [tourCart?.items]
+  );
+
+  const getScheduleBookingConflict = (sch) => {
+    const existing = findCustomerScheduleConflict(sch, activeCustomerSlots);
+    if (!existing) return null;
+    const orderNote = existing.orderCode ? ` (mã đơn ${existing.orderCode})` : "";
+    return `Bạn đã đặt tour "${existing.tourTitle}" trùng khung giờ ngày ${existing.dateLabel} (${existing.timeLabel})${orderNote}. Vui lòng chọn chuyến khác.`;
+  };
+
+  const selectedScheduleConflict = useMemo(() => {
+    for (const sch of selectedSchedules) {
+      const msg = getScheduleBookingConflict(sch);
+      if (msg) return msg;
+    }
+    return "";
+  }, [selectedSchedules, activeCustomerSlots]);
   const [priceChangeConflict, setPriceChangeConflict] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(null);
@@ -227,13 +270,11 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
   const [inlineReviewOpen, setInlineReviewOpen] = useState(false);
   const [inlineEditOpen, setInlineEditOpen] = useState(false);
   const [inlineFeedback, setInlineFeedback] = useState("");
-  const [submittingInlineReview, setSubmittingInlineReview] = useState(false);
   const [reportingReviewId, setReportingReviewId] = useState(null);
   const [reportReason, setReportReason] = useState("");
 
   const [flashData, setFlashData] = useState(null);
   const [loadingFlash, setLoadingFlash] = useState(true);
-  const [selectedFlashSlot, setSelectedFlashSlot] = useState(null);
   const [remindedSlots, setRemindedSlots] = useState([]);
   const [flashLayout, setFlashLayout] = useState("grid");
   const [vendorModalTarget, setVendorModalTarget] = useState(null);
@@ -322,9 +363,19 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
 
   const loadToursList = React.useCallback(() => toursQuery.refetch(), [toursQuery.refetch]);
 
+  const resolvedFlash = useMemo(
+    () => resolveRealFlashSession(flashData, nowMs),
+    [flashData, nowMs]
+  );
+  const currentFlashSession = resolvedFlash.currentSession;
+  const nextFlashSession = resolvedFlash.nextSession;
+  const currentFlashPhase = resolvedFlash.phase;
+
   const syncSelectedFlashItem = React.useCallback((nextFlashData) => {
-    const items = nextFlashData?.session?.items || [];
-    const prevItems = prevFlashRef.current?.session?.items || [];
+    const { currentSession } = resolveRealFlashSession(nextFlashData, Date.now());
+    const { currentSession: prevSession } = resolveRealFlashSession(prevFlashRef.current, Date.now());
+    const items = currentSession?.items || nextFlashData?.session?.items || [];
+    const prevItems = prevSession?.items || prevFlashRef.current?.session?.items || [];
 
     // Social Proof Toast & Pulse when another user books a Flash Sale slot
     for (const nextItem of items) {
@@ -381,7 +432,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
   const refreshFlashAndTours = React.useCallback(async () => {
     try {
       const [flashRes, toursRes] = await Promise.allSettled([
-        flashSaleService.getActiveSession(),
+        flashSaleService.getActiveSession({ force: true, includeSessions: flashOnly }),
         api.get("/tours/"),
       ]);
       if (flashRes.status === "fulfilled") {
@@ -395,12 +446,12 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
     } catch {
       // keep current state on silent refresh
     }
-  }, [syncSelectedFlashItem]);
+  }, [flashOnly, syncSelectedFlashItem]);
 
   useEffect(() => {
     let mounted = true;
     flashSaleService
-      .getActiveSession()
+      .getActiveSession({ force: true, includeSessions: flashOnly })
       .then((data) => {
         if (mounted) {
           prevFlashRef.current = data;
@@ -416,21 +467,31 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [flashOnly]);
 
   useFlashSaleRealtime(refreshFlashAndTours);
 
-  const flashSeconds = computeRemainingSeconds(flashData?.session, nowMs);
+  const flashSeconds = computeRemainingSeconds(
+    currentFlashSession
+      ? {
+          ...currentFlashSession,
+          is_live: currentFlashPhase === "live",
+          is_upcoming: currentFlashPhase === "upcoming",
+          is_ended: currentFlashPhase === "ended",
+        }
+      : flashData?.session,
+    nowMs
+  );
 
   useEffect(() => {
-    const sess = flashData?.session;
-    if (!sess || sess.is_ended) return;
-    const key = `${sess.id}:${sess.end_time || sess.start_time}`;
+    const sess = currentFlashSession || flashData?.session;
+    if (!sess || currentFlashPhase === "ended") return;
+    const key = `${sess.id}:${currentFlashPhase}:${sess.end_time || sess.start_time}`;
     if (flashSeconds === 0 && expiredSessionRef.current !== key) {
       expiredSessionRef.current = key;
       refreshFlashAndTours();
     }
-  }, [flashSeconds, flashData?.session, refreshFlashAndTours]);
+  }, [flashSeconds, currentFlashSession, currentFlashPhase, flashData?.session, refreshFlashAndTours]);
 
   useEffect(() => {
     if (!liveFlashToast) return undefined;
@@ -505,9 +566,13 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
   }, [tourId, location.state]);
 
   const tours = useMemo(() => {
-    const canShowEnded = flashData?.session_type === "ended";
+    const canShowEnded = currentFlashPhase === "ended";
     if (flashOnly) {
-      const sessionItems = Array.isArray(flashData?.session?.items) ? flashData.session.items : [];
+      const sessionItems = Array.isArray(currentFlashSession?.items)
+        ? currentFlashSession.items
+        : Array.isArray(flashData?.session?.items)
+          ? flashData.session.items
+          : [];
       return sessionItems
         .filter((item) => item.status === "approved" && (canShowEnded || !item.is_sold_out))
         .map((flashItem, idx) => {
@@ -610,7 +675,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
         remaining_slots: tourRemaining,
       };
     });
-  }, [rows, flashData, flashOnly]);
+  }, [rows, currentFlashSession, currentFlashPhase, flashData, flashOnly]);
 
   const sortByPopularityAndNewest = (a, b) => {
     const revDiff = Number(b.total_reviews || 0) - Number(a.total_reviews || 0);
@@ -734,64 +799,35 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
     }));
   }, [visibleTours]);
 
-  const isLiveFlash = flashData?.session_type === "live";
-  const isUpcomingFlash = flashData?.session_type === "upcoming";
-  const isEndedFlash = flashData?.session_type === "ended";
   const loadingList = loadingTours || (flashOnly && loadingFlash);
 
-  const sessionSlotIndex = useMemo(() => {
-    const start = flashData?.session?.start_time ? new Date(flashData.session.start_time) : null;
-    const startHour = start && !Number.isNaN(start.getTime()) ? start.getHours() : 9;
-    const exactIndex = FLASH_SLOTS.findIndex((slot) => Number(slot.slice(0, 2)) === startHour);
-    return exactIndex >= 0 ? exactIndex : 1;
-  }, [flashData?.session?.start_time]);
-
-  const liveSlotIndex = useMemo(() => {
-    if (isUpcomingFlash) return -1;
-    if (isLiveFlash) return sessionSlotIndex;
-    return FLASH_SLOTS.length;
-  }, [isLiveFlash, isUpcomingFlash, sessionSlotIndex]);
-
-  useEffect(() => {
-    if (!flashOnly) return;
-    const defaultIndex = isUpcomingFlash ? 0 : isEndedFlash ? sessionSlotIndex : Math.max(0, liveSlotIndex);
-    setSelectedFlashSlot(FLASH_SLOTS[Math.min(defaultIndex, FLASH_SLOTS.length - 1)]);
-  }, [flashOnly, flashData?.session?.id, isUpcomingFlash, isEndedFlash, liveSlotIndex, sessionSlotIndex]);
-
-  const selectedSlotIndex = Math.max(
-    0,
-    FLASH_SLOTS.indexOf(selectedFlashSlot || FLASH_SLOTS[Math.max(0, liveSlotIndex)])
-  );
-  const flashMode =
-    selectedSlotIndex < liveSlotIndex
-      ? "expired"
-      : selectedSlotIndex > liveSlotIndex || isUpcomingFlash
-      ? "remind"
-      : "book";
-  const hasFlashSession = Boolean(flashData?.has_session && flashData?.session);
+  const flashMode = currentFlashSession
+    ? currentFlashPhase === "live"
+      ? "book"
+      : currentFlashPhase === "upcoming"
+        ? "remind"
+        : "expired"
+    : "expired";
+  const hasFlashSession = Boolean(currentFlashSession);
   const countdownValue = hasFlashSession
     ? flashSeconds > 0
-      ? formatCountdown(flashSeconds)
-      : flashData?.session?.countdown_text || null
+      ? formatRealtimeCountdown(flashSeconds)
+      : currentFlashSession?.countdown_text || null
     : null;
 
   const slotCountdownLabel = useMemo(() => {
+    if (!currentFlashSession) return "Chưa có phiên mở";
     if (flashMode === "expired") return "Phiên đã kết thúc";
     if (flashMode === "book") {
       return countdownValue ? `Kết thúc sau ${countdownValue}` : "Phiên đang mở";
     }
-    if (isUpcomingFlash && selectedSlotIndex === sessionSlotIndex && countdownValue) {
-      return `Mở sau ${countdownValue}`;
-    }
-    const slotHour = Number((selectedFlashSlot || "09:00").slice(0, 2));
-    const target = new Date(nowMs);
-    target.setHours(slotHour, 0, 0, 0);
-    if (target.getTime() <= nowMs) {
-      target.setDate(target.getDate() + 1);
-    }
-    const diffSec = Math.max(0, Math.floor((target.getTime() - nowMs) / 1000));
-    return `Mở sau ${formatCountdown(diffSec)}`;
-  }, [flashMode, countdownValue, isUpcomingFlash, selectedSlotIndex, sessionSlotIndex, selectedFlashSlot, nowMs]);
+    return countdownValue ? `Mở sau ${countdownValue}` : "Sắp diễn ra";
+  }, [currentFlashSession, flashMode, countdownValue]);
+
+  const currentSessionWindowLabel = useMemo(
+    () => formatSessionWindow(currentFlashSession),
+    [currentFlashSession]
+  );
 
   const chooseTour = async (tour) => {
     setSelected(tour);
@@ -866,6 +902,10 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
       setBookingError("Vui lòng chọn ít nhất một chuyến khởi hành.");
       return;
     }
+    if (selectedScheduleConflict) {
+      setBookingError(selectedScheduleConflict);
+      return;
+    }
     if (!bookingForm.customer_name.trim()) {
       setBookingError("Vui lòng nhập họ và tên người đặt.");
       return;
@@ -882,6 +922,12 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
     if (insufficientSchedule) {
       setBookingError(
         `Chuyến ${insufficientSchedule.formatted_date || insufficientSchedule.departure_date} chỉ còn ${insufficientSchedule.remaining_slots} chỗ.`
+      );
+      return;
+    }
+    if (!healthDeclared) {
+      setBookingError(
+        "Vui lòng hoàn tất xác nhận sức khỏe cho tất cả người tham gia (người lớn ký thay trẻ em)."
       );
       return;
     }
@@ -954,7 +1000,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
           deposit_percent:
             payDeposit && selected.tour_type === "organized" ? Number(depositPercent) : undefined,
           use_points_discount: Boolean(usePointsDiscount && points >= 200),
-        });
+        }, { timeout: 45000 });
         data = response.data?.status === "success" ? response.data.data : response.data;
         setReceipt(data);
         trackBookingComplete(data, selected);
@@ -1019,8 +1065,11 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
         });
       } else {
         const errData = error?.response?.data;
-        if (errData?.code) {
-          setBookingError(`[${errData.code}] ${errData.message}`);
+        if (errData?.code === "CUSTOMER_SCHEDULE_CONFLICT") {
+          setBookingError(errData.message);
+          userBookingsQuery.refetch();
+        } else if (errData?.message) {
+          setBookingError(errData.message);
         } else {
           setBookingError(
             extractErrorMessage(error, "Không thể tạo đơn đặt tour. Vui lòng kiểm tra đăng nhập và thử lại.")
@@ -1037,6 +1086,22 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
     if (selectedSchedules.length === 0) {
       setBookingError("Vui lòng chọn ít nhất một chuyến khởi hành trước khi thêm vào giỏ.");
       return;
+    }
+    if (selectedScheduleConflict) {
+      setBookingError(selectedScheduleConflict);
+      return;
+    }
+    for (const sch of selectedSchedules) {
+      const otherCartSlots = activeCartSlots.filter(
+        (slot) => !(String(slot.tourId) === String(selected.id) && String(slot.scheduleId) === String(sch.id))
+      );
+      const cartConflict = findCustomerScheduleConflict(sch, otherCartSlots);
+      if (cartConflict) {
+        setBookingError(
+          `Chuyến này trùng khung giờ (${cartConflict.timeLabel} ngày ${cartConflict.dateLabel}) với tour "${cartConflict.tourTitle}" đang có trong giỏ hàng.`
+        );
+        return;
+      }
     }
     setBookingError("");
     let anyClamped = false;
@@ -1225,7 +1290,15 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
     );
     const selectedVoucherObj = selectedVoucherItem?.eligible ? selectedVoucherItem.v : null;
     const voucherDiscount = selectedVoucherObj ? selectedVoucherItem.discountPreview : 0;
-    const pointsDiscount = usePointsDiscount && points >= 200 ? 40000 : 0;
+    const pointsDiscount = usePointsDiscount && points >= 200
+      ? Math.min(40000, Math.max(0, subtotal - voucherDiscount))
+      : 0;
+    const isCombinedCapExceeded = Boolean(
+      selectedVoucherObj &&
+        selectedVoucherObj.trigger !== "weather_cancel" &&
+        subtotal > 0 &&
+        voucherDiscount + pointsDiscount > Math.floor(subtotal * 0.3)
+    );
     const finalTotal = Math.max(0, subtotal - voucherDiscount - pointsDiscount);
 
     const effectiveTotalReviews = Number(reviewStats.total_reviews ?? selected.total_reviews ?? tourReviews.length ?? 0);
@@ -1239,27 +1312,6 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
         ? tourReviews
         : tourReviews.filter((r) => Number(r.rating) === Number(reviewStarFilter));
     const displayedTourReviews = showAllReviews ? filteredTourReviews : filteredTourReviews.slice(0, 5);
-
-    const handleCompleteAndOpenInlineReview = async () => {
-      if (!userReviewState.order_vendor_id || submittingInlineReview) return;
-      setSubmittingInlineReview(true);
-      setInlineFeedback("");
-      try {
-        await api.post(`/tours/my-bookings/${userReviewState.order_vendor_id}/complete/`);
-        setUserReviewState((prev) => ({
-          ...prev,
-          can_review: true,
-          can_complete_and_review: false,
-          booking_status: "completed",
-        }));
-        setInlineReviewOpen(true);
-        setInlineFeedback("Đã xác nhận hoàn thành chuyến đi! Hãy chấm điểm Tour và Hướng dẫn viên.");
-      } catch (err) {
-        setInlineFeedback(extractErrorMessage(err, "Không thể xác nhận hoàn thành chuyến đi."));
-      } finally {
-        setSubmittingInlineReview(false);
-      }
-    };
 
     const handleReviewFormSuccess = async (payload, mode) => {
       const saved = payload?.data || {};
@@ -1448,21 +1500,13 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                   </button>
                 )}
 
-                {!userReviewState.can_review && userReviewState.can_complete_and_review && (
-                  <button
-                    type="button"
-                    disabled={submittingInlineReview}
-                    className="sr-btn sr-btn-secondary sr-btn-sm"
-                    onClick={handleCompleteAndOpenInlineReview}
-                  >
-                    <CheckCircle2 size={14} aria-hidden="true" />
-                    <span>
-                      {submittingInlineReview
-                        ? "Đang xác nhận..."
-                        : `Xác nhận hoàn thành & Đánh giá (+${reviewStats.next_review_points || 10} RE-Points)`}
+                {!userReviewState.can_review &&
+                  userReviewState.booking_status === "confirmed" &&
+                  !userReviewState.has_reviewed && (
+                    <span className="text-xs text-[var(--sr-text-muted)] bg-[var(--sr-bg-page)] border border-[var(--sr-border)] rounded-lg px-2.5 py-1">
+                      Đơn vị lữ hành sẽ xác nhận hoàn thành sau chuyến đi để mở đánh giá.
                     </span>
-                  </button>
-                )}
+                  )}
 
                 {userReviewState.has_reviewed && !userReviewState.can_review && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -1575,7 +1619,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                   {reviewStats.top_tags.map((item) => (
                     <span
                       key={item.tag}
-                      className="rounded-full border border-[var(--sr-border)] bg-white px-2.5 py-0.5 text-xs text-[var(--sr-accent-ink)] font-medium"
+                      className="rounded-full border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] px-2.5 py-0.5 text-xs text-[var(--sr-accent-ink)] font-medium"
                     >
                       {item.tag} ({item.count})
                     </span>
@@ -1603,7 +1647,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                       className={`px-2.5 py-1 rounded-full border text-xs cursor-pointer transition-colors ${
                         reviewStarFilter === chip.id
                           ? "border-[var(--sr-accent)] bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)] font-semibold"
-                          : "border-[var(--sr-border)] bg-white text-[var(--sr-text-secondary)] hover:border-[var(--sr-border-strong)]"
+                          : "border-[var(--sr-border)] bg-[var(--sr-bg-surface)] text-[var(--sr-text-secondary)] hover:border-[var(--sr-border-strong)]"
                       }`}
                     >
                       {chip.label}
@@ -1676,7 +1720,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                             )}
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sr-border)] bg-white px-2 py-0.5 text-xs font-semibold text-[var(--sr-text-primary)] sr-tabular">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] px-2 py-0.5 text-xs font-semibold text-[var(--sr-text-primary)] sr-tabular">
                               Tour {starCount}★
                             </span>
                             {guideStar !== null && (
@@ -1705,7 +1749,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                             {allTags.map((tag, idx) => (
                               <span
                                 key={`${rev.id}-tag-${idx}`}
-                                className="rounded-full bg-white border border-[var(--sr-border)] px-2 py-0.5 text-xs text-[var(--sr-text-secondary)]"
+                                className="rounded-full bg-[var(--sr-bg-surface)] border border-[var(--sr-border)] px-2 py-0.5 text-xs text-[var(--sr-text-secondary)]"
                               >
                                 {tag}
                               </span>
@@ -1738,7 +1782,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                         )}
 
                         {rev.vendor_reply && (
-                          <div className="mt-1 rounded-lg border border-[var(--sr-border)] bg-white px-3 py-2 text-xs flex flex-col gap-1">
+                          <div className="mt-1 rounded-lg border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] px-3 py-2 text-xs flex flex-col gap-1">
                             <div className="flex items-center justify-between text-xs text-[var(--sr-accent-ink)]">
                               <strong>Phản hồi từ {rev.vendor_name || selected.vendor_name || "Đơn vị tổ chức"}</strong>
                               {rev.replied_at && <span className="text-[var(--sr-text-muted)] sr-tabular">{rev.replied_at}</span>}
@@ -1842,6 +1886,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                     >
                       {schedules.map((sch) => {
                         const isActive = selectedSchedules.some((s) => String(s.id) === String(sch.id));
+                        const hasBookedOverlap = Boolean(findCustomerScheduleConflict(sch, activeCustomerSlots));
                         return (
                           <button
                             key={sch.id}
@@ -1852,7 +1897,9 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                             className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs cursor-pointer transition-colors ${
                               isActive
                                 ? "bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] font-semibold"
-                                : "text-[var(--sr-text-primary)] hover:bg-[var(--sr-bg-page)]"
+                                : hasBookedOverlap
+                                  ? "bg-amber-50/70 text-[var(--sr-text-primary)] hover:bg-amber-50"
+                                  : "text-[var(--sr-text-primary)] hover:bg-[var(--sr-bg-page)]"
                             }`}
                           >
                             <span className="flex items-center gap-2 min-w-0">
@@ -1867,7 +1914,13 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                               </span>
                               <span className="truncate">
                                 {sch.formatted_date || sch.departure_date} · {String(sch.start_time || "").slice(0, 5)}
+                                {sch.end_time ? `–${String(sch.end_time).slice(0, 5)}` : ""}
                               </span>
+                              {hasBookedOverlap && (
+                                <span className="shrink-0 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+                                  Trùng lịch đã đặt
+                                </span>
+                              )}
                             </span>
                             <span className="sr-tabular shrink-0 text-xs">Còn {sch.remaining_slots} chỗ</span>
                           </button>
@@ -1879,6 +1932,15 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
               ) : (
                 <div className="px-3 py-2.5 rounded-lg border border-[var(--sr-border)] text-xs text-[var(--sr-text-muted)]">
                   Chưa có lịch khởi hành còn chỗ từ máy chủ
+                </div>
+              )}
+              {selectedScheduleConflict && (
+                <div
+                  role="alert"
+                  className="mt-2 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                >
+                  <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+                  <span>{selectedScheduleConflict}</span>
                 </div>
               )}
             </div>
@@ -2112,9 +2174,18 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                             <span className="text-xs text-[var(--sr-text-muted)] truncate">
                               {!eligible
                                 ? reason
-                                : v.min_order_value && Number(v.min_order_value) > 0
-                                  ? `Đơn tối thiểu ${money(v.min_order_value)} · Giảm ${money(discountPreview)}`
-                                  : `Giảm ${money(discountPreview)}${v.expires_at ? ` · HSD ${v.expires_at}` : ""}`}
+                                : [
+                                    v.discount_percent && v.max_discount && Number(v.max_discount) > 0
+                                      ? `Tối đa ${money(v.max_discount)}`
+                                      : "",
+                                    v.min_order_value && Number(v.min_order_value) > 0
+                                      ? `Đơn từ ${money(v.min_order_value)}`
+                                      : "",
+                                    `Giảm ${money(discountPreview)}`,
+                                    v.expires_at ? `HSD ${v.expires_at}` : "",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
                             </span>
                           </div>
                           <span className="shrink-0 font-semibold text-[var(--sr-accent)]">
@@ -2226,7 +2297,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                 <div className="font-semibold">Giá Flash Sale vừa thay đổi</div>
                 <p className="m-0">{priceChangeConflict.message}</p>
                 {Array.isArray(priceChangeConflict.breakdown) && priceChangeConflict.breakdown.length > 0 && (
-                  <div className="rounded-lg bg-white/80 p-2 space-y-1 text-[var(--sr-text-primary)]">
+                  <div className="rounded-lg bg-[var(--sr-bg-surface)] p-2 space-y-1 text-[var(--sr-text-primary)]">
                     {priceChangeConflict.breakdown.map((row) => (
                       <div key={row.tier_index} className="flex justify-between sr-tabular">
                         <span>
@@ -2255,12 +2326,6 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                   </button>
                 </div>
               </div>
-            )}
-
-            {bookingError && (
-              <p className="text-xs text-[var(--sr-urgent-ink)]" role="alert">
-                {bookingError}
-              </p>
             )}
 
             <div className="flex flex-col gap-2 pt-3 border-t border-[var(--sr-border)]">
@@ -2308,6 +2373,14 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                   <span className="sr-tabular">-{money(pointsDiscount)}</span>
                 </div>
               )}
+              {isCombinedCapExceeded && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-[var(--sr-terra-border)] bg-[var(--sr-terra-soft)] px-2.5 py-2 text-xs text-[var(--sr-terra-ink)]"
+                >
+                  Tổng giảm giá (voucher + RE-Points) vượt trần tối đa 30% giá trị đơn. Vui lòng bỏ chọn RE-Points hoặc đổi voucher khác.
+                </div>
+              )}
               {["group", "organized"].includes(selected.tour_type) && (
                 <div className="rounded-lg border border-[var(--sr-border)] bg-[var(--sr-bg-page)] p-2.5 text-xs space-y-2">
                   <label className="flex items-center gap-2 cursor-pointer font-medium text-[var(--sr-text-primary)]">
@@ -2341,7 +2414,10 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                 <input
                   type="checkbox"
                   checked={healthDeclared}
-                  onChange={(e) => setHealthDeclared(e.target.checked)}
+                  onChange={(e) => {
+                    setHealthDeclared(e.target.checked);
+                    if (bookingError) setBookingError("");
+                  }}
                   className="mt-0.5"
                 />
                 <span>
@@ -2369,7 +2445,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                 <button
                   type="button"
                   className="sr-btn sr-btn-primary sr-btn-lg sr-btn-block"
-                  disabled={submitting || selectedSchedules.length === 0}
+                  disabled={submitting || selectedSchedules.length === 0 || isCombinedCapExceeded}
                   onClick={() => validateAndSubmitBooking()}
                 >
                   {submitting ? "Đang xử lý đơn đặt..." : "Xác nhận & Thanh toán"}
@@ -2403,6 +2479,8 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
           }}
           onCancelled={() => {
             setReceipt(null);
+            setBookingError("");
+            userBookingsQuery.refetch();
             refreshFlashAndTours();
             refreshEcoData?.();
             rewardService.fetchMyVouchers().then((v) => {
@@ -2417,6 +2495,29 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
           }}
         />
         <VendorProfileModal vendor={vendorModalTarget} onClose={() => setVendorModalTarget(null)} />
+        <UserModalShell
+          isOpen={Boolean(bookingError)}
+          onClose={() => setBookingError("")}
+          title="Cảnh báo đặt tour"
+          maxWidth="max-w-md"
+          footer={
+            <button
+              type="button"
+              className="sr-btn sr-btn-primary sr-btn-sm"
+              onClick={() => setBookingError("")}
+            >
+              Đã hiểu
+            </button>
+          }
+        >
+          <div
+            className="flex items-start gap-3 rounded-xl border border-[var(--sr-terra-border)] bg-[var(--sr-warn-soft)] p-3.5 text-sm text-[var(--sr-terra-ink)]"
+            role="alert"
+          >
+            <AlertTriangle size={18} className="shrink-0 mt-0.5 text-[var(--sr-warn)]" aria-hidden="true" />
+            <p className="m-0 leading-relaxed">{bookingError}</p>
+          </div>
+        </UserModalShell>
       </div>
     );
   }
@@ -2443,7 +2544,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
       const isExpired = flashMode === "expired";
       const isSoldOut = remaining <= 0;
       const isLowStock = !isExpired && !isSoldOut && (remaining <= 5 || fillPct >= 75);
-      const isReminded = remindedSlots.includes(`${selectedFlashSlot}-${deal.id}`);
+      const isReminded = remindedSlots.includes(`${currentFlashSession?.id || "none"}-${deal.id}`);
       const isDisabled = isExpired || (flashMode !== "remind" && isSoldOut);
       const buttonLabel =
         flashMode === "remind"
@@ -2471,7 +2572,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
 
     const handleDealAction = (deal) => {
       if (flashMode === "remind") {
-        setRemindedSlots((prev) => [...new Set([...prev, `${selectedFlashSlot}-${deal.id}`])]);
+        setRemindedSlots((prev) => [...new Set([...prev, `${currentFlashSession?.id || "none"}-${deal.id}`])]);
         return;
       }
       openBooking(deal, 1);
@@ -2490,63 +2591,78 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
         <PageHeader
           title="Flash Sale suất khởi hành"
           subtitle="Giá ưu đãi theo số chỗ trống thực tế từ các đơn vị lữ hành Sơn Trà"
-          actions={
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="sr-tabs" role="tablist" aria-label="Phiên Flash sale">
-                {FLASH_SLOTS.map((slot) => (
-                  <button
-                    key={slot}
-                    type="button"
-                    role="tab"
-                    aria-selected={selectedFlashSlot === slot}
-                    onClick={() => setSelectedFlashSlot(slot)}
-                    className={`sr-tab ${selectedFlashSlot === slot ? "is-selected" : ""}`}
-                  >
-                    Phiên {slot}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-2">
-                <span
-                  className={`sr-badge ${
-                    flashMode === "book"
-                      ? "sr-badge-moss"
-                      : flashMode === "remind"
-                        ? "sr-badge-warn"
-                        : "sr-badge-neutral"
-                  }`}
-                >
+        />
+
+        {/* Unified Session Info Banner & Layout Switcher Card */}
+        <section className="sr-fs-session-banner" aria-label="Thông tin phiên Flash Sale">
+          <div className="flex flex-col gap-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {currentFlashSession ? (
+                <div className="inline-flex items-center gap-2 text-base font-bold text-[var(--sr-text-primary)]">
+                  <Clock size={18} className="text-[var(--sr-terra)] shrink-0" aria-hidden="true" />
+                  <span>{currentFlashSession.session_name || "Phiên giờ vàng"}</span>
+                  {currentSessionWindowLabel && (
+                    <span className="text-sm font-medium text-[var(--sr-text-muted)] sr-tabular">
+                      ({currentSessionWindowLabel})
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <span className="text-base font-bold text-[var(--sr-text-primary)]">
+                  Flash Sale Sơn Trà
+                </span>
+              )}
+              <span
+                className={`sr-badge ${
+                  flashMode === "book"
+                    ? "sr-badge-moss"
+                    : flashMode === "remind"
+                      ? "sr-badge-terra"
+                      : "sr-badge-neutral"
+                }`}
+              >
+                <span className="sr-badge-dot" aria-hidden="true" />
+                <span>
                   {flashMode === "book"
                     ? "Đang diễn ra"
                     : flashMode === "remind"
                       ? "Chưa diễn ra"
-                      : "Đã kết thúc"}
+                      : currentFlashSession
+                        ? "Đã kết thúc"
+                        : "Chưa mở phiên"}
                 </span>
-                {flashMode !== "expired" && (
-                  <span className="sr-urgent-text text-sm sr-tabular" role="timer" aria-live="off">
-                    {slotCountdownLabel}
-                  </span>
-                )}
-              </div>
+              </span>
+              {currentFlashSession && flashMode !== "expired" && (
+                <span className="sr-terra-pill px-2.5 py-0.5 rounded-full text-sm font-bold sr-tabular" role="timer" aria-live="off">
+                  {slotCountdownLabel}
+                </span>
+              )}
             </div>
-          }
-        />
 
-        {/* Toolbar: Count + Grid/List Layout Switcher */}
-        <div className="sr-fs-toolbar">
-          <p className="sr-fs-count">
-            {loadingList
-              ? "Đang tải danh sách suất ưu đãi..."
-              : `${visibleTours.length} suất khởi hành trong phiên ${selectedFlashSlot || ""}`}
-          </p>
-          <div className="sr-fs-view-toggle" role="group" aria-label="Kiểu hiển thị">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--sr-text-secondary)]">
+              <p className="m-0">
+                {loadingList
+                  ? "Đang tải danh sách suất ưu đãi..."
+                  : currentFlashSession
+                    ? `${visibleTours.length} suất khởi hành trong phiên "${currentFlashSession.session_name}"`
+                    : "Hiện chưa có phiên Flash Sale nào đang mở"}
+              </p>
+              {nextFlashSession && (
+                <span className="text-[var(--sr-text-muted)] sr-tabular">
+                  · Tiếp theo: {nextFlashSession.session_name} ({formatSessionWindow(nextFlashSession)})
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="sr-fs-view-toggle shrink-0" role="group" aria-label="Kiểu hiển thị">
             <button
               type="button"
               onClick={() => setFlashLayout("grid")}
               aria-pressed={flashLayout === "grid"}
               className={`sr-fs-view-btn ${flashLayout === "grid" ? "is-active" : ""}`}
             >
-              <LayoutGrid size={14} aria-hidden="true" />
+              <LayoutGrid size={15} aria-hidden="true" />
               <span>Thẻ</span>
             </button>
             <button
@@ -2555,11 +2671,11 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
               aria-pressed={flashLayout === "list"}
               className={`sr-fs-view-btn ${flashLayout === "list" ? "is-active" : ""}`}
             >
-              <List size={14} aria-hidden="true" />
+              <List size={15} aria-hidden="true" />
               <span>Danh sách</span>
             </button>
           </div>
-        </div>
+        </section>
 
         {/* Flash Sale Cards / List */}
         {loadingList ? (
@@ -2681,6 +2797,51 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                 </article>
               );
             })}
+
+            {visibleTours.length > 0 && visibleTours.length < 3 && (
+              <aside
+                aria-label="Mẹo săn Flash Sale giờ vàng"
+                className={`sr-surface p-6 flex flex-col justify-between gap-4 ${
+                  visibleTours.length === 1 ? "lg:col-span-2" : "lg:col-span-1"
+                }`}
+              >
+                <div className="flex flex-col gap-3">
+                  <div className="inline-flex items-center gap-2 self-start sr-terra-pill px-3 py-1 rounded-full text-xs font-semibold">
+                    <Sparkles size={13} aria-hidden="true" />
+                    <span>Mẹo săn suất giờ vàng</span>
+                  </div>
+                  <h2 className="sr-h2 m-0">Đặt sớm — giữ giá ưu đãi thực tế</h2>
+                  <p className="text-[15px] leading-relaxed text-[var(--sr-text-secondary)] m-0 max-w-xl">
+                    Giá Flash Sale cập nhật theo số chỗ trống còn lại từ đơn vị lữ hành Sơn Trà. Suất ưu đãi có thể hết nhanh khi đoàn gần đủ khách.
+                  </p>
+                  <ul className="m-0 pl-5 flex flex-col gap-1.5 text-sm text-[var(--sr-text-secondary)]">
+                    <li>Kiểm tra lịch khởi hành và điểm tập kết trước khi thanh toán.</li>
+                    <li>Mỗi chuyến hoàn thành vẫn được cộng đủ RE-Points và chứng nhận xanh.</li>
+                    {nextFlashSession && (
+                      <li>
+                        Phiên kế tiếp: <strong className="text-[var(--sr-text-primary)]">{nextFlashSession.session_name}</strong> ({formatSessionWindow(nextFlashSession)}).
+                      </li>
+                    )}
+                  </ul>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    className="sr-btn sr-btn-primary"
+                    onClick={() => navigate("/dashboard/trekking")}
+                  >
+                    Khám phá tất cả tuyến trekking
+                  </button>
+                  <button
+                    type="button"
+                    className="sr-btn sr-btn-secondary"
+                    onClick={() => navigate("/dashboard/marketplace")}
+                  >
+                    Xem voucher khả dụng
+                  </button>
+                </div>
+              </aside>
+            )}
           </section>
         ) : (
           <section className="sr-fs-list" aria-label="Danh sách suất Flash Sale dạng hàng">
@@ -2842,7 +3003,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
       {leadExploreTour && (
         <section className="sr-photo-showcase" aria-label="Tuyến nổi bật">
           <article
-            className="flex flex-col gap-3 cursor-pointer"
+            className="sr-surface p-5 md:p-6 flex flex-col gap-4 cursor-pointer hover:shadow-md transition-shadow"
             onClick={() => openDetail(leadExploreTour)}
           >
             <div className="relative">
@@ -2897,24 +3058,28 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
             </div>
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="sr-h2">{leadExploreTour.title}</h2>
-                <p className="sr-feature-meta">
+                <h2 className="text-xl md:text-2xl font-bold text-[var(--sr-text-primary)] m-0 leading-snug tracking-tight">
+                  {leadExploreTour.title}
+                </h2>
+                <p className="text-[15px] text-[var(--sr-text-secondary)] m-0 mt-1">
                   {leadExploreTour.distance} km · {leadExploreTour.duration_hours} giờ · {leadExploreTour.vendor_name} ·{" "}
                   {leadExploreTour.total_reviews > 0
                     ? `★ ${leadExploreTour.avg_rating.toFixed(1)} (${leadExploreTour.total_reviews})`
                     : "Tuyến mới · Đã duyệt BQL"}
                 </p>
               </div>
-              <div className="text-right shrink-0">
-                <div className="font-semibold sr-tabular">{money(leadExploreTour.promo_price)}</div>
-                <span className="text-xs font-medium text-[var(--sr-accent)]">Xem chi tiết</span>
+              <div className="text-right shrink-0 flex flex-col items-end gap-1.5">
+                <div className="text-xl md:text-2xl font-extrabold text-[var(--sr-text-primary)] sr-tabular">
+                  {money(leadExploreTour.promo_price)}
+                </div>
+                <span className="sr-btn sr-btn-primary sr-btn-sm">Xem chi tiết</span>
               </div>
             </div>
           </article>
 
           <aside
             aria-label="Đánh giá tuyến nổi bật"
-            className="rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-surface)] p-4 flex flex-col justify-between gap-3"
+            className="rounded-2xl bg-[var(--sr-bg-surface)] shadow-sm ring-1 ring-forest-900/5 p-5 flex flex-col justify-between gap-3"
           >
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--sr-border)]">
@@ -2981,7 +3146,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
             <button
               type="button"
               onClick={() => openDetail(leadExploreTour)}
-              className="sr-btn sr-btn-secondary sr-btn-sm w-full justify-center"
+              className="sr-btn sr-btn-primary sr-btn-sm w-full justify-center"
             >
               Xem chi tiết & tất cả đánh giá
             </button>
@@ -2990,11 +3155,11 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
       )}
 
       {/* Vendor-Grouped All-Tours Accordion */}
-      <section className="flex flex-col gap-3 pt-5 border-t border-[var(--sr-border)]">
+      <section className="sr-surface p-5 md:p-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="sr-h2 m-0">Tất cả tuyến đang mở đặt chỗ</h2>
           {!loadingTours && !toursError && visibleTours.length > 0 && (
-            <span className="text-xs text-[var(--sr-text-muted)]">
+            <span className="text-sm text-[var(--sr-text-secondary)]">
               {vendorGroups.length} đơn vị · {visibleTours.length} tuyến · Bấm vào đơn vị để xem các tour
             </span>
           )}
@@ -3066,8 +3231,10 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
               return (
                 <div
                   key={group.key}
-                  className={`rounded-2xl border bg-[var(--sr-surface)] overflow-hidden transition-colors ${
-                    isExpanded ? "border-[var(--sr-accent)]" : "border-[var(--sr-border)]"
+                  className={`rounded-2xl overflow-hidden transition-shadow ${
+                    isExpanded
+                      ? "bg-[var(--sr-bg-surface)] ring-2 ring-[var(--sr-accent)] shadow-sm"
+                      : "bg-[var(--sr-bg-page)]/55 ring-1 ring-forest-900/8"
                   }`}
                 >
                   <div
@@ -3091,7 +3258,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                         brandName={group.vendor_name}
                         fallbackText={group.initials}
                         className="w-11 h-11 rounded-xl bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] font-bold text-sm flex items-center justify-center shrink-0 border border-[var(--sr-border)]"
-                        imgClassName="w-11 h-11 rounded-xl object-cover border border-[var(--sr-border)] bg-white shrink-0"
+                        imgClassName="w-11 h-11 rounded-xl object-cover border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] shrink-0"
                       />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -3102,7 +3269,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                               e.stopPropagation();
                               setVendorModalTarget(group.sampleTour);
                             }}
-                            className="text-sm font-semibold text-[var(--sr-text-primary)] hover:text-[var(--sr-accent)] hover:underline truncate bg-transparent border-0 p-0 cursor-pointer text-left"
+                            className="text-base font-bold text-[var(--sr-text-primary)] hover:text-[var(--sr-accent)] hover:underline truncate bg-transparent border-0 p-0 cursor-pointer text-left"
                           >
                             {group.vendor_name}
                           </button>
@@ -3176,7 +3343,7 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                         <tbody>
                           {group.tours.map((tour) => (
                             <tr key={tour.id}>
-                              <td className="font-medium text-[var(--sr-text-primary)]">
+                              <td className="font-semibold text-[15px] text-[var(--sr-text-primary)]">
                                 <div>{tour.title}</div>
                                 <div className="flex flex-wrap items-center gap-1.5 text-xs font-normal text-[var(--sr-text-muted)]">
                                   <span>{tour.tour_type_label}</span>
@@ -3206,16 +3373,16 @@ export default function TrekkingFigmaPage({ flashOnly = false }) {
                               <td className="sr-hide-mobile text-[var(--sr-accent)] font-medium">
                                 Còn {tour.remaining_slots} chỗ
                               </td>
-                              <td className="font-semibold text-[var(--sr-text-primary)] sr-tabular">
+                              <td className="text-base font-bold text-[var(--sr-text-primary)] sr-tabular">
                                 {money(tour.promo_price)}
                               </td>
                               <td>
                                 <button
                                   type="button"
-                                  className="sr-btn sr-btn-secondary sr-btn-sm"
+                                  className="sr-btn sr-btn-primary sr-btn-sm"
                                   onClick={() => openDetail(tour)}
                                 >
-                                  Chi tiết
+                                  Xem chi tiết
                                 </button>
                               </td>
                             </tr>

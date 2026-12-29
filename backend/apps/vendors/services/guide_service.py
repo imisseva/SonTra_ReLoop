@@ -1,3 +1,4 @@
+import datetime
 from django.db import transaction
 from django.utils import timezone
 from django.db.models import Q
@@ -85,3 +86,99 @@ class VendorGuideService:
                 languages=data.get('languages', []),
                 experience_years=data.get('experience_years', 0),
             )
+
+    @classmethod
+    def list_guide_schedules(
+        cls,
+        vendor_user_id,
+        *,
+        guide_id=None,
+        date=None,
+        date_from=None,
+        date_to=None,
+        include_past=False,
+    ):
+        guides_qs = cls.list_guides(vendor_user_id).filter(
+            user__role='guide',
+            user__status='active',
+        ).order_by('user__name', 'id')
+        guides = list(guides_qs)
+        guide_ids = [g.id for g in guides]
+
+        schedules_qs = (
+            TourSchedules.objects.filter(
+                tour__vendor__user_id=vendor_user_id,
+                tour__vendor__deleted_at__isnull=True,
+                tour__deleted_at__isnull=True,
+                guide_id__in=guide_ids,
+            )
+            .exclude(status__in=('cancelled', 'canceled'))
+            .select_related('tour', 'guide__user')
+            .order_by('departure_date', 'start_time', 'id')
+        )
+
+        if guide_id not in (None, ''):
+            try:
+                schedules_qs = schedules_qs.filter(guide_id=int(guide_id))
+            except (TypeError, ValueError) as exc:
+                raise ValidationError({'guide_id': 'Mã hướng dẫn viên không hợp lệ.'}) from exc
+
+        def _parse_iso_date(raw, field_name):
+            try:
+                return datetime.date.fromisoformat(str(raw).strip())
+            except ValueError as exc:
+                raise ValidationError({field_name: 'Định dạng ngày không hợp lệ (YYYY-MM-DD).'}) from exc
+
+        if date:
+            schedules_qs = schedules_qs.filter(departure_date=_parse_iso_date(date, 'date'))
+        else:
+            if date_from:
+                schedules_qs = schedules_qs.filter(departure_date__gte=_parse_iso_date(date_from, 'date_from'))
+            elif not include_past and not date_to:
+                cutoff = timezone.localdate() - datetime.timedelta(days=7)
+                schedules_qs = schedules_qs.filter(
+                    Q(departure_date__gte=cutoff) | Q(status__in=('in_progress', 'running'))
+                )
+            if date_to:
+                schedules_qs = schedules_qs.filter(departure_date__lte=_parse_iso_date(date_to, 'date_to'))
+
+        guide_payload = [{
+            'id': g.id,
+            'name': g.user.name,
+            'email': g.user.email,
+            'phone': g.user.phone,
+            'status': g.user.status,
+            'license_number': g.license_number or '',
+            'languages': g.languages or [],
+            'experience_years': g.experience_years or 0,
+        } for g in guides]
+
+        schedule_payload = []
+        for sch in schedules_qs:
+            start_str = sch.start_time.strftime('%H:%M') if hasattr(sch.start_time, 'strftime') else str(sch.start_time)[:5]
+            end_str = sch.end_time.strftime('%H:%M') if hasattr(sch.end_time, 'strftime') else str(sch.end_time)[:5]
+            dep_iso = sch.departure_date.isoformat() if hasattr(sch.departure_date, 'isoformat') else str(sch.departure_date)
+            dep_fmt = sch.departure_date.strftime('%d/%m/%Y') if hasattr(sch.departure_date, 'strftime') else dep_iso
+            schedule_payload.append({
+                'id': sch.id,
+                'tour_id': sch.tour_id,
+                'tour_title': sch.tour.title,
+                'tour_code': getattr(sch.tour, 'tour_code', None),
+                'schedule_code': getattr(sch, 'schedule_code', None),
+                'guide_id': sch.guide_id,
+                'guide_name': sch.guide.user.name if sch.guide_id and getattr(sch.guide, 'user', None) else '',
+                'departure_date': dep_iso,
+                'formatted_date': dep_fmt,
+                'start_time': start_str,
+                'end_time': end_str,
+                'time_slot': f'{start_str} - {end_str}',
+                'booked_count': max(0, int(sch.booked_count or 0)),
+                'max_capacity': int(sch.max_capacity or 0),
+                'status': sch.status,
+                'special_notes': sch.special_notes or '',
+            })
+
+        return {
+            'guides': guide_payload,
+            'schedules': schedule_payload,
+        }

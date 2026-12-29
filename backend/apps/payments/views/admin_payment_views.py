@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from common.permissions import IsBQL, IsSystemAdmin
+from common.permissions import IsSystemAdmin, require_staff_permission
 
 from apps.accounts.models.user_models import Users
 from apps.vendors.models.vendor_models import Vendors
@@ -18,9 +18,6 @@ from ..models.payment_models import (
     LedgerEntries,
     ConservationAllocations
 )
-
-BASE_CONSERVATION_GRANT = Decimal('250000000.00')
-
 
 def _get_conservation_fund_totals():
     # Chỉ tính đóng góp quỹ bảo tồn từ các đơn hàng đã thanh toán thành công và chưa hủy/hoàn tiền.
@@ -34,7 +31,7 @@ def _get_conservation_fund_totals():
         .aggregate(total=Sum('conservation_fund'))['total']
         or Decimal('0.00')
     )
-    total_fund_accumulated = BASE_CONSERVATION_GRANT + Decimal(str(total_from_tours))
+    total_fund_accumulated = Decimal(str(total_from_tours))
     total_disbursed = (
         ConservationAllocations.objects.aggregate(total=Sum('allocated_amount'))['total']
         or Decimal('0.00')
@@ -49,7 +46,7 @@ class ConservationFundAdminView(APIView):
     GET /api/v1/payments/conservation-funds/
     AD-04: Quản lý Quỹ bảo tồn - Thống kê tổng nguồn quỹ và danh mục phân bổ
     """
-    permission_classes = [IsAuthenticated, IsBQL]
+    permission_classes = [IsAuthenticated, require_staff_permission('view_reports')]
 
     def get(self, request):
         total_fund_accumulated, total_disbursed, remaining_fund = _get_conservation_fund_totals()
@@ -164,15 +161,20 @@ class PayoutExecuteView(APIView):
     permission_classes = [IsAuthenticated, IsSystemAdmin]
 
     def post(self, request):
-        from ..services.admin_payout_service import simulate_payout_batch
-        return Response(simulate_payout_batch(), status=status.HTTP_200_OK)
+        from ..services.admin_payout_service import execute_payout_batch
+        vendor_ids = request.data.get('vendor_ids') if isinstance(request.data, dict) else None
+        try:
+            result = execute_payout_batch(vendor_ids=vendor_ids)
+            return Response(result, status=status.HTTP_200_OK)
+        except ValueError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
 class RevenueReportAdminView(APIView):
     """
     GET /api/v1/payments/reports/revenue/
     AD-06: Báo cáo & Thống kê doanh thu, số lượt đặt tour theo mốc thời gian
     """
-    permission_classes = [IsAuthenticated, IsBQL]
+    permission_classes = [IsAuthenticated, require_staff_permission('view_reports')]
 
     def get(self, request):
         from ..services.admin_report_service import revenue_report

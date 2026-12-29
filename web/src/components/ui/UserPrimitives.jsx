@@ -111,7 +111,7 @@ export function UserModalShell({
             type="button"
             onClick={onClose}
             aria-label="Đóng hộp thoại"
-            className="w-8 h-8 rounded-lg inline-flex items-center justify-center border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] text-[var(--sr-text-secondary)] hover:bg-[var(--sr-bg-subtle)] cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center border border-[var(--sr-border-strong)] bg-[var(--sr-bg-surface)] text-[var(--sr-text-secondary)] hover:bg-[var(--sr-bg-subtle)] cursor-pointer shrink-0 transition-colors"
           >
             <X size={16} aria-hidden="true" />
           </button>

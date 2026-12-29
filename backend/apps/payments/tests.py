@@ -9,7 +9,6 @@ from django.utils import timezone
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from .views.admin_payment_views import (
-    BASE_CONSERVATION_GRANT,
     ConservationFundAdminView,
     ConservationFundAllocateView,
 )
@@ -96,7 +95,7 @@ class PayOSSecurityTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(schedule.booked_count, 7)
-        self.assertEqual(schedule.status, 'almost_full')
+        self.assertEqual(schedule.status, 'open')
         schedule.save.assert_called_once_with(update_fields=['booked_count', 'status', 'updated_at'])
 
     def test_create_payment_link_blocks_cancelled_failed_or_expired_orders(self):
@@ -199,7 +198,7 @@ class ConservationFundSecurityTests(SimpleTestCase):
             order_vendor__order__payment_status='paid',
         )
         self.assertEqual(ledger_qs.exclude.call_count, 2)
-        self.assertEqual(resp.data['total_fund_accumulated'], int(BASE_CONSERVATION_GRANT) + 1000000)
+        self.assertEqual(resp.data['total_fund_accumulated'], 1000000)
 
     def test_allocate_rejects_negative_zero_invalid_or_over_budget_amounts(self):
         for bad_amount in (-500000, 0, 'not-a-number', 500000000):
@@ -210,7 +209,7 @@ class ConservationFundSecurityTests(SimpleTestCase):
             )
             force_authenticate(req, user=self.admin)
             with patch('apps.payments.views.admin_payment_views.transaction.atomic', side_effect=nullcontext), \
-                 patch('apps.payments.views.admin_payment_views._get_conservation_fund_totals', return_value=(BASE_CONSERVATION_GRANT, Decimal('0'), Decimal('250000000'))), \
+                 patch('apps.payments.views.admin_payment_views._get_conservation_fund_totals', return_value=(Decimal('250000000'), Decimal('0'), Decimal('250000000'))), \
                  patch('apps.payments.views.admin_payment_views.ConservationAllocations.objects.create') as create_alloc:
                 resp = ConservationFundAllocateView.as_view()(req)
             self.assertEqual(resp.status_code, 400)
@@ -225,8 +224,202 @@ class ConservationFundSecurityTests(SimpleTestCase):
         force_authenticate(req, user=self.admin)
         fake_alloc = SimpleNamespace(id=9, project_name='Bảo vệ Voọc chà vá', allocated_amount=Decimal('50000000'))
         with patch('apps.payments.views.admin_payment_views.transaction.atomic', side_effect=nullcontext), \
-             patch('apps.payments.views.admin_payment_views._get_conservation_fund_totals', return_value=(BASE_CONSERVATION_GRANT, Decimal('0'), Decimal('250000000'))), \
+             patch('apps.payments.views.admin_payment_views._get_conservation_fund_totals', return_value=(Decimal('250000000'), Decimal('0'), Decimal('250000000'))), \
              patch('apps.payments.views.admin_payment_views.ConservationAllocations.objects.create', return_value=fake_alloc) as create_alloc:
             resp = ConservationFundAllocateView.as_view()(req)
         self.assertEqual(resp.status_code, 201)
         create_alloc.assert_called_once()
+
+
+class RefundFifoAndVendorReconciliationTests(SimpleTestCase):
+    def test_list_admin_refunds_orders_fifo_with_pending_first(self):
+        from datetime import datetime, timezone as dt_tz
+        from apps.payments.services.refund_service import list_admin_refunds
+
+        t9 = datetime(2026, 12, 29, 9, 0, tzinfo=dt_tz.utc)
+        t10 = datetime(2026, 12, 29, 10, 0, tzinfo=dt_tz.utc)
+        t11 = datetime(2026, 12, 29, 11, 0, tzinfo=dt_tz.utc)
+
+        def make_ov(ov_id, code, refund_status, requested_at, order_created_at):
+            order = SimpleNamespace(
+                id=ov_id + 100,
+                order_code=code,
+                grand_total=Decimal('230000'),
+                shipping_address={},
+                customer=SimpleNamespace(name='Khách', email='k@test.vn', phone='0901'),
+                created_at=order_created_at,
+            )
+            return SimpleNamespace(
+                id=ov_id,
+                order_id=order.id,
+                order=order,
+                vendor=SimpleNamespace(brand_name='Sơn Trà Xanh'),
+                scheduled_date=t10.date(),
+                subtotal=Decimal('230000'),
+                deposit_amount=None,
+                deposit_percent=None,
+                refunded_amount=Decimal('230000') if refund_status == 'refunded' else Decimal('0'),
+                status='cancelled' if refund_status == 'refunded' else 'confirmed',
+                refund_status=refund_status,
+                refund_reason='Hủy',
+                cancellation_reason='',
+                refund_requested_at=requested_at,
+                refunded_at=t11 if refund_status == 'refunded' else None,
+                created_at=order_created_at,
+                orderitems_set=SimpleNamespace(all=lambda: [SimpleNamespace(tour=SimpleNamespace(title='Tour A'))]),
+            )
+
+        # Out-of-order input: 11h pending, 11h refunded, 10h pending, 10h refunded
+        ov_pending_11 = make_ov(4, 'ORD-P11', 'requested', t11, t10)
+        ov_refunded_11 = make_ov(3, 'ORD-R11', 'refunded', t11, t9)
+        ov_pending_10 = make_ov(2, 'ORD-P10', 'requested', t10, t9)
+        ov_refunded_10 = make_ov(1, 'ORD-R10', 'refunded', t10, t9)
+
+        ov_qs = MagicMock()
+        ov_qs.select_related.return_value = ov_qs
+        ov_qs.prefetch_related.return_value = ov_qs
+        ov_qs.order_by.return_value = [ov_pending_11, ov_refunded_11, ov_pending_10, ov_refunded_10]
+
+        with patch('apps.payments.services.refund_service.PaymentTransactions.objects.order_by', return_value=[]), \
+             patch('apps.payments.services.refund_service.OrderVendors.objects', ov_qs):
+            res = list_admin_refunds()
+
+        self.assertEqual(
+            [row['order_code'] for row in res['results']],
+            ['ORD-P10', 'ORD-P11', 'ORD-R10', 'ORD-R11'],
+        )
+        self.assertIsNotNone(res['results'][0]['order_created_at'])
+
+    def test_vendor_finance_keeps_refunded_and_cancelled_entries_with_status(self):
+        from datetime import datetime, timezone as dt_tz
+        from apps.vendors.services.vendor_finance import _reconciliation_entry_status, vendor_finance
+
+        self.assertEqual(
+            _reconciliation_entry_status({
+                'order_vendor__refund_status': 'refunded',
+                'order_vendor__status': 'cancelled',
+                'payout_status': 'on_hold',
+            }),
+            'refunded',
+        )
+        self.assertEqual(
+            _reconciliation_entry_status({
+                'order_vendor__refund_status': 'none',
+                'order_vendor__status': 'cancelled',
+                'payout_status': 'recorded',
+            }),
+            'cancelled',
+        )
+        self.assertEqual(
+            _reconciliation_entry_status({
+                'order_vendor__refund_status': 'none',
+                'order_vendor__status': 'completed',
+                'payout_status': 'paid',
+            }),
+            'paid',
+        )
+
+        valid_qs = MagicMock()
+        valid_qs.exclude.return_value = valid_qs
+        valid_qs.aggregate.return_value = {
+            'monthly_revenue': Decimal('230000'),
+            'previous_month_revenue': Decimal('0'),
+            'pending_amount': Decimal('0'),
+            'on_hold_amount': Decimal('0'),
+            'paid_amount': Decimal('184000'),
+            'total_gross_amount': Decimal('230000'),
+            'total_platform_fee': Decimal('23000'),
+            'total_conservation_fund': Decimal('23000'),
+            'total_vendor_net_amount': Decimal('184000'),
+        }
+        valid_qs.filter.return_value.annotate.return_value.values.return_value.annotate.return_value = []
+
+        now = datetime(2026, 12, 29, 15, 0, tzinfo=dt_tz.utc)
+        history_rows = [
+            {
+                'id': 2,
+                'order_vendor__order__order_code': 'ORD-REFUND',
+                'created_at': now,
+                'payout_status': 'on_hold',
+                'order_vendor__status': 'cancelled',
+                'order_vendor__refund_status': 'refunded',
+                'gross_amount': Decimal('230000'),
+                'platform_fee': Decimal('23000'),
+                'conservation_fund': Decimal('23000'),
+                'vendor_net_amount': Decimal('184000'),
+            },
+            {
+                'id': 1,
+                'order_vendor__order__order_code': 'ORD-PAID',
+                'created_at': now,
+                'payout_status': 'paid',
+                'order_vendor__status': 'completed',
+                'order_vendor__refund_status': 'none',
+                'gross_amount': Decimal('230000'),
+                'platform_fee': Decimal('23000'),
+                'conservation_fund': Decimal('23000'),
+                'vendor_net_amount': Decimal('184000'),
+            },
+        ]
+        history_qs = MagicMock()
+        history_qs.values.return_value.order_by.return_value = history_rows
+
+        payout_qs = MagicMock()
+        payout_qs.values.return_value.order_by.return_value = []
+
+        vendor = SimpleNamespace(
+            id=5,
+            user=SimpleNamespace(raw_user_meta_data={}),
+            bank_name='MB Bank',
+            bank_account_number='123456',
+            bank_account_holder='TEST',
+        )
+
+        with patch('apps.vendors.services.vendor_finance.LedgerEntries.objects.filter', side_effect=[valid_qs, history_qs]), \
+             patch('apps.vendors.services.vendor_finance.PayoutTransactions.objects.filter', return_value=payout_qs):
+            _, _, recon = vendor_finance(5, '3m', vendor=vendor)
+
+        self.assertEqual(recon['summary']['gross_amount'], '230000')
+        self.assertEqual(
+            [(e['order_code'], e['status']) for e in recon['entries']],
+            [('ORD-REFUND', 'refunded'), ('ORD-PAID', 'paid')],
+        )
+
+    def test_revenue_report_includes_vendor_name_in_tours_breakdown(self):
+        from datetime import datetime, timezone as dt_tz
+        from apps.payments.services.admin_report_service import revenue_report
+
+        vendor = SimpleNamespace(id=7, brand_name='Sơn Trà Xanh')
+        order_vendor = SimpleNamespace(id=20, order_id=30, vendor=vendor)
+        entry = SimpleNamespace(
+            order_vendor_id=20,
+            order_vendor=order_vendor,
+            created_at=datetime(2026, 12, 15, 8, 0, tzinfo=dt_tz.utc),
+            gross_amount=Decimal('230000'),
+            vendor_net_amount=Decimal('184000'),
+            conservation_fund=Decimal('23000'),
+            platform_fee=Decimal('23000'),
+        )
+        item = SimpleNamespace(
+            order_vendor_id=20,
+            tour_id=9,
+            tour=SimpleNamespace(title='Đỉnh Bàn Cờ', vendor=vendor),
+            price_at_sale_time=Decimal('230000'),
+        )
+
+        ledger_qs = MagicMock()
+        ledger_qs.exclude.return_value = ledger_qs
+        ledger_qs.select_related.return_value = [entry]
+        prev_qs = MagicMock()
+        prev_qs.exclude.return_value = []
+        order_items_qs = MagicMock()
+        order_items_qs.select_related.return_value = [item]
+
+        with patch('apps.payments.services.admin_report_service.LedgerEntries.objects.filter', side_effect=[ledger_qs, prev_qs]), \
+             patch('apps.payments.services.admin_report_service.OrderItems.objects.filter', return_value=order_items_qs):
+            report = revenue_report('month', start_date='2026-12-01', end_date='2026-12-29')
+
+        self.assertEqual(len(report['tours_breakdown']), 1)
+        self.assertEqual(report['tours_breakdown'][0]['tour_name'], 'Đỉnh Bàn Cờ')
+        self.assertEqual(report['tours_breakdown'][0]['vendor_id'], 7)
+        self.assertEqual(report['tours_breakdown'][0]['vendor_name'], 'Sơn Trà Xanh')

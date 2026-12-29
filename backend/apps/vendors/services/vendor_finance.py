@@ -5,6 +5,8 @@ from django.db.models.functions import TruncDay, TruncMonth
 from django.utils import timezone
 
 from apps.payments.models import LedgerEntries, PayoutTransactions
+from apps.vendors.models import Vendors
+from apps.vendors.services.bank_info import extract_vendor_bank_info
 
 
 REVENUE_PERIODS = {
@@ -27,7 +29,15 @@ def at_midnight(day):
     return timezone.make_aware(datetime.combine(day, time.min))
 
 
-def vendor_finance(vendor_id, period):
+def _reconciliation_entry_status(row):
+    if row.get('order_vendor__refund_status') == 'refunded':
+        return 'refunded'
+    if row.get('order_vendor__status') == 'cancelled':
+        return 'cancelled'
+    return row['payout_status']
+
+
+def vendor_finance(vendor_id, period, vendor=None):
     now = timezone.localtime()
     today = now.date()
     month_start = at_midnight(today.replace(day=1))
@@ -85,15 +95,32 @@ def vendor_finance(vendor_id, period):
         ],
     }
 
-    rows = entries.values(
-        'id', 'order_vendor__order__order_code', 'created_at', 'payout_status', *MONEY_FIELDS,
+    history_entries = LedgerEntries.objects.filter(
+        order_vendor__vendor_id=vendor_id,
+        entry_type='sale',
+        order_vendor__order__payment_status__in=['paid', 'refunded'],
+        created_at__lte=now,
+    )
+    rows = history_entries.values(
+        'id',
+        'order_vendor__order__order_code',
+        'created_at',
+        'payout_status',
+        'order_vendor__status',
+        'order_vendor__refund_status',
+        *MONEY_FIELDS,
     ).order_by('-created_at', '-id')[:HISTORY_LIMIT]
     payouts = PayoutTransactions.objects.filter(vendor_id=vendor_id).values(
         'id', 'payout_batch__batch_code', 'payout_batch__executed_at',
         'amount', 'status', 'bank_reference_code', 'created_at',
     ).order_by('-created_at', '-id')[:HISTORY_LIMIT]
 
+    if vendor is None:
+        vendor = Vendors.objects.select_related('user').filter(id=vendor_id).first()
+    bank_info = extract_vendor_bank_info(vendor)
+
     reconciliation = {
+        'bank_info': bank_info,
         'summary': {
             **{field: str(totals[f'total_{field}']) for field in MONEY_FIELDS},
             **{field: str(totals[field]) for field in ('pending_amount', 'on_hold_amount', 'paid_amount')},
@@ -103,7 +130,7 @@ def vendor_finance(vendor_id, period):
                 'id': row['id'],
                 'order_code': row['order_vendor__order__order_code'],
                 'recorded_at': row['created_at'],
-                'status': row['payout_status'],
+                'status': _reconciliation_entry_status(row),
                 **{field: str(row[field]) for field in MONEY_FIELDS},
             }
             for row in rows

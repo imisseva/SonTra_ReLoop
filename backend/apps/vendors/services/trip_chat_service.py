@@ -1,9 +1,56 @@
 from datetime import date, datetime
+import logging
 from django.utils import timezone
 from django.db.models import Q
 from apps.tours.models import Tours, TripChatMessages
+from apps.tours.models.schedule_chat import ScheduleChatMessage
+from apps.tours.services.chat_welcome_service import (
+    SYSTEM_SENDER_LABEL,
+    SYSTEM_SENDER_NAME,
+    build_welcome_content,
+    ensure_schedule_welcome_message,
+)
 from apps.orders.models import OrderVendors, OrderItems
 from apps.accounts.models import Users
+
+logger = logging.getLogger(__name__)
+
+ALLOWED_MESSAGE_TYPES = {'text', 'image', 'guide_note', 'bql_alert', 'sos'}
+
+
+def _format_local_time(dt):
+    if not dt:
+        return ''
+    local_dt = timezone.localtime(dt) if timezone.is_aware(dt) else dt
+    return local_dt.strftime('%H:%M')
+
+
+def _sort_timestamp(dt):
+    if not dt:
+        return 0.0
+    aware_dt = timezone.make_aware(dt, timezone.get_current_timezone()) if timezone.is_naive(dt) else dt
+    return aware_dt.timestamp()
+
+
+def _serialize_system_message(msg_id, content, created_at, metadata=None):
+    return {
+        'id': msg_id,
+        'sender_id': None,
+        'sender_name': SYSTEM_SENDER_NAME,
+        'sender_avatar_url': None,
+        'sender_role': 'system',
+        'sender_role_label': SYSTEM_SENDER_LABEL,
+        'sender_type': ScheduleChatMessage.SENDER_TYPE_SYSTEM,
+        'message_type': ScheduleChatMessage.MESSAGE_TYPE_SYSTEM,
+        'system_label': SYSTEM_SENDER_LABEL,
+        'is_departure_notice': True,
+        'metadata': metadata or {},
+        'content': content,
+        'image_url': None,
+        'created_at': created_at.isoformat() if created_at else timezone.now().isoformat(),
+        'time_formatted': _format_local_time(created_at),
+        'is_me': False,
+    }
 
 
 class TripChatService:
@@ -195,15 +242,33 @@ class TripChatService:
         tour_ids = [t_id for (t_id, _) in trip_map.keys()]
         sched_dates = [d for (_, d) in trip_map.keys()]
         schedule_guide_map = {}
+        schedule_ids_by_key = {}
+        sched_key_by_id = {}
         last_msg_map = {}
+        last_sys_msg_map = {}
         if tour_ids and sched_dates:
             for sched in TourSchedules.objects.filter(
                 tour_id__in=tour_ids,
                 departure_date__in=sched_dates,
-                guide__isnull=False,
             ).select_related('guide__user'):
-                if sched.guide and sched.guide.user:
-                    schedule_guide_map[(sched.tour_id, sched.departure_date)] = sched.guide
+                key = (sched.tour_id, sched.departure_date)
+                schedule_ids_by_key.setdefault(key, []).append(sched.id)
+                sched_key_by_id[sched.id] = key
+                if sched.guide and sched.guide.user and key not in schedule_guide_map:
+                    schedule_guide_map[key] = sched.guide
+
+            all_schedule_ids = list(sched_key_by_id.keys())
+            if all_schedule_ids:
+                for sm in ScheduleChatMessage.objects.filter(
+                    schedule_id__in=all_schedule_ids,
+                ).filter(
+                    Q(message_type=ScheduleChatMessage.MESSAGE_TYPE_SYSTEM)
+                    | Q(sender_type=ScheduleChatMessage.SENDER_TYPE_SYSTEM)
+                    | Q(is_departure_notice=True)
+                ).order_by('-created_at', '-id'):
+                    msg_key = sched_key_by_id.get(sm.schedule_id)
+                    if msg_key and msg_key not in last_sys_msg_map:
+                        last_sys_msg_map[msg_key] = sm
 
             for msg in TripChatMessages.objects.filter(
                 tour_id__in=tour_ids,
@@ -217,16 +282,33 @@ class TripChatService:
         for (t_id, sched_date), info in trip_map.items():
             tour = info['tour']
             last_msg = last_msg_map.get((tour.id, sched_date))
+            last_sys_msg = last_sys_msg_map.get((tour.id, sched_date))
 
             last_msg_data = None
-            if last_msg:
+            use_sys = bool(
+                last_sys_msg
+                and (
+                    last_msg is None
+                    or _sort_timestamp(last_sys_msg.created_at) > _sort_timestamp(last_msg.created_at)
+                )
+            )
+            if use_sys:
+                last_msg_data = {
+                    'content': last_sys_msg.content,
+                    'sender_name': SYSTEM_SENDER_NAME,
+                    'sender_role': 'system',
+                    'sender_role_label': SYSTEM_SENDER_LABEL,
+                    'time_formatted': _format_local_time(last_sys_msg.created_at),
+                    'message_type': ScheduleChatMessage.MESSAGE_TYPE_SYSTEM,
+                }
+            elif last_msg:
                 role_key, role_label = cls.get_user_role_info(last_msg.sender)
                 last_msg_data = {
                     'content': last_msg.content,
                     'sender_name': last_msg.sender.name if last_msg.sender else 'Thành viên',
                     'sender_role': role_key,
                     'sender_role_label': role_label,
-                    'time_formatted': last_msg.created_at.strftime('%H:%M'),
+                    'time_formatted': _format_local_time(last_msg.created_at),
                     'message_type': last_msg.message_type
                 }
 
@@ -295,12 +377,12 @@ class TripChatService:
 
         # 2. Hướng dẫn viên phụ trách (ưu tiên HDV được phân công trên TourSchedules hoặc OrderVendors)
         from apps.tours.models import TourSchedules
-        assigned_schedule = (
+        schedules = list(
             TourSchedules.objects.filter(tour=tour, departure_date=sched_date)
-            .select_related('guide__user')
-            .order_by('-guide_id')
-            .first()
+            .select_related('guide__user', 'guide__vendor')
+            .order_by('-guide_id', 'id')
         )
+        assigned_schedule = schedules[0] if schedules else None
         guide_obj = assigned_schedule.guide if (assigned_schedule and assigned_schedule.guide) else None
         if not guide_obj:
             assigned_ov = (
@@ -370,7 +452,9 @@ class TripChatService:
                 order_vendor__scheduled_date=sched_date,
                 order_vendor__status__in=['confirmed', 'completed'],
                 order_vendor__order__payment_status='paid',
-            ).select_related('order_vendor__order__customer')
+            )
+            .select_related('order_vendor__order__customer')
+            .order_by('id')
         )
         items_by_ov = {}
         ov_by_id = {}
@@ -419,48 +503,193 @@ class TripChatService:
                 'role_label': 'Du Khách'
             })
 
-        # Lấy danh sách tin nhắn
-        messages_qs = TripChatMessages.objects.filter(
-            tour=tour,
-            scheduled_date=sched_date
-        ).select_related('sender').order_by('created_at')
-
-        message_list = []
-        for m in messages_qs:
-            role_key, role_label = cls.get_user_role_info(m.sender)
-            is_me = (current_user_id and m.sender_id == current_user_id)
-            message_list.append({
-                'id': m.id,
-                'sender_id': m.sender_id,
-                'sender_name': m.sender.name if m.sender else 'Thành viên',
-                'sender_avatar_url': getattr(m.sender, 'avatar_url', None) if m.sender else None,
-                'sender_role': role_key,
-                'sender_role_label': role_label,
-                'content': m.content,
-                'message_type': m.message_type,
-                'image_url': m.image_url,
-                'created_at': m.created_at.isoformat(),
-                'time_formatted': m.created_at.strftime('%H:%M'),
-                'is_me': is_me
-            })
-
-        tour_type_labels = {
-            'individual': 'Cá nhân',
-            'family': 'Gia đình',
-            'corporate': 'Doanh nghiệp',
-        }
         diff_labels = {
             'easy': 'Dễ',
             'moderate': 'Trung bình',
             'challenging': 'Thử thách',
             'expert': 'Chuyên gia',
         }
+        checkpoints = []
         meeting_point = None
-        if hasattr(tour, 'routes'):
+        route = getattr(tour, 'routes', None)
+        if route is not None:
             from apps.tours.models import Checkpoints
-            first_cp = Checkpoints.objects.filter(route=tour.routes).order_by('order_index').first()
-            if first_cp:
-                meeting_point = first_cp.name
+            checkpoints = list(
+                Checkpoints.objects.filter(route=route)
+                .order_by('order_index', 'id')
+                .values('order_index', 'name', 'description')
+            )
+            if checkpoints:
+                meeting_point = checkpoints[0].get('name')
+
+        # Đồng bộ / tạo idempotent tin nhắn hệ thống SONTRARELOOP từ ScheduleChatMessage
+        first_paid_ov = matching_items[0].order_vendor if matching_items else None
+        system_entries = []
+        if schedules:
+            if matching_items:
+                matched_schedule_ids = {
+                    it.tour_schedule_id for it in matching_items if it.tour_schedule_id
+                }
+                if matched_schedule_ids:
+                    target_schedules = [s for s in schedules if s.id in matched_schedule_ids]
+                    ensure_order_vendor = None
+                else:
+                    target_schedules = [assigned_schedule]
+                    ensure_order_vendor = first_paid_ov
+                for sched in target_schedules:
+                    try:
+                        ensure_schedule_welcome_message(sched, order_vendor=ensure_order_vendor)
+                    except Exception:
+                        logger.exception(
+                            'Failed to ensure welcome message for schedule %s', sched.id
+                        )
+
+            sys_qs = ScheduleChatMessage.objects.filter(
+                schedule_id__in=[s.id for s in schedules],
+            ).filter(
+                Q(message_type=ScheduleChatMessage.MESSAGE_TYPE_SYSTEM)
+                | Q(sender_type=ScheduleChatMessage.SENDER_TYPE_SYSTEM)
+                | Q(is_departure_notice=True)
+            ).order_by('-id')
+            seen_sys_schedules = set()
+            for sm in sys_qs:
+                if sm.schedule_id in seen_sys_schedules:
+                    continue
+                seen_sys_schedules.add(sm.schedule_id)
+                system_entries.append((
+                    _sort_timestamp(sm.created_at),
+                    0,
+                    sm.id,
+                    _serialize_system_message(
+                        msg_id=f'system-{sm.id}',
+                        content=sm.content,
+                        created_at=sm.created_at,
+                        metadata=sm.metadata,
+                    ),
+                ))
+        elif matching_items:
+            try:
+                order = getattr(first_paid_ov, 'order', None) if first_paid_ov else None
+                shipping = (
+                    order.shipping_address
+                    if (order and isinstance(order.shipping_address, dict))
+                    else {}
+                )
+                fallback_meeting = (
+                    str(shipping.get('pickup_location')).strip()
+                    if shipping.get('pickup_location')
+                    else (str(meeting_point or '').strip())
+                )
+                transportation = ''
+                for key in ('transportation', 'transport', 'vehicle'):
+                    if shipping.get(key):
+                        transportation = str(shipping.get(key)).strip()
+                        break
+                total_guests_val = sum(c.get('guests_count', 1) for c in customers)
+                has_assigned_guide = bool(guide_obj and getattr(guide_obj, 'user', None))
+                fallback_facts = {
+                    'tour_title': str(tour.title or '').strip(),
+                    'order_code': str(getattr(order, 'order_code', '') or '').strip(),
+                    'difficulty_label': diff_labels.get(getattr(tour, 'difficulty_level', '') or '', ''),
+                    'booked_guests': total_guests_val,
+                    'max_capacity': 0,
+                    'special_notes': '',
+                    'start_time_str': '',
+                    'end_time_str': '',
+                    'departure_date_str': sched_date.strftime('%d/%m/%Y'),
+                    'duration_hours': float(tour.duration_hours) if getattr(tour, 'duration_hours', None) else None,
+                    'meeting_point': fallback_meeting,
+                    'transportation': transportation,
+                    'total_distance_km': float(route.total_distance_km) if (route and route.total_distance_km) else None,
+                    'elevation_gain_m': int(route.elevation_gain_m) if (route and route.elevation_gain_m) else None,
+                    'checkpoints': [
+                        {
+                            'order': cp['order_index'],
+                            'name': str(cp['name'] or '').strip(),
+                            'description': str(cp['description'] or '').strip(),
+                        }
+                        for cp in checkpoints
+                        if str(cp.get('name') or '').strip()
+                    ],
+                    'guide_name': guide_info['name'] if has_assigned_guide else '',
+                    'guide_phone': guide_info['phone'] if (has_assigned_guide and guide_info['phone'] != 'Đang cập nhật') else '',
+                    'guide_email': str(guide_info.get('email') or '').strip() if has_assigned_guide else '',
+                    'guide_license': str(guide_info.get('license_number') or '').strip() if has_assigned_guide else '',
+                    'guide_languages': guide_info.get('languages') or [] if has_assigned_guide else [],
+                    'guide_experience_years': int(guide_info.get('experience_years') or 0) if has_assigned_guide else 0,
+                    'guide_rating': guide_info.get('avg_rating') if has_assigned_guide else None,
+                    'guide_reviews': int(guide_info.get('total_reviews') or 0) if has_assigned_guide else 0,
+                    'guide_vendor': str(guide_info.get('brand') or '').strip() if has_assigned_guide else '',
+                }
+                fallback_content = build_welcome_content(fallback_facts)
+                created_candidates = [
+                    it.order_vendor.created_at
+                    for it in matching_items
+                    if getattr(it.order_vendor, 'created_at', None) is not None
+                ]
+                fallback_created_at = min(created_candidates) if created_candidates else timezone.now()
+                system_entries.append((
+                    _sort_timestamp(fallback_created_at),
+                    0,
+                    0,
+                    _serialize_system_message(
+                        msg_id=f'system-fallback-{tour.id}-{sched_date.isoformat()}',
+                        content=fallback_content,
+                        created_at=fallback_created_at,
+                        metadata={
+                            'system_sender': SYSTEM_SENDER_NAME,
+                            'system_label': SYSTEM_SENDER_LABEL,
+                            'guide_assigned': has_assigned_guide,
+                            'order_code': fallback_facts['order_code'],
+                            'fallback': True,
+                        },
+                    ),
+                ))
+            except Exception:
+                logger.exception(
+                    'Failed to build fallback welcome message for tour=%s date=%s',
+                    tour.id,
+                    sched_date,
+                )
+
+        # Lấy danh sách tin nhắn
+        messages_qs = TripChatMessages.objects.filter(
+            tour=tour,
+            scheduled_date=sched_date
+        ).select_related('sender').order_by('created_at', 'id')
+
+        message_entries = list(system_entries)
+        for m in messages_qs:
+            role_key, role_label = cls.get_user_role_info(m.sender)
+            is_me = (current_user_id and m.sender_id == current_user_id)
+            message_entries.append((
+                _sort_timestamp(m.created_at),
+                1,
+                m.id,
+                {
+                    'id': m.id,
+                    'sender_id': m.sender_id,
+                    'sender_name': m.sender.name if m.sender else 'Thành viên',
+                    'sender_avatar_url': getattr(m.sender, 'avatar_url', None) if m.sender else None,
+                    'sender_role': role_key,
+                    'sender_role_label': role_label,
+                    'content': m.content,
+                    'message_type': m.message_type,
+                    'image_url': m.image_url,
+                    'created_at': m.created_at.isoformat(),
+                    'time_formatted': _format_local_time(m.created_at),
+                    'is_me': is_me
+                },
+            ))
+
+        message_entries.sort(key=lambda entry: (entry[0], entry[1], entry[2]))
+        message_list = [entry[3] for entry in message_entries]
+
+        tour_type_labels = {
+            'individual': 'Cá nhân',
+            'family': 'Gia đình',
+            'corporate': 'Doanh nghiệp',
+        }
 
         return {
             'trip': {
@@ -525,11 +754,12 @@ class TripChatService:
         if not sender:
             raise ValueError("Không xác định được tài khoản người gửi hợp lệ.")
 
+        safe_message_type = message_type if message_type in ALLOWED_MESSAGE_TYPES else 'text'
         new_msg = TripChatMessages.objects.create(
             tour=tour,
             scheduled_date=sched_date,
             sender=sender,
-            message_type=message_type or 'text',
+            message_type=safe_message_type,
             content=content.strip(),
             image_url=image_url or None,
             created_at=timezone.now()
@@ -546,6 +776,6 @@ class TripChatService:
             'message_type': new_msg.message_type,
             'image_url': new_msg.image_url,
             'created_at': new_msg.created_at.isoformat(),
-            'time_formatted': new_msg.created_at.strftime('%H:%M'),
+            'time_formatted': _format_local_time(new_msg.created_at),
             'is_me': True
         }

@@ -29,17 +29,10 @@ import {
   useFlashSaleRealtime,
   useNowTick,
 } from "../../../hooks/useFlashSaleRealtime";
+import { formatRealtimeCountdown, getSessionPhase } from "../../../utils/flashSaleSession";
 import { resolveTrailImage } from "../../../utils/trailImages";
 
 const formatMoney = (value) => `${Number(value || 0).toLocaleString("vi-VN")} đ`;
-
-const formatCountdown = (seconds) => {
-  const safe = Math.max(0, Number(seconds) || 0);
-  const h = Math.floor(safe / 3600);
-  const m = Math.floor((safe % 3600) / 60);
-  const s = safe % 60;
-  return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
-};
 
 const getDifficultyLabel = (level, fallback = "Trung bình") => {
   if (level === "easy") return "Mức Dễ";
@@ -226,10 +219,11 @@ export default function DashboardFigmaPage() {
   }, [tours, globalSearch]);
 
   const leadTour = tours[0] || null;
-  const isLiveFlash = Boolean(flashData?.has_session && flashData?.session_type === "live");
-  const isUpcomingFlash = Boolean(flashData?.has_session && flashData?.session_type === "upcoming");
+  const flashPhase = flashData?.session ? getSessionPhase(flashData.session, nowMs) : "ended";
+  const isLiveFlash = Boolean(flashData?.has_session && flashPhase === "live");
+  const isUpcomingFlash = Boolean(flashData?.has_session && flashPhase === "upcoming");
   const flashDeals = useMemo(() => {
-    if (!flashData?.has_session || !["live", "upcoming"].includes(flashData?.session_type)) {
+    if (!flashData?.has_session || !["live", "upcoming"].includes(flashPhase)) {
       return [];
     }
     const items = Array.isArray(flashData?.session?.items) ? flashData.session.items : [];
@@ -274,7 +268,7 @@ export default function DashboardFigmaPage() {
     bookings.find((b) =>
       ["confirmed", "waiting_confirmation", "waiting_payment", "pending"].includes(b.status)
     ) || null;
-  const countdownText = flashSeconds > 0 ? formatCountdown(flashSeconds) : null;
+  const countdownText = flashSeconds > 0 ? formatRealtimeCountdown(flashSeconds) : null;
 
   const nextMilestone = 1500;
   const numericPoints = Math.max(0, Number(points || 0));
@@ -299,7 +293,7 @@ export default function DashboardFigmaPage() {
         actions={
           <button
             type="button"
-            className="sr-btn sr-btn-secondary"
+            className="sr-btn sr-btn-secondary shadow-xs shrink-0"
             onClick={() => navigate("/dashboard/bookings")}
           >
             <Calendar size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -467,7 +461,7 @@ export default function DashboardFigmaPage() {
 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[var(--sr-text-secondary)]">Tiến trình mở voucher giảm 20%</span>
+                <span className="font-medium text-[var(--sr-text-secondary)]">Tiến trình mở voucher ưu đãi xanh</span>
                 <span className="font-semibold text-[var(--sr-accent)] sr-tabular">{milestonePct}%</span>
               </div>
               <div
@@ -476,14 +470,14 @@ export default function DashboardFigmaPage() {
                 aria-valuenow={milestonePct}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-label="Tiến độ mở voucher giảm 20%"
+                aria-label="Tiến độ mở voucher ưu đãi xanh"
               >
                 <div className="sr-home-progress-fill" style={{ width: `${milestonePct}%` }} />
               </div>
               <p className="m-0 text-xs text-[var(--sr-text-muted)]">
                 {milestoneRemaining > 0
-                  ? `Còn thiếu ${milestoneRemaining.toLocaleString("vi-VN")} điểm nữa để đổi voucher giảm 20%`
-                  : "Bạn đã đủ điểm để mở voucher giảm 20% ngay"}
+                  ? `Còn thiếu ${milestoneRemaining.toLocaleString("vi-VN")} điểm nữa để đổi voucher ưu đãi xanh`
+                  : "Bạn đã đủ điểm để mở voucher ưu đãi xanh ngay"}
               </p>
             </div>
 

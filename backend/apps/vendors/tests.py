@@ -578,6 +578,186 @@ class VendorInboxServiceTests(TestCase):
 
         detail_a = TripChatService.get_trip_messages(self.tour_a.id, '2026-12-01')
         self.assertEqual(detail_a['trip']['customers'], [])
+        self.assertEqual(detail_a['messages'], [])
+
+    def test_system_welcome_message_idempotent_with_guide_and_anti_spoofing(self):
+        from datetime import time, timedelta
+        from django.utils import timezone
+        from apps.accounts.models import Users
+        from apps.orders.models import Orders, OrderVendors, OrderItems
+        from apps.tours.models import TourSchedules
+        from apps.tours.services.chat_welcome_service import SYSTEM_SENDER_NAME
+
+        future_date = timezone.localdate() + timedelta(days=2)
+        schedule = TourSchedules.objects.create(
+            tour=self.tour_a,
+            guide=self.guide,
+            departure_date=future_date,
+            start_time=time(7, 30),
+            end_time=time(11, 30),
+        )
+        customer = Users.objects.create(
+            name='Khách Web',
+            email='webchat@example.com',
+            phone='0908889990',
+            role='customer',
+        )
+        order = Orders.objects.create(
+            customer=customer,
+            order_code='ORD-WEB-SYS-001',
+            grand_total=500000,
+            payment_status='paid',
+        )
+        ov = OrderVendors.objects.create(
+            order=order,
+            vendor=self.vendor_a,
+            scheduled_date=future_date,
+            subtotal=500000,
+            status='confirmed',
+        )
+        OrderItems.objects.create(
+            order_vendor=ov,
+            item_type='tour',
+            tour=self.tour_a,
+            tour_schedule=schedule,
+            quantity=2,
+            unit_price=500000,
+            price_at_sale_time=500000,
+        )
+
+        first_detail = TripChatService.get_trip_messages(
+            self.tour_a.id, future_date.isoformat(), current_user_id=customer.id
+        )
+        sys_msgs = [m for m in first_detail['messages'] if m.get('message_type') == 'system_message']
+        self.assertEqual(len(sys_msgs), 1)
+        welcome = sys_msgs[0]
+        self.assertTrue(str(welcome['id']).startswith('system-'))
+        self.assertEqual(welcome['sender_name'], SYSTEM_SENDER_NAME)
+        self.assertEqual(welcome['sender_type'], 'system')
+        self.assertEqual(welcome['sender_role'], 'system')
+        self.assertTrue(welcome['is_departure_notice'])
+        self.assertFalse(welcome['is_me'])
+        self.assertIn('1. Thông tin đơn đặt tour', welcome['content'])
+        self.assertIn('2. Ngày và giờ khởi hành', welcome['content'])
+        self.assertIn('3. Điểm tập trung', welcome['content'])
+        self.assertIn('4. Lịch trình chi tiết', welcome['content'])
+        self.assertIn('5. Thông tin hướng dẫn viên', welcome['content'])
+        self.assertIn('HDV Phan', welcome['content'])
+        self.assertIn('0901112223', welcome['content'])
+        self.assertIn('ORD-WEB-SYS-001', welcome['content'])
+
+        # Calling repeatedly must be idempotent
+        second_detail = TripChatService.get_trip_messages(
+            self.tour_a.id, future_date.isoformat(), current_user_id=customer.id
+        )
+        self.assertEqual(len(second_detail['messages']), 1)
+        self.assertEqual(second_detail['messages'][0]['id'], welcome['id'])
+
+        # Channel preview shows the SONTRARELOOP system message when no newer text exists
+        channels = TripChatService.get_trip_channels(customer_id=customer.id)
+        self.assertEqual(len(channels), 1)
+        self.assertEqual(channels[0]['last_message']['sender_name'], SYSTEM_SENDER_NAME)
+        self.assertEqual(channels[0]['last_message']['message_type'], 'system_message')
+
+        # Normal send works and cannot spoof system_message
+        sent = TripChatService.send_message(
+            self.tour_a.id,
+            future_date.isoformat(),
+            'Chào HDV ạ!',
+            message_type='system_message',
+            sender_id=customer.id,
+        )
+        self.assertEqual(sent['message_type'], 'text')
+
+        after_detail = TripChatService.get_trip_messages(
+            self.tour_a.id, future_date.isoformat(), current_user_id=customer.id
+        )
+        self.assertEqual(len(after_detail['messages']), 2)
+        self.assertEqual(after_detail['messages'][0]['message_type'], 'system_message')
+        self.assertEqual(after_detail['messages'][1]['content'], 'Chào HDV ạ!')
+        self.assertEqual(after_detail['messages'][1]['message_type'], 'text')
+
+        # Updating guide phone / start time refreshes the SAME system message in place
+        self.guide_user.phone = '0909998887'
+        self.guide_user.save(update_fields=['phone'])
+        schedule.start_time = time(8, 0)
+        schedule.save(update_fields=['start_time'])
+        refreshed_detail = TripChatService.get_trip_messages(
+            self.tour_a.id, future_date.isoformat(), current_user_id=customer.id
+        )
+        refreshed_sys = [
+            m for m in refreshed_detail['messages'] if m.get('message_type') == 'system_message'
+        ]
+        self.assertEqual(len(refreshed_sys), 1)
+        self.assertEqual(refreshed_sys[0]['id'], welcome['id'])
+        self.assertIn('0909998887', refreshed_sys[0]['content'])
+        self.assertIn('08:00', refreshed_sys[0]['content'])
+
+        # Even if legacy duplicate system rows exist in DB, only the latest one is returned
+        from apps.tours.models.schedule_chat import ScheduleChatMessage
+        legacy_dup = ScheduleChatMessage.objects.create(
+            schedule_id=schedule.id,
+            sender_id=None,
+            sender_type=ScheduleChatMessage.SENDER_TYPE_SYSTEM,
+            message_type=ScheduleChatMessage.MESSAGE_TYPE_SYSTEM,
+            content=refreshed_sys[0]['content'],
+            metadata=refreshed_sys[0]['metadata'],
+            is_departure_notice=True,
+        )
+        deduped_detail = TripChatService.get_trip_messages(
+            self.tour_a.id, future_date.isoformat(), current_user_id=customer.id
+        )
+        deduped_sys = [
+            m for m in deduped_detail['messages'] if m.get('message_type') == 'system_message'
+        ]
+        self.assertEqual(len(deduped_sys), 1)
+        self.assertEqual(deduped_sys[0]['id'], f'system-{legacy_dup.id}')
+
+    def test_system_welcome_legacy_paid_booking_without_schedule_handles_missing_guide(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.accounts.models import Users
+        from apps.orders.models import Orders, OrderVendors, OrderItems
+        from apps.tours.services.chat_welcome_service import GUIDE_PENDING_TEXT
+
+        future_date = timezone.localdate() + timedelta(days=5)
+        customer = Users.objects.create(
+            name='Khách Legacy',
+            email='legacychat@example.com',
+            phone='0907771112',
+            role='customer',
+        )
+        order = Orders.objects.create(
+            customer=customer,
+            order_code='ORD-LEGACY-001',
+            grand_total=400000,
+            payment_status='paid',
+        )
+        ov = OrderVendors.objects.create(
+            order=order,
+            vendor=self.vendor_b,
+            scheduled_date=future_date,
+            subtotal=400000,
+            status='confirmed',
+        )
+        OrderItems.objects.create(
+            order_vendor=ov,
+            item_type='tour',
+            tour=self.tour_b,
+            quantity=1,
+            unit_price=400000,
+            price_at_sale_time=400000,
+        )
+
+        detail = TripChatService.get_trip_messages(
+            self.tour_b.id, future_date.isoformat(), current_user_id=customer.id
+        )
+        self.assertEqual(len(detail['messages']), 1)
+        msg = detail['messages'][0]
+        self.assertEqual(msg['message_type'], 'system_message')
+        self.assertTrue(msg['is_departure_notice'])
+        self.assertIn('ORD-LEGACY-001', msg['content'])
+        self.assertIn(GUIDE_PENDING_TEXT, msg['content'])
 
 
 class VendorDashboardReviewOverviewTests(SimpleTestCase):

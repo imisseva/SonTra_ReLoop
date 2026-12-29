@@ -43,15 +43,22 @@ String formatCartMoney(int amount) {
 /// Computes discount amount against [subtotal] following backend/web voucher caps.
 int computeCartVoucherDiscount(Map<String, dynamic>? voucher, int subtotal) {
   if (voucher == null || subtotal <= 0) return 0;
+  final discountType = '${voucher['discount_type'] ?? ''}'.trim().toLowerCase();
   final percent = _asInt(voucher['discount_percent']);
   final amount = _asInt(voucher['discount_amount']);
   var discount = 0;
-  if (percent > 0) {
+  if (discountType == 'percent') {
+    if (percent <= 0) return 0;
+    discount = ((subtotal * percent) / 100).round();
+  } else if (discountType == 'fixed') {
+    if (amount <= 0) return 0;
+    discount = amount;
+  } else if (percent > 0) {
     discount = ((subtotal * percent) / 100).round();
   } else if (amount > 0) {
     discount = amount;
   } else {
-    discount = (subtotal * 0.15).round();
+    return 0;
   }
   final maxDiscount = _asInt(voucher['max_discount']);
   if (maxDiscount > 0) {
@@ -137,10 +144,29 @@ CartVoucherEligibility evaluateCartVoucherEligibility(
       ? max(0, subtotal)
       : eligibleItems.fold<int>(0, (sum, item) => sum + item.subtotal);
 
-  if (voucher['is_active'] == false) {
+  if (voucher['status'] == 'used' || voucher['effective_status'] == 'used') {
+    return const CartVoucherEligibility(
+      eligible: false,
+      reason: 'Voucher đã được sử dụng',
+      eligibleSubtotal: 0,
+    );
+  }
+
+  if (voucher['is_active'] == false || voucher['effective_status'] == 'inactive') {
     return CartVoucherEligibility(
       eligible: false,
       reason: 'Voucher tạm ngừng áp dụng',
+      eligibleSubtotal: eligibleSubtotal,
+    );
+  }
+
+  final rewardType = '${voucher['reward_type'] ?? ''}'.trim().toLowerCase();
+  final voucherType = '${voucher['type'] ?? ''}'.trim().toLowerCase();
+  if (const {'gift', 'donation'}.contains(rewardType) ||
+      const {'gift', 'donation'}.contains(voucherType)) {
+    return CartVoucherEligibility(
+      eligible: false,
+      reason: 'Quà tặng/Quyên góp không áp dụng giảm giá đặt tour',
       eligibleSubtotal: eligibleSubtotal,
     );
   }
@@ -154,7 +180,8 @@ CartVoucherEligibility evaluateCartVoucherEligibility(
       eligibleSubtotal: eligibleSubtotal,
     );
   }
-  final effectiveTo = _parseDate(voucher['effective_to']);
+  final effectiveTo =
+      _parseDate(voucher['expires_at_iso']) ?? _parseDate(voucher['effective_to']);
   if (effectiveTo != null && effectiveTo.isBefore(now)) {
     return CartVoucherEligibility(
       eligible: false,
@@ -188,9 +215,36 @@ CartVoucherEligibility evaluateCartVoucherEligibility(
   if (isPlatform && hasFlash && !stackableWithFlash) {
     return CartVoucherEligibility(
       eligible: false,
-      reason: 'Voucher sàn không dùng chung với suất Flash Sale',
+      reason: 'Voucher sàn/quỹ Eco không dùng chung với suất Flash Sale',
       eligibleSubtotal: eligibleSubtotal,
     );
+  }
+
+  final discount = computeCartVoucherDiscount(voucher, eligibleSubtotal);
+  if (discount <= 0) {
+    return CartVoucherEligibility(
+      eligible: false,
+      reason: 'Voucher chưa có mức giảm hợp lệ',
+      eligibleSubtotal: eligibleSubtotal,
+    );
+  }
+
+  final trigger = '${voucher['trigger'] ?? ''}'.trim().toLowerCase();
+  if (trigger != 'weather_cancel') {
+    if (funding == 'platform' && discount > (eligibleSubtotal * 0.05).round()) {
+      return CartVoucherEligibility(
+        eligible: false,
+        reason: 'Voucher sàn chỉ được giảm tối đa 5% giá trị đơn áp dụng',
+        eligibleSubtotal: eligibleSubtotal,
+      );
+    }
+    if (funding == 'eco_budget' && discount > (eligibleSubtotal * 0.15).round()) {
+      return CartVoucherEligibility(
+        eligible: false,
+        reason: 'Voucher quỹ Eco chỉ được giảm tối đa 15% giá trị đơn áp dụng',
+        eligibleSubtotal: eligibleSubtotal,
+      );
+    }
   }
 
   final scopedVendorName = isScoped && eligibleItems.length < cartItems.length

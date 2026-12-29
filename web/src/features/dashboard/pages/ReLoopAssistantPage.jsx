@@ -9,6 +9,88 @@ import { usePageTitle } from "../../../context/PageTitleContext";
 
 const TOUR_CARD_FALLBACK_IMAGE = "/images/trails/dinh-ban-co.jpg";
 
+const CUSTOMER_PROMPTS = [
+  {
+    key: "dinh-ban-co",
+    title: "Gợi ý tuyến Đỉnh Bàn Cờ",
+    meta: "Phù hợp người thích săn mây & toàn cảnh Đà Nẵng",
+    prompt: "Gợi ý tour tuyến Đỉnh Bàn Cờ phù hợp lịch khởi hành gần nhất",
+    img: "/images/trails/dinh-ban-co.jpg",
+  },
+  {
+    key: "bai-bac",
+    title: "Gợi ý tuyến Bãi Bấc · Cây Đa Di Sản",
+    meta: "Nhẹ nhàng, phù hợp nhóm bạn và gia đình",
+    prompt: "Gợi ý tour nhẹ nhàng đi Bãi Bấc và Cây Đa Di Sản",
+    img: "/images/trails/bai-bac.jpg",
+  },
+];
+
+const ROLE_CONFIG = {
+  admin: {
+    label: "Quản trị & vận hành",
+    intro:
+      "Mình có thể phân tích doanh thu theo tháng, theo tour và theo đối tác, cùng các chỉ số vận hành từ dữ liệu hệ thống.",
+    placeholder: "Hỏi về doanh thu theo tour, theo đối tác hoặc vận hành...",
+    loading: "Đang phân tích số liệu...",
+    prompts: [
+      {
+        key: "admin-revenue-tour",
+        title: "Doanh thu theo tour",
+        meta: "So sánh doanh thu và tỷ trọng từng tuyến",
+        prompt: "Phân tích doanh thu theo tour tháng này",
+      },
+      {
+        key: "admin-revenue-vendor",
+        title: "Doanh thu theo đối tác",
+        meta: "Đóng góp và thực nhận của từng vendor",
+        prompt: "Phân tích doanh thu theo đối tác tháng này",
+      },
+      {
+        key: "admin-revenue-overview",
+        title: "Tổng quan doanh thu",
+        meta: "Doanh thu gộp, quỹ bảo tồn, phí nền tảng",
+        prompt: "Tóm tắt doanh thu hệ thống tháng này",
+      },
+    ],
+  },
+  vendor: {
+    label: "Kinh doanh đối tác",
+    intro:
+      "Mình có thể phân tích doanh thu theo thời gian, theo từng tour, hiệu quả đặt chỗ và gợi ý kinh doanh cho đối tác.",
+    placeholder: "Hỏi về doanh thu theo tour, đặt chỗ hoặc khách hàng...",
+    loading: "Đang phân tích số liệu...",
+    prompts: [
+      {
+        key: "vendor-revenue-tour",
+        title: "Doanh thu theo tour",
+        meta: "Tour nào đang đóng góp nhiều nhất",
+        prompt: "Phân tích doanh thu theo tour của tôi",
+      },
+      {
+        key: "vendor-revenue-timeline",
+        title: "Doanh thu 3 tháng gần nhất",
+        meta: "Xu hướng và biến động theo thời gian",
+        prompt: "Xem doanh thu 3 tháng gần nhất của tôi",
+      },
+      {
+        key: "vendor-business-overview",
+        title: "Tổng quan kinh doanh",
+        meta: "Thực nhận, công nợ và đánh giá",
+        prompt: "Tóm tắt doanh thu và tình hình kinh doanh của tôi",
+      },
+    ],
+  },
+  customer: {
+    label: "Du khách",
+    intro:
+      "Mình có thể gợi ý tuyến trekking Sơn Trà theo thể lực, ngân sách, thời tiết và giúp bạn kiểm tra ưu đãi hiện có.",
+    placeholder: "Hỏi Trợ lý REloop về lịch khởi hành, độ khó hoặc voucher",
+    loading: "Đang tìm tuyến phù hợp...",
+    prompts: CUSTOMER_PROMPTS,
+  },
+};
+
 function formatSessionTime(value) {
   if (!value) return "";
   const date = new Date(value);
@@ -24,14 +106,36 @@ export default function ReLoopAssistantPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const isAdminRoute = location.pathname.startsWith("/admin");
+  const isVendorRoute =
+    location.pathname.startsWith("/vendor") || location.pathname.startsWith("/partner");
+  const assistantRole = isAdminRoute ? "admin" : isVendorRoute ? "vendor" : "customer";
+  const roleConfig = ROLE_CONFIG[assistantRole];
   usePageTitle("Trợ lý AI REloop");
   const [draft, setDraft] = useState("");
   const { messages, isLoading, sessions, sessionsLoading, sendMessage, selectSession, resetChat, sessionId } = useChat();
   const historyEndRef = useRef(null);
+  const messagesScrollRef = useRef(null);
+  const latestMessageRef = useRef(null);
 
   useEffect(() => {
     if (messages.length === 0 && !isLoading) return;
-    historyEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const scroller = messagesScrollRef.current;
+    if (!scroller) return;
+    const lastMessage = messages[messages.length - 1];
+    const hasDraftPreview =
+      lastMessage?.role === "assistant" &&
+      lastMessage.blocks?.some((block) => block.type === "draft_preview");
+    const latestEl = latestMessageRef.current;
+    if (hasDraftPreview && latestEl) {
+      const top =
+        latestEl.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop -
+        12;
+      scroller.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      return;
+    }
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
   }, [messages, isLoading]);
 
   const handleSend = (event) => {
@@ -103,13 +207,15 @@ export default function ReLoopAssistantPage() {
 
       {/* Spacious Centered AI Conversation Canvas */}
       <section className="sr-ai-canvas min-h-0" aria-label="Trợ lý AI REloop">
-        <div className="flex-1 overflow-y-auto min-h-0">
+        <div ref={messagesScrollRef} className="flex-1 overflow-y-auto min-h-0 overscroll-contain">
           <div className="sr-ai-column">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--sr-border)]">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-7 h-7 rounded-lg bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] inline-flex items-center justify-center shrink-0">
                   <Sparkles size={14} aria-hidden="true" />
                 </span>
+                <span className="text-sm font-semibold text-[var(--sr-text-primary)] truncate">Trợ lý REloop</span>
+                <span className="text-xs text-[var(--sr-text-muted)] truncate">· {roleConfig.label}</span>
               </div>
               <button
                 type="button"
@@ -121,53 +227,59 @@ export default function ReLoopAssistantPage() {
               </button>
             </div>
 
-            {/* Welcome Editorial Response (inspiration suggestions — never navigates to hardcoded tour IDs) */}
+            {/* Welcome Editorial Response (role-aware suggestions; customer cards never navigate to hardcoded tour IDs) */}
             <article className="flex flex-col gap-4">
               <p className="text-base text-[var(--sr-text-primary)] leading-relaxed m-0">
-                Mình có thể gợi ý tuyến trekking Sơn Trà theo thể lực, ngân sách, thời tiết và giúp bạn kiểm tra ưu đãi hiện có.
+                {roleConfig.intro}
               </p>
 
-              <div className="sr-ai-tour-grid">
-                {[
-                  {
-                    key: "dinh-ban-co",
-                    title: "Gợi ý tuyến Đỉnh Bàn Cờ",
-                    meta: "Phù hợp người thích săn mây & toàn cảnh Đà Nẵng",
-                    prompt: "Gợi ý tour tuyến Đỉnh Bàn Cờ phù hợp lịch khởi hành gần nhất",
-                    img: "/images/trails/dinh-ban-co.jpg",
-                  },
-                  {
-                    key: "bai-bac",
-                    title: "Gợi ý tuyến Bãi Bấc · Cây Đa Di Sản",
-                    meta: "Nhẹ nhàng, phù hợp nhóm bạn và gia đình",
-                    prompt: "Gợi ý tour nhẹ nhàng đi Bãi Bấc và Cây Đa Di Sản",
-                    img: "/images/trails/bai-bac.jpg",
-                  },
-                ].map((sample) => (
-                  <button
-                    key={sample.key}
-                    type="button"
-                    onClick={() => sendMessage(sample.prompt)}
-                    className="flex flex-col gap-2 text-left bg-[var(--sr-bg-surface)] border border-[var(--sr-border)] rounded-2xl p-3 cursor-pointer hover:border-[var(--sr-accent)] transition-colors"
-                  >
-                    <img
-                      src={sample.img}
-                      alt={sample.title}
-                      className="w-full h-36 object-cover rounded-xl bg-[var(--sr-bg-subtle)]"
-                    />
-                    <div className="font-semibold text-sm text-[var(--sr-text-primary)]">
-                      {sample.title}
-                    </div>
-                    <div className="text-xs text-[var(--sr-text-muted)]">{sample.meta}</div>
-                    <div className="flex items-center justify-between pt-1 w-full">
-                      <span className="text-xs font-medium text-[var(--sr-accent)]">
-                        Hỏi AI về tuyến này →
+              {assistantRole === "customer" ? (
+                <div className="sr-ai-tour-grid">
+                  {CUSTOMER_PROMPTS.map((sample) => (
+                    <button
+                      key={sample.key}
+                      type="button"
+                      onClick={() => sendMessage(sample.prompt)}
+                      className="flex flex-col gap-2 text-left bg-[var(--sr-bg-surface)] border border-[var(--sr-border)] rounded-2xl p-3 cursor-pointer hover:border-[var(--sr-accent)] transition-colors"
+                    >
+                      <img
+                        src={sample.img}
+                        alt={sample.title}
+                        className="w-full h-36 object-cover rounded-xl bg-[var(--sr-bg-subtle)]"
+                      />
+                      <div className="font-semibold text-sm text-[var(--sr-text-primary)]">
+                        {sample.title}
+                      </div>
+                      <div className="text-xs text-[var(--sr-text-muted)]">{sample.meta}</div>
+                      <div className="flex items-center justify-between pt-1 w-full">
+                        <span className="text-xs font-medium text-[var(--sr-accent)]">
+                          Hỏi AI về tuyến này →
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {roleConfig.prompts.map((sample) => (
+                    <button
+                      key={sample.key}
+                      type="button"
+                      onClick={() => sendMessage(sample.prompt)}
+                      className="flex flex-col gap-1.5 text-left bg-[var(--sr-bg-surface)] border border-[var(--sr-border)] rounded-2xl p-3.5 cursor-pointer hover:border-[var(--sr-accent)] transition-colors"
+                    >
+                      <span className="font-semibold text-sm text-[var(--sr-text-primary)]">
+                        {sample.title}
                       </span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-              {!isAdminRoute && (
+                      <span className="text-xs text-[var(--sr-text-muted)] leading-relaxed">{sample.meta}</span>
+                      <span className="text-xs font-medium text-[var(--sr-accent)] pt-1.5">
+                        Hỏi AI ngay →
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {assistantRole === "customer" && (
                 <div>
                   <button
                     type="button"
@@ -189,7 +301,11 @@ export default function ReLoopAssistantPage() {
                   </div>
                 </div>
               ) : (
-                <article key={msg.id} className="flex flex-col gap-4">
+                <article
+                  key={msg.id}
+                  ref={messageIndex === messages.length - 1 ? latestMessageRef : undefined}
+                  className="flex flex-col gap-4"
+                >
                   <div className="flex items-center gap-2">
                     <span className="w-6 h-6 rounded-md bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] inline-flex items-center justify-center">
                       <Sparkles size={13} aria-hidden="true" />
@@ -279,7 +395,7 @@ export default function ReLoopAssistantPage() {
             {isLoading && (
               <div className="flex items-center gap-2 text-xs text-[var(--sr-text-muted)]">
                 <Loader size={14} className="animate-spin" aria-hidden="true" />
-                <span>Đang tìm tuyến phù hợp...</span>
+                <span>{roleConfig.loading}</span>
               </div>
             )}
 
@@ -296,7 +412,7 @@ export default function ReLoopAssistantPage() {
             <input
               type="text"
               aria-label="Hỏi Trợ lý REloop"
-              placeholder="Hỏi Trợ lý REloop về lịch khởi hành, độ khó hoặc voucher"
+              placeholder={roleConfig.placeholder}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               className="flex-1 bg-transparent border-0 text-base text-[var(--sr-text-primary)] outline-none"

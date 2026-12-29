@@ -14,6 +14,9 @@ import { api } from "../../../lib/axios";
 import { useSyncedQueryState } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { usePageTitle } from "../../../context/PageTitleContext";
+import SystemWelcomeCard, {
+  isSystemWelcomeMessage,
+} from "../../dashboard/components/SystemWelcomeCard";
 
 export const VendorInboxPage = () => {
   const [rosterOpen, setRosterOpen] = useState(false);
@@ -314,6 +317,10 @@ export const VendorInboxPage = () => {
                 </p>
               ) : (
                 messages.map((msg) => {
+                  if (isSystemWelcomeMessage(msg)) {
+                    return <SystemWelcomeCard key={msg.id} message={msg} />;
+                  }
+
                   const isAlert = msg.message_type === "bql_alert";
                   const isGuideNote = msg.message_type === "guide_note";
                   const calloutClass = isAlert

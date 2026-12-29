@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useCallback, useMemo } from 'react';
 import authService from '../features/auth/api/authService';
 import missionService from '../services/missionService';
-import { useSyncedQueryState } from '../lib/queryClient';
+import { appQueryClient, useSyncedQueryState } from '../lib/queryClient';
 import { QUERY_TIERS, qk } from '../lib/queryKeys';
 
 const UserEcoContext = createContext(null);
@@ -55,6 +55,16 @@ function readStoredEcoStats(fallbackPoints = 0) {
     rank: '—',
     rankNumber: null,
   };
+}
+
+function persistEcoStatsSafe(stats) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('user_eco_stats', JSON.stringify(stats));
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function UserEcoProvider({ children }) {
@@ -167,7 +177,7 @@ export function UserEcoProvider({ children }) {
   const updatePoints = useCallback((newPoints) => {
     setEcoStats(prev => {
       const updated = { ...prev, points: newPoints };
-      localStorage.setItem('user_eco_stats', JSON.stringify(updated));
+      persistEcoStatsSafe(updated);
       return updated;
     });
     setRawUser(prev => prev ? { ...prev, total_eco_points: newPoints } : prev);
@@ -176,7 +186,7 @@ export function UserEcoProvider({ children }) {
   const addPoints = useCallback((amount) => {
     setEcoStats(prev => {
       const updated = { ...prev, points: prev.points + amount };
-      localStorage.setItem('user_eco_stats', JSON.stringify(updated));
+      persistEcoStatsSafe(updated);
       return updated;
     });
   }, [setEcoStats]);
@@ -184,7 +194,7 @@ export function UserEcoProvider({ children }) {
   const deductPoints = useCallback((amount) => {
     setEcoStats(prev => {
       const updated = { ...prev, points: Math.max(0, prev.points - amount) };
-      localStorage.setItem('user_eco_stats', JSON.stringify(updated));
+      persistEcoStatsSafe(updated);
       return updated;
     });
   }, [setEcoStats]);
@@ -194,7 +204,7 @@ export function UserEcoProvider({ children }) {
     try {
       const res = await missionService.completeMission(taskId, evidence);
       if (res.success) {
-        const { new_total_points, message, status, task } = res.data;
+        const { new_total_points, message, status, task, certificate_code } = res.data;
         const nextStatus = status || task?.status || 'completed';
         
         // Update Points everywhere
@@ -213,7 +223,13 @@ export function UserEcoProvider({ children }) {
           return t;
         }));
 
-        return { success: true, message, new_total_points, status: nextStatus };
+        if (appQueryClient) {
+          void appQueryClient.invalidateQueries({ queryKey: qk.userCertificates() });
+          void appQueryClient.invalidateQueries({ queryKey: qk.marketplace('my-certificates') });
+          void appQueryClient.invalidateQueries({ queryKey: qk.userBadges() });
+        }
+
+        return { success: true, message, new_total_points, status: nextStatus, certificate_code };
       }
       return { success: false, error: res.error };
     } catch (e) {
@@ -221,8 +237,10 @@ export function UserEcoProvider({ children }) {
     }
   }, [updatePoints, setTasks]);
 
-  const completedTasksCount = tasks.filter(t => t.status === 'completed').length;
-  const totalTasksCount = tasks.length;
+  const completedTasksCount = Array.isArray(tasks)
+    ? tasks.filter(t => t?.status === 'completed').length
+    : 0;
+  const totalTasksCount = Array.isArray(tasks) ? tasks.length : 0;
 
   const updateUser = useCallback((nextOrUpdater) => {
     setRawUser((prev) => {

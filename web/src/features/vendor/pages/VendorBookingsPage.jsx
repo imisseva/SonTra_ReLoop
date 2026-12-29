@@ -24,6 +24,7 @@ import {
   normalizeDateKey,
   toDateKey,
 } from "../components/DepartureCalendar";
+import VendorTripAttendanceModal from "../components/VendorTripAttendanceModal";
 
 const STATUS_OPTIONS = [
   { value: "all", label: "Tất cả trạng thái" },
@@ -40,7 +41,7 @@ const PAYMENT_STATUS_OPTIONS = [
 ];
 
 const STATUS_BADGE_MAP = {
-  waiting_confirmation: [VENDOR_LABELS.STATUS_WAITING, "sr-badge-warn"],
+  waiting_confirmation: [VENDOR_LABELS.STATUS_WAITING, "sr-badge-terra"],
   waiting_payment: [VENDOR_LABELS.STATUS_WAITING, "sr-badge-warn"],
   confirmed: [VENDOR_LABELS.STATUS_CONFIRMED, "sr-badge-moss"],
   completed: [VENDOR_LABELS.STATUS_COMPLETED, "sr-badge-neutral"],
@@ -104,6 +105,8 @@ export const VendorBookingsPage = () => {
   const [selectedBooking, setSelectedBooking] = useState(() => bookings[0] || null);
   const loading = bookingsQuery.isPending && bookingsQuery.data === undefined;
   const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
+  const [attendanceScheduleId, setAttendanceScheduleId] = useState(null);
 
   const experiences = useMemo(() => {
     const rawTours = toursQuery.data;
@@ -170,12 +173,14 @@ export const VendorBookingsPage = () => {
   };
 
   const handleUpdateStatus = async (bookingId, newStatus) => {
+    if (updatingStatusId) return;
     const statusLabels = {
       confirmed: VENDOR_LABELS.STATUS_CONFIRMED,
       completed: VENDOR_LABELS.STATUS_COMPLETED,
       cancelled: VENDOR_LABELS.STATUS_CANCELLED,
     };
 
+    setUpdatingStatusId(bookingId);
     try {
       await api.patch(`/vendors/bookings/${bookingId}/status/`, { status: newStatus });
     } catch (err) {
@@ -183,8 +188,10 @@ export const VendorBookingsPage = () => {
         err?.response?.data?.message ||
           "Không thể cập nhật trạng thái đơn trên máy chủ. Vui lòng thử lại."
       );
+      setUpdatingStatusId(null);
       return;
     }
+    setUpdatingStatusId(null);
 
     setBookings((prev) =>
       prev.map((b) => {
@@ -333,6 +340,9 @@ export const VendorBookingsPage = () => {
     selectedBooking && filteredBookings.some((b) => b.id === selectedBooking.id)
       ? selectedBooking
       : filteredBookings[0] || null;
+  const canConfirmActiveDetail =
+    activeDetail?.status === "waiting_confirmation" ||
+    activeDetail?.status === "waiting_payment";
 
   const experienceOptions = experiences.map((exp) => ({
     value: String(exp.id),
@@ -686,19 +696,20 @@ export const VendorBookingsPage = () => {
               selectedBooking={selectedBooking}
               onSelectBooking={setSelectedBooking}
               onUpdateStatus={handleUpdateStatus}
+              onOpenTripAttendance={(scheduleId) => setAttendanceScheduleId(scheduleId)}
               onCreateForDate={handleCreateForDate}
               statusBadgeMap={STATUS_BADGE_MAP}
               formatMoney={formatMoney}
             />
           ) : (
             <div className="sr-split-detail">
-            <section className="sr-surface flex flex-col gap-4">
+            <section className="sr-table-card flex flex-col">
               {loading ? (
-                <p role="status" className="py-10 text-center text-sm text-[var(--sr-text-muted)]">
+                <p role="status" className="py-10 px-6 text-center text-sm text-[var(--sr-text-muted)]">
                   Đang tải danh sách đơn đặt...
                 </p>
               ) : filteredBookings.length === 0 ? (
-                <div className="py-10 text-center flex flex-col items-center gap-2">
+                <div className="py-10 px-6 text-center flex flex-col items-center gap-2">
                   <CalendarIcon size={24} className="text-[var(--sr-text-muted)]" aria-hidden="true" />
                   <p className="font-semibold text-[var(--sr-text-primary)]">
                     Không tìm thấy đơn đặt phù hợp
@@ -740,7 +751,7 @@ export const VendorBookingsPage = () => {
                               <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--sr-text-primary)]">
                                 <span>{b.customer_name}</span>
                                 {b.is_flash_sale && (
-                                  <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                  <span className="sr-terra-pill !text-[10px] !px-1.5 !py-0.5">
                                     <Zap size={10} aria-hidden="true" />
                                     Flash Sale
                                   </span>
@@ -885,32 +896,46 @@ export const VendorBookingsPage = () => {
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sr-border)] pt-4">
                     <button
                       type="button"
+                      disabled={updatingStatusId === activeDetail.id}
                       onClick={() => handleUpdateStatus(activeDetail.id, "cancelled")}
-                      className="sr-btn sr-btn-destructive"
+                      className={`sr-btn sr-btn-destructive ${
+                        canConfirmActiveDetail ? "" : "w-full"
+                      }`.trim()}
                     >
                       <XCircle size={15} aria-hidden="true" />
                       <span>Hủy đơn</span>
                     </button>
 
-                    {activeDetail.status === "waiting_confirmation" ? (
+                    {canConfirmActiveDetail && (
                       <button
                         type="button"
+                        disabled={updatingStatusId === activeDetail.id}
                         onClick={() => handleUpdateStatus(activeDetail.id, "confirmed")}
                         className="sr-btn sr-btn-primary flex-1"
                       >
                         <Check size={15} aria-hidden="true" />
-                        <span>Xác nhận đơn</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleUpdateStatus(activeDetail.id, "completed")}
-                        className="sr-btn sr-btn-primary flex-1"
-                      >
-                        <UserCheck size={15} aria-hidden="true" />
-                        <span>Đánh dấu hoàn thành</span>
+                        <span>
+                          {updatingStatusId === activeDetail.id ? "Đang cập nhật..." : "Xác nhận đơn"}
+                        </span>
                       </button>
                     )}
+                  </div>
+                )}
+
+                {activeDetail.tour_schedule_id && (
+                  <div className="border-t border-[var(--sr-border)] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setAttendanceScheduleId(activeDetail.tour_schedule_id)}
+                      className="sr-btn sr-btn-secondary w-full"
+                    >
+                      <UserCheck size={15} aria-hidden="true" />
+                      <span>
+                        {activeDetail.status === "completed"
+                          ? "Xem điểm danh & báo cáo chuyến"
+                          : "Điểm danh từng người & Chốt chuyến"}
+                      </span>
+                    </button>
                   </div>
                 )}
               </aside>
@@ -918,6 +943,18 @@ export const VendorBookingsPage = () => {
             </div>
           )}
         </>
+      )}
+
+      {attendanceScheduleId && (
+        <VendorTripAttendanceModal
+          scheduleId={attendanceScheduleId}
+          onClose={() => setAttendanceScheduleId(null)}
+          onTripChanged={(msg) => {
+            void bookingsQuery.refetch();
+            void toursQuery.refetch();
+            if (msg) showToast(msg);
+          }}
+        />
       )}
     </div>
   );

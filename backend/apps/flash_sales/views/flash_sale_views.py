@@ -2,6 +2,8 @@ import threading
 
 from django.conf import settings
 from django.core.cache import cache
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.db import connections
 from django.http import StreamingHttpResponse
 from rest_framework import permissions, status
@@ -9,7 +11,7 @@ from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from common.permissions import IsBQL, IsVendor
+from common.permissions import IsVendor, require_staff_permission
 from apps.flash_sales.services.flash_sale_service import FlashSaleService
 from apps.flash_sales.services.realtime_stream import (
     format_sse,
@@ -25,6 +27,54 @@ def error_response(exc):
     return Response({'status': 'error', 'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
 
+def _parse_iso_dt(value):
+    if not value:
+        return None
+    if not isinstance(value, str):
+        return value
+    parsed = parse_datetime(value)
+    if not parsed:
+        return None
+    return timezone.make_aware(parsed) if timezone.is_naive(parsed) else parsed
+
+
+def _is_cached_payload_fresh(payload, now):
+    sessions = []
+    if isinstance(payload, dict):
+        if isinstance(payload.get('session'), dict):
+            sessions.append(payload['session'])
+        if isinstance(payload.get('sessions'), list):
+            sessions.extend(s for s in payload['sessions'] if isinstance(s, dict))
+    for sess in sessions:
+        start_dt = _parse_iso_dt(sess.get('start_time'))
+        end_dt = _parse_iso_dt(sess.get('end_time'))
+        if sess.get('is_upcoming') and start_dt and now >= start_dt:
+            return False
+        if sess.get('is_live') and end_dt and now > end_dt:
+            return False
+    return True
+
+
+def _compute_cache_timeout(payload, now):
+    next_boundary = 15
+    sessions = []
+    if isinstance(payload, dict):
+        if isinstance(payload.get('session'), dict):
+            sessions.append(payload['session'])
+        if isinstance(payload.get('sessions'), list):
+            sessions.extend(s for s in payload['sessions'] if isinstance(s, dict))
+    for sess in sessions:
+        if sess.get('is_ended'):
+            continue
+        target_raw = sess.get('start_time') if sess.get('is_upcoming') else sess.get('end_time')
+        target_dt = _parse_iso_dt(target_raw)
+        if target_dt:
+            remaining = int((target_dt - now).total_seconds())
+            if 0 <= remaining < next_boundary:
+                next_boundary = max(1, remaining)
+    return next_boundary
+
+
 class ActiveFlashSaleSessionView(APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -33,20 +83,22 @@ class ActiveFlashSaleSessionView(APIView):
         use_cache = not getattr(settings, '_IS_TESTING', False)
         cache_key = None
         if use_cache:
+            now = timezone.now()
             ver = get_flash_sale_cache_version()
             cache_key = f'flash_sales:active:v{ver}:inc={int(include_sessions)}'
             cached = cache.get(cache_key)
-            if cached is not None:
+            if cached is not None and _is_cached_payload_fresh(cached, now):
                 return Response({'status': 'success', 'data': cached})
 
             with _active_session_fill_lock:
+                now = timezone.now()
                 cached = cache.get(cache_key)
-                if cached is not None:
+                if cached is not None and _is_cached_payload_fresh(cached, now):
                     return Response({'status': 'success', 'data': cached})
                 data = FlashSaleService.get_active_session()
                 if include_sessions:
                     data['sessions'] = FlashSaleService.get_public_sessions()
-                cache.set(cache_key, data, timeout=15)
+                cache.set(cache_key, data, timeout=_compute_cache_timeout(data, now))
                 return Response({'status': 'success', 'data': data})
 
         data = FlashSaleService.get_active_session()
@@ -92,7 +144,7 @@ class FlashSaleStreamView(APIView):
 
 
 class AdminCampaignListView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_flash_sales')]
 
     def get(self, request):
         return Response({'status': 'success', 'data': FlashSaleService.get_admin_campaigns_overview()})
@@ -106,7 +158,7 @@ class AdminCampaignListView(APIView):
 
 
 class AdminCampaignStatusView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_flash_sales')]
 
     def patch(self, request, campaign_id):
         try:
@@ -117,7 +169,7 @@ class AdminCampaignStatusView(APIView):
 
 
 class AdminSessionCreateView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_flash_sales')]
 
     def post(self, request):
         try:
@@ -149,7 +201,7 @@ class VendorRegistrationContextView(APIView):
 
 
 class AdminCampaignItemReviewView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsBQL]
+    permission_classes = [permissions.IsAuthenticated, require_staff_permission('manage_flash_sales')]
 
     def patch(self, request, item_id):
         try:

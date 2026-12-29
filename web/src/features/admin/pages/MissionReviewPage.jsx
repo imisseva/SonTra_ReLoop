@@ -3,7 +3,6 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
   Award,
-  Check,
   Edit3,
   Eye,
   EyeOff,
@@ -14,13 +13,13 @@ import {
   Sparkles,
   Trash2,
   X,
-  XCircle,
 } from "lucide-react";
 import api from "../../../lib/axios";
 import { useSyncedQueryState } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { extractErrorMessage } from "../../../utils/apiError";
 import { AdminPageHeader, AdminPageShell } from "../components/AdminPageShell";
+import StationWeighInPanel from "../../staff/components/StationWeighInPanel";
 
 const EMPTY_MISSIONS_BUNDLE = {
   queueItems: [],
@@ -65,19 +64,30 @@ function toDatetimeLocalValue(isoString) {
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
 
+function readSafeUserRole() {
+  try {
+    return typeof localStorage !== "undefined"
+      ? String(localStorage.getItem("user_role") || "").toLowerCase()
+      : "";
+  } catch {
+    return "";
+  }
+}
+
 export default function MissionReviewPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get("tab") === "review" ? "review" : "missions";
+  const userRole = readSafeUserRole();
+  const canManageMissionCatalog = userRole === "system_admin";
+  const requestedTab = searchParams.get("tab");
+  const initialTab =
+    !canManageMissionCatalog || requestedTab === "review" || (userRole === "staff" && !requestedTab)
+      ? "review"
+      : "missions";
   const [activeTab, setActiveTab] = useState(initialTab);
   const autoSwitchedTabRef = useRef(false);
 
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
-
-  // Proof reject inline state
-  const [rejectAttemptId, setRejectAttemptId] = useState(null);
-  const [rejectReason, setRejectReason] = useState("");
-  const [reviewingId, setReviewingId] = useState(null);
 
   // Mission create / edit modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -114,9 +124,16 @@ export default function MissionReviewPage() {
   );
 
   const isMissionsError = missionsQuery.isError && missionsQuery.data === undefined;
-  const queueItems = isMissionsError ? [] : bundle.queueItems || [];
-  const missions = isMissionsError ? [] : bundle.missions || [];
-  const tourOptions = isMissionsError ? [] : bundle.tourOptions || [];
+  const safeBundle =
+    bundle && typeof bundle === "object" && !Array.isArray(bundle)
+      ? bundle
+      : EMPTY_MISSIONS_BUNDLE;
+  const queueItems =
+    isMissionsError || !Array.isArray(safeBundle.queueItems) ? [] : safeBundle.queueItems;
+  const missions =
+    isMissionsError || !Array.isArray(safeBundle.missions) ? [] : safeBundle.missions;
+  const tourOptions =
+    isMissionsError || !Array.isArray(safeBundle.tourOptions) ? [] : safeBundle.tourOptions;
   const loading = missionsQuery.isPending && missionsQuery.data === undefined;
   const error =
     actionError ||
@@ -126,16 +143,30 @@ export default function MissionReviewPage() {
 
   const setError = setActionError;
   const setQueueItems = (updater) => {
-    setBundle((prev) => ({
-      ...prev,
-      queueItems: typeof updater === "function" ? updater(prev.queueItems || []) : updater,
-    }));
+    setBundle((prev) => {
+      const base =
+        prev && typeof prev === "object" && !Array.isArray(prev)
+          ? prev
+          : EMPTY_MISSIONS_BUNDLE;
+      const current = Array.isArray(base.queueItems) ? base.queueItems : [];
+      return {
+        ...base,
+        queueItems: typeof updater === "function" ? updater(current) : updater,
+      };
+    });
   };
   const setMissions = (updater) => {
-    setBundle((prev) => ({
-      ...prev,
-      missions: typeof updater === "function" ? updater(prev.missions || []) : updater,
-    }));
+    setBundle((prev) => {
+      const base =
+        prev && typeof prev === "object" && !Array.isArray(prev)
+          ? prev
+          : EMPTY_MISSIONS_BUNDLE;
+      const current = Array.isArray(base.missions) ? base.missions : [];
+      return {
+        ...base,
+        missions: typeof updater === "function" ? updater(current) : updater,
+      };
+    });
   };
 
   useEffect(() => {
@@ -161,31 +192,6 @@ export default function MissionReviewPage() {
     setSearchParams(next, { replace: true });
   };
 
-  const handleReviewAttempt = async (item, decision, reasonText = "") => {
-    if (reviewingId) return;
-    setReviewingId(item.id);
-    setError("");
-    setNotice("");
-    try {
-      await api.post(`/challenging/missions/attempts/${item.id}/review/`, {
-        decision,
-        reason: reasonText.trim(),
-      });
-      setQueueItems((prev) => prev.filter((row) => row.id !== item.id));
-      setRejectAttemptId(null);
-      setRejectReason("");
-      setNotice(
-        decision === "approved"
-          ? `Đã duyệt minh chứng "${item.title}" và cộng điểm cho du khách.`
-          : `Đã từ chối minh chứng "${item.title}".`
-      );
-    } catch (e) {
-      setError(extractErrorMessage(e, "Không thể xử lý minh chứng."));
-    } finally {
-      setReviewingId(null);
-    }
-  };
-
   const openCreateModal = () => {
     setEditingMissionId(null);
     setForm(emptyForm());
@@ -201,7 +207,9 @@ export default function MissionReviewPage() {
       mission_type: mission.mission_type || "eco_action",
       eco_activity_type: mission.eco_activity_type || "trash_pickup",
       tour_id: mission.tour_id ? String(mission.tour_id) : "",
-      checkpoint_ids: (mission.checkpoints || []).map((cp) => cp.id),
+      checkpoint_ids: Array.isArray(mission.checkpoints)
+        ? mission.checkpoints.map((cp) => cp.id)
+        : [],
       reward_points: String(mission.reward_points ?? 100),
       target_weight_kg:
         mission.target_weight_kg != null ? String(mission.target_weight_kg) : "",
@@ -361,8 +369,12 @@ export default function MissionReviewPage() {
   return (
     <AdminPageShell>
       <AdminPageHeader
-        title="Nhiệm vụ xanh Sơn Trà"
-        subtitle="Tạo nhiệm vụ bảo tồn cho du khách và duyệt minh chứng thực địa trước khi cộng RE-Points"
+        title={canManageMissionCatalog ? "Nhiệm vụ xanh Sơn Trà" : "Trạm cân rác & Duyệt minh chứng"}
+        subtitle={
+          canManageMissionCatalog
+            ? "Tạo nhiệm vụ bảo tồn cho du khách và duyệt minh chứng thực địa trước khi cộng RE-Points"
+            : "Chọn tour, chọn du khách, cân số kg rác thực tế và xác nhận hoàn thành nhiệm vụ nhặt rác"
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -373,14 +385,16 @@ export default function MissionReviewPage() {
               <RefreshCw size={14} aria-hidden="true" />
               <span>Làm mới</span>
             </button>
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="sr-btn sr-btn-primary sr-btn-sm"
-            >
-              <Plus size={15} aria-hidden="true" />
-              <span>Tạo nhiệm vụ xanh</span>
-            </button>
+            {canManageMissionCatalog && (
+              <button
+                type="button"
+                onClick={openCreateModal}
+                className="sr-btn sr-btn-primary sr-btn-sm"
+              >
+                <Plus size={15} aria-hidden="true" />
+                <span>Tạo nhiệm vụ xanh</span>
+              </button>
+            )}
           </div>
         }
       />
@@ -401,78 +415,82 @@ export default function MissionReviewPage() {
       )}
 
       {/* Summary KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <section className="sr-surface flex flex-col gap-1">
-          <span className="text-xs text-[var(--sr-text-muted)]">
-            Tổng nhiệm vụ xanh
-          </span>
-          <span className="text-2xl font-bold text-[var(--sr-text-primary)] sr-tabular">
-            {missions.length}
-          </span>
-          <span className="text-xs text-[var(--sr-text-secondary)]">
-            Do BQL phát hành
-          </span>
-        </section>
+      {canManageMissionCatalog && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <section className="sr-surface flex flex-col gap-1">
+            <span className="text-xs text-[var(--sr-text-muted)]">
+              Tổng nhiệm vụ xanh
+            </span>
+            <span className="text-2xl font-bold text-[var(--sr-text-primary)] sr-tabular">
+              {missions.length}
+            </span>
+            <span className="text-xs text-[var(--sr-text-secondary)]">
+              Do BQL phát hành
+            </span>
+          </section>
 
-        <section className="sr-surface flex flex-col gap-1">
-          <span className="text-xs text-[var(--sr-text-muted)]">
-            Đang mở cho du khách
-          </span>
-          <span className="text-2xl font-bold text-[var(--sr-accent)] sr-tabular">
-            {activeMissionsCount}
-          </span>
-          <span className="text-xs text-[var(--sr-text-secondary)]">
-            Hiển thị trên mục Nhiệm vụ
-          </span>
-        </section>
+          <section className="sr-surface flex flex-col gap-1">
+            <span className="text-xs text-[var(--sr-text-muted)]">
+              Đang mở cho du khách
+            </span>
+            <span className="text-2xl font-bold text-[var(--sr-accent)] sr-tabular">
+              {activeMissionsCount}
+            </span>
+            <span className="text-xs text-[var(--sr-text-secondary)]">
+              Hiển thị trên mục Nhiệm vụ
+            </span>
+          </section>
 
-        <section className="sr-surface flex flex-col gap-1">
-          <span className="text-xs text-[var(--sr-text-muted)]">
-            Minh chứng chờ duyệt
-          </span>
-          <span className="text-2xl font-bold text-amber-700 sr-tabular">
-            {queueItems.length}
-          </span>
-          <span className="text-xs text-[var(--sr-text-secondary)]">
-            Cần xác nhận ảnh thực địa
-          </span>
-        </section>
+          <section className="sr-surface flex flex-col gap-1">
+            <span className="text-xs text-[var(--sr-text-muted)]">
+              Minh chứng chờ duyệt
+            </span>
+            <span className="text-2xl font-bold text-amber-700 sr-tabular">
+              {queueItems.length}
+            </span>
+            <span className="text-xs text-[var(--sr-text-secondary)]">
+              Cần xác nhận ảnh thực địa
+            </span>
+          </section>
 
-        <section className="sr-surface flex flex-col gap-1">
-          <span className="text-xs text-[var(--sr-text-muted)]">
-            Lượt hoàn thành
-          </span>
-          <span className="text-2xl font-bold text-[var(--sr-text-primary)] sr-tabular">
-            {totalCompletedCount}
-          </span>
-          <span className="text-xs text-[var(--sr-text-secondary)]">
-            Đã cộng RE-Points &amp; huy hiệu
-          </span>
-        </section>
-      </div>
+          <section className="sr-surface flex flex-col gap-1">
+            <span className="text-xs text-[var(--sr-text-muted)]">
+              Lượt hoàn thành
+            </span>
+            <span className="text-2xl font-bold text-[var(--sr-text-primary)] sr-tabular">
+              {totalCompletedCount}
+            </span>
+            <span className="text-xs text-[var(--sr-text-secondary)]">
+              Đã cộng RE-Points &amp; huy hiệu
+            </span>
+          </section>
+        </div>
+      )}
 
       {/* Main Content Surface */}
       <section className="sr-surface flex flex-col gap-4">
-        <div className="sr-tabs" role="tablist" aria-label="Quản lý nhiệm vụ xanh">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "missions"}
-            onClick={() => switchTab("missions")}
-            className={`sr-tab ${activeTab === "missions" ? "is-selected" : ""}`}
-          >
-            Danh sách &amp; Tạo nhiệm vụ ({missions.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "review"}
-            onClick={() => switchTab("review")}
-            className={`sr-tab ${activeTab === "review" ? "is-selected" : ""}`}
-          >
-            Duyệt minh chứng ({queueItems.length})
-          </button>
-        </div>
+        {canManageMissionCatalog && (
+          <div className="sr-tabs" role="tablist" aria-label="Quản lý nhiệm vụ xanh">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "missions"}
+              onClick={() => switchTab("missions")}
+              className={`sr-tab ${activeTab === "missions" ? "is-selected" : ""}`}
+            >
+              Danh sách &amp; Tạo nhiệm vụ ({missions.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "review"}
+              onClick={() => switchTab("review")}
+              className={`sr-tab ${activeTab === "review" ? "is-selected" : ""}`}
+            >
+              Cân rác &amp; Duyệt minh chứng ({queueItems.length})
+            </button>
+          </div>
+        )}
 
         {loading ? (
           <p
@@ -612,111 +630,15 @@ export default function MissionReviewPage() {
               ))}
             </div>
           )
-        ) : !queueItems.length ? (
-          <div className="py-10 text-center flex flex-col items-center gap-2">
-            <ShieldCheck size={28} className="text-stone-300" aria-hidden="true" />
-            <p className="m-0 text-sm font-medium text-[var(--sr-text-primary)]">
-              Không có minh chứng đang chờ duyệt
-            </p>
-            <p className="m-0 text-xs text-[var(--sr-text-muted)]">
-              Khi du khách gửi ảnh hoàn thành nhiệm vụ xanh, yêu cầu duyệt sẽ xuất hiện tại đây.
-            </p>
-          </div>
         ) : (
-          <div className="sr-grid-2">
-            {queueItems.map((item) => {
-              const isRejecting = rejectAttemptId === item.id;
-              return (
-                <article key={item.id} className="sr-card justify-between">
-                  <div className="flex justify-between items-start gap-4">
-                    <div className="flex flex-col gap-1">
-                      <h2 className="sr-h2 m-0">{item.title}</h2>
-                      <p className="text-xs text-[var(--sr-text-secondary)] m-0">
-                        {item.customer?.name} · {item.customer?.email}
-                      </p>
-                    </div>
-                    {item.evidence && (
-                      <a
-                        className="sr-btn sr-btn-sm sr-btn-secondary shrink-0"
-                        href={item.evidence}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Xem ảnh
-                      </a>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-3 border-t border-[var(--sr-border)]">
-                    <button
-                      type="button"
-                      disabled={reviewingId === item.id}
-                      className="sr-btn sr-btn-sm sr-btn-primary"
-                      onClick={() => handleReviewAttempt(item, "approved")}
-                    >
-                      <Check size={14} aria-hidden="true" />
-                      <span>Duyệt</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={reviewingId === item.id}
-                      className="sr-btn sr-btn-sm sr-btn-destructive"
-                      onClick={() => {
-                        if (isRejecting) {
-                          setRejectAttemptId(null);
-                          setRejectReason("");
-                        } else {
-                          setRejectAttemptId(item.id);
-                          setRejectReason("");
-                        }
-                      }}
-                    >
-                      <XCircle size={14} aria-hidden="true" />
-                      <span>Từ chối</span>
-                    </button>
-                  </div>
-
-                  {isRejecting && (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        handleReviewAttempt(item, "rejected", rejectReason);
-                      }}
-                      className="flex flex-col gap-2 pt-2 border-t border-[var(--sr-border)]"
-                    >
-                      <textarea
-                        rows={2}
-                        required
-                        value={rejectReason}
-                        onChange={(e) => setRejectReason(e.target.value)}
-                        placeholder="Nhập lý do từ chối minh chứng..."
-                        className="sr-textarea text-xs bg-white"
-                      />
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRejectAttemptId(null);
-                            setRejectReason("");
-                          }}
-                          className="sr-btn sr-btn-ghost sr-btn-sm"
-                        >
-                          Hủy
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={reviewingId === item.id}
-                          className="sr-btn sr-btn-primary sr-btn-sm"
-                        >
-                          Xác nhận từ chối
-                        </button>
-                      </div>
-                    </form>
-                  )}
-                </article>
-              );
-            })}
-          </div>
+          <StationWeighInPanel
+            queueItems={queueItems}
+            onAfterWeighIn={() => void missionsQuery.refetch()}
+            onAfterReview={(reviewedItem) => {
+              setQueueItems((prev) => prev.filter((row) => row.id !== reviewedItem.id));
+              void missionsQuery.refetch();
+            }}
+          />
         )}
       </section>
 
@@ -873,7 +795,8 @@ export default function MissionReviewPage() {
 
                 {form.mission_type === "checkin_gps" &&
                   selectedTourObj &&
-                  selectedTourObj.checkpoints?.length > 0 && (
+                  Array.isArray(selectedTourObj.checkpoints) &&
+                  selectedTourObj.checkpoints.length > 0 && (
                     <div className="flex flex-col gap-2 rounded-xl border border-[var(--sr-border)] p-3.5 bg-[var(--sr-bg-page)]">
                       <div className="flex flex-col gap-0.5">
                         <span className="text-xs font-semibold text-[var(--sr-text-primary)]">

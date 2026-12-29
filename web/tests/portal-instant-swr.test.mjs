@@ -668,6 +668,57 @@ test('CommunityFigmaPage does not retain stale tab posts when switching feedType
   assert.doesNotMatch(text, /Bài viết tab Tất cả/)
 })
 
+test('CommunityFigmaPage create post modal shows Đăng submit button and estimated RE-Points', async () => {
+  const client = trackClient(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+  )
+
+  axiosMod.api.get = async (url) => {
+    if (url.includes('/leaderboard/')) {
+      return { status: 200, data: { status: 'success', data: [] } }
+    }
+    return { status: 200, data: { status: 'success', can_post: true, data: [] } }
+  }
+
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/dashboard/community'] },
+            React.createElement(CommunityFigmaPage)
+          )
+        )
+      )
+    )
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  })
+
+  const openModalBtn = renderer.root.find(
+    (n) => n.type === 'button' && collectText(n).includes('Đăng bài chia sẻ')
+  )
+  await act(async () => {
+    openModalBtn.props.onClick()
+  })
+
+  const dialog = renderer.root.find((n) => n.props.role === 'dialog')
+  const submitBtn = dialog.find((n) => n.type === 'button' && n.props.type === 'submit')
+  assert.equal(collectText(submitBtn).trim(), 'Đăng')
+  assert.doesNotMatch(collectText(dialog), /Gửi BQL duyệt/)
+
+  const kgInput = dialog.find((n) => n.type === 'input' && n.props.id === 'post-kg')
+  await act(async () => {
+    kgInput.props.onChange({ target: { value: '2.5' } })
+  })
+  assert.match(collectText(dialog), /Ước tính \+25 RE-Points/)
+})
+
 test('DashboardFigmaPage bypasses 10s flash cache via force:true and isolates flash invalidation domain', async () => {
   const client = trackClient(
     new QueryClient({
@@ -1355,7 +1406,7 @@ function makeBusinessReportPayload(grossTotal, tourName = 'Tour Báo Cáo') {
       revenue_change_pct: 20,
     },
     timeline_chart: [{ label: 'Tháng 12', revenue: grossTotal }],
-    tours_breakdown: [{ tour_name: tourName, bookings_count: 12, revenue: grossTotal, pct: 100 }],
+    tours_breakdown: [{ tour_name: tourName, vendor_id: 5, vendor_name: 'Son Tra Eco', bookings_count: 12, revenue: grossTotal, pct: 100 }],
     vendors: [{ id: 5, name: 'Son Tra Eco', orders: 12, revenue: grossTotal, net: Math.round(grossTotal * 0.8) }],
   }
 }
@@ -1539,6 +1590,25 @@ test('BusinessReportsPage renders cached report synchronously on remount, keeps 
   })
   assert.match(collectText(r1.root), /15\.000\.000 đ/)
   assert.equal(defaultCalls, 1)
+
+  // Tours tab shows vendor_name and Ledger tab omits untracked fee placeholder rows
+  const toursTab = r1.root.find(
+    (n) => n.type === 'button' && n.props.role === 'tab' && collectText(n).includes('Hiệu quả tour & Đối tác')
+  )
+  act(() => {
+    toursTab.props.onClick()
+  })
+  assert.match(collectText(r1.root), /Son Tra Eco/)
+
+  const ledgerTab = r1.root.find(
+    (n) => n.type === 'button' && n.props.role === 'tab' && collectText(n).includes('Chi tiết phí & Sổ cái')
+  )
+  act(() => {
+    ledgerTab.props.onClick()
+  })
+  const ledgerText = collectText(r1.root)
+  assert.match(ledgerText, /Doanh thu gộp ghi nhận/)
+  assert.doesNotMatch(ledgerText, /Phí cổng thanh toán \/ PayOS|Phí ngân hàng \/ chuyển tiền|Thuế \/ VAT|Chi phí vận hành/)
 
   // Change start date to 2026-11-01 -> must keep 15.000.000 đ visible while pending
   const startInput = r1.root.findAllByType('input').find((n) => n.props.type === 'date')
@@ -1824,7 +1894,7 @@ test('routePrefetch admin and staff specs match page defaults, unwrap payloads, 
   assert.equal(client.getQueryData(queryKeys.qk.adminUsers('customer'))?.results?.[0]?.name, 'User 9')
   assert.equal(client.getQueryData(queryKeys.qk.adminContent('moderation', { status: 'all' }))?.[0]?.title, 'Post 51')
   assert.equal(client.getQueryData(queryKeys.qk.adminCampaigns())?.campaigns?.[0]?.id, 61)
-  assert.equal(client.getQueryData(queryKeys.qk.adminVouchers({ filterType: '' }))?.[0]?.code, 'ECO71')
+  assert.equal(client.getQueryData(queryKeys.qk.adminVouchers({ filterType: '' }))?.results?.[0]?.code, 'ECO71')
   assert.equal(client.getQueryData(queryKeys.qk.adminMissions())?.missions?.[0]?.title, 'Mission 1')
   assert.equal(client.getQueryData(queryKeys.qk.staffStats())?.pending_trash_count, 2)
 

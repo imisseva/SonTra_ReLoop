@@ -646,11 +646,22 @@ class VendorCrudReviewsAndStaffStatsDbTests(TestCase):
         )
         self.assertEqual(early_resp.status_code, 400)
 
-        # Complete booking -> then review succeeds and awards +10 RE-Points
-        comp_resp = self.client.post(f'/api/v1/tours/my-bookings/{ov2.id}/complete/')
+        # Customer cannot self-complete anymore (route removed -> 404)
+        early_comp = self.client.post(f'/api/v1/tours/my-bookings/{ov2.id}/complete/')
+        self.assertEqual(early_comp.status_code, 404)
+
+        # Vendor completes booking -> unlocks review and awards RE-Points
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + self.vendor_token)
+        comp_resp = self.client.patch(
+            f'/api/v1/vendors/bookings/{ov2.id}/status/',
+            {'status': 'completed'},
+            format='json',
+        )
         self.assertEqual(comp_resp.status_code, 200)
         ov2.refresh_from_db()
         self.assertEqual(ov2.status, 'completed')
+
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + self.cust_token)
 
         post_resp = self.client.post(
             f'/api/v1/tours/{self.tour.id}/reviews/',

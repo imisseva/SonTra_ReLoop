@@ -135,6 +135,36 @@ class FlashSaleSecurityTests(SimpleTestCase):
         self.assertTrue(all(r.status_code == 200 for r in responses))
         self.assertEqual(get_active.call_count, 1)
 
+    def test_active_session_boundary_helpers_invalidate_stale_cached_window(self):
+        from .views.flash_sale_views import _compute_cache_timeout, _is_cached_payload_fresh
+
+        now = timezone.now()
+        live_payload = {
+            'session': {
+                'is_live': True,
+                'is_upcoming': False,
+                'is_ended': False,
+                'start_time': (now - timedelta(minutes=10)).isoformat(),
+                'end_time': (now + timedelta(seconds=6)).isoformat(),
+            }
+        }
+        self.assertTrue(_is_cached_payload_fresh(live_payload, now))
+        self.assertLessEqual(_compute_cache_timeout(live_payload, now), 6)
+        self.assertFalse(_is_cached_payload_fresh(live_payload, now + timedelta(seconds=7)))
+
+        upcoming_payload = {
+            'session': {
+                'is_live': False,
+                'is_upcoming': True,
+                'is_ended': False,
+                'start_time': (now + timedelta(seconds=4)).isoformat(),
+                'end_time': (now + timedelta(hours=2)).isoformat(),
+            }
+        }
+        self.assertTrue(_is_cached_payload_fresh(upcoming_payload, now))
+        self.assertLessEqual(_compute_cache_timeout(upcoming_payload, now), 4)
+        self.assertFalse(_is_cached_payload_fresh(upcoming_payload, now + timedelta(seconds=5)))
+
 
 class FlashSaleTieredPricingAndAutoExtendTests(SimpleTestCase):
     def test_normalize_price_tiers_valid_and_invalid(self):

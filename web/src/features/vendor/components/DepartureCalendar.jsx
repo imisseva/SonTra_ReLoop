@@ -137,10 +137,11 @@ function buildDayRowLanes(dayBookings) {
   for (const b of activeBookings) {
     const slotKey = b.time_slot || "06:00 - 10:30";
     const expKey = b.experience_name || "Tour Sơn Trà";
-    const key = `${slotKey}__${expKey}`;
+    const key = b.tour_schedule_id ? `sch_${b.tour_schedule_id}` : `${slotKey}__${expKey}`;
     if (!groups.has(key)) {
       groups.set(key, {
         key,
+        tourScheduleId: b.tour_schedule_id || null,
         timeSlot: slotKey,
         experienceName: expKey,
         bookings: [],
@@ -203,6 +204,7 @@ export const DepartureCalendar = ({
   selectedBooking,
   onSelectBooking,
   onUpdateStatus,
+  onOpenTripAttendance,
   onCreateForDate,
   statusBadgeMap,
   formatMoney,
@@ -633,6 +635,12 @@ export const DepartureCalendar = ({
 
                   <div className="flex flex-col gap-1 text-[11px]">
                     <div className="flex items-center justify-between gap-2">
+                      <span className="text-[var(--sr-text-muted)]">Khách đặt</span>
+                      <strong className="truncate max-w-[9.5rem] text-[var(--sr-text-primary)]">
+                        {activeDayDetail.customer_name || "Chưa có"}
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-[var(--sr-text-muted)] inline-flex items-center gap-1">
                         <Phone size={11} aria-hidden="true" /> SĐT
                       </span>
@@ -672,7 +680,18 @@ export const DepartureCalendar = ({
                             <Check size={13} aria-hidden="true" />
                             <span>Xác nhận</span>
                           </button>
-                        ) : (
+                        ) : activeDayDetail.tour_schedule_id && onOpenTripAttendance ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenTripAttendance(activeDayDetail.tour_schedule_id)}
+                            className="sr-btn sr-btn-sm sr-btn-primary flex-1"
+                          >
+                            <UserCheck size={13} aria-hidden="true" />
+                            <span>Điểm danh từng người</span>
+                          </button>
+                        ) : !["requested", "in_review", "approved", "refunded"].includes(
+                            activeDayDetail.refund_status
+                          ) ? (
                           <button
                             type="button"
                             onClick={() => onUpdateStatus(activeDayDetail.id, "completed")}
@@ -681,7 +700,22 @@ export const DepartureCalendar = ({
                             <UserCheck size={13} aria-hidden="true" />
                             <span>Hoàn thành</span>
                           </button>
-                        )}
+                        ) : null}
+                      </div>
+                    )}
+
+                  {activeDayDetail.status === "completed" &&
+                    activeDayDetail.tour_schedule_id &&
+                    onOpenTripAttendance && (
+                      <div className="flex items-center border-t border-[var(--sr-border)] pt-2">
+                        <button
+                          type="button"
+                          onClick={() => onOpenTripAttendance(activeDayDetail.tour_schedule_id)}
+                          className="sr-btn sr-btn-sm sr-btn-secondary w-full"
+                        >
+                          <UserCheck size={13} aria-hidden="true" />
+                          <span>Xem điểm danh &amp; báo cáo</span>
+                        </button>
                       </div>
                     )}
                 </div>

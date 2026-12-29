@@ -6,7 +6,7 @@ import re
 from ..core import AgentPipelineError
 
 MAX_ROWS = 100
-ALLOWED_GROUPS = {"day", "week", "month", "tour", "status"}
+ALLOWED_GROUPS = {"day", "week", "month", "tour", "vendor", "status", "summary", "all"}
 
 # Free-text fields that may contain identifiers typed by users/vendors.
 # Identifier/code fields (order_code, id, dates, statuses) are intentionally

@@ -141,11 +141,13 @@ def _parse_vnp_dt(raw_dt):
         return None
 
 
-def _is_reusable_pending(payment, order, resolved_bank_code, now_vn):
+def _is_reusable_pending(payment, order, resolved_bank_code, now_vn, expected_payment_url=None):
     if not payment or payment.status != 'pending':
         return False
     meta = payment.raw_response if isinstance(payment.raw_response, dict) else {}
     if meta.get('cancelled') or meta.get('needs_review') or not meta.get('payment_url'):
+        return False
+    if expected_payment_url and not str(meta.get('payment_url') or '').startswith(f'{expected_payment_url}?'):
         return False
     if Decimal(payment.amount or 0) != Decimal(order.grand_total or 0):
         return False
@@ -178,7 +180,7 @@ def create_checkout(user, order_id, client_ip='127.0.0.1', bank_code=None):
 
         now_vn = datetime.now(VN_TZ)
         latest = existing_txs[0] if existing_txs else None
-        if _is_reusable_pending(latest, order, resolved_bank_code, now_vn):
+        if _is_reusable_pending(latest, order, resolved_bank_code, now_vn, expected_payment_url=payment_url):
             latest.order = order
             return payment_summary(latest)
 
@@ -343,15 +345,19 @@ def get_order_status(user, order_id):
         return payment_summary(payment)
 
     order = owned_order(user, order_id)
+    is_failed = order.payment_status in ('cancelled', 'failed')
+    is_cancelled = order.payment_status == 'cancelled' or (
+        is_failed and OrderVendors.objects.filter(order=order, status='cancelled').exists()
+    )
     return {
         'order_id': order.id,
         'order_code': order.order_code,
         'gateway': 'vnpay',
-        'payment_status': 'paid' if order.payment_status == 'paid' else 'pending',
+        'payment_status': 'paid' if order.payment_status == 'paid' else ('failed' if is_failed else 'pending'),
         'order_payment_status': order.payment_status,
         'amount_vnd': str(order.grand_total),
         'currency': 'VND',
-        'cancelled': order.payment_status == 'cancelled',
+        'cancelled': is_cancelled,
         'expires_at': order.expires_at,
     }
 
@@ -395,7 +401,7 @@ def cancel_checkout(user, order_id):
                     sch.booked_count = max(0, (sch.booked_count or 0) - qty)
                     rem = max(0, (sch.max_capacity or 0) - sch.booked_count)
                     if sch.status != 'cancelled':
-                        sch.status = 'full' if rem <= 0 else ('almost_full' if rem <= 3 else 'open')
+                        sch.status = 'full' if rem <= 0 else 'open'
                     sch.save(update_fields=['booked_count', 'status', 'updated_at'])
             if getattr(item, 'campaign_item_id', None):
                 ci = CampaignItems.objects.select_for_update().filter(id=item.campaign_item_id).first()
@@ -409,7 +415,7 @@ def cancel_checkout(user, order_id):
             status='cancelled',
             cancellation_reason='Khách hủy thanh toán VNPAY',
         )
-        order.payment_status = 'cancelled'
+        order.payment_status = 'failed'
         order.save(update_fields=['payment_status', 'updated_at'])
 
         if payment:

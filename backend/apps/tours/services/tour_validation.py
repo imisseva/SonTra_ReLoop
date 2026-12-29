@@ -369,3 +369,278 @@ def validate_booking_steps(
                 field='expected_price',
                 status_code=409,
             )
+
+
+def _coerce_schedule_time(value):
+    if value is None:
+        return None
+    if isinstance(value, datetime.time):
+        return value
+    raw = str(value).strip()
+    if not raw:
+        return None
+    if len(raw) == 5:
+        raw = f'{raw}:00'
+    return datetime.time.fromisoformat(raw)
+
+
+def _format_time_hm(value):
+    if hasattr(value, 'strftime'):
+        return value.strftime('%H:%M')
+    return str(value)[:5]
+
+
+def _format_date_vi(value):
+    if hasattr(value, 'strftime'):
+        return value.strftime('%d/%m/%Y')
+    return str(value)
+
+
+def _coerce_departure_date(value):
+    if isinstance(value, datetime.datetime):
+        return value.date()
+    if isinstance(value, datetime.date):
+        return value
+    raw = str(value or '').strip()
+    if not raw:
+        return None
+    try:
+        return datetime.date.fromisoformat(raw)
+    except ValueError:
+        return None
+
+
+def validate_guide_schedule_conflict(
+    guide,
+    departure_date,
+    start_time,
+    end_time,
+    *,
+    exclude_schedule_id=None,
+):
+    """
+    Ensure `guide` does not already have an overlapping active schedule on `departure_date`.
+    Non-overlapping time slots on the same day (including back-to-back) are allowed.
+    """
+    if guide is None:
+        return None
+
+    start_t = _coerce_schedule_time(start_time)
+    end_t = _coerce_schedule_time(end_time)
+
+    qs = (
+        TourSchedules.objects.select_related('tour')
+        .filter(
+            guide_id=guide.id,
+            departure_date=departure_date,
+            tour__deleted_at__isnull=True,
+            start_time__lt=end_t,
+            end_time__gt=start_t,
+        )
+        .exclude(status__in=('cancelled', 'canceled', 'completed'))
+    )
+    if exclude_schedule_id is not None:
+        qs = qs.exclude(id=int(exclude_schedule_id))
+
+    conflict = qs.order_by('start_time', 'id').first()
+    if not conflict:
+        return None
+
+    guide_name = getattr(getattr(guide, 'user', None), 'name', None) or f'HDV #{guide.id}'
+    tour_title = getattr(getattr(conflict, 'tour', None), 'title', None) or 'chuyến khác'
+    c_start = (
+        conflict.start_time.strftime('%H:%M')
+        if hasattr(conflict.start_time, 'strftime')
+        else str(conflict.start_time)[:5]
+    )
+    c_end = (
+        conflict.end_time.strftime('%H:%M')
+        if hasattr(conflict.end_time, 'strftime')
+        else str(conflict.end_time)[:5]
+    )
+    c_date = (
+        conflict.departure_date.strftime('%d/%m/%Y')
+        if hasattr(conflict.departure_date, 'strftime')
+        else str(conflict.departure_date)
+    )
+    raise TourValidationError(
+        'GUIDE_SCHEDULE_CONFLICT',
+        (
+            f'Hướng dẫn viên {guide_name} đã có lịch "{tour_title}" '
+            f'vào {c_date} ({c_start}–{c_end}). Vui lòng chọn hướng dẫn viên khác hoặc khung giờ không trùng.'
+        ),
+        field='guide_id',
+        status_code=409,
+        payload={
+            'conflict': {
+                'schedule_id': conflict.id,
+                'tour_id': conflict.tour_id,
+                'tour_title': tour_title,
+                'departure_date': (
+                    conflict.departure_date.isoformat()
+                    if hasattr(conflict.departure_date, 'isoformat')
+                    else str(conflict.departure_date)
+                ),
+                'start_time': c_start,
+                'end_time': c_end,
+                'guide_id': guide.id,
+                'guide_name': guide_name,
+            }
+        },
+    )
+
+
+def validate_customer_schedule_conflicts(
+    customer,
+    schedules,
+    *,
+    lock_customer=False,
+    users_model=None,
+    order_items_model=None,
+):
+    """
+    Prevent a customer from booking distinct schedules that overlap either with each other
+    within the same checkout/booking or with their existing active bookings.
+    Re-booking the exact same schedule_id across separate orders (e.g. adding seats for friends)
+    and non-overlapping slots on the same day (including back-to-back) are allowed.
+    """
+    candidates = []
+    for sch in schedules or []:
+        if sch is None:
+            continue
+        dep_date = _coerce_departure_date(getattr(sch, 'departure_date', None))
+        start_t = _coerce_schedule_time(getattr(sch, 'start_time', None))
+        end_t = _coerce_schedule_time(getattr(sch, 'end_time', None))
+        if not dep_date or start_t is None or end_t is None or end_t <= start_t:
+            continue
+        candidates.append({
+            'schedule': sch,
+            'id': getattr(sch, 'id', None),
+            'tour_id': getattr(sch, 'tour_id', None),
+            'tour_title': getattr(getattr(sch, 'tour', None), 'title', None) or '',
+            'departure_date': dep_date,
+            'start_time': start_t,
+            'end_time': end_t,
+        })
+
+    if not candidates:
+        return None
+
+    for idx, a in enumerate(candidates):
+        for b in candidates[idx + 1:]:
+            if (
+                a['departure_date'] == b['departure_date']
+                and a['start_time'] < b['end_time']
+                and a['end_time'] > b['start_time']
+            ):
+                date_str = _format_date_vi(a['departure_date'])
+                a_win = f"{_format_time_hm(a['start_time'])}–{_format_time_hm(a['end_time'])}"
+                b_win = f"{_format_time_hm(b['start_time'])}–{_format_time_hm(b['end_time'])}"
+                raise TourValidationError(
+                    'CUSTOMER_SCHEDULE_CONFLICT',
+                    (
+                        f'Hai lịch khởi hành bạn chọn vào ngày {date_str} '
+                        f'({a_win} và {b_win}) bị trùng khung giờ. Vui lòng chọn khung giờ khác.'
+                    ),
+                    field='schedule_id',
+                    status_code=409,
+                    payload={
+                        'conflict': {
+                            'type': 'intra_request',
+                            'departure_date': a['departure_date'].isoformat(),
+                            'schedule_a_id': a['id'],
+                            'schedule_b_id': b['id'],
+                            'window_a': a_win,
+                            'window_b': b_win,
+                        }
+                    },
+                )
+
+    customer_id = getattr(customer, 'id', None)
+    if not customer_id:
+        return None
+
+    if users_model is None:
+        from apps.accounts.models import Users as users_model
+    if order_items_model is None:
+        from apps.orders.models import OrderItems as order_items_model
+
+    if lock_customer:
+        users_model.objects.select_for_update().filter(id=customer_id).first()
+
+    target_dates = sorted({c['departure_date'] for c in candidates})
+    now = timezone.now()
+    existing_items = (
+        order_items_model.objects.select_related(
+            'tour', 'tour_schedule', 'order_vendor', 'order_vendor__order'
+        )
+        .filter(
+            item_type='tour',
+            tour_schedule__isnull=False,
+            order_vendor__order__customer_id=customer_id,
+            tour_schedule__departure_date__in=target_dates,
+        )
+        .exclude(order_vendor__status__in=('cancelled', 'completed'))
+        .exclude(order_vendor__refund_status='refunded')
+        .exclude(order_vendor__order__payment_status__in=('failed', 'refunded'))
+        .order_by('tour_schedule__departure_date', 'tour_schedule__start_time', 'id')
+    )
+
+    for item in existing_items:
+        ex_sch = getattr(item, 'tour_schedule', None)
+        if not ex_sch or getattr(ex_sch, 'status', None) in ('cancelled', 'canceled'):
+            continue
+        ov = getattr(item, 'order_vendor', None)
+        order = getattr(ov, 'order', None) if ov else None
+        if (
+            order is not None
+            and getattr(order, 'payment_status', None) == 'pending'
+            and getattr(order, 'expires_at', None) is not None
+            and order.expires_at <= now
+        ):
+            continue
+
+        ex_dep = _coerce_departure_date(getattr(ex_sch, 'departure_date', None))
+        ex_start = _coerce_schedule_time(getattr(ex_sch, 'start_time', None))
+        ex_end = _coerce_schedule_time(getattr(ex_sch, 'end_time', None))
+        if not ex_dep or ex_start is None or ex_end is None or ex_end <= ex_start:
+            continue
+
+        for cand in candidates:
+            if cand.get('id') is not None and getattr(ex_sch, 'id', None) == cand['id']:
+                continue
+            if (
+                cand['departure_date'] == ex_dep
+                and cand['start_time'] < ex_end
+                and cand['end_time'] > ex_start
+            ):
+                date_str = _format_date_vi(ex_dep)
+                ex_win = f"{_format_time_hm(ex_start)}–{_format_time_hm(ex_end)}"
+                tour_title = (
+                    getattr(getattr(item, 'tour', None), 'title', None)
+                    or getattr(getattr(ex_sch, 'tour', None), 'title', None)
+                    or 'tour đã đặt'
+                )
+                order_code = getattr(order, 'order_code', None) or ''
+                order_note = f' (mã đơn {order_code})' if order_code else ''
+                raise TourValidationError(
+                    'CUSTOMER_SCHEDULE_CONFLICT',
+                    (
+                        f'Bạn đã đặt tour "{tour_title}" trùng khung giờ ngày {date_str} '
+                        f'({ex_win}){order_note}. Vui lòng chọn khung giờ khác.'
+                    ),
+                    field='schedule_id',
+                    status_code=409,
+                    payload={
+                        'conflict': {
+                            'type': 'existing_booking',
+                            'departure_date': ex_dep.isoformat(),
+                            'existing_schedule_id': getattr(ex_sch, 'id', None),
+                            'existing_tour_id': getattr(item, 'tour_id', None),
+                            'existing_tour_title': tour_title,
+                            'order_code': order_code,
+                            'window': ex_win,
+                        }
+                    },
+                )
+    return None

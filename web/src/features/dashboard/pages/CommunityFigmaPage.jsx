@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Heart,
   ImagePlus,
+  Leaf,
   MapPin,
   MessageCircle,
   Plus,
@@ -101,6 +102,7 @@ export default function CommunityFigmaPage() {
   const [postFormError, setPostFormError] = useState("");
   const [postImageFile, setPostImageFile] = useState(null);
   const [postImagePreview, setPostImagePreview] = useState("");
+  const postImageInputRef = useRef(null);
   const [newPost, setNewPost] = useState({
     title: "",
     content: "",
@@ -108,6 +110,21 @@ export default function CommunityFigmaPage() {
     location_tag: "Đỉnh Bàn Cờ",
     thumbnail_url: "",
   });
+
+  const closePostModal = useCallback(() => {
+    if (submittingPost) return;
+    setPostFormError("");
+    setPostModalOpen(false);
+  }, [submittingPost]);
+
+  useEffect(() => {
+    if (!postModalOpen || typeof window === "undefined") return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") closePostModal();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [postModalOpen, closePostModal]);
 
   // Incident modal
   const [incidentOpen, setIncidentOpen] = useState(false);
@@ -208,9 +225,19 @@ export default function CommunityFigmaPage() {
       setPostFormError(err);
       return;
     }
+    if (postImagePreview) URL.revokeObjectURL(postImagePreview);
     setPostFormError("");
     setPostImageFile(file);
     setPostImagePreview(URL.createObjectURL(file));
+    setNewPost((prev) => ({ ...prev, thumbnail_url: "" }));
+  };
+
+  const handleClearPostImage = () => {
+    if (postImagePreview) URL.revokeObjectURL(postImagePreview);
+    setPostImageFile(null);
+    setPostImagePreview("");
+    setNewPost((prev) => ({ ...prev, thumbnail_url: "" }));
+    if (postImageInputRef.current) postImageInputRef.current.value = "";
   };
 
   const handleCreatePost = async (e) => {
@@ -262,8 +289,10 @@ export default function CommunityFigmaPage() {
       }
 
       setPostModalOpen(false);
+      if (postImagePreview) URL.revokeObjectURL(postImagePreview);
       setPostImageFile(null);
       setPostImagePreview("");
+      if (postImageInputRef.current) postImageInputRef.current.value = "";
       setNewPost({
         title: "",
         content: "",
@@ -273,7 +302,7 @@ export default function CommunityFigmaPage() {
       });
       realtimeBus.emit("POST_CREATED", res.data?.data || {});
       showToast(
-        "Đã gửi bài viết! Bài đăng sẽ hiển thị sau khi BQL duyệt (thưởng +10 RE-Points/kg rác)."
+        "Đã đăng bài viết! Bài đăng sẽ hiển thị sau khi được duyệt (thưởng +10 RE-Points/kg rác)."
       );
       loadCommunity(feedType);
     } catch (err) {
@@ -285,11 +314,15 @@ export default function CommunityFigmaPage() {
 
   return (
     <div className="sr-page">
-      <PageHeader
-        title="Cộng đồng Sơn Trà ReLoop"
-        subtitle="Chia sẻ nhật ký trekking xanh, theo dõi thông báo từ Ban Quản Lý và phản ánh sự cố thực địa"
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
+      <PageHeader title="Cộng đồng Sơn Trà ReLoop" />
+
+      {/* Unified Control Card: Description + Actions + Filter Tabs */}
+      <section className="sr-surface p-5 md:p-6 flex flex-col gap-4" aria-label="Điều khiển bảng tin cộng đồng">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <p className="text-base text-[var(--sr-text-secondary)] m-0 leading-relaxed max-w-2xl">
+            Chia sẻ nhật ký trekking xanh, theo dõi thông báo từ Ban Quản Lý và phản ánh sự cố thực địa.
+          </p>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setIncidentOpen(true)}
@@ -313,11 +346,28 @@ export default function CommunityFigmaPage() {
               <span>Đăng bài chia sẻ</span>
             </button>
           </div>
-        }
-      />
+        </div>
+
+        <div className="pt-3 border-t border-[var(--sr-border)]">
+          <div className="sr-tabs" role="tablist" aria-label="Lọc bảng tin cộng đồng">
+            {FEED_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={feedType === t.id}
+                onClick={() => setFeedType(t.id)}
+                className={`sr-tab ${feedType === t.id ? "is-selected" : ""}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {!canPost && (
-        <div className="sr-callout sr-callout-warn text-xs">
+        <div className="sr-callout sr-callout-warn text-sm">
           <span>
             Bạn cần hoàn thành ít nhất <strong>1 chuyến trekking</strong> trên Sơn Trà ReLoop để mở khóa tính năng đăng bài chia sẻ cộng đồng.
           </span>
@@ -337,21 +387,6 @@ export default function CommunityFigmaPage() {
           </button>
         </div>
       )}
-
-      <div className="sr-tabs" role="tablist" aria-label="Lọc bảng tin cộng đồng">
-        {FEED_TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={feedType === t.id}
-            onClick={() => setFeedType(t.id)}
-            className={`sr-tab ${feedType === t.id ? "is-selected" : ""}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
 
       <div className="sr-split-detail">
         {/* Main Feed */}
@@ -392,7 +427,7 @@ export default function CommunityFigmaPage() {
                       </span>
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <strong className="text-sm text-[var(--sr-text-primary)]">
+                          <strong className="text-[15px] font-bold text-[var(--sr-text-primary)]">
                             {post.author_name || "Du khách Sơn Trà"}
                           </strong>
                           <span className="sr-badge sr-badge-neutral">{post.role_badge}</span>
@@ -409,14 +444,18 @@ export default function CommunityFigmaPage() {
                       </div>
                     </div>
                     {post.points_reward && (
-                      <span className="text-xs font-semibold text-[var(--sr-accent)] shrink-0">
+                      <span className="sr-terra-pill px-2.5 py-1 rounded-full text-xs font-semibold shrink-0">
                         {post.points_reward}
                       </span>
                     )}
                   </header>
 
-                  {post.title && <h3 className="sr-h2 m-0">{post.title}</h3>}
-                  <p className="text-sm text-[var(--sr-text-secondary)] m-0 whitespace-pre-line">
+                  {post.title && (
+                    <h3 className="text-lg md:text-xl font-bold text-[var(--sr-text-primary)] m-0 leading-snug">
+                      {post.title}
+                    </h3>
+                  )}
+                  <p className="text-[15px] leading-relaxed text-[var(--sr-text-secondary)] m-0 whitespace-pre-line">
                     {post.content}
                   </p>
 
@@ -511,37 +550,37 @@ export default function CommunityFigmaPage() {
         </section>
 
         {/* Right Sidebar: Eco-Hero Leaderboard */}
-        <aside className="sr-surface flex flex-col gap-4" aria-label="Bảng xếp hạng Eco-Hero">
-          <div className="flex items-center gap-2">
-            <Sparkles size={16} className="text-[var(--sr-accent)]" aria-hidden="true" />
+        <aside className="sr-surface p-5 md:p-6 flex flex-col gap-4" aria-label="Bảng xếp hạng Eco-Hero">
+          <div className="flex items-center gap-2.5">
+            <Sparkles size={19} className="text-[var(--sr-terra)]" aria-hidden="true" />
             <h2 className="sr-h2 m-0">Bảng xếp hạng Eco-Hero</h2>
           </div>
-          <p className="text-xs text-[var(--sr-text-muted)] m-0">
+          <p className="text-sm text-[var(--sr-text-secondary)] m-0 leading-relaxed">
             Top thành viên tích lũy RE-Points bảo tồn bán đảo Sơn Trà.
           </p>
           {leaders.length === 0 ? (
-            <p className="text-xs text-[var(--sr-text-muted)] m-0">Chưa có dữ liệu xếp hạng.</p>
+            <p className="text-sm text-[var(--sr-text-muted)] m-0">Chưa có dữ liệu xếp hạng.</p>
           ) : (
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col">
               {leaders.map((leader, index) => (
                 <div
                   key={leader.id || leader.rank || index}
-                  className="flex items-center justify-between gap-3 py-2 border-b border-[var(--sr-border)] last:border-b-0"
+                  className="flex items-center justify-between gap-3 py-3 border-b border-[var(--sr-border)] last:border-b-0"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-xs font-bold text-[var(--sr-accent)] w-5 sr-tabular">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="text-sm font-extrabold text-[var(--sr-accent)] w-7 sr-tabular shrink-0">
                       #{leader.rank || index + 1}
                     </span>
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[var(--sr-text-primary)] truncate">
+                      <div className="text-[15px] font-semibold text-[var(--sr-text-primary)] truncate">
                         {leader.name || leader.user_name}
                       </div>
-                      <div className="text-xs text-[var(--sr-text-muted)] truncate">
+                      <div className="text-xs text-[var(--sr-text-muted)] mt-0.5 truncate">
                         {leader.stats}
                       </div>
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-[var(--sr-accent)] sr-tabular shrink-0">
+                  <span className="sr-terra-pill px-2.5 py-1 rounded-full text-xs font-bold sr-tabular shrink-0">
                     {Number(leader.points || 0).toLocaleString("vi-VN")} pts
                   </span>
                 </div>
@@ -552,155 +591,226 @@ export default function CommunityFigmaPage() {
       </div>
 
       {/* Modal: Create Post */}
-      {postModalOpen && (
-        <div
-          className="sr-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="create-post-title"
-        >
-          <form onSubmit={handleCreatePost} className="sr-modal-panel max-w-lg">
-            <header className="flex items-center justify-between border-b border-[var(--sr-border)] px-5 py-4">
-              <div>
-                <h2 id="create-post-title" className="sr-h2">
-                  Chia sẻ nhật ký xanh
-                </h2>
-                <p className="text-xs text-[var(--sr-text-muted)]">
-                  Bài viết sẽ được BQL duyệt và cộng +10 RE-Points cho mỗi kg rác thu gom
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPostModalOpen(false)}
-                aria-label="Đóng hộp thoại đăng bài"
-                className="sr-btn sr-btn-sm sr-btn-secondary"
-              >
-                <X size={16} />
-              </button>
-            </header>
-
-            <div className="p-5 flex flex-col gap-3">
-              <div className="sr-field">
-                <label className="sr-field-label" htmlFor="post-title">
-                  Tiêu đề bài viết
-                </label>
-                <input
-                  id="post-title"
-                  className="sr-input"
-                  value={newPost.title}
-                  onChange={(e) => setNewPost({ ...newPost, title: e.target.value })}
-                  placeholder="Ví dụ: Dọn sạch 3kg rác nhựa ven tuyến Đỉnh Bàn Cờ"
-                />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="sr-field">
-                  <label className="sr-field-label" htmlFor="post-loc">
-                    Khu vực
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <MapPin size={14} className="text-[var(--sr-text-muted)]" aria-hidden="true" />
-                    <input
-                      id="post-loc"
-                      className="sr-input flex-1"
-                      value={newPost.location_tag}
-                      onChange={(e) => setNewPost({ ...newPost, location_tag: e.target.value })}
-                    />
+      {postModalOpen && (() => {
+        const parsedKg = Number(newPost.collected_kg);
+        const estimatedPoints =
+          newPost.collected_kg !== "" && !Number.isNaN(parsedKg) && parsedKg > 0 && parsedKg <= 500
+            ? Math.round(parsedKg * 10)
+            : 0;
+        const previewSrc = postImagePreview || newPost.thumbnail_url.trim();
+        return (
+          <div
+            className="sr-modal-backdrop motion-backdrop-enter"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-post-title"
+            onClick={closePostModal}
+          >
+            <form
+              onSubmit={handleCreatePost}
+              onClick={(e) => e.stopPropagation()}
+              className="sr-modal-panel max-w-xl motion-dialog-enter"
+            >
+              <header className="sr-modal-header items-center">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className="w-10 h-10 rounded-xl bg-[var(--sr-accent-soft)] border border-[var(--sr-accent-border)] text-[var(--sr-accent)] flex items-center justify-center shrink-0"
+                    aria-hidden="true"
+                  >
+                    <Leaf size={18} strokeWidth={2} />
+                  </span>
+                  <div className="min-w-0">
+                    <h2
+                      id="create-post-title"
+                      className="m-0 text-base font-semibold text-[var(--sr-text-primary)]"
+                    >
+                      Chia sẻ nhật ký xanh
+                    </h2>
+                    <p className="m-0 mt-0.5 text-xs text-[var(--sr-text-muted)]">
+                      Ghi lại hành trình bảo tồn và lan tỏa cảm hứng xanh tại Sơn Trà
+                    </p>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={closePostModal}
+                  disabled={submittingPost}
+                  aria-label="Đóng hộp thoại đăng bài"
+                  className="w-8 h-8 rounded-lg inline-flex items-center justify-center border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] text-[var(--sr-text-secondary)] hover:bg-[var(--sr-bg-subtle)] cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </header>
+
+              <div className="sr-modal-body flex flex-col gap-4">
                 <div className="sr-field">
-                  <label className="sr-field-label" htmlFor="post-kg">
-                    Số kg rác thu gom (tùy chọn)
+                  <label className="sr-field-label" htmlFor="post-title">
+                    <span>Tiêu đề bài viết</span>
+                    <span className="font-normal text-[var(--sr-text-muted)]">(tùy chọn)</span>
                   </label>
                   <input
-                    id="post-kg"
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    max="500"
+                    id="post-title"
                     className="sr-input"
-                    value={newPost.collected_kg}
-                    onChange={(e) => setNewPost({ ...newPost, collected_kg: e.target.value })}
-                    placeholder="0"
+                    value={newPost.title}
+                    onChange={(e) => setNewPost({ ...newPost, title: e.target.value })}
+                    placeholder="Ví dụ: Dọn sạch 3kg rác nhựa ven tuyến Đỉnh Bàn Cờ"
                   />
                 </div>
-              </div>
-              <div className="sr-field">
-                <label className="sr-field-label" htmlFor="post-img-file">
-                  Ảnh minh họa (tối đa 8 MB)
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label
-                    htmlFor="post-img-file"
-                    className="sr-btn sr-btn-secondary sr-btn-sm cursor-pointer inline-flex items-center gap-1.5"
-                  >
-                    <ImagePlus size={14} aria-hidden="true" />
-                    <span>{postImageFile ? "Đổi ảnh khác" : "Tải ảnh lên"}</span>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="sr-field">
+                    <label className="sr-field-label" htmlFor="post-loc">
+                      Khu vực
+                    </label>
+                    <div className="sr-input-group">
+                      <MapPin
+                        size={15}
+                        className="text-[var(--sr-accent)] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="post-loc"
+                        value={newPost.location_tag}
+                        onChange={(e) => setNewPost({ ...newPost, location_tag: e.target.value })}
+                        placeholder="Nhập địa điểm tại Sơn Trà"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="sr-field">
+                    <label className="sr-field-label" htmlFor="post-kg">
+                      <span>Số kg rác thu gom</span>
+                      <span className="font-normal text-[var(--sr-text-muted)]">(tùy chọn)</span>
+                    </label>
+                    <div className="sr-input-group">
+                      <input
+                        id="post-kg"
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="500"
+                        value={newPost.collected_kg}
+                        onChange={(e) => setNewPost({ ...newPost, collected_kg: e.target.value })}
+                        placeholder="0"
+                      />
+                      <span className="text-xs font-medium text-[var(--sr-text-muted)] shrink-0">
+                        kg
+                      </span>
+                    </div>
+                    <p className="m-0 text-xs text-[var(--sr-text-muted)]">
+                      {estimatedPoints > 0 ? (
+                        <span className="font-medium text-[var(--sr-accent)]">
+                          {`Ước tính +${estimatedPoints.toLocaleString("vi-VN")} RE-Points`}
+                        </span>
+                      ) : (
+                        "Cộng +10 RE-Points cho mỗi kg rác thu gom"
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="sr-field">
+                  <label className="sr-field-label" htmlFor="post-content">
+                    <span>Nội dung chia sẻ</span>
+                    <span className="text-[var(--sr-urgent)]" aria-hidden="true">
+                      *
+                    </span>
                   </label>
-                  <input
-                    id="post-img-file"
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handleSelectPostImage}
-                  />
-                  <input
-                    id="post-img"
-                    className="sr-input flex-1 min-w-[180px]"
-                    placeholder="Hoặc dán link ảnh (tùy chọn)"
-                    value={newPost.thumbnail_url}
-                    onChange={(e) => {
-                      setNewPost({ ...newPost, thumbnail_url: e.target.value });
-                      if (e.target.value.trim()) {
-                        setPostImageFile(null);
-                        setPostImagePreview("");
-                      }
-                    }}
+                  <textarea
+                    id="post-content"
+                    rows={4}
+                    required
+                    className="sr-textarea"
+                    value={newPost.content}
+                    onChange={(e) => setNewPost({ ...newPost, content: e.target.value })}
+                    placeholder="Kể lại trải nghiệm cung đường, cảnh báo thiên nhiên hoặc thành quả dọn rác của bạn..."
                   />
                 </div>
-                {(postImagePreview || newPost.thumbnail_url) && (
-                  <img
-                    src={postImagePreview || newPost.thumbnail_url}
-                    alt="Xem trước ảnh bài viết"
-                    className="mt-2 w-full max-h-40 object-cover rounded-xl border border-[var(--sr-border)]"
-                  />
+
+                <div className="sr-field">
+                  <label className="sr-field-label" htmlFor="post-img-file">
+                    <span>Ảnh minh họa</span>
+                    <span className="font-normal text-[var(--sr-text-muted)]">(tối đa 8 MB)</span>
+                  </label>
+                  <div className="rounded-xl border border-dashed border-[var(--sr-border-strong)] bg-[var(--sr-bg-page)] p-3 flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label
+                        htmlFor="post-img-file"
+                        className="sr-btn sr-btn-secondary sr-btn-sm cursor-pointer shrink-0"
+                      >
+                        <ImagePlus size={14} aria-hidden="true" />
+                        <span>{postImageFile ? "Đổi ảnh khác" : "Tải ảnh lên"}</span>
+                      </label>
+                      <input
+                        ref={postImageInputRef}
+                        id="post-img-file"
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleSelectPostImage}
+                      />
+                      <input
+                        id="post-img"
+                        className="sr-input flex-1 min-w-[180px] !bg-[var(--sr-bg-surface)]"
+                        placeholder="Hoặc dán link ảnh (tùy chọn)"
+                        value={newPost.thumbnail_url}
+                        onChange={(e) => {
+                          setNewPost({ ...newPost, thumbnail_url: e.target.value });
+                          if (e.target.value.trim()) {
+                            if (postImagePreview) URL.revokeObjectURL(postImagePreview);
+                            setPostImageFile(null);
+                            setPostImagePreview("");
+                            if (postImageInputRef.current) postImageInputRef.current.value = "";
+                          }
+                        }}
+                      />
+                    </div>
+                    {previewSrc && (
+                      <div className="relative overflow-hidden rounded-xl border border-[var(--sr-border)] bg-[var(--sr-bg-surface)]">
+                        <img
+                          src={previewSrc}
+                          alt="Xem trước ảnh bài viết"
+                          className="w-full max-h-48 object-cover block"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleClearPostImage}
+                          aria-label="Xóa ảnh minh họa"
+                          className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/65 text-white border-0 inline-flex items-center justify-center hover:bg-black/80 cursor-pointer"
+                        >
+                          <X size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {postFormError && (
+                  <div role="alert" className="sr-callout sr-callout-urgent text-xs">
+                    <AlertTriangle size={15} className="shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{postFormError}</span>
+                  </div>
                 )}
               </div>
-              {postFormError && (
-                <p role="alert" className="text-xs font-medium text-rose-700 m-0">
-                  {postFormError}
-                </p>
-              )}
-              <div className="sr-field">
-                <label className="sr-field-label" htmlFor="post-content">
-                  Nội dung chia sẻ *
-                </label>
-                <textarea
-                  id="post-content"
-                  rows={4}
-                  required
-                  className="sr-textarea"
-                  value={newPost.content}
-                  onChange={(e) => setNewPost({ ...newPost, content: e.target.value })}
-                  placeholder="Kể lại trải nghiệm cung đường, cảnh báo thiên nhiên hoặc thành quả dọn rác của bạn..."
-                />
-              </div>
-            </div>
 
-            <footer className="flex justify-end gap-2 border-t border-[var(--sr-border)] bg-[var(--sr-bg-page)] px-5 py-3">
-              <button
-                type="button"
-                onClick={() => setPostModalOpen(false)}
-                className="sr-btn sr-btn-secondary"
-              >
-                Hủy
-              </button>
-              <button type="submit" disabled={submittingPost} className="sr-btn sr-btn-primary">
-                {submittingPost ? "Đang gửi..." : "Gửi BQL duyệt"}
-              </button>
-            </footer>
-          </form>
-        </div>
-      )}
+              <footer className="sr-modal-footer">
+                <button
+                  type="button"
+                  onClick={closePostModal}
+                  disabled={submittingPost}
+                  className="sr-btn sr-btn-secondary"
+                >
+                  Hủy
+                </button>
+                <button type="submit" disabled={submittingPost} className="sr-btn sr-btn-primary">
+                  <Send size={14} aria-hidden="true" />
+                  <span>{submittingPost ? "Đang đăng..." : "Đăng"}</span>
+                </button>
+              </footer>
+            </form>
+          </div>
+        );
+      })()}
 
       <IncidentReportModal
         isOpen={incidentOpen}

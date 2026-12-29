@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, CheckCircle2, MessageSquare, Pencil, RefreshCw, RotateCcw, Star } from "lucide-react";
+import { AlertTriangle, CalendarCheck, MessageSquare, Pencil, RefreshCw, RotateCcw, Star } from "lucide-react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { api } from "../../../lib/axios";
 import { useSyncedQueryState } from "../../../lib/queryClient";
@@ -8,6 +8,7 @@ import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
 import { realtimeBus } from "../../../lib/realtimeBus";
 import { useUserEco } from "../../../context/UserEcoContext";
 import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
+import { UserEmptyState } from "../../../components/ui/UserPrimitives";
 import TourGuideReviewForm, { STAR_RATING_LABELS } from "../../../components/reviews/TourGuideReviewForm";
 import { extractErrorMessage } from "../../../utils/apiError";
 
@@ -81,7 +82,6 @@ export default function BookingsPage() {
       : "";
   const [activeTab, setActiveTab] = useState("all");
   const [selectedBooking, setSelectedBooking] = useState(() => bookings[0] || null);
-  const [completingBooking, setCompletingBooking] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [editReviewOpen, setEditReviewOpen] = useState(false);
   const [reviewFeedback, setReviewFeedback] = useState("");
@@ -141,33 +141,6 @@ export default function BookingsPage() {
   ];
 
   const activeItem = selectedBooking || filteredBookings[0] || null;
-
-  const handleCompleteBooking = async (booking) => {
-    if (!booking?.id || completingBooking) return;
-    setCompletingBooking(true);
-    setReviewFeedback("");
-    try {
-      const res = await api.post(`/tours/my-bookings/${booking.id}/complete/`);
-      setBookings((prev) =>
-        prev.map((b) =>
-          b.id === booking.id ? { ...b, status: "completed", status_label: "Hoàn thành" } : b
-        )
-      );
-      setSelectedBooking((prev) =>
-        prev && prev.id === booking.id
-          ? { ...prev, status: "completed", status_label: "Hoàn thành" }
-          : prev
-      );
-      setReviewFeedback(
-        res.data?.message || "Đã xác nhận hoàn thành chuyến đi! Bây giờ bạn có thể đánh giá."
-      );
-      setReviewOpen(true);
-    } catch (err) {
-      setReviewFeedback(extractErrorMessage(err, "Không thể xác nhận hoàn thành chuyến đi."));
-    } finally {
-      setCompletingBooking(false);
-    }
-  };
 
   const handleReviewSuccess = async (payload, mode) => {
     const saved = payload?.data || {};
@@ -305,22 +278,24 @@ export default function BookingsPage() {
           </button>
         </div>
       ) : filteredBookings.length === 0 ? (
-        <div className="sr-surface flex flex-col items-start gap-4">
-          <h2 className="sr-h2">Chưa có đơn đặt tour nào trong mục này</h2>
-          <p className="sr-subtitle">
-            Khám phá các tuyến trekking đang mở tại bán đảo Sơn Trà để lên lịch hành trình mới.
-          </p>
-          <button
-            type="button"
-            className="sr-btn sr-btn-primary"
-            onClick={() => navigate("/dashboard/trekking")}
-          >
-            Khám phá tour ngay
-          </button>
-        </div>
+        <UserEmptyState
+          icon={CalendarCheck}
+          title="Chưa có đơn đặt tour nào trong mục này"
+          description="Khám phá các tuyến trekking đang mở tại bán đảo Sơn Trà để lên lịch hành trình mới."
+          action={
+            <button
+              type="button"
+              className="sr-btn sr-btn-primary"
+              onClick={() => navigate("/dashboard/trekking")}
+            >
+              Khám phá tour ngay
+            </button>
+          }
+        />
       ) : (
         <section className="sr-split-detail" aria-label="Danh sách và chi tiết đơn đặt">
-          <div className="sr-table-wrap">
+          <div className="sr-table-card">
+            <div className="sr-table-wrap">
             <table className="sr-table">
               <caption className="sr-only">Danh sách đơn đặt tour của bạn</caption>
               <thead>
@@ -362,13 +337,21 @@ export default function BookingsPage() {
                       <td>
                         <div className="flex flex-col items-start gap-1">
                           <span
-                            className={
+                            className={`sr-badge ${
                               booking.status === "confirmed"
-                                ? "text-[var(--sr-accent)] font-medium"
-                                : "text-[var(--sr-text-muted)]"
-                            }
+                                ? "sr-badge-moss"
+                                : booking.status === "cancelled"
+                                  ? "sr-badge-urgent"
+                                  : booking.status === "waiting_confirmation"
+                                    ? "sr-badge-terra"
+                                    : booking.status === "waiting_payment" ||
+                                        booking.status === "pending"
+                                      ? "sr-badge-warn"
+                                      : "sr-badge-neutral"
+                            }`}
                           >
-                            {getStatusLabel(booking.status)}
+                            <span className="sr-badge-dot" aria-hidden="true" />
+                            <span>{getStatusLabel(booking.status)}</span>
                           </span>
                           {booking.refund_status && booking.refund_status !== "none" && (
                             <span
@@ -387,6 +370,7 @@ export default function BookingsPage() {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
 
           {activeItem && (
@@ -538,18 +522,10 @@ export default function BookingsPage() {
                 {activeItem.status === "confirmed" &&
                   activeItem.refund_status !== "requested" &&
                   activeItem.refund_status !== "in_review" && (
-                  <button
-                    type="button"
-                    disabled={completingBooking}
-                    className="sr-btn sr-btn-secondary sr-btn-block"
-                    onClick={() => handleCompleteBooking(activeItem)}
-                  >
-                    <CheckCircle2 size={15} aria-hidden="true" />
-                    <span>
-                      {completingBooking ? "Đang xác nhận..." : "Xác nhận đã hoàn thành chuyến đi"}
-                    </span>
-                  </button>
-                )}
+                    <p className="m-0 rounded-lg border border-[var(--sr-border)] bg-[var(--sr-bg-page)] px-3 py-2 text-xs text-[var(--sr-text-muted)]">
+                      Sau khi chuyến đi kết thúc, đơn vị lữ hành sẽ xác nhận hoàn thành để mở khóa đánh giá và RE-Points.
+                    </p>
+                  )}
                 {activeItem.status === "confirmed" &&
                   activeItem.payment_status === "paid" &&
                   (!activeItem.refund_status ||

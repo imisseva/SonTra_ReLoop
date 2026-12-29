@@ -820,3 +820,69 @@ class AdminUserListPaginationAndSearchTests(TestCase):
         self.assertEqual(resp_search.status_code, 200)
         self.assertEqual(resp_search.data['total_filtered'], 1)
         self.assertEqual(resp_search.data['results'][0]['id'], oldest.id)
+
+
+class StaffPermissionSplitTests(TestCase):
+    def test_station_and_collaborator_staff_permissions_enforce_route_and_token_scopes(self):
+        from apps.accounts.models import Users
+        from apps.accounts.services.staff_service import StaffService
+        from apps.accounts.services.token_service import TokenService
+        from apps.challenging.views.challenge_views import MissionReviewQueueView
+        from apps.cms_chatbot.views.admin_incident_views import AdminIncidentListView
+        from apps.cms_chatbot.views.community_views import AdminPostListView
+        from apps.flash_sales.views.flash_sale_views import AdminCampaignListView
+        from apps.gamification.views.admin_voucher_views import AdminVoucherListCreateView
+        from apps.vendors.views.vendor_views import VendorApplicationsView
+        from apps.tours.views.tour_review_views import AdminTourReviewQueueView
+
+        admin = Users.objects.create(name='Admin Root', email='root-perm@test.vn', role='system_admin', status='active')
+        station_staff = StaffService.create_staff({
+            'employee_code': 'ST-001',
+            'name': 'Staff Rac',
+            'email': 'staff-rac@test.vn',
+            'phone': '0901111111',
+            'department': 'Đội kiểm lâm Sơn Trà',
+            'position': 'Nhân viên trạm cân rác',
+            'password': 'StrongPassword@123',
+            'permissions': ['scan_waste', 'view_incidents'],
+        }, creator_user=admin)
+        collab_staff = StaffService.create_staff({
+            'employee_code': 'CTV-001',
+            'name': 'Cong Tac Vien',
+            'email': 'ctv@test.vn',
+            'phone': '0902222222',
+            'department': 'Tổ truyền thông & Vận hành',
+            'position': 'Cộng tác viên nội dung & Flash Sale',
+            'password': 'StrongPassword@123',
+            'permissions': ['moderate_posts', 'manage_flash_sales', 'manage_vouchers'],
+        }, creator_user=admin)
+
+        station_tok = TokenService.generate_tokens_for_user(station_staff.user)
+        collab_tok = TokenService.generate_tokens_for_user(collab_staff.user)
+        self.assertEqual(station_tok['user']['staff_permissions'], ['scan_waste', 'view_incidents'])
+        self.assertEqual(collab_tok['user']['staff_permissions'], ['moderate_posts', 'manage_flash_sales', 'manage_vouchers'])
+
+        factory = APIRequestFactory()
+
+        def call(view_cls, user):
+            req = factory.get('/api/test/')
+            force_authenticate(req, user=user)
+            return view_cls.as_view()(req)
+
+        # Station staff: allowed waste + incidents, blocked from posts, flash sales, vouchers, vendors, tours
+        self.assertEqual(call(MissionReviewQueueView, station_staff.user).status_code, 200)
+        self.assertEqual(call(AdminIncidentListView, station_staff.user).status_code, 200)
+        self.assertEqual(call(AdminPostListView, station_staff.user).status_code, 403)
+        self.assertEqual(call(AdminCampaignListView, station_staff.user).status_code, 403)
+        self.assertEqual(call(AdminVoucherListCreateView, station_staff.user).status_code, 403)
+        self.assertEqual(call(VendorApplicationsView, station_staff.user).status_code, 403)
+        self.assertEqual(call(AdminTourReviewQueueView, station_staff.user).status_code, 403)
+
+        # Collaborator staff: allowed posts, flash sales, vouchers; blocked from waste, incidents, vendors, tours
+        self.assertEqual(call(AdminPostListView, collab_staff.user).status_code, 200)
+        self.assertEqual(call(AdminCampaignListView, collab_staff.user).status_code, 200)
+        self.assertEqual(call(AdminVoucherListCreateView, collab_staff.user).status_code, 200)
+        self.assertEqual(call(MissionReviewQueueView, collab_staff.user).status_code, 403)
+        self.assertEqual(call(AdminIncidentListView, collab_staff.user).status_code, 403)
+        self.assertEqual(call(VendorApplicationsView, collab_staff.user).status_code, 403)
+        self.assertEqual(call(AdminTourReviewQueueView, collab_staff.user).status_code, 403)

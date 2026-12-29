@@ -138,7 +138,11 @@ test('invalid replacement image blocks saving and displays the error', async () 
 
 test('first modal load selects a live registration session and sends the vendor Bearer token', async () => {
   await openPublished()
-  assert.equal(modal().findByType('select').props.value, 16)
+  const select = modal().findByType('select')
+  assert.equal(select.props.value, 16)
+  const optionText = text(select.findByType('option'))
+  assert.ok(optionText.includes('Session QA'))
+  assert.ok(!optionText.includes('Phiên #16'))
   await submit()
   assert.equal(submissions().length, 1)
   assert.equal(submissions()[0].headers.Authorization, 'Bearer vendor-access-test')

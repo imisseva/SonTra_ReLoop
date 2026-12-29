@@ -304,6 +304,11 @@ class VendorTourScheduleCreateView(APIView):
         try:
             new_schedule = TourService.create_tour_schedule(pk, serializer.validated_data)
         except ValueError as exc:
+            if hasattr(exc, 'to_dict'):
+                return Response(
+                    {'status': 'error', **exc.to_dict(), 'data': getattr(exc, 'payload', {})},
+                    status=getattr(exc, 'status_code', status.HTTP_400_BAD_REQUEST),
+                )
             return Response({
                 'status': 'error',
                 'message': str(exc),
@@ -370,6 +375,7 @@ class TourBookingCreateView(APIView):
                 "message": str(ve)
             }, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
+            logger.exception("Tour booking failed: %s", e)
             msg = f"Lỗi khi đặt tour: {str(e)}" if getattr(settings, 'DEBUG', False) else "Lỗi hệ thống khi đặt tour. Vui lòng thử lại."
             return Response({
                 "status": "error",
@@ -521,25 +527,6 @@ class ReviewReportView(APIView):
         }, status=status.HTTP_200_OK)
 
 
-class CustomerTourBookingCompleteView(APIView):
-    """
-    POST /api/v1/tours/my-bookings/<int:booking_id>/complete/
-    Du khách xác nhận đã hoàn thành hành trình để chuyển đơn sang mục Đã hoàn thành & mở khóa Đánh giá.
-    """
-    permission_classes = [permissions.IsAuthenticated]
-
-    def post(self, request, booking_id):
-        try:
-            updated = TourService.complete_customer_booking(request.user, booking_id)
-        except ValueError as exc:
-            return Response({'status': 'error', 'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        return Response({
-            'status': 'success',
-            'message': 'Đã xác nhận hoàn thành chuyến đi! Bây giờ bạn có thể gửi đánh giá trải nghiệm.',
-            'data': updated,
-        }, status=status.HTTP_200_OK)
-
-
 class CustomerTourBookingRefundRequestView(APIView):
     """
     POST /api/v1/tours/my-bookings/<int:booking_id>/refund-request/
@@ -624,11 +611,21 @@ class GuideScheduleListView(APIView):
 
     def get(self, request):
         from apps.payments.services.booking_expiry import expire_unpaid_bookings
+        from ..models.tour_models import TourSchedules
         expire_unpaid_bookings()
+        include_history = str(request.query_params.get('include_history', '')).strip().lower() in ('1', 'true', 'yes')
         first_checkpoint = Checkpoints.objects.filter(route__tour_id=OuterRef('tour_id')).order_by(
             'order_index', 'id',
         ).values('name')[:1]
-        schedules = list(GuideTripService.assigned_schedules(request.user.id).annotate(
+        if include_history:
+            base_qs = (
+                TourSchedules.objects.filter(guide__user_id=request.user.id)
+                .exclude(status__in=('cancelled', 'canceled'))
+                .select_related('tour__vendor', 'guide')
+            )
+        else:
+            base_qs = GuideTripService.assigned_schedules(request.user.id).select_related('tour__vendor')
+        schedules = list(base_qs.annotate(
             first_location=Subquery(first_checkpoint),
         ).order_by('departure_date', 'start_time'))
         schedule_ids = [schedule.id for schedule in schedules]
@@ -638,12 +635,16 @@ class GuideScheduleListView(APIView):
             'id': schedule.id,
             'tour_id': schedule.tour_id,
             'tour_title': schedule.tour.title,
+            'tour_code': getattr(schedule.tour, 'tour_code', None),
+            'schedule_code': getattr(schedule, 'schedule_code', None),
+            'vendor_name': schedule.tour.vendor.brand_name if getattr(schedule.tour, 'vendor', None) else '',
             'cover_image_url': schedule.tour.cover_image_url,
             'images': schedule.tour.images,
             'first_location': schedule.first_location,
             'departure_date': schedule.departure_date,
             'start_time': schedule.start_time,
             'end_time': schedule.end_time,
+            'time_slot': f"{str(schedule.start_time)[:5]} - {str(schedule.end_time)[:5]}",
             'booked_count': paid_counts.get(schedule.id, 0),
             'max_capacity': schedule.max_capacity,
             'status': schedule.status,

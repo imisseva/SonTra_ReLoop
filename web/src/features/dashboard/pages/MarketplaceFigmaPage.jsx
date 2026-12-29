@@ -46,9 +46,16 @@ const formatLedgerDate = (value) => {
 };
 
 const isVoucherExpired = (voucher) => {
-  if (!voucher?.effective_to) return false;
-  const ts = new Date(voucher.effective_to).getTime();
+  const raw = voucher?.expires_at_iso || voucher?.effective_to;
+  if (!raw) return false;
+  const ts = new Date(raw).getTime();
   return !Number.isNaN(ts) && ts < Date.now();
+};
+
+const isVoucherUpcoming = (voucher) => {
+  if (!voucher?.effective_from) return false;
+  const ts = new Date(voucher.effective_from).getTime();
+  return !Number.isNaN(ts) && ts > Date.now();
 };
 
 const resolveVoucherState = (item, userPoints, ownedCodeSet) => {
@@ -167,7 +174,14 @@ export default function MarketplaceFigmaPage() {
   const usableVouchers = useMemo(
     () =>
       nonDonationWallet.filter(
-        (v) => v.status === "unused" && v.is_active !== false && !isVoucherExpired(v)
+        (v) =>
+          v.status === "unused" &&
+          v.is_active !== false &&
+          v.effective_status !== "inactive" &&
+          v.effective_status !== "upcoming" &&
+          v.effective_status !== "expired" &&
+          v.effective_status !== "used" &&
+          !isVoucherExpired(v)
       ),
     [nonDonationWallet]
   );
@@ -175,7 +189,14 @@ export default function MarketplaceFigmaPage() {
   const historyVouchers = useMemo(
     () =>
       nonDonationWallet.filter(
-        (v) => v.status !== "unused" || v.is_active === false || isVoucherExpired(v)
+        (v) =>
+          v.status !== "unused" ||
+          v.is_active === false ||
+          v.effective_status === "inactive" ||
+          v.effective_status === "upcoming" ||
+          v.effective_status === "expired" ||
+          v.effective_status === "used" ||
+          isVoucherExpired(v)
       ),
     [nonDonationWallet]
   );
@@ -304,6 +325,31 @@ export default function MarketplaceFigmaPage() {
 
   const displayedWalletVouchers = walletFilter === "usable" ? usableVouchers : historyVouchers;
 
+  const groupedWalletVouchers = useMemo(() => {
+    const map = new Map();
+    for (const voucher of displayedWalletVouchers) {
+      const code = voucher.code || `SR-${voucher.id}`;
+      const expired = isVoucherExpired(voucher) || voucher.effective_status === "expired";
+      const stateKey =
+        voucher.status === "used" || voucher.effective_status === "used"
+          ? "used"
+          : voucher.is_active === false || voucher.effective_status === "inactive"
+            ? "inactive"
+            : voucher.effective_status === "upcoming"
+              ? "upcoming"
+              : expired
+                ? "expired"
+                : "usable";
+      const groupKey = `${code}|${stateKey}`;
+      if (map.has(groupKey)) {
+        map.get(groupKey)._count += 1;
+      } else {
+        map.set(groupKey, { ...voucher, _count: 1 });
+      }
+    }
+    return Array.from(map.values());
+  }, [displayedWalletVouchers]);
+
   return (
     <div className="sr-page">
       <PageHeader
@@ -313,7 +359,7 @@ export default function MarketplaceFigmaPage() {
           toast && (
             <div
               role="status"
-              className="px-3 py-1.5 rounded-lg bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] text-xs font-medium"
+              className="px-3 py-1.5 rounded-lg bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)] text-xs font-medium"
             >
               {toast}
             </div>
@@ -321,41 +367,49 @@ export default function MarketplaceFigmaPage() {
         }
       />
 
-      {/* Band 1: Highlighted Points Balance & Owned Vouchers */}
-      <section className="sr-hero-split" aria-label="Số dư điểm và ví voucher của bạn">
-        <div className="flex flex-col justify-between gap-4 min-w-[var(--sr-sidebar-w)] lg:w-80 lg:pr-8 lg:border-r lg:border-[var(--sr-border)]">
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-[var(--sr-text-muted)]">
+      {/* Band 1: Gradient Points Hero Card & Balanced 3-Column Wallet */}
+      <section className="flex flex-col gap-6" aria-label="Số dư điểm và ví voucher của bạn">
+        <div className="rounded-2xl bg-gradient-to-br from-forest-900 to-forest-700 p-6 sm:p-7 text-white shadow-md ring-1 ring-forest-900/10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-5 flex flex-col gap-2">
+            <span className="text-xs font-medium uppercase tracking-wider text-forest-100">
               Tổng điểm RE-Points khả dụng
             </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-4xl font-semibold tracking-tight sr-tabular">
+            <div className="flex flex-wrap items-baseline gap-3">
+              <span className="text-4xl sm:text-5xl font-bold tracking-tight text-white sr-tabular">
                 {Number(points || 0).toLocaleString("vi-VN")}
               </span>
-              <span className="text-xs font-medium text-[var(--sr-accent)]">Eco-Guardian</span>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/15 text-terra-100 ring-1 ring-white/20">
+                Eco-Guardian
+              </span>
             </div>
+            <p className="m-0 text-xs text-forest-50/85 leading-relaxed">
+              Tích lũy điểm qua các nhiệm vụ bảo vệ môi trường và đổi ưu đãi cho chuyến đi tiếp theo.
+            </p>
           </div>
 
-          <div className="flex flex-col gap-2.5">
+          <div className="lg:col-span-7 flex flex-col gap-3 rounded-xl bg-white/10 p-4 sm:p-5 ring-1 ring-white/15 backdrop-blur-xs">
             {breakdownRows.map((row) => (
-              <div key={row.label} className="flex flex-col gap-1">
-                <div className="flex justify-between text-xs">
-                  <span className="text-[var(--sr-text-secondary)]">{row.label}</span>
-                  <span className="font-medium sr-tabular">{row.pts} pts</span>
+              <div key={row.label} className="flex flex-col gap-1.5">
+                <div className="flex justify-between gap-3 text-xs">
+                  <span className="text-forest-50/90 font-medium">{row.label}</span>
+                  <span className="font-semibold text-white sr-tabular shrink-0">{row.pts} pts</span>
                 </div>
-                <div className="sr-progress-track">
-                  <div className="sr-progress-fill" style={{ width: `${row.pct}%` }} />
+                <div className="h-2 rounded-full bg-white/20 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-terra-500 transition-all duration-300"
+                    style={{ width: `${row.pct}%` }}
+                  />
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 flex-1 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-4 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
               <h2 className="sr-h2">Ví Voucher của tôi</h2>
-              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] sr-tabular">
+              <span className="sr-terra-pill px-2.5 py-0.5 rounded-full text-xs font-semibold sr-tabular">
                 {usableVouchers.length} khả dụng
               </span>
             </div>
@@ -385,35 +439,50 @@ export default function MarketplaceFigmaPage() {
             <div className="sr-surface text-sm text-[var(--sr-text-muted)]">
               Đang tải ví voucher của bạn...
             </div>
-          ) : displayedWalletVouchers.length === 0 ? (
+          ) : groupedWalletVouchers.length === 0 ? (
             <div className="sr-surface text-sm text-[var(--sr-text-muted)]">
               {walletFilter === "usable"
                 ? "Bạn chưa có voucher khả dụng trong ví. Hãy lưu hoặc đổi voucher đủ điều kiện ở Kho Voucher Hệ thống bên dưới."
                 : "Chưa có voucher đã sử dụng hoặc hết hạn."}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {displayedWalletVouchers.slice(0, 6).map((voucher) => {
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {groupedWalletVouchers.slice(0, 9).map((voucher) => {
                 const code = voucher.code || `SR-${voucher.id}`;
                 const isCopied = copiedCode === code;
                 const expired = isVoucherExpired(voucher);
+                const upcoming = isVoucherUpcoming(voucher);
                 const isUsed = voucher.status === "used";
-                const canUseNow = voucher.status === "unused" && voucher.is_active !== false && !expired;
+                const canUseNow =
+                  voucher.status === "unused" &&
+                  voucher.is_active !== false &&
+                  !expired &&
+                  !upcoming;
 
                 return (
                   <article
-                    key={voucher.id}
-                    className={`sr-voucher-card !p-3.5 !gap-3 ${!canUseNow ? "opacity-65" : ""}`}
+                    key={`${code}-${voucher.id}`}
+                    className={`sr-voucher-card ${!canUseNow ? "opacity-70" : ""}`}
                   >
-                    <div className="flex flex-col gap-1">
+                    <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-mono font-semibold text-[var(--sr-accent)] sr-tabular">
-                          {code}
-                        </span>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-xs font-mono font-bold text-[var(--sr-accent)] sr-tabular truncate">
+                            {code}
+                          </span>
+                          {voucher._count > 1 && (
+                            <span
+                              className="sr-terra-pill px-2 py-0.5 rounded-full text-xs font-bold sr-tabular shrink-0"
+                              aria-label={`Số lượng ${voucher._count} voucher giống nhau`}
+                            >
+                              x{voucher._count}
+                            </span>
+                          )}
+                        </div>
                         <span
-                          className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                          className={`text-xs font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${
                             canUseNow
-                              ? "bg-[var(--sr-accent-soft)] text-[var(--sr-accent)]"
+                              ? "bg-[var(--sr-accent-soft)] text-[var(--sr-accent-ink)]"
                               : "bg-[var(--sr-bg-subtle)] text-[var(--sr-text-muted)]"
                           }`}
                         >
@@ -421,15 +490,23 @@ export default function MarketplaceFigmaPage() {
                             ? "Đã sử dụng"
                             : expired
                             ? "Hết hạn"
+                            : upcoming
+                            ? "Chưa đến ngày"
                             : voucher.discount_badge || "Sẵn sàng"}
                         </span>
                       </div>
-                      <h3 className="text-sm font-semibold text-[var(--sr-text-primary)] m-0 line-clamp-1">
+                      <h3 className="text-sm font-semibold text-[var(--sr-text-primary)] m-0 line-clamp-2 leading-snug">
                         {voucher.title || voucher.reward_title}
                       </h3>
                       <p className="text-xs text-[var(--sr-text-muted)] m-0">
+                        {voucher.discount_percent && voucher.max_discount && Number(voucher.max_discount) > 0
+                          ? `Tối đa ${formatVnd(voucher.max_discount)} · `
+                          : ""}
                         {voucher.min_order_value && Number(voucher.min_order_value) > 0
-                          ? `Đơn tối thiểu ${formatVnd(voucher.min_order_value)} · `
+                          ? `Đơn từ ${formatVnd(voucher.min_order_value)} · `
+                          : ""}
+                        {voucher.applicable_tour_title
+                          ? `${voucher.applicable_tour_title} · `
                           : ""}
                         {voucher.expires_at ? `HSD: ${voucher.expires_at}` : "Còn hiệu lực"}
                       </p>
@@ -627,6 +704,9 @@ export default function MarketplaceFigmaPage() {
 
                       {/* Conditions row */}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--sr-text-secondary)] pt-0.5">
+                        {item.discount_percent && item.max_discount && Number(item.max_discount) > 0 && (
+                          <span>Tối đa {formatVnd(item.max_discount)}</span>
+                        )}
                         {item.min_order_value && Number(item.min_order_value) > 0 ? (
                           <span>Đơn tối thiểu {formatVnd(item.min_order_value)}</span>
                         ) : (
@@ -634,6 +714,9 @@ export default function MarketplaceFigmaPage() {
                         )}
                         {item.applicable_tour_title && (
                           <span>· Tour: {item.applicable_tour_title}</span>
+                        )}
+                        {!isGift && item.funding_source !== "vendor" && !item.stackable_with_flash && (
+                          <span>· Không áp dụng Flash Sale</span>
                         )}
                         {item.expires_at && (
                           <span className="inline-flex items-center gap-1 text-[var(--sr-text-muted)]">
@@ -809,12 +892,13 @@ export default function MarketplaceFigmaPage() {
       <section className="flex flex-col gap-3 pt-5 border-t border-[var(--sr-border)]">
         <h2 className="sr-h2">Lịch sử giao dịch điểm gần đây</h2>
         {ledger.length === 0 ? (
-          <p className="text-sm text-[var(--sr-text-muted)]">
+          <div className="sr-surface text-sm text-[var(--sr-text-muted)]">
             Chưa có giao dịch điểm thưởng nào được ghi nhận.
-          </p>
+          </div>
         ) : (
-          <div className="sr-table-wrap">
-            <table className="sr-table">
+          <div className="sr-table-card">
+            <div className="sr-table-wrap">
+              <table className="sr-table">
               <caption className="sr-only">Lịch sử giao dịch điểm thưởng RE-Points</caption>
               <thead>
                 <tr>
@@ -849,6 +933,7 @@ export default function MarketplaceFigmaPage() {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </section>

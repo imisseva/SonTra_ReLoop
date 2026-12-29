@@ -48,24 +48,37 @@
 .sr-badge-moss {
   background-color: var(--sr-accent-soft);
   color: var(--sr-accent-ink);
+  box-shadow: inset 0 0 0 1px rgba(47, 97, 72, 0.16);
 }
 
 .sr-badge-moss .sr-badge-dot {
   background-color: var(--sr-accent);
 }
 
+.sr-badge-terra {
+  background-color: var(--sr-terra-soft);
+  color: var(--sr-terra-ink);
+  box-shadow: inset 0 0 0 1px var(--sr-terra-border);
+}
+
+.sr-badge-terra .sr-badge-dot {
+  background-color: var(--sr-terra);
+}
+
 .sr-badge-warn {
   background-color: var(--sr-warn-soft);
-  color: var(--sr-warn);
+  color: var(--sr-terra-ink);
+  box-shadow: inset 0 0 0 1px rgba(224, 122, 63, 0.24);
 }
 
 .sr-badge-warn .sr-badge-dot {
-  background-color: var(--sr-warn);
+  background-color: var(--sr-terra);
 }
 
 .sr-badge-urgent {
   background-color: var(--sr-urgent-soft);
   color: var(--sr-urgent-ink);
+  box-shadow: inset 0 0 0 1px rgba(181, 68, 42, 0.2);
 }
 
 .sr-badge-urgent .sr-badge-dot {
@@ -73,8 +86,9 @@
 }
 
 .sr-badge-neutral {
-  background-color: var(--sr-bg-subtle);
+  background-color: #eef2ef;
   color: var(--sr-text-secondary);
+  box-shadow: inset 0 0 0 1px rgba(26, 51, 38, 0.08);
 }
 
 .sr-badge-neutral .sr-badge-dot {
@@ -100,7 +114,7 @@
   min-height: var(--size-btn-md);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--sr-radius-sm);
-  border: 1px solid var(--sr-border);
+  border: 1px solid var(--sr-border-strong);
   background-color: var(--sr-bg-page);
   color: var(--sr-text-primary);
   font-family: var(--sr-font-sans);
@@ -166,14 +180,19 @@
   gap: var(--space-3-5);
   padding: var(--space-4-5);
   border-radius: var(--sr-radius-lg);
-  border: 1px solid var(--sr-border);
+  border: 0;
   background-color: var(--sr-bg-surface);
-  transition: border-color var(--sr-duration-fast) var(--sr-ease),
+  box-shadow: var(--sr-card-shadow);
+  transition: box-shadow var(--sr-duration-fast) var(--sr-ease),
     background-color var(--sr-duration-fast) var(--sr-ease);
 }
 
+.sr-card-item:hover {
+  box-shadow: var(--sr-card-shadow-hover);
+}
+
 .sr-card-item.is-selected {
-  border-color: var(--sr-accent);
+  box-shadow: 0 0 0 2px var(--sr-accent), 0 4px 12px rgba(26, 51, 38, 0.08);
 }
 
 /* Vendor Revenue Bar Chart */
@@ -212,7 +231,7 @@
   max-width: 2.75rem;
   min-height: var(--space-1);
   border-radius: var(--sr-radius-sm) var(--sr-radius-sm) 0 0;
-  background-color: var(--sr-bg-subtle);
+  background-color: #d8e8dc;
   transition: background-color var(--sr-duration-fast) var(--sr-ease),
     height var(--sr-duration-normal) var(--sr-ease);
 }
@@ -271,9 +290,9 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: var(--sr-radius-lg);
-  border: 1px solid var(--sr-border);
+  border: 0;
   background-color: var(--sr-bg-surface);
-  box-shadow: var(--md-sys-elevation-level-3);
+  box-shadow: 0 20px 50px rgba(26, 51, 38, 0.18), 0 0 0 1px rgba(26, 51, 38, 0.08);
 }
 
 /* Vendor Filter Toolbar */

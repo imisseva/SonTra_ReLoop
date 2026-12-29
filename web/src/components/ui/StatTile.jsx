@@ -5,21 +5,21 @@ export function StatTile({
   label,
   value,
   subtext,
-  iconBg = "bg-forest-50 text-forest-700 border-forest-200",
-  valueColor = "text-slate-900",
+  iconBg = "bg-forest-50 text-forest-600 ring-1 ring-forest-600/15",
+  valueColor = "text-forest-900",
   className = "",
   onClick
 }) {
   return (
     <div
       onClick={onClick}
-      className={`p-4 rounded-2xl bg-[#F8FAF7] border border-slate-200/80 flex items-center gap-3.5 transition-all motion-fade-up ${
-        onClick ? "cursor-pointer hover:bg-slate-100 hover:border-slate-300 motion-hover-lift motion-press" : ""
+      className={`p-4 rounded-2xl bg-surface-card shadow-sm ring-1 ring-forest-900/5 flex items-center gap-3.5 transition-all motion-fade-up ${
+        onClick ? "cursor-pointer hover:shadow-md hover:ring-forest-600/20 motion-hover-lift motion-press" : ""
       } ${className}`.trim()}
     >
       {Icon && (
         <div
-          className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border ${iconBg}`}
+          className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${iconBg}`}
         >
           <Icon className="w-5 h-5" />
         </div>

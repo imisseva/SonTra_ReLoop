@@ -1,9 +1,35 @@
-import React, { useCallback, useState } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle2, KeyRound, Plus, RefreshCw, ShieldCheck, Star, UserRound, Users } from "lucide-react";
+import React, { useCallback, useMemo, useState } from "react";
+import { AlertCircle, AlertTriangle, Calendar, CheckCircle2, Clock, KeyRound, Plus, RefreshCw, ShieldCheck, Star, UserRound, Users } from "lucide-react";
 import { api } from "../../../lib/axios";
-import { useSyncedQueryState } from "../../../lib/queryClient";
+import { useAppQuery, useSyncedQueryState } from "../../../lib/queryClient";
 import { QUERY_TIERS, qk } from "../../../lib/queryKeys";
-import { PageHeader } from "../../../components/ui/SaasPrimitives";
+import { PageHeader, SaasSelect } from "../../../components/ui/SaasPrimitives";
+import { findGuideConflict, normalizeDateISO } from "../../../utils/guideSchedule";
+
+const STANDARD_SLOTS = [
+  "06:00 - 10:30",
+  "07:30 - 11:30",
+  "13:30 - 17:30",
+  "14:30 - 18:30",
+];
+
+const SCHEDULE_STATUS_LABELS = {
+  open: ["Đang mở bán", "sr-badge-moss"],
+  almost_full: ["Sắp đủ chỗ", "sr-badge-warn"],
+  full: ["Đã đủ đoàn", "sr-badge-neutral"],
+  ready: ["Sẵn sàng", "sr-badge-moss"],
+  in_progress: ["Đang dẫn tour", "sr-badge-warn"],
+  running: ["Đang dẫn tour", "sr-badge-warn"],
+  completed: ["Đã hoàn thành", "sr-badge-neutral"],
+};
+
+function localTodayISO() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 const emptyForm = {
   name: "",
@@ -48,16 +74,51 @@ export default function VendorGuidesPanel() {
   const [saving, setSaving] = useState(false);
   const [actionError, setError] = useState("");
   const [credential, setCredential] = useState(null);
+  const [scheduleDateFilter, setScheduleDateFilter] = useState("");
+  const [scheduleGuideFilter, setScheduleGuideFilter] = useState("all");
+
+  const guideSchedulesQuery = useAppQuery({
+    queryKey: qk.vendorGuideSchedules(),
+    queryFn: async () => {
+      const response = await api.get("/vendors/guides/schedules/");
+      if (response.data?.status === "success" && response.data.data) {
+        return response.data.data;
+      }
+      throw new Error("Không thể tải lịch trình hướng dẫn viên.");
+    },
+    ...QUERY_TIERS.PORTAL,
+  });
+
+  const allGuideSchedules = useMemo(
+    () => (Array.isArray(guideSchedulesQuery.data?.schedules) ? guideSchedulesQuery.data.schedules : []),
+    [guideSchedulesQuery.data]
+  );
+
+  const visibleGuidesForSchedule = useMemo(() => {
+    const activeGuides = guides.filter((g) => g.status === "active");
+    if (scheduleGuideFilter === "all") return activeGuides;
+    return activeGuides.filter((g) => String(g.id) === String(scheduleGuideFilter));
+  }, [guides, scheduleGuideFilter]);
+
+  const guideFilterOptions = useMemo(
+    () => [
+      { value: "all", label: "Tất cả hướng dẫn viên" },
+      ...guides.filter((g) => g.status === "active").map((g) => ({ value: String(g.id), label: g.name })),
+    ],
+    [guides]
+  );
+
+  const normalizedFilterDate = normalizeDateISO(scheduleDateFilter);
+
+  const loadGuides = useCallback(() => {
+    setError("");
+    return Promise.all([guidesQuery.refetch(), guideSchedulesQuery.refetch()]);
+  }, [guidesQuery.refetch, guideSchedulesQuery.refetch]);
 
   const loading = guidesQuery.isPending && guidesQuery.data === undefined;
   const error =
     actionError ||
     (guidesQuery.isError && guidesQuery.data === undefined ? errorMessage(guidesQuery.error) : "");
-
-  const loadGuides = useCallback(() => {
-    setError("");
-    return guidesQuery.refetch();
-  }, [guidesQuery.refetch]);
 
   const update = (event) =>
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -375,6 +436,154 @@ export default function VendorGuidesPanel() {
           </button>
         </form>
       </div>
+
+      <section className="sr-surface flex flex-col gap-4" aria-label="Lịch trình của hướng dẫn viên">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="sr-h2 flex items-center gap-2">
+              <Calendar size={16} aria-hidden="true" />
+              <span>Lịch phân công &amp; khung giờ trống của hướng dẫn viên</span>
+            </h2>
+            <p className="text-xs text-[var(--sr-text-muted)] mt-0.5">
+              Hệ thống tự động chặn phân công trùng giờ; nếu HDV bận một ca vẫn có thể nhận các ca không giao giờ khác trong ngày.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setScheduleDateFilter("")}
+              className={`sr-btn sr-btn-sm ${!normalizedFilterDate ? "sr-btn-primary" : "sr-btn-secondary"}`}
+            >
+              Tất cả sắp tới
+            </button>
+            <button
+              type="button"
+              onClick={() => setScheduleDateFilter(localTodayISO())}
+              className={`sr-btn sr-btn-sm ${normalizedFilterDate === localTodayISO() ? "sr-btn-primary" : "sr-btn-secondary"}`}
+            >
+              Hôm nay
+            </button>
+            <input
+              type="date"
+              aria-label="Lọc lịch HDV theo ngày"
+              className="sr-input !w-auto !py-1.5 text-xs"
+              value={scheduleDateFilter}
+              onChange={(e) => setScheduleDateFilter(e.target.value)}
+            />
+            <SaasSelect
+              label=""
+              value={scheduleGuideFilter}
+              options={guideFilterOptions}
+              onChange={setScheduleGuideFilter}
+            />
+          </div>
+        </div>
+
+        {guideSchedulesQuery.isPending && guideSchedulesQuery.data === undefined ? (
+          <p className="py-6 text-center text-sm text-[var(--sr-text-muted)]" role="status">
+            Đang tải lịch phân công hướng dẫn viên...
+          </p>
+        ) : guideSchedulesQuery.isError ? (
+          <div role="alert" className="sr-callout sr-callout-urgent">
+            <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{errorMessage(guideSchedulesQuery.error)}</span>
+          </div>
+        ) : visibleGuidesForSchedule.length === 0 ? (
+          <p className="py-6 text-center text-sm text-[var(--sr-text-muted)]">
+            Chưa có hướng dẫn viên đang hoạt động để hiển thị lịch.
+          </p>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {visibleGuidesForSchedule.map((guide) => {
+              const guideTrips = allGuideSchedules.filter((sch) => {
+                if (String(sch.guide_id) !== String(guide.id)) return false;
+                if (normalizedFilterDate) {
+                  return normalizeDateISO(sch.departure_date) === normalizedFilterDate;
+                }
+                return true;
+              });
+
+              return (
+                <div
+                  key={guide.id}
+                  className="rounded-xl border border-[var(--sr-border)] bg-[var(--sr-bg-page)]/55 p-4 flex flex-col gap-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-sm text-[var(--sr-text-primary)]">{guide.name}</div>
+                      <div className="text-xs text-[var(--sr-text-muted)]">
+                        {guide.phone || guide.email}
+                      </div>
+                    </div>
+                    <span className="sr-badge sr-badge-neutral sr-tabular">
+                      {guideTrips.length} lịch {normalizedFilterDate ? "trong ngày" : "được gán"}
+                    </span>
+                  </div>
+
+                  {normalizedFilterDate && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {STANDARD_SLOTS.map((slot) => {
+                        const conflict = findGuideConflict(allGuideSchedules, {
+                          guideId: guide.id,
+                          departureDate: normalizedFilterDate,
+                          timeSlot: slot,
+                        });
+                        const shortSlot = slot.replace(" - ", "–");
+                        return (
+                          <span
+                            key={slot}
+                            title={conflict ? `Bận: ${conflict.tour_title}` : "Khung giờ này còn trống"}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium sr-tabular border ${
+                              conflict
+                                ? "bg-amber-50 text-amber-800 border-amber-200"
+                                : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                            }`}
+                          >
+                            <Clock size={10} aria-hidden="true" />
+                            <span>{shortSlot}: {conflict ? "Bận" : "Trống"}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {guideTrips.length === 0 ? (
+                    <p className="text-xs text-[var(--sr-text-muted)] py-2 m-0">
+                      {normalizedFilterDate
+                        ? "Rảnh toàn bộ khung giờ trong ngày này."
+                        : "Hiện chưa có chuyến nào được phân công."}
+                    </p>
+                  ) : (
+                    <ul className="flex flex-col gap-2 m-0 p-0 list-none">
+                      {guideTrips.map((sch) => {
+                        const [stLabel, stClass] = SCHEDULE_STATUS_LABELS[sch.status] || [sch.status, "sr-badge-neutral"];
+                        return (
+                          <li
+                            key={sch.id}
+                            className="rounded-lg border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] px-3 py-2 flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-[var(--sr-text-primary)] truncate">
+                                {sch.tour_title}
+                              </div>
+                              <div className="text-[11px] text-[var(--sr-text-muted)] sr-tabular mt-0.5">
+                                {sch.formatted_date || sch.departure_date} · {sch.time_slot} · {sch.booked_count}/{sch.max_capacity} khách
+                              </div>
+                            </div>
+                            <span className={`sr-badge ${stClass} shrink-0 !text-[10px]`}>
+                              {stLabel}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -2,16 +2,21 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { clearAuthSession } from '../lib/axios'
+import { canAccessAdminRoute, getHomePathForStaff, getStoredStaffPermissions } from '../lib/staffPermissions'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
 
-export function getHomePathForRole(role) {
+export function getHomePathForRole(role, staffPerms = undefined) {
   const normalized = (role || '').toLowerCase()
   if (normalized === 'system_admin') return '/admin/dashboard'
-  if (normalized === 'staff') return '/staff/dashboard'
+  if (normalized === 'staff') {
+    const perms = staffPerms === undefined ? getStoredStaffPermissions() : staffPerms
+    return getHomePathForStaff(perms, normalized)
+  }
   if (normalized === 'vendor_admin' || normalized === 'vendor') {
     return '/vendor/dashboard'
   }
+  if (normalized === 'guide') return '/guide/schedules'
   if (normalized === 'customer') return '/dashboard/home'
   return null
 }
@@ -116,6 +121,12 @@ export default function ProtectedRoute({ allowedRoles = [], redirectTo = '/login
     (!role || !normalizedAllowed.includes(role.toLowerCase()))
   const fallbackHome = hasUnauthorizedRole ? getHomePathForRole(role) : null
   const shouldClearUnauthorized = hasUnauthorizedRole && !fallbackHome
+  const staffPerms = role?.toLowerCase() === 'staff' ? getStoredStaffPermissions() : null
+  const staffRouteBlocked =
+    !accessExpired &&
+    !hasUnauthorizedRole &&
+    role?.toLowerCase() === 'staff' &&
+    !canAccessAdminRoute(location.pathname, location.search, staffPerms, role)
 
   useEffect(() => {
     if (shouldClearExpired || shouldClearUnauthorized) {
@@ -144,6 +155,10 @@ export default function ProtectedRoute({ allowedRoles = [], redirectTo = '/login
       return <Navigate to={loginRedirectTarget} replace />
     }
     return <Navigate to={fallbackHome} replace />
+  }
+
+  if (staffRouteBlocked) {
+    return <Navigate to={getHomePathForStaff(staffPerms, role)} replace />
   }
 
   return <Outlet />

@@ -96,6 +96,19 @@ export const rewardService = {
     return response.data.results;
   },
 
+  async fetchAdminVoucherWorkspace(rewardType = '') {
+    const params = rewardType ? { reward_type: rewardType } : {};
+    const response = await api.get('/gamification/admin/vouchers/', { params });
+    if (!Array.isArray(response.data?.results)) {
+      throw new Error('Dữ liệu danh sách voucher không hợp lệ.');
+    }
+    return {
+      results: response.data.results,
+      policy: response.data?.policy || null,
+      tours: Array.isArray(response.data?.tours) ? response.data.tours : [],
+    };
+  },
+
   async createAdminVoucher(payload) {
     const response = await api.post('/gamification/admin/vouchers/', payload);
     return response.data;

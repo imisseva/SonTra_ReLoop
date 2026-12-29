@@ -1,3 +1,5 @@
+from datetime import timedelta
+from django.utils import timezone
 from rest_framework import serializers
 from apps.orders.models.order_models import Vouchers, UserVouchers
 from apps.gamification.models.gamification_models import PointsLedger
@@ -10,6 +12,11 @@ class VoucherRewardSerializer(serializers.ModelSerializer):
     applicable_tour_id = serializers.IntegerField(read_only=True, allow_null=True)
     applicable_tour_title = serializers.SerializerMethodField()
     min_order_value = serializers.SerializerMethodField()
+    max_discount = serializers.SerializerMethodField()
+    discount_type = serializers.SerializerMethodField()
+    funding_source = serializers.CharField(read_only=True)
+    applicable_tour_types = serializers.JSONField(read_only=True)
+    stackable_with_flash = serializers.BooleanField(read_only=True)
     remaining_quantity = serializers.SerializerMethodField()
     expires_at = serializers.SerializerMethodField()
     is_system_voucher = serializers.SerializerMethodField()
@@ -37,10 +44,15 @@ class VoucherRewardSerializer(serializers.ModelSerializer):
             'code',
             'title',
             'reward_type',
+            'discount_type',
             'discount_amount',
             'discount_percent',
+            'max_discount',
             'points_required',
             'min_order_value',
+            'funding_source',
+            'applicable_tour_types',
+            'stackable_with_flash',
             'quantity_total',
             'quantity_redeemed',
             'remaining_quantity',
@@ -86,6 +98,18 @@ class VoucherRewardSerializer(serializers.ModelSerializer):
     def get_min_order_value(self, obj):
         val = getattr(obj, 'min_order_value', None)
         return float(val) if val is not None else None
+
+    def get_max_discount(self, obj):
+        val = getattr(obj, 'max_discount', None)
+        return float(val) if val is not None else None
+
+    def get_discount_type(self, obj):
+        dt = getattr(obj, 'discount_type', None)
+        if dt in ('percent', 'fixed'):
+            return dt
+        if getattr(obj, 'discount_percent', None):
+            return 'percent'
+        return 'fixed'
 
     def get_applicable_tour_title(self, obj):
         tour = getattr(obj, 'applicable_tour', None)
@@ -199,6 +223,8 @@ class VoucherRewardSerializer(serializers.ModelSerializer):
         return "Voucher Tour"
 
     def get_valid_days(self, obj):
+        if getattr(obj, 'valid_days', None):
+            return int(obj.valid_days)
         if obj.effective_to and obj.effective_from:
             delta = (obj.effective_to - obj.effective_from).days
             return max(1, delta)
@@ -243,7 +269,15 @@ class UserVoucherSerializer(serializers.ModelSerializer):
     points_spent = serializers.IntegerField(source='voucher.points_required', read_only=True)
     discount_percent = serializers.IntegerField(source='voucher.discount_percent', read_only=True)
     discount_amount = serializers.DecimalField(source='voucher.discount_amount', max_digits=12, decimal_places=2, read_only=True)
+    discount_type = serializers.SerializerMethodField()
+    max_discount = serializers.SerializerMethodField()
     min_order_value = serializers.SerializerMethodField()
+    funding_source = serializers.CharField(source='voucher.funding_source', read_only=True)
+    applicable_tour_types = serializers.JSONField(source='voucher.applicable_tour_types', read_only=True)
+    stackable_with_flash = serializers.BooleanField(source='voucher.stackable_with_flash', read_only=True)
+    per_user_limit = serializers.IntegerField(source='voucher.per_user_limit', read_only=True, allow_null=True)
+    valid_days = serializers.IntegerField(source='voucher.valid_days', read_only=True, allow_null=True)
+    trigger = serializers.CharField(source='voucher.trigger', read_only=True)
     applicable_tour_id = serializers.IntegerField(source='voucher.applicable_tour_id', read_only=True, allow_null=True)
     applicable_tour_title = serializers.SerializerMethodField()
     vendor_id = serializers.IntegerField(source='voucher.vendor_id', read_only=True, allow_null=True)
@@ -259,6 +293,8 @@ class UserVoucherSerializer(serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
     acquired_at = serializers.DateTimeField(format="%d/%m/%Y %H:%M", read_only=True)
     expires_at = serializers.SerializerMethodField()
+    expires_at_iso = serializers.SerializerMethodField()
+    effective_status = serializers.SerializerMethodField()
 
     class Meta:
         model = UserVouchers
@@ -268,15 +304,25 @@ class UserVoucherSerializer(serializers.ModelSerializer):
             'code',
             'title',
             'status',
+            'effective_status',
             'acquired_at',
             'expires_at',
+            'expires_at_iso',
             'effective_from',
             'effective_to',
+            'valid_days',
             'is_active',
             'points_spent',
+            'discount_type',
             'discount_percent',
             'discount_amount',
+            'max_discount',
             'min_order_value',
+            'funding_source',
+            'applicable_tour_types',
+            'stackable_with_flash',
+            'per_user_limit',
+            'trigger',
             'applicable_tour_id',
             'applicable_tour_title',
             'vendor_id',
@@ -289,9 +335,56 @@ class UserVoucherSerializer(serializers.ModelSerializer):
             'image'
         ]
 
+    def get_discount_type(self, obj):
+        v = obj.voucher
+        dt = getattr(v, 'discount_type', None)
+        if dt in ('percent', 'fixed'):
+            return dt
+        if getattr(v, 'discount_percent', None):
+            return 'percent'
+        return 'fixed'
+
+    def get_max_discount(self, obj):
+        val = getattr(obj.voucher, 'max_discount', None)
+        return float(val) if val is not None else None
+
     def get_min_order_value(self, obj):
         val = getattr(obj.voucher, 'min_order_value', None)
         return float(val) if val is not None else None
+
+    def _compute_expiry_dt(self, obj):
+        v = obj.voucher
+        exp = getattr(v, 'effective_to', None)
+        valid_days = getattr(v, 'valid_days', None)
+        acq = getattr(obj, 'acquired_at', None)
+        if valid_days and acq:
+            personal_exp = acq + timedelta(days=int(valid_days))
+            if exp is None or personal_exp < exp:
+                exp = personal_exp
+        return exp
+
+    def get_expires_at_iso(self, obj):
+        exp = self._compute_expiry_dt(obj)
+        return exp.isoformat() if exp else None
+
+    def get_effective_status(self, obj):
+        if obj.status == 'used':
+            return 'used'
+        v = obj.voucher
+        if (
+            not getattr(v, 'is_active', True)
+            or getattr(v, 'deleted_at', None) is not None
+            or getattr(v, 'approval_status', 'approved') != 'approved'
+        ):
+            return 'inactive'
+        now = timezone.now()
+        eff_from = getattr(v, 'effective_from', None)
+        if eff_from and now < eff_from:
+            return 'upcoming'
+        exp = self._compute_expiry_dt(obj)
+        if exp and now > exp:
+            return 'expired'
+        return 'available'
 
     def get_applicable_tour_title(self, obj):
         tour = getattr(obj.voucher, 'applicable_tour', None)
@@ -353,8 +446,9 @@ class UserVoucherSerializer(serializers.ModelSerializer):
         return "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=600&q=80"
 
     def get_expires_at(self, obj):
-        if obj.voucher.effective_to:
-            return obj.voucher.effective_to.strftime("%d/%m/%Y")
+        exp = self._compute_expiry_dt(obj)
+        if exp:
+            return exp.strftime("%d/%m/%Y")
         return "Không thời hạn"
 
 

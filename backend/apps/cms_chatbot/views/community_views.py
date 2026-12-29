@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from common.permissions import IsBQL
+from common.permissions import require_staff_permission
 
 from ..serializers.community_serializers import (
     PostListSerializer,
@@ -374,7 +374,7 @@ class AdminPostListView(APIView):
     - status: 'all' | 'draft' | 'published' | 'archived'
     - search: từ khóa tìm kiếm
     """
-    permission_classes = [IsAuthenticated, IsBQL]
+    permission_classes = [IsAuthenticated, require_staff_permission('moderate_posts')]
 
     def get(self, request):
         status_param = request.query_params.get('status', 'all')
@@ -397,7 +397,7 @@ class AdminPostReviewView(APIView):
     - action: 'approve' | 'reject' | 'restore'
     - rejection_reason: string (lý do từ chối nếu reject)
     """
-    permission_classes = [IsAuthenticated, IsBQL]
+    permission_classes = [IsAuthenticated, require_staff_permission('moderate_posts')]
 
     def patch(self, request, post_id):
         action = request.data.get('action')

@@ -171,7 +171,7 @@ export default function ProfileFigmaPage() {
                 <p className="m-0 mt-0.5 text-xs text-[var(--sr-text-muted)] truncate">{user.email}</p>
               )}
             </div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--sr-sand-soft)] text-[var(--sr-sand-ink)] border border-[#ead5ad]">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--sr-sand-soft)] text-[var(--sr-sand-ink)] border border-[var(--sr-terra-border)]">
               <Leaf size={13} aria-hidden="true" />
               <span>{memberRank}</span>
             </span>

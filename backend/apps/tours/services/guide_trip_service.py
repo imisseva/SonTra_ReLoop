@@ -1,7 +1,8 @@
 from django.db import transaction
 from django.utils import timezone
 from django.db.models import Count, OuterRef, Q, Subquery
-from apps.orders.models.order_models import OrderVendors
+from apps.orders.models.order_models import OrderItems, OrderVendors
+from apps.vendors.models.vendor_models import Guides
 from ..models.field_event import TripFieldEvent
 
 from ..models.tour_models import (
@@ -70,11 +71,94 @@ class GuideTripService:
             guide__user_id=user_id,
         ).select_related('tour', 'guide').first()
 
+    @staticmethod
+    def get_vendor_schedule(vendor_id, schedule_id):
+        qs = TourSchedules.objects.filter(id=schedule_id)
+        if vendor_id is not None:
+            qs = qs.filter(tour__vendor_id=vendor_id)
+        return qs.select_related('tour__routes', 'tour__vendor', 'guide__user').prefetch_related(
+            'tour__routes__checkpoints',
+        ).first()
+
+    @staticmethod
+    def resolve_vendor_attendance_guide(schedule, guide_id=None):
+        """Resolve an active guide for attendance logging on a vendor's schedule."""
+        if schedule.guide_id and getattr(schedule, 'guide', None):
+            return schedule.guide
+        qs = Guides.objects.filter(
+            vendor_id=schedule.tour.vendor_id,
+            user__role='guide',
+            user__status='active',
+            user__deleted_at__isnull=True,
+        ).select_related('user').order_by('id')
+        if guide_id not in (None, ''):
+            try:
+                guide = qs.filter(id=int(guide_id)).first()
+            except (TypeError, ValueError):
+                guide = None
+            if not guide:
+                raise ValueError('Hướng dẫn viên đại diện được chọn không hợp lệ.')
+            return guide
+        guide = qs.first()
+        if not guide:
+            raise ValueError(
+                'Chuyến chưa có hướng dẫn viên được gán và đơn vị chưa có hướng dẫn viên đang hoạt động để ghi nhận điểm danh.'
+            )
+        return guide
+
+    @classmethod
+    @transaction.atomic
+    def ensure_schedule_participants(cls, schedule):
+        """Backfill missing TourParticipants rows for paid bookings that predate participant rows."""
+        paid_items = (
+            OrderItems.objects.filter(
+                tour_schedule=schedule,
+                item_type='tour',
+                order_vendor__order__payment_status='paid',
+            )
+            .exclude(order_vendor__status='cancelled')
+            .exclude(order_vendor__refund_status='refunded')
+            .select_related('order_vendor__order__customer')
+            .order_by('id')
+        )
+        existing_by_item = {}
+        for item_id, participant_no in TourParticipants.objects.filter(
+            tour_schedule=schedule,
+        ).values_list('order_item_id', 'participant_no'):
+            existing_by_item.setdefault(item_id, set()).add(participant_no)
+
+        to_create = []
+        for item in paid_items:
+            qty = max(1, int(item.quantity or 1))
+            existing_nos = existing_by_item.get(item.id, set())
+            if len(existing_nos) >= qty:
+                continue
+            order = item.order_vendor.order
+            shipping = getattr(order, 'shipping_address', None) or {}
+            c_name = shipping.get('customer_name') if isinstance(shipping, dict) else None
+            c_phone = shipping.get('customer_phone') if isinstance(shipping, dict) else None
+            if not c_name and getattr(order, 'customer', None):
+                c_name = order.customer.name
+            if not c_phone and getattr(order, 'customer', None):
+                c_phone = order.customer.phone
+            for participant_no in range(1, qty + 1):
+                if participant_no in existing_nos:
+                    continue
+                to_create.append(TourParticipants(
+                    tour_schedule=schedule,
+                    order_item=item,
+                    participant_no=participant_no,
+                    full_name=c_name.strip() if (participant_no == 1 and isinstance(c_name, str) and c_name.strip()) else None,
+                    phone=c_phone.strip() if (participant_no == 1 and isinstance(c_phone, str) and c_phone.strip()) else None,
+                ))
+        if to_create:
+            TourParticipants.objects.bulk_create(to_create, ignore_conflicts=True)
+
     @classmethod
     def get_participants(cls, schedule):
         return cls.confirmed_participants().filter(
             tour_schedule=schedule,
-        ).prefetch_related('attendance_logs')
+        ).prefetch_related('attendance_logs').order_by('order_item_id', 'participant_no', 'id')
 
     @classmethod
     def attendance_summaries(cls, schedule_ids):
@@ -98,9 +182,9 @@ class GuideTripService:
 
     @classmethod
     @transaction.atomic
-    def update_participant(cls, schedule, participant_id, data):
+    def update_participant(cls, schedule, participant_id, data, *, check_guide_match=True):
         current = TourSchedules.objects.select_for_update().get(id=schedule.id)
-        if current.guide_id != schedule.guide_id or current.status in {'completed', 'cancelled', 'canceled'}:
+        if (check_guide_match and current.guide_id != schedule.guide_id) or current.status in {'completed', 'cancelled', 'canceled'}:
             raise ValueError('Phân công hoặc trạng thái chuyến đã thay đổi. Vui lòng tải lại.')
         participant = cls.get_participants(schedule).filter(
             id=participant_id,
@@ -115,15 +199,16 @@ class GuideTripService:
 
     @staticmethod
     @transaction.atomic
-    def record_attendance(schedule, guide, data):
+    def record_attendance(schedule, guide, data, *, require_assigned_guide=True, actor_user_id=None):
         schedule = TourSchedules.objects.select_for_update().get(id=schedule.id)
-        if schedule.guide_id != guide.id:
+        if require_assigned_guide and schedule.guide_id != guide.id:
             raise ValueError('Bạn không còn được phân công chuyến này.')
+        receipt_user_id = actor_user_id if actor_user_id is not None else guide.user_id
         request_id = data.get('request_id')
         if request_id:
             receipt = TripFieldEvent.objects.filter(request_id=request_id).first()
             if receipt:
-                if receipt.user_id != guide.user_id or receipt.schedule_id != schedule.id or receipt.kind != 'attendance' or receipt.participant_id != data['participant_id']:
+                if receipt.user_id != receipt_user_id or receipt.schedule_id != schedule.id or receipt.kind != 'attendance' or receipt.participant_id != data['participant_id']:
                     raise ValueError('Mã thao tác không hợp lệ.')
                 return TourAttendanceLogs.objects.get(id=receipt.payload['log_id'])
         if schedule.status in {'completed', 'cancelled', 'canceled'}:
@@ -169,9 +254,32 @@ class GuideTripService:
             note=data.get('note'),
         )
         if request_id:
-            TripFieldEvent.objects.create(schedule_id=schedule.id, user_id=guide.user_id,
+            TripFieldEvent.objects.create(schedule_id=schedule.id, user_id=receipt_user_id,
                 participant_id=participant.id, request_id=request_id, kind='attendance', payload={'log_id': log.id})
         return log
+
+    @classmethod
+    def _start_trip_locked(cls, schedule):
+        if not schedule:
+            return None, 'not_found'
+        if schedule.status in {'cancelled', 'canceled', 'completed'}:
+            return schedule, 'invalid_status'
+        if schedule.actual_started_at:
+            return schedule, 'already_started'
+        if cls._departure_window_status(schedule) == 'too_early_to_start':
+            return schedule, 'too_early'
+
+        people = list(cls.get_participants(schedule))
+        first_logs = [cls.latest_attendance_log(p) for p in people]
+        if not people or any(log is None for log in first_logs):
+            return schedule, 'incomplete_attendance'
+        if not any(log.participant_status in {'present', 'late'} for log in first_logs):
+            return schedule, 'incomplete_attendance'
+
+        schedule.status = 'in_progress'
+        schedule.actual_started_at = timezone.now()
+        schedule.save(update_fields=['status', 'actual_started_at', 'updated_at'])
+        return schedule, 'started'
 
     @classmethod
     def start_trip(cls, user_id, schedule_id):
@@ -180,69 +288,63 @@ class GuideTripService:
                 id=schedule_id,
                 guide__user_id=user_id,
             ).first()
-            if not schedule:
-                return None, 'not_found'
-            if schedule.status in {'cancelled', 'canceled', 'completed'}:
-                return schedule, 'invalid_status'
-            if schedule.actual_started_at:
-                return schedule, 'already_started'
-
-            people = list(cls.get_participants(schedule))
-            first_logs = [cls.latest_attendance_log(p) for p in people]
-            if not people or any(log is None for log in first_logs):
-                return schedule, 'incomplete_attendance'
-            if not any(log.participant_status in {'present', 'late'} for log in first_logs):
-                return schedule, 'incomplete_attendance'
-
-            schedule.status = RUNNING_SCHEDULE_STATUS
-            schedule.actual_started_at = timezone.now()
-            schedule.save(update_fields=['status', 'actual_started_at', 'updated_at'])
-            return schedule, 'started'
+            return cls._start_trip_locked(schedule)
 
     @classmethod
-    def finish_trip(cls, user_id, schedule_id, report):
+    def start_trip_for_vendor(cls, vendor_id, schedule_id):
         with transaction.atomic():
-            schedule = TourSchedules.objects.select_for_update().filter(
-                id=schedule_id,
-                guide__user_id=user_id,
-            ).first()
-            if not schedule:
-                return None, 'not_found', []
-            if not schedule.actual_started_at or schedule.status not in ACTIVE_SCHEDULE_STATUSES:
-                return schedule, 'not_in_progress', []
+            qs = TourSchedules.objects.select_for_update().filter(id=schedule_id)
+            if vendor_id is not None:
+                qs = qs.filter(tour__vendor_id=vendor_id)
+            schedule = qs.first()
+            return cls._start_trip_locked(schedule)
 
-            participants = list(cls.get_participants(schedule))
-            unresolved = []
-            for participant in participants:
-                latest = cls.latest_attendance_log(participant)
-                resolved_absent = (
-                    latest
-                    and latest.attendance_stage == 'departure'
-                    and latest.participant_status in {'absent', 'cancelled'}
-                )
-                resolved_return = (
-                    latest
-                    and latest.attendance_stage == 'return'
-                    and latest.participant_status in {'returned', 'early_return'}
-                )
-                if not resolved_absent and not resolved_return:
-                    unresolved.append(participant.id)
-            if unresolved:
-                return schedule, 'unresolved_participants', unresolved
+    @classmethod
+    def _finish_trip_locked(cls, schedule, report, *, vendor_mode=False):
+        if not schedule:
+            return None, 'not_found', [], {}
+        if not schedule.actual_started_at or schedule.status != 'in_progress':
+            return schedule, 'not_in_progress', [], {}
+        if cls._departure_window_status(schedule) is not None:
+            return schedule, 'too_early', [], {}
 
-            schedule.status = 'completed'
-            schedule.actual_ended_at = timezone.now()
-            schedule.trip_report = report
-            schedule.save(update_fields=[
-                'status', 'actual_ended_at', 'trip_report', 'updated_at',
-            ])
-            order_vendor_ids = {
-                p.order_item.order_vendor_id
-                for p in participants
-                if p.order_item_id and p.order_item.order_vendor_id
-            }
+        participants = list(cls.get_participants(schedule))
+        unresolved = []
+        for participant in participants:
+            latest = cls.latest_attendance_log(participant)
+            resolved_absent = (
+                latest
+                and latest.attendance_stage == 'departure'
+                and latest.participant_status in {'absent', 'cancelled'}
+            )
+            resolved_return = (
+                latest
+                and latest.attendance_stage == 'return'
+                and latest.participant_status in {'returned', 'early_return'}
+            )
+            if not resolved_absent and not resolved_return:
+                unresolved.append(participant.id)
+        if unresolved:
+            return schedule, 'unresolved_participants', unresolved, {}
+
+        now = timezone.now()
+        schedule.status = 'completed'
+        schedule.actual_ended_at = now
+        schedule.trip_report = report
+        schedule.save(update_fields=[
+            'status', 'actual_ended_at', 'trip_report', 'updated_at',
+        ])
+
+        order_vendor_ids = {
+            p.order_item.order_vendor_id
+            for p in participants
+            if p.order_item_id and p.order_item.order_vendor_id
+        }
+        completed_count = 0
+        skipped_count = 0
+
+        if not vendor_mode:
             if order_vendor_ids:
-                now = timezone.now()
                 OrderVendors.objects.filter(
                     id__in=order_vendor_ids,
                 ).exclude(
@@ -252,5 +354,69 @@ class GuideTripService:
                     completed_at=now,
                     updated_at=now,
                 )
-            TripFieldEvent.objects.filter(schedule_id=schedule.id, kind='position').delete()
-            return schedule, 'finished', []
+        else:
+            from apps.vendors.services.vendor_service import VendorService
+
+            schedule_ov_ids = set(
+                OrderItems.objects.filter(
+                    tour_schedule_id=schedule.id,
+                    item_type='tour',
+                    order_vendor_id__isnull=False,
+                ).values_list('order_vendor_id', flat=True)
+            )
+            order_vendor_ids |= schedule_ov_ids
+            completed_targets = []
+            if order_vendor_ids:
+                ovs = list(
+                    OrderVendors.objects.select_for_update()
+                    .select_related('order__customer', 'vendor')
+                    .filter(id__in=order_vendor_ids)
+                )
+                for ov in ovs:
+                    if ov.status == 'completed':
+                        continue
+                    if ov.status == 'cancelled' or VendorService.booking_completion_block_reason(ov) is not None:
+                        skipped_count += 1
+                        continue
+                    ov.status = 'completed'
+                    ov.completed_at = ov.completed_at or now
+                    ov.save(update_fields=['status', 'completed_at', 'updated_at'])
+                    completed_count += 1
+                    order_obj = getattr(ov, 'order', None)
+                    cust = getattr(order_obj, 'customer', None) if order_obj else None
+                    if cust is not None and getattr(cust, 'id', None) is not None:
+                        completed_targets.append((
+                            cust,
+                            getattr(ov, 'vendor', None),
+                            getattr(order_obj, 'order_code', None) or str(ov.id),
+                        ))
+
+            if completed_targets:
+                transaction.on_commit(
+                    lambda targets=completed_targets: VendorService.notify_completed_bookings(targets)
+                )
+
+        TripFieldEvent.objects.filter(schedule_id=schedule.id, kind='position').delete()
+        return schedule, 'finished', [], {
+            'completed_bookings_count': completed_count,
+            'skipped_bookings_count': skipped_count,
+        }
+
+    @classmethod
+    def finish_trip(cls, user_id, schedule_id, report):
+        with transaction.atomic():
+            schedule = TourSchedules.objects.select_for_update().filter(
+                id=schedule_id,
+                guide__user_id=user_id,
+            ).first()
+            _, outcome, unresolved, _ = cls._finish_trip_locked(schedule, report, vendor_mode=False)
+            return schedule, outcome, unresolved
+
+    @classmethod
+    def finish_trip_for_vendor(cls, vendor_id, schedule_id, report):
+        with transaction.atomic():
+            qs = TourSchedules.objects.select_for_update().filter(id=schedule_id)
+            if vendor_id is not None:
+                qs = qs.filter(tour__vendor_id=vendor_id)
+            schedule = qs.first()
+            return cls._finish_trip_locked(schedule, report, vendor_mode=True)

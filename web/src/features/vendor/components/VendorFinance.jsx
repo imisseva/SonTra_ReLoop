@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
 
 const currency = new Intl.NumberFormat("vi-VN", {
   style: "currency",
@@ -138,6 +139,7 @@ const statusBadges = {
   completed: ["Hoàn tất", "sr-badge-moss"],
   failed: ["Thất bại", "sr-badge-urgent"],
   cancelled: ["Đã hủy", "sr-badge-urgent"],
+  refunded: ["Đã hoàn tiền", "sr-badge-urgent"],
 };
 
 const formatDate = (value) => (value ? dateTime.format(new Date(value)) : "Chưa cập nhật");
@@ -180,7 +182,13 @@ function FinanceTable({ title, description, columns, rows, empty }) {
 }
 
 export function VendorReconciliation({ reconciliation }) {
-  const { summary = {}, entries = [], payouts = [], history_limit: limit = 20 } = reconciliation || {};
+  const {
+    bank_info: bankInfo = {},
+    summary = {},
+    entries = [],
+    payouts = [],
+    history_limit: limit = 20,
+  } = reconciliation || {};
 
   const renderBadge = (status) => {
     const [label, cls] = statusBadges[status] || [status || "Chưa rõ", "sr-badge-neutral"];
@@ -241,12 +249,24 @@ export function VendorReconciliation({ reconciliation }) {
               {vendorMoney(summary.on_hold_amount)}
             </strong>
           </div>
+          <div className="sr-kv-row">
+            <span className="text-[var(--sr-text-secondary)]">Tài khoản nhận giải ngân</span>
+            {bankInfo.bank_details_complete ? (
+              <strong className="sr-tabular text-[var(--sr-text-primary)]">
+                {bankInfo.bank_name} · {bankInfo.bank_account_number} · {bankInfo.bank_account_holder}
+              </strong>
+            ) : (
+              <Link to="/vendor/profile" className="text-xs font-semibold text-[var(--sr-warn)] underline">
+                Chưa cập nhật STK — Cập nhật ngay
+              </Link>
+            )}
+          </div>
         </div>
       </section>
 
       <FinanceTable
         title="Bút toán đối soát"
-        description={`Tối đa ${limit} bút toán mới nhất của các đơn đã thanh toán, còn hiệu lực.`}
+        description={`Tối đa ${limit} bút toán mới nhất của các đơn đã thanh toán (bao gồm đơn đã hủy hoặc hoàn tiền).`}
         columns={[
           "Mã đơn",
           "Ngày ghi sổ",
@@ -256,30 +276,50 @@ export function VendorReconciliation({ reconciliation }) {
           "Doanh thu thuần",
           "Trạng thái",
         ]}
-        rows={entries.map((entry) => ({
-          id: entry.id,
-          cells: [
-            <span key="code" className="font-semibold text-[var(--sr-accent-ink)]">
-              {entry.order_code}
-            </span>,
-            <span key="date" className="sr-tabular">
-              {formatDate(entry.recorded_at)}
-            </span>,
-            <span key="gross" className="sr-tabular font-medium">
-              {vendorMoney(entry.gross_amount)}
-            </span>,
-            <span key="fee" className="sr-tabular">
-              {vendorMoney(entry.platform_fee)}
-            </span>,
-            <span key="esg" className="sr-tabular font-semibold text-[var(--sr-accent-ink)]">
-              {vendorMoney(entry.conservation_fund)}
-            </span>,
-            <span key="net" className="sr-tabular font-semibold text-[var(--sr-text-primary)]">
-              {vendorMoney(entry.vendor_net_amount)}
-            </span>,
-            renderBadge(entry.status),
-          ],
-        }))}
+        rows={entries.map((entry) => {
+          const isReversed = entry.status === "refunded" || entry.status === "cancelled";
+          const amountClass = isReversed
+            ? "sr-tabular line-through text-[var(--sr-text-muted)]"
+            : "sr-tabular";
+          return {
+            id: entry.id,
+            cells: [
+              <span key="code" className="font-semibold text-[var(--sr-accent-ink)]">
+                {entry.order_code}
+              </span>,
+              <span key="date" className="sr-tabular">
+                {formatDate(entry.recorded_at)}
+              </span>,
+              <span key="gross" className={`${amountClass} font-medium`}>
+                {vendorMoney(entry.gross_amount)}
+              </span>,
+              <span key="fee" className={amountClass}>
+                {vendorMoney(entry.platform_fee)}
+              </span>,
+              <span
+                key="esg"
+                className={
+                  isReversed
+                    ? amountClass
+                    : "sr-tabular font-semibold text-[var(--sr-accent-ink)]"
+                }
+              >
+                {vendorMoney(entry.conservation_fund)}
+              </span>,
+              <span
+                key="net"
+                className={
+                  isReversed
+                    ? amountClass
+                    : "sr-tabular font-semibold text-[var(--sr-text-primary)]"
+                }
+              >
+                {vendorMoney(entry.vendor_net_amount)}
+              </span>,
+              renderBadge(entry.status),
+            ],
+          };
+        })}
         empty="Chưa có bút toán đối soát."
       />
 

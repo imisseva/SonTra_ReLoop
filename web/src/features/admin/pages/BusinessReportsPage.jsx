@@ -52,8 +52,9 @@ export default function BusinessReportsPage() {
     : "";
 
   const business = data?.business || {};
+  const needle = search.trim().toLocaleLowerCase("vi");
   const tours = (data?.tours_breakdown || []).filter((row) =>
-    row.tour_name.toLocaleLowerCase("vi").includes(search.toLocaleLowerCase("vi"))
+    `${row.tour_name || ""} ${row.vendor_name || ""}`.toLocaleLowerCase("vi").includes(needle)
   );
 
   const ratio = (value) =>
@@ -106,17 +107,19 @@ export default function BusinessReportsPage() {
       ["Quỹ bảo tồn", data.bql_fund],
       ["Đối tác nhận", data.net_vendor],
       [],
-      ["Tour", "Số đơn đối tác", "Doanh thu", "Tỷ trọng (%)"],
-      ...tours.map((row) => [row.tour_name, row.bookings_count, row.revenue, row.pct]),
+      ["Tour", "Đối tác", "Số đơn đối tác", "Doanh thu", "Tỷ trọng (%)"],
+      ...tours.map((row) => [
+        row.tour_name,
+        row.vendor_name || "",
+        row.bookings_count,
+        row.revenue,
+        row.pct,
+      ]),
     ];
     rows.push(
       [],
       ["Chi tiết phí và phân bổ", "Số tiền (VND)", "Tỷ lệ doanh thu gộp", "Diễn giải"],
-      ...feeRows.map(([label, amount, note]) => [label, amount, ratio(amount), note]),
-      ["Phí cổng thanh toán / PayOS", "Chưa theo dõi riêng"],
-      ["Phí ngân hàng / chuyển tiền", "Chưa theo dõi riêng"],
-      ["Thuế / VAT", "Chưa theo dõi riêng"],
-      ["Chi phí vận hành", "Chưa theo dõi riêng"]
+      ...feeRows.map(([label, amount, note]) => [label, amount, ratio(amount), note])
     );
     const csv =
       "\ufeff" +
@@ -443,8 +446,8 @@ export default function BusinessReportsPage() {
                     <div className="sr-toolbar-search">
                       <Search size={14} aria-hidden="true" />
                       <input
-                        aria-label="Tìm tour trong báo cáo"
-                        placeholder="Tìm tên tour..."
+                        aria-label="Tìm tour hoặc đối tác trong báo cáo"
+                        placeholder="Tìm tour, đối tác..."
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                       />
@@ -465,7 +468,16 @@ export default function BusinessReportsPage() {
                       <tbody>
                         {tours.map((row, index) => (
                           <tr key={index}>
-                            <td className="font-medium">{row.tour_name}</td>
+                            <td>
+                              <div className="flex flex-col gap-0.5">
+                                <span className="font-medium">{row.tour_name}</span>
+                                {row.vendor_name && (
+                                  <span className="text-xs text-[var(--sr-text-muted)]">
+                                    {row.vendor_name}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
                             <td className="sr-tabular">{row.bookings_count}</td>
                             <td className="sr-tabular font-semibold">{money(row.revenue)}</td>
                             <td className="sr-tabular text-[var(--sr-accent-ink)] font-semibold">
@@ -552,21 +564,6 @@ export default function BusinessReportsPage() {
                         <td className="sr-tabular">{money(amount)}</td>
                         <td className="sr-tabular">{ratio(amount)}</td>
                         <td className="text-xs text-[var(--sr-text-secondary)]">{note}</td>
-                      </tr>
-                    ))}
-                    {[
-                      "Phí cổng thanh toán / PayOS",
-                      "Phí ngân hàng / chuyển tiền",
-                      "Thuế / VAT",
-                      "Chi phí vận hành",
-                    ].map((label) => (
-                      <tr key={label}>
-                        <td>{label}</td>
-                        <td>Chưa theo dõi riêng</td>
-                        <td>Chưa theo dõi</td>
-                        <td className="text-xs text-[var(--sr-text-muted)]">
-                          Chưa có số liệu tách riêng trong sổ cái; không đồng nghĩa không phát sinh.
-                        </td>
                       </tr>
                     ))}
                   </tbody>

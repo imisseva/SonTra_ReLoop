@@ -10,6 +10,7 @@ from .views.vendor_views import (
     VendorCompanyProfileView,
     VendorGuidesView,
     VendorGuideDetailView,
+    VendorGuideSchedulesView,
     GuideTeamView,
     VendorDashboardView,
     VendorBookingsListView,
@@ -19,6 +20,13 @@ from .views.vendor_views import (
     VendorTripChatMessagesView,
     VendorReviewsListView,
     VendorReviewReplyView,
+)
+from .views.trip_attendance_views import (
+    VendorScheduleTripDetailView,
+    VendorScheduleParticipantUpdateView,
+    VendorScheduleAttendanceCreateView,
+    VendorScheduleTripStartView,
+    VendorScheduleTripFinishView,
 )
 from apps.tours.views.tour_views import (
     VendorTourListView,
@@ -48,6 +56,7 @@ urlpatterns = [
     path('dashboard/', VendorDashboardView.as_view(), name='vendor-dashboard'),
     path('profile/', VendorCompanyProfileView.as_view(), name='vendor-company-profile'),
     path('guides/', VendorGuidesView.as_view(), name='vendor-guides'),
+    path('guides/schedules/', VendorGuideSchedulesView.as_view(), name='vendor-guide-schedules'),
     path('guides/<int:guide_id>/', VendorGuideDetailView.as_view(), name='vendor-guide-detail'),
     path('guide/team/', GuideTeamView.as_view(), name='guide-team'),
 
@@ -62,6 +71,13 @@ urlpatterns = [
     path('tours/<int:pk>/', VendorTourDetailView.as_view(), name='vendor-tours-detail'),
     path('tours/<int:pk>/schedules/', VendorTourScheduleCreateView.as_view(), name='vendor-tour-schedule-create'),
     path('tours/<int:pk>/route-map/', TourRouteMapView.as_view(), name='vendor-tour-route-map'),
+
+    # 6b. Điểm danh & Bắt đầu / Kết thúc chuyến đi theo lịch khởi hành (đồng bộ luồng Mobile)
+    path('schedules/<int:schedule_id>/trip/', VendorScheduleTripDetailView.as_view(), name='vendor-schedule-trip-detail'),
+    path('schedules/<int:schedule_id>/participants/<int:participant_id>/', VendorScheduleParticipantUpdateView.as_view(), name='vendor-schedule-participant-update'),
+    path('schedules/<int:schedule_id>/attendance/', VendorScheduleAttendanceCreateView.as_view(), name='vendor-schedule-attendance-create'),
+    path('schedules/<int:schedule_id>/start/', VendorScheduleTripStartView.as_view(), name='vendor-schedule-trip-start'),
+    path('schedules/<int:schedule_id>/finish/', VendorScheduleTripFinishView.as_view(), name='vendor-schedule-trip-finish'),
 
     # 7. Hộp thư & Phòng chat điều phối chuyến đi thực địa (Group Box Chat 3 Bên)
     path('inbox/trips/', VendorInboxTripsView.as_view(), name='vendor-inbox-trips'),

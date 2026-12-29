@@ -9,7 +9,8 @@ const TASK_ICONS = [Trash2, MapPin, ClipboardList];
 
 export default function MissionsFigmaPage() {
   const navigate = useNavigate();
-  const { tasks = [], completedTasksCount = 0, totalTasksCount = 0, completeTask, isLoadingEco } = useUserEco();
+  const { tasks: rawTasks = [], completedTasksCount = 0, totalTasksCount = 0, completeTask, isLoadingEco } = useUserEco();
+  const tasks = Array.isArray(rawTasks) ? rawTasks : [];
   const [toast, setToast] = useState({ message: "", tone: "success" });
   const [selectedTask, setSelectedTask] = useState(null);
   const [proofName, setProofName] = useState("");
@@ -62,10 +63,12 @@ export default function MissionsFigmaPage() {
     };
     try {
       if (navigator.geolocation) {
+        const needsStrictGps = selectedTask.mission_type === "checkin_gps";
         const location = await new Promise((resolve) =>
           navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {
-            enableHighAccuracy: true,
-            timeout: 6000,
+            enableHighAccuracy: needsStrictGps,
+            timeout: needsStrictGps ? 6000 : 1500,
+            maximumAge: needsStrictGps ? 0 : 60000,
           })
         );
         if (location) {
@@ -172,32 +175,32 @@ export default function MissionsFigmaPage() {
         subtitle="Hoàn thành hoạt động bảo vệ thiên nhiên Sơn Trà để tích lũy thêm RE-Points"
       />
 
-      {/* Weekly Progress Banner */}
-      <section className="sr-surface p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <span className="w-11 h-11 rounded-xl bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] inline-flex items-center justify-center shrink-0">
-            <Leaf size={21} aria-hidden="true" />
+      {/* Weekly Progress Hero Banner */}
+      <section className="rounded-2xl bg-gradient-to-r from-forest-900 via-forest-700 to-forest-600 p-6 sm:p-7 text-white shadow-md ring-1 ring-forest-900/10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="flex items-start gap-4">
+          <span className="w-12 h-12 rounded-2xl bg-white/15 text-white ring-1 ring-white/20 inline-flex items-center justify-center shrink-0">
+            <Leaf size={22} aria-hidden="true" />
           </span>
           <div>
-            <h2 className="m-0 text-base font-semibold text-[var(--sr-text-primary)]">
+            <h2 className="m-0 text-lg font-bold text-white tracking-tight">
               Hành động nhỏ — Tác động lớn
             </h2>
-            <p className="m-0 mt-1 text-sm text-[var(--sr-text-secondary)]">
+            <p className="m-0 mt-1 text-sm text-forest-50/90 leading-relaxed max-w-xl">
               Gửi minh chứng tại checkpoint sau mỗi chuyến đi để mở khóa điểm thưởng và huy hiệu mới.
             </p>
           </div>
         </div>
 
-        <div className="w-full md:w-72 flex flex-col gap-2 shrink-0">
-          <div className="flex items-center justify-between text-xs font-medium text-[var(--sr-text-secondary)] sr-tabular">
+        <div className="w-full md:w-72 flex flex-col gap-2 shrink-0 rounded-xl bg-white/10 p-4 ring-1 ring-white/15 backdrop-blur-xs">
+          <div className="flex items-center justify-between text-xs font-medium text-forest-100 sr-tabular">
             <span>Nhiệm vụ tuần này</span>
-            <strong className="text-[var(--sr-text-primary)]">
+            <strong className="text-white font-semibold">
               {completedTasksCount}/{totalTasksCount} ({progress}%)
             </strong>
           </div>
-          <div className="h-2 rounded-full bg-[var(--sr-bg-subtle)] overflow-hidden">
+          <div className="h-2.5 rounded-full bg-white/20 overflow-hidden">
             <div
-              className="h-full rounded-full bg-[var(--sr-accent)] transition-all duration-300"
+              className="h-full rounded-full bg-terra-500 transition-all duration-300"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -234,7 +237,7 @@ export default function MissionsFigmaPage() {
                   <span className="w-10 h-10 rounded-xl bg-[var(--sr-accent-soft)] text-[var(--sr-accent)] inline-flex items-center justify-center shrink-0">
                     <Icon size={18} aria-hidden="true" />
                   </span>
-                  <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--sr-sand-soft)] text-[var(--sr-sand-ink)] sr-tabular">
+                  <span className="sr-terra-pill px-2.5 py-1 rounded-full text-xs font-semibold sr-tabular">
                     +{task.points} RE-Points
                   </span>
                 </div>

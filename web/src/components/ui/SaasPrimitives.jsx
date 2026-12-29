@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Building2, Check, ChevronDown, ChevronsUpDown, LogOut, User } from "lucide-react";
+import { Building2, Check, ChevronDown, ChevronsUpDown, LogOut, Menu, User } from "lucide-react";
 import { usePageTitle, usePageTitleValue } from "../../context/PageTitleContext";
 
 /**
@@ -74,20 +74,22 @@ export function SaasSelect({ label, value, options, onChange, className = "" }) 
       setOpen(false);
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
+      if (options.length === 0) return;
       setFocusIdx((prev) => (prev + 1) % options.length);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
+      if (options.length === 0) return;
       setFocusIdx((prev) => (prev - 1 + options.length) % options.length);
     } else if (event.key === "Home") {
       event.preventDefault();
       setFocusIdx(0);
     } else if (event.key === "End") {
       event.preventDefault();
-      setFocusIdx(options.length - 1);
+      setFocusIdx(Math.max(0, options.length - 1));
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       const chosen = options[focusIdx];
-      if (chosen) {
+      if (chosen && !chosen.disabled) {
         onChange(chosen.value);
         setOpen(false);
       }
@@ -123,22 +125,32 @@ export function SaasSelect({ label, value, options, onChange, className = "" }) 
           >
             {options.map((opt, idx) => {
               const isSelected = opt.value === value;
+              const isDisabled = Boolean(opt.disabled);
               return (
                 <li
                   key={opt.value}
                   role="option"
                   aria-selected={isSelected}
-                  onMouseEnter={() => setFocusIdx(idx)}
+                  aria-disabled={isDisabled || undefined}
+                  onMouseEnter={() => {
+                    if (!isDisabled) setFocusIdx(idx);
+                  }}
                   onClick={() => {
+                    if (isDisabled) return;
                     onChange(opt.value);
                     setOpen(false);
                   }}
                   className={`sr-select-option ${isSelected ? "is-selected" : ""} ${
-                    focusIdx === idx ? "is-focused" : ""
-                  }`}
+                    focusIdx === idx && !isDisabled ? "is-focused" : ""
+                  } ${isDisabled ? "is-disabled" : ""}`}
                 >
-                  <span>{opt.label}</span>
-                  {isSelected && <Check size={14} aria-hidden="true" />}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{opt.label}</span>
+                    {opt.hint && (
+                      <span className="sr-select-option-hint truncate">{opt.hint}</span>
+                    )}
+                  </span>
+                  {isSelected && <Check size={14} className="shrink-0" aria-hidden="true" />}
                 </li>
               );
             })}
@@ -168,6 +180,41 @@ export function PageHeader({ title, subtitle, actions }) {
         {subtitle && <p className="sr-subtitle">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
+  );
+}
+
+/**
+ * Unified sticky topbar shared across User, Vendor, and Admin portals.
+ */
+export function PortalTopbar({
+  title,
+  menuAriaLabel = "Mở menu điều hướng",
+  onOpenMenu,
+  leftExtra = null,
+  rightContent = null,
+}) {
+  return (
+    <header className="sr-topbar">
+      <div className="sr-topbar-left">
+        <button
+          type="button"
+          aria-label={menuAriaLabel}
+          className="sr-menu-btn"
+          onClick={onOpenMenu}
+        >
+          <Menu size={18} strokeWidth={1.75} />
+        </button>
+
+        <div className="sr-topbar-heading">
+          <h1 className="sr-topbar-title m-0">{title}</h1>
+          <span className="sr-topbar-accent-bar" aria-hidden="true" />
+        </div>
+
+        {leftExtra}
+      </div>
+
+      <div className="sr-topbar-right">{rightContent}</div>
     </header>
   );
 }
@@ -232,7 +279,7 @@ export function SidebarUserMenu({
         <div
           role="menu"
           aria-label={ariaLabel}
-          className="absolute bottom-full left-0 mb-2 min-w-[216px] w-full rounded-2xl border border-[var(--sr-border)] bg-[var(--sr-bg-surface)] shadow-xl p-1.5 z-50 motion-popover-enter"
+          className="absolute bottom-full left-0 mb-2 min-w-[216px] w-full rounded-2xl border border-[var(--sr-border-strong)] bg-[var(--sr-bg-surface)] shadow-xl p-1.5 z-50 motion-popover-enter"
         >
           <button
             type="button"
@@ -285,7 +332,7 @@ export function SidebarUserMenu({
         <ChevronsUpDown
           size={14}
           strokeWidth={1.75}
-          className="sr-user-chevron text-[var(--sr-text-muted)] shrink-0 ml-auto"
+          className="sr-user-chevron shrink-0 ml-auto"
           aria-hidden="true"
         />
       </button>

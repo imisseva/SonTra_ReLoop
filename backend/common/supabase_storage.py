@@ -93,3 +93,42 @@ def create_signed_url(bucket, object_path, expires_in=300):
     if not signed_path.startswith('/'):
         signed_path = f'/{signed_path}'
     return f'{supabase_url}/storage/v1{signed_path}', None
+
+
+def upload_public_image(data_bytes, object_path, content_type='image/jpeg'):
+    """
+    Upload an image to the configured public Supabase Storage bucket.
+    Returns `(public_url: str | None, error: str | None)`.
+    Returns `(None, None)` when Supabase Storage is not configured so callers can fall back to local storage.
+    """
+    origin = (getattr(settings, 'SUPABASE_STORAGE_URL', '') or os.getenv('SUPABASE_STORAGE_URL', '')).strip().rstrip('/')
+    key = (
+        getattr(settings, 'SUPABASE_SERVICE_ROLE_KEY', '')
+        or os.getenv('SUPABASE_SERVICE_ROLE_KEY', '')
+        or os.getenv('SUPABASE_SECRET_KEY', '')
+    ).strip()
+    if not origin and not key:
+        return None, None
+    if not origin or not key:
+        return None, 'Kho ảnh Supabase chưa được cấu hình đầy đủ.'
+
+    bucket = (getattr(settings, 'SUPABASE_TOUR_BUCKET', '') or 'community-images').strip()
+    clean_path = quote(f'{bucket}/{object_path.lstrip("/")}', safe='/')
+    try:
+        response = requests.post(
+            f'{origin}/storage/v1/object/{clean_path}',
+            headers={
+                'Authorization': f'Bearer {key}',
+                'apikey': key,
+                'Content-Type': content_type or 'application/octet-stream',
+                'x-upsert': 'false',
+            },
+            data=data_bytes,
+            timeout=30,
+        )
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        logger.warning('Supabase Storage public upload failed for %s: %s', clean_path, exc)
+        return None, 'Không thể tải ảnh minh chứng lên kho lưu trữ. Vui lòng thử lại sau.'
+
+    return f'{origin}/storage/v1/object/public/{clean_path}', None

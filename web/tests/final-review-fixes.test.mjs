@@ -26,7 +26,15 @@ let CertificateModal
 let ProtectedRoute
 let BookingsPage
 let PayPalReturnPage
+let BusinessPayoutsPage
+let VendorCompanyProfile
+let StaffDashboardPage
+let AdminLayout
+let AdminDashboardPage
+let staffPermissionsMod
 let originalApiGet
+let originalApiPost
+let originalApiPatch
 let originalLogout
 let originalAxiosPost
 
@@ -117,8 +125,16 @@ before(async () => {
   ;({ default: ProtectedRoute } = await server.ssrLoadModule('/src/routes/ProtectedRoute.jsx'))
   ;({ default: BookingsPage } = await server.ssrLoadModule('/src/features/dashboard/pages/BookingsPage.jsx'))
   ;({ default: PayPalReturnPage } = await server.ssrLoadModule('/src/features/payments/pages/PayPalReturnPage.jsx'))
+  ;({ default: BusinessPayoutsPage } = await server.ssrLoadModule('/src/features/admin/pages/BusinessPayoutsPage.jsx'))
+  ;({ default: VendorCompanyProfile } = await server.ssrLoadModule('/src/features/vendor/pages/VendorCompanyProfile.jsx'))
+  ;({ default: StaffDashboardPage } = await server.ssrLoadModule('/src/features/staff/pages/StaffDashboardPage.jsx'))
+  ;({ default: AdminLayout } = await server.ssrLoadModule('/src/layouts/AdminLayout.jsx'))
+  ;({ default: AdminDashboardPage } = await server.ssrLoadModule('/src/features/admin/pages/AdminDashboardPage.jsx'))
+  staffPermissionsMod = await server.ssrLoadModule('/src/lib/staffPermissions.js')
 
   originalApiGet = axiosMod.api.get
+  originalApiPost = axiosMod.api.post
+  originalApiPatch = axiosMod.api.patch
   originalLogout = authServiceMod.default.logout
   originalAxiosPost = axios.post
 })
@@ -168,6 +184,8 @@ afterEach(async () => {
   createdClients.clear()
   if (axiosMod) {
     axiosMod.api.get = originalApiGet
+    axiosMod.api.post = originalApiPost
+    axiosMod.api.patch = originalApiPatch
     axiosMod.clearApiCache()
   }
   if (authServiceMod) {
@@ -770,4 +788,682 @@ test('PayPalReturnPage links paid orders to /dashboard/bookings', async () => {
 
   const links = renderer.root.findAll((node) => node.props?.to === '/dashboard/bookings')
   assert.equal(links.length, 1)
+})
+
+test('BusinessPayoutsPage opens refund modal and submits approve decision on Duyệt hoàn click', async () => {
+  const posted = []
+  axiosMod.api.get = async (url) => {
+    if (url === '/payments/payouts/') {
+      return {
+        status: 200,
+        data: {
+          pending_payouts: [],
+          batches_history: [],
+          summary: { gross_amount: 0, vendor_net_amount: 0, platform_fee: 0, conservation_fund: 0 },
+          pending_vendors_count: 0,
+          capabilities: { execute: false, reason: 'Mock mode' },
+        },
+      }
+    }
+    if (url === '/payments/refunds/') {
+      return {
+        status: 200,
+        data: {
+          pending_count: 1,
+          refunded_count: 0,
+          results: [
+            {
+              id: 88,
+              order_vendor_id: 88,
+              order_code: 'ORD-2026-CRT964083',
+              tour_title: 'Nguyễn Văn Mười',
+              vendor_name: 'Công ty TNHH Du lịch Sinh thái Sơn Trà Xanh',
+              customer_name: 'Phong Nguyễn',
+              customer_phone: '0976555444',
+              payment_gateway: 'vnpay',
+              subtotal: 230000,
+              max_refundable_amount: 230000,
+              refund_status: 'requested',
+              refund_status_label: 'Chờ duyệt hoàn tiền',
+              refund_reason: 'Thay đổi lịch trình cá nhân',
+            },
+          ],
+        },
+      }
+    }
+    return { status: 200, data: {} }
+  }
+  axiosMod.api.post = async (url, body) => {
+    posted.push({ url, body })
+    return { status: 200, data: { success: true } }
+  }
+
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/admin/payouts'] },
+            React.createElement(BusinessPayoutsPage)
+          )
+        )
+      )
+    )
+    await flushAsync(40)
+  })
+
+  const refundsTab = renderer.root.findAllByType('button').find((b) => collectText(b).includes('Yêu cầu hoàn tiền'))
+  assert.ok(refundsTab)
+  await act(async () => {
+    refundsTab.props.onClick()
+  })
+
+  const approveBtn = renderer.root.findAllByType('button').find((b) => collectText(b).includes('Duyệt hoàn'))
+  assert.ok(approveBtn)
+  await act(async () => {
+    approveBtn.props.onClick()
+  })
+
+  const modalTitle = renderer.root.findByProps({ id: 'refund-process-title' })
+  assert.match(collectText(modalTitle), /Duyệt hoàn tiền #ORD-2026-CRT964083/)
+
+  const form = renderer.root.findByType('form')
+  await act(async () => {
+    await form.props.onSubmit({ preventDefault() {} })
+    await flushAsync(40)
+  })
+
+  assert.equal(posted.length, 1)
+  assert.equal(posted[0].url, '/payments/refunds/88/process/')
+  assert.deepEqual(posted[0].body, {
+    decision: 'approve',
+    admin_note: '',
+    amount: '230000',
+  })
+  assert.match(collectText(renderer.root), /Đã hoàn tiền/)
+})
+
+test('BusinessPayoutsPage shows vendor bank info and executes both single and batch mock payouts', async () => {
+  const posted = []
+  axiosMod.api.get = async (url) => {
+    if (url === '/payments/payouts/') {
+      return {
+        status: 200,
+        data: {
+          pending_payouts: [
+            {
+              vendor_id: 4,
+              vendor_name: 'Sơn Trà Xanh',
+              bank_name: 'Vietcombank',
+              bank_account_number: '0123456789',
+              bank_account_holder: 'SON TRA XANH',
+              bank_details_complete: true,
+              missing_bank_fields: [],
+              unpaid_orders_count: 1,
+              gross_amount: 500000,
+              platform_fee: 50000,
+              conservation_fund: 50000,
+              vendor_net_amount: 400000,
+              orders: [],
+            },
+          ],
+          batches_history: [],
+          summary: { gross_amount: 500000, vendor_net_amount: 400000, platform_fee: 50000, conservation_fund: 50000 },
+          pending_vendors_count: 1,
+          capabilities: { execute: true, simulated: true, reason: 'Chế độ mô phỏng' },
+        },
+      }
+    }
+    if (url === '/payments/refunds/') {
+      return { status: 200, data: { pending_count: 0, refunded_count: 0, results: [] } }
+    }
+    return { status: 200, data: {} }
+  }
+  axiosMod.api.post = async (url, body) => {
+    posted.push({ url, body })
+    return { status: 200, data: { success: true, message: 'Đã giải ngân đợt #PAYOUT-20261227-ABC123.' } }
+  }
+
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/admin/payouts'] },
+            React.createElement(BusinessPayoutsPage)
+          )
+        )
+      )
+    )
+    await flushAsync(40)
+  })
+
+  const pageText = collectText(renderer.root)
+  assert.match(pageText, /Vietcombank/)
+  assert.match(pageText, /0123456789/)
+
+  const singleBtn = renderer.root.findAllByType('button').find((b) => collectText(b) === 'Chi trả')
+  assert.ok(singleBtn)
+  await act(async () => {
+    await singleBtn.props.onClick()
+    await flushAsync(40)
+  })
+  assert.deepEqual(posted[0], { url: '/payments/payouts/execute/', body: { vendor_ids: [4] } })
+
+  const batchBtn = renderer.root.findAllByType('button').find((b) => collectText(b).includes('Giải ngân toàn bộ đợt'))
+  assert.ok(batchBtn)
+  await act(async () => {
+    await batchBtn.props.onClick()
+    await flushAsync(40)
+  })
+  assert.deepEqual(posted[1], { url: '/payments/payouts/execute/', body: {} })
+  assert.match(collectText(renderer.root), /Đã giải ngân/)
+})
+
+test('VendorCompanyProfile allows updating bank account fields via PATCH /vendors/profile/', async () => {
+  const patches = []
+  axiosMod.api.get = async (url) => {
+    if (url === '/vendors/profile/') {
+      return {
+        status: 200,
+        data: {
+          status: 'success',
+          data: {
+            id: 4,
+            brand_name: 'Sơn Trà Xanh',
+            business_license_code: '0401234567',
+            phone: '0905111222',
+            email: 'vendor@example.com',
+            bank_name: '',
+            bank_account_number: '',
+            bank_account_holder: '',
+            bank_details_complete: false,
+            guides_count: 2,
+            status: 'approved',
+            created_at: '2026-12-01T00:00:00Z',
+          },
+        },
+      }
+    }
+    return { status: 200, data: {} }
+  }
+  axiosMod.api.patch = async (url, body) => {
+    patches.push({ url, body })
+    return {
+      status: 200,
+      data: {
+        status: 'success',
+        data: {
+          id: 4,
+          brand_name: body.brand_name,
+          business_license_code: body.business_license_code,
+          phone: body.phone,
+          email: body.email,
+          bank_name: body.bank_name,
+          bank_account_number: body.bank_account_number,
+          bank_account_holder: body.bank_account_holder,
+          bank_details_complete: true,
+          guides_count: 2,
+          status: 'approved',
+          created_at: '2026-12-01T00:00:00Z',
+        },
+      },
+    }
+  }
+
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/vendor/profile'] },
+            React.createElement(VendorCompanyProfile)
+          )
+        )
+      )
+    )
+    await flushAsync(40)
+  })
+
+  const editBtn = renderer.root.findAllByType('button').find((b) => collectText(b).includes('Chỉnh sửa hồ sơ'))
+  assert.ok(editBtn)
+  await act(async () => {
+    editBtn.props.onClick()
+  })
+
+  const inputs = renderer.root.findAllByType('input')
+  const bankNameInput = inputs.find((i) => i.props.placeholder?.includes('Vietcombank'))
+  const bankAccInput = inputs.find((i) => i.props.placeholder?.includes('0123456789'))
+  const bankHolderInput = inputs.find((i) => i.props.placeholder?.includes('CONG TY SON TRA XANH'))
+  assert.ok(bankNameInput && bankAccInput && bankHolderInput)
+
+  await act(async () => {
+    bankNameInput.props.onChange({ target: { value: 'Vietcombank' } })
+    bankAccInput.props.onChange({ target: { value: '0123456789' } })
+    bankHolderInput.props.onChange({ target: { value: 'SON TRA XANH' } })
+  })
+
+  const form = renderer.root.findByType('form')
+  await act(async () => {
+    await form.props.onSubmit({ preventDefault() {} })
+    await flushAsync(40)
+  })
+
+  assert.equal(patches.length, 1)
+  assert.equal(patches[0].url, '/vendors/profile/')
+  assert.equal(patches[0].body.bank_name, 'Vietcombank')
+  assert.equal(patches[0].body.bank_account_number, '0123456789')
+  assert.equal(patches[0].body.bank_account_holder, 'SON TRA XANH')
+  assert.match(collectText(renderer.root), /0123456789/)
+})
+
+test('staffPermissions separates station staff and collaborator routes and StaffDashboardPage modules', async () => {
+  const stationPerms = ['scan_waste', 'view_incidents']
+  const collabPerms = ['moderate_posts', 'manage_flash_sales', 'manage_vouchers']
+
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/missions/review', '?tab=review', stationPerms, 'staff'), true)
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/content', '?tab=incidents', stationPerms, 'staff'), true)
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/content', '?tab=moderation', stationPerms, 'staff'), false)
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/campaigns', '', stationPerms, 'staff'), false)
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/payouts', '', stationPerms, 'staff'), false)
+
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/content', '?tab=moderation', collabPerms, 'staff'), true)
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/campaigns', '', collabPerms, 'staff'), true)
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/vouchers', '', collabPerms, 'staff'), true)
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/missions/review', '', collabPerms, 'staff'), false)
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/content', '?tab=incidents', collabPerms, 'staff'), false)
+
+  axiosMod.api.get = async (url) => {
+    if (url === '/challenging/staff/dashboard-stats/') {
+      return { status: 200, data: { status: 'success', data: { pending_trash_count: 2, pending_trash_kg: 5, pending_incidents_count: 1, processed_today_count: 3, points_awarded_today: 150 } } }
+    }
+    return { status: 200, data: {} }
+  }
+
+  localStorage.setItem('user_role', 'staff')
+  localStorage.setItem('user_info', JSON.stringify({ id: 91, name: 'CTV 1', staff_permissions: collabPerms }))
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/staff/dashboard'] },
+            React.createElement(StaffDashboardPage)
+          )
+        )
+      )
+    )
+    await flushAsync(40)
+  })
+
+  const collabText = collectText(renderer.root)
+  assert.match(collabText, /Kiểm duyệt bài viết/)
+  assert.match(collabText, /Chiến dịch & Giờ vàng Flash Sale/)
+  assert.doesNotMatch(collabText, /Duyệt rác Eco-Trash/)
+})
+
+test('StaffDashboardPage renders station weigh-in form directly for station staff and submits weight', async () => {
+  const posted = []
+  axiosMod.api.get = async (url) => {
+    if (url === '/challenging/staff/dashboard-stats/') {
+      return { status: 200, data: { status: 'success', data: { pending_trash_count: 0, pending_trash_kg: 0, pending_incidents_count: 1, processed_today_count: 0, points_awarded_today: 0 } } }
+    }
+    if (url === '/challenging/missions/review-queue/') {
+      return { status: 200, data: { count: 0, results: [] } }
+    }
+    if (url === '/challenging/missions/station-context/') {
+      return {
+        status: 200,
+        data: {
+          status: 'success',
+          data: {
+            tours: [
+              {
+                id: 7,
+                title: 'Trekking Đỉnh Bàn Cờ',
+                vendor_name: 'Sơn Trà Xanh',
+                trash_missions: [
+                  {
+                    id: 19,
+                    title: 'Nhặt rác tuyến Đỉnh Bàn Cờ',
+                    reward_points: 150,
+                    target_weight_kg: 1.0,
+                    badge_name: 'Chiến binh Sơn Trà',
+                  },
+                ],
+                participants: [
+                  {
+                    order_vendor_id: 301,
+                    order_code: 'ORD-WEIGH-301',
+                    scheduled_date: '28/12/2026',
+                    customer_id: 55,
+                    customer_name: 'Nguyễn Văn Khách',
+                    completed_challenge_ids: [],
+                  },
+                ],
+              },
+            ],
+            global_trash_missions: [],
+          },
+        },
+      }
+    }
+    return { status: 200, data: {} }
+  }
+  axiosMod.api.post = async (url, body) => {
+    posted.push({ url, body })
+    return {
+      status: 200,
+      data: {
+        status: 'success',
+        message: 'Đã cân 1.50 kg rác cho Nguyễn Văn Khách và hoàn thành nhiệm vụ.',
+        badge_name: 'Chiến binh Sơn Trà',
+        certificate_code: 'CERT-WEIGH-1',
+      },
+    }
+  }
+
+  localStorage.setItem('user_role', 'staff')
+  localStorage.setItem('user_info', JSON.stringify({ id: 90, name: 'Staff Rac', staff_permissions: ['scan_waste', 'view_incidents'] }))
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/staff/dashboard'] },
+            React.createElement(StaffDashboardPage)
+          )
+        )
+      )
+    )
+    await flushAsync(50)
+  })
+
+  const pageText = collectText(renderer.root)
+  assert.match(pageText, /Cân rác & xác nhận nhiệm vụ tại trạm/)
+  assert.match(pageText, /Trekking Đỉnh Bàn Cờ/)
+  assert.match(pageText, /Nguyễn Văn Khách/)
+
+  const weightInput = renderer.root.findByProps({ id: 'station-weight-input' })
+  await act(async () => {
+    weightInput.props.onChange({ target: { value: '1.5' } })
+  })
+  const noteInput = renderer.root.findByProps({ id: 'station-note-input' })
+  await act(async () => {
+    noteInput.props.onChange({ target: { value: 'Cân tại trạm Bãi Nam' } })
+  })
+
+  const form = renderer.root.findByType('form')
+  await act(async () => {
+    await form.props.onSubmit({ preventDefault() {} })
+    await flushAsync(40)
+  })
+
+  assert.equal(posted.length, 1)
+  assert.equal(posted[0].url, '/challenging/missions/station-weigh-in/')
+  assert.deepEqual(posted[0].body, {
+    tour_id: 7,
+    customer_id: 55,
+    order_vendor_id: 301,
+    challenge_id: 19,
+    weight_kg: 1.5,
+    note: 'Cân tại trạm Bãi Nam',
+  })
+  assert.match(collectText(renderer.root), /CERT-WEIGH-1/)
+})
+
+test('Collaborator staff uses trimmed AdminLayout and AdminDashboardPage without Admin-only API calls', async () => {
+  const stationPerms = ['scan_waste', 'view_incidents']
+  const collabPerms = ['moderate_posts', 'manage_flash_sales', 'manage_vouchers']
+
+  assert.equal(staffPermissionsMod.isCollaboratorStaff(collabPerms, 'staff'), true)
+  assert.equal(staffPermissionsMod.isCollaboratorStaff(stationPerms, 'staff'), false)
+  assert.equal(staffPermissionsMod.getHomePathForStaff(collabPerms, 'staff'), '/admin/dashboard')
+  assert.equal(staffPermissionsMod.getHomePathForStaff(stationPerms, 'staff'), '/staff/dashboard')
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/dashboard', '', collabPerms, 'staff'), true)
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/staff/dashboard', '', collabPerms, 'staff'), false)
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/reports', '', collabPerms, 'staff'), false)
+  assert.equal(staffPermissionsMod.canAccessAdminRoute('/admin/fund-allocation', '', collabPerms, 'staff'), false)
+
+  const calledUrls = []
+  axiosMod.api.get = async (url) => {
+    calledUrls.push(url)
+    if (url === '/cms-chatbot/community/admin/posts/') {
+      return {
+        status: 200,
+        data: {
+          status: 'success',
+          data: [
+            { id: 1, title: 'Dọn rác Bãi Bụt cuối tuần', author_name: 'Minh Anh', status: 'pending' },
+            { id: 2, title: 'Ảnh voọc chà vá chân nâu', author_name: 'Lan Ngọc', status: 'approved' },
+          ],
+        },
+      }
+    }
+    if (url === '/flash-sales/admin/campaigns/') {
+      return {
+        status: 200,
+        data: {
+          status: 'success',
+          data: {
+            metrics: { active_sessions: 2, pending_items_count: 1 },
+            campaigns: [{ id: 10, title: 'Giờ vàng Cuối tuần' }],
+            pending_items: [{ id: 99 }],
+          },
+        },
+      }
+    }
+    if (url === '/gamification/admin/vouchers/') {
+      return {
+        status: 200,
+        data: {
+          results: [
+            { id: 5, title: 'Giảm 15% Tour xanh', is_active: true },
+            { id: 6, title: 'Voucher cũ', is_active: false },
+          ],
+        },
+      }
+    }
+    return { status: 200, data: {} }
+  }
+
+  localStorage.setItem('user_role', 'staff')
+  localStorage.setItem('user_name', 'Cộng tác viên Sơn Trà')
+  localStorage.setItem(
+    'user_info',
+    JSON.stringify({ id: 92, name: 'Cộng tác viên Sơn Trà', role: 'staff', staff_permissions: collabPerms })
+  )
+
+  const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+  let renderer
+  await act(async () => {
+    renderer = trackRenderer(
+      TestRenderer.create(
+        React.createElement(
+          queryClientMod.AppQueryProvider,
+          { client, allowSyncHydrate: false },
+          React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/admin/dashboard'] },
+            React.createElement(
+              Routes,
+              null,
+              React.createElement(
+                Route,
+                { element: React.createElement(AdminLayout) },
+                React.createElement(Route, { path: '/admin/dashboard', element: React.createElement(AdminDashboardPage) })
+              )
+            )
+          )
+        )
+      )
+    )
+    await flushAsync(50)
+  })
+
+  const pageText = collectText(renderer.root)
+  assert.match(pageText, /Tổng quan Cộng tác viên/)
+  assert.match(pageText, /Cộng tác viên BQL/)
+  assert.match(pageText, /Bài viết chờ duyệt/)
+  assert.match(pageText, /Dọn rác Bãi Bụt cuối tuần/)
+  assert.match(pageText, /Chiến dịch & Giờ vàng/)
+  assert.match(pageText, /Voucher ưu đãi/)
+  assert.match(pageText, /Tin tức & Kiểm duyệt bài/)
+
+  assert.doesNotMatch(pageText, /Quỹ bảo tồn 10%/)
+  assert.doesNotMatch(pageText, /Kiểm duyệt vendor/)
+  assert.doesNotMatch(pageText, /Duyệt tour/)
+  assert.doesNotMatch(pageText, /Đối soát & Payout/)
+  assert.doesNotMatch(pageText, /Báo cáo & Thống kê/)
+  assert.doesNotMatch(pageText, /Trạm công tác \(Staff\)/)
+
+  assert.equal(calledUrls.includes('/gamification/admin/esg-metrics/'), false)
+  assert.equal(calledUrls.includes('/payments/conservation-funds/'), false)
+  assert.equal(calledUrls.includes('/vendors/applications/stats/'), false)
+  assert.equal(calledUrls.includes('/tours/admin/review-queue/'), false)
+  assert.equal(calledUrls.includes('/challenging/missions/review-queue/'), false)
+  assert.equal(calledUrls.includes('/cms-chatbot/incidents/admin/'), false)
+})
+
+test('StaffDashboardPage embeds incidents workflow scoped to dispatched issues only', async () => {
+  let statsFetchCount = 0
+  let patchedBody = null
+  const requestedUrls = []
+  axiosMod.api.get = async (url) => {
+    requestedUrls.push(String(url))
+    if (url === '/challenging/staff/dashboard-stats/') {
+      statsFetchCount += 1
+      return {
+        status: 200,
+        data: {
+          status: 'success',
+          data: {
+            pending_trash_count: 0,
+            pending_trash_kg: 0,
+            pending_incidents_count: statsFetchCount > 1 ? 0 : 1,
+            processed_today_count: 0,
+            points_awarded_today: 0,
+          },
+        },
+      }
+    }
+    if (url === '/challenging/missions/review-queue/') {
+      return { status: 200, data: { count: 0, results: [] } }
+    }
+    if (url === '/challenging/missions/station-context/') {
+      return { status: 200, data: { status: 'success', data: { tours: [], global_trash_missions: [] } } }
+    }
+    if (String(url).startsWith('/cms-chatbot/incidents/admin/')) {
+      return {
+        status: 200,
+        data: {
+          total_incidents: 1,
+          active_count: 1,
+          pending_count: 0,
+          in_progress_count: 1,
+          resolved_count: 0,
+          results: [
+            {
+              id: 501,
+              incident_type: 'trash',
+              severity: 'medium',
+              status: 'in_progress',
+              assigned_staff: 'Staff Rac',
+              assigned_staff_id: '90',
+              location_name: 'Bãi Đá Đen',
+              reporter_name: 'Lê Minh',
+              description: 'Phát hiện túi rác lớn gần điểm dừng chân',
+              created_at_formatted: '28/12/2026',
+            },
+          ],
+        },
+      }
+    }
+    return { status: 200, data: {} }
+  }
+  const origPatch = axiosMod.api.patch
+  axiosMod.api.patch = async (url, body) => {
+    if (url === '/cms-chatbot/incidents/admin/501/') {
+      patchedBody = body
+      return { status: 200, data: { success: true } }
+    }
+    return { status: 200, data: {} }
+  }
+
+  try {
+    localStorage.setItem('user_role', 'staff')
+    localStorage.setItem(
+      'user_info',
+      JSON.stringify({ id: 90, name: 'Staff Rac', staff_permissions: ['scan_waste', 'view_incidents'] })
+    )
+    const client = trackClient(new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+    let renderer
+    await act(async () => {
+      renderer = trackRenderer(
+        TestRenderer.create(
+          React.createElement(
+            queryClientMod.AppQueryProvider,
+            { client, allowSyncHydrate: false },
+            React.createElement(
+              MemoryRouter,
+              { initialEntries: ['/staff/dashboard'] },
+              React.createElement(StaffDashboardPage)
+            )
+          )
+        )
+      )
+      await flushAsync(50)
+    })
+
+    const pageText = collectText(renderer.root)
+    assert.match(pageText, /Nghiệp vụ bổ sung/)
+    assert.match(pageText, /Tiếp nhận & xử lý sự cố thực địa/)
+    assert.match(pageText, /Bãi Đá Đen/)
+    assert.match(pageText, /Vấn đề cần xử lý\s*\(\s*1\s*\)/)
+    assert.match(pageText, /Đã xử lý\s*\(\s*0\s*\)/)
+    assert.doesNotMatch(pageText, /Tất cả\s*\(/)
+    assert.doesNotMatch(pageText, /Cán bộ \/ đội phụ trách/)
+    assert.doesNotMatch(pageText, /Thưởng Green Points cho người báo cáo/)
+    assert.doesNotMatch(pageText, /Mở danh sách sự cố Sơn Trà/)
+    assert.ok(requestedUrls.some((u) => u.includes('assigned_to=me') && u.includes('status=active')))
+
+    const incidentForm = renderer.root.findAllByType('form').find((node) =>
+      collectText(node).includes('Cập nhật kết quả xử lý')
+    )
+    assert.ok(incidentForm)
+    await act(async () => {
+      await incidentForm.props.onSubmit({ preventDefault() {} })
+      await flushAsync(50)
+    })
+
+    assert.ok(patchedBody)
+    assert.ok(statsFetchCount >= 2)
+  } finally {
+    axiosMod.api.patch = origPatch
+  }
 })

@@ -32,7 +32,18 @@ class CartQuoteAndCheckoutTests(SimpleTestCase):
             deleted_at=None,
         )
 
-    def _make_schedule(self, schedule_id, tour_id, price=None, remaining=10, booked=0, max_cap=10):
+    def _make_schedule(
+        self,
+        schedule_id,
+        tour_id,
+        price=None,
+        remaining=10,
+        booked=0,
+        max_cap=10,
+        departure_date=None,
+        start_time=None,
+        end_time=None,
+    ):
         return SimpleNamespace(
             id=schedule_id,
             tour_id=tour_id,
@@ -41,9 +52,9 @@ class CartQuoteAndCheckoutTests(SimpleTestCase):
             booked_count=booked,
             max_capacity=max_cap,
             status='open',
-            departure_date=timezone.localdate() + timedelta(days=5),
-            start_time=time(8, 0),
-            end_time=time(12, 0),
+            departure_date=departure_date or (timezone.localdate() + timedelta(days=5 + (int(schedule_id) % 5))),
+            start_time=start_time or time(8, 0),
+            end_time=end_time or time(12, 0),
             guide=None,
             save=Mock(),
         )
@@ -94,6 +105,7 @@ class CartQuoteAndCheckoutTests(SimpleTestCase):
             stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
             tours = stack.enter_context(patch(module + 'Tours'))
             schedules = stack.enter_context(patch(module + 'TourSchedules'))
+            stack.enter_context(patch(module + 'OrderItems'))
             stack.enter_context(patch('apps.orders.services.voucher_service._lock_unused_user_voucher', return_value=owned_uv))
             stack.enter_context(patch('apps.tours.services.tour_validation.get_active_pricing_config', return_value={'min_age_default': 6}))
             stack.enter_context(patch('apps.tours.services.pricing_engine.get_active_pricing_config', return_value={
@@ -193,6 +205,7 @@ class CartQuoteAndCheckoutTests(SimpleTestCase):
             stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
             tours = stack.enter_context(patch(module + 'Tours'))
             schedules = stack.enter_context(patch(module + 'TourSchedules'))
+            stack.enter_context(patch(module + 'OrderItems'))
             stack.enter_context(patch('apps.orders.services.voucher_service._lock_unused_user_voucher', return_value=owned_uv))
             stack.enter_context(patch('apps.orders.services.voucher_service._validate_single_voucher'))
             stack.enter_context(patch('apps.tours.services.tour_validation.get_active_pricing_config', return_value={'min_age_default': 6}))
@@ -238,6 +251,7 @@ class CartQuoteAndCheckoutTests(SimpleTestCase):
             stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
             tours = stack.enter_context(patch(module + 'Tours'))
             schedules = stack.enter_context(patch(module + 'TourSchedules'))
+            stack.enter_context(patch(module + 'Users'))
             orders = stack.enter_context(patch(module + 'Orders'))
             order_vendors = stack.enter_context(patch(module + 'OrderVendors'))
             order_items = stack.enter_context(patch(module + 'OrderItems'))
@@ -314,6 +328,7 @@ class CartQuoteAndCheckoutTests(SimpleTestCase):
             stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
             tours = stack.enter_context(patch(module + 'Tours'))
             schedules = stack.enter_context(patch(module + 'TourSchedules'))
+            stack.enter_context(patch(module + 'OrderItems'))
             stack.enter_context(patch('apps.orders.services.voucher_service._lock_unused_user_voucher', return_value=owned_uv))
             stack.enter_context(patch('apps.tours.services.tour_validation.get_active_pricing_config', return_value={'min_age_default': 6}))
             stack.enter_context(patch('apps.tours.services.pricing_engine.get_active_pricing_config', return_value={
@@ -608,6 +623,7 @@ class CartQuoteAndCheckoutTests(SimpleTestCase):
             stack.enter_context(patch(module + 'transaction.atomic', side_effect=nullcontext))
             tours = stack.enter_context(patch(module + 'Tours'))
             schedules = stack.enter_context(patch(module + 'TourSchedules'))
+            stack.enter_context(patch(module + 'Users'))
             orders = stack.enter_context(patch(module + 'Orders'))
             order_items = stack.enter_context(patch(module + 'OrderItems'))
             ci_cls = stack.enter_context(patch('apps.flash_sales.models.CampaignItems'))

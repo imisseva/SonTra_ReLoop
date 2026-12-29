@@ -47,6 +47,7 @@ const VendorExperiencesPage = lazy(() => import('../features/vendor/pages/Vendor
 const VendorInboxPage = lazy(() => import('../features/vendor/pages/VendorInboxPage'))
 const VendorAssistantPage = lazy(() => import('../features/vendor/pages/VendorAssistantPage'))
 const VendorCompanyProfile = lazy(() => import('../features/vendor/pages/VendorCompanyProfile'))
+const GuideSchedulePage = lazy(() => import('../features/guide/GuideSchedulePage'))
 
 const AdminLayout = lazy(() => import('../layouts/AdminLayout'))
 const UserDashboardLayout = lazy(() => import('../layouts/UserDashboardLayout'))
@@ -196,6 +197,11 @@ export default function AppRoutes() {
       {/* Protected Staff Dashboard */}
       <Route element={<ProtectedRoute allowedRoles={['staff', 'system_admin']} redirectTo="/bql-portal/login" />}>
         <Route path="/staff/dashboard" element={<StaffDashboardPage />} />
+      </Route>
+
+      {/* Protected Guide Schedule View */}
+      <Route element={<ProtectedRoute allowedRoles={['guide']} redirectTo="/login" />}>
+        <Route path="/guide/schedules" element={<GuideSchedulePage />} />
       </Route>
 
       {/* Fallback 404 */}

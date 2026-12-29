@@ -37,19 +37,29 @@ const TYPE_FILTER_OPTIONS = [
   { value: "infrastructure", label: "Hạ tầng checkpoint" },
 ];
 
-export const AdminIncidentsPage = ({ embedded = false }) => {
+export const AdminIncidentsPage = ({ embedded = false, staffMode = false, onUpdated }) => {
   const [incidents, setIncidents] = useState([]);
   const [staffOptions, setStaffOptions] = useState(STAFF_OPTIONS);
   const [statusCounts, setStatusCounts] = useState({
     total: 0,
+    active: 0,
     pending: 0,
     in_progress: 0,
     resolved: 0,
   });
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(staffMode ? "active" : "all");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [onlyMine, setOnlyMine] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const currentUserId = (() => {
+    try {
+      const userInfo = JSON.parse(localStorage.getItem("user_info") || "null");
+      return userInfo?.id ? String(userInfo.id) : "";
+    } catch {
+      return "";
+    }
+  })();
   const [toastMessage, setToastMessage] = useState("");
 
   const [selectedIncident, setSelectedIncident] = useState(null);
@@ -95,19 +105,27 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
   const fetchIncidents = async (targetIncidentId = selectedIncident?.id) => {
     setLoading(true);
     try {
-      const res = await api.get(
-        `/cms-chatbot/incidents/admin/?status=${statusFilter}&type=${typeFilter}`
-      );
+      const params = new URLSearchParams({
+        status: statusFilter,
+        type: typeFilter,
+      });
+      if (staffMode) {
+        params.set("assigned_to", "me");
+      }
+      const res = await api.get(`/cms-chatbot/incidents/admin/?${params.toString()}`);
       if (res.data?.results) {
         const nextStaffOptions =
           Array.isArray(res.data.staff_options) && res.data.staff_options.length > 0
             ? res.data.staff_options
             : STAFF_OPTIONS;
         setStaffOptions(nextStaffOptions);
+        const pendingNum = Number(res.data.pending_count ?? 0);
+        const inProgressNum = Number(res.data.in_progress_count ?? 0);
         setStatusCounts({
           total: Number(res.data.total_incidents ?? res.data.results.length),
-          pending: Number(res.data.pending_count ?? 0),
-          in_progress: Number(res.data.in_progress_count ?? 0),
+          active: Number(res.data.active_count ?? pendingNum + inProgressNum),
+          pending: pendingNum,
+          in_progress: inProgressNum,
           resolved: Number(res.data.resolved_count ?? 0),
         });
         setIncidents(res.data.results);
@@ -152,6 +170,7 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
         showToast(`Đã cập nhật sự cố #${selectedIncident.id} thành công!`);
         await fetchIncidents(selectedIncident.id);
         window.dispatchEvent(new Event("incidents-updated"));
+        onUpdated?.();
       } else {
         showToast(res.data?.error || "Không thể cập nhật trạng thái sự cố!");
       }
@@ -175,6 +194,7 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
         setSelectedIncident(null);
         await fetchIncidents(null);
         window.dispatchEvent(new Event("incidents-updated"));
+        onUpdated?.();
       } else {
         showToast(res.data?.error || "Không thể xóa sự cố!");
       }
@@ -185,7 +205,14 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
     }
   };
 
+  const myAssignedCount = currentUserId
+    ? incidents.filter((inc) => String(inc.assigned_staff_id || "") === currentUserId).length
+    : 0;
+
   const filteredIncidents = incidents.filter((inc) => {
+    if (onlyMine && (!currentUserId || String(inc.assigned_staff_id || "") !== currentUserId)) {
+      return false;
+    }
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
     return (
@@ -255,15 +282,22 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
     );
   };
 
+  const filterTabs = staffMode
+    ? [
+        { id: "active", label: `Vấn đề cần xử lý (${statusCounts.active})` },
+        { id: "resolved", label: `Đã xử lý (${statusCounts.resolved})` },
+      ]
+    : [
+        { id: "all", label: `Tất cả (${statusCounts.total})` },
+        { id: "pending", label: `Chờ tiếp nhận (${statusCounts.pending})` },
+        { id: "in_progress", label: `Đang xử lý (${statusCounts.in_progress})` },
+        { id: "resolved", label: `Đã xử lý (${statusCounts.resolved})` },
+      ];
+
   const statusFilterBar = (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="sr-segment-group" role="group" aria-label="Lọc trạng thái sự cố">
-        {[
-          { id: "all", label: `Tất cả (${statusCounts.total})` },
-          { id: "pending", label: `Chờ tiếp nhận (${statusCounts.pending})` },
-          { id: "in_progress", label: `Đang xử lý (${statusCounts.in_progress})` },
-          { id: "resolved", label: `Đã xử lý (${statusCounts.resolved})` },
-        ].map((tab) => (
+        {filterTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -276,15 +310,29 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
         ))}
       </div>
 
-      <button
-        type="button"
-        onClick={() => fetchIncidents()}
-        disabled={loading}
-        className="sr-btn sr-btn-sm sr-btn-secondary"
-      >
-        <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
-        <span>Làm mới</span>
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        {!staffMode && currentUserId && (
+          <button
+            type="button"
+            aria-pressed={onlyMine}
+            onClick={() => setOnlyMine((prev) => !prev)}
+            className={`sr-btn sr-btn-sm ${onlyMine ? "sr-btn-primary" : "sr-btn-secondary"}`}
+          >
+            <User size={14} aria-hidden="true" />
+            <span>{`Việc của tôi (${myAssignedCount})`}</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => fetchIncidents()}
+          disabled={loading}
+          className="sr-btn sr-btn-sm sr-btn-secondary"
+        >
+          <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+          <span>Làm mới</span>
+        </button>
+      </div>
     </div>
   );
 
@@ -351,7 +399,9 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
             </p>
           ) : filteredIncidents.length === 0 ? (
             <p className="p-8 text-center text-sm text-[var(--sr-text-muted)]">
-              Không tìm thấy sự cố nào phù hợp với bộ lọc hiện tại.
+              {staffMode
+                ? "Hiện chưa có vấn đề thực địa nào được BQL điều phối cho bạn."
+                : "Không tìm thấy sự cố nào phù hợp với bộ lọc hiện tại."}
             </p>
           ) : (
             <div className="sr-table-scroll">
@@ -396,7 +446,14 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
                           </div>
                         </td>
                         <td className="text-xs text-[var(--sr-text-secondary)]">
-                          {inc.assigned_staff || "Chưa phân công"}
+                          <div className="flex flex-col gap-0.5">
+                            <span>{inc.assigned_staff || "Chưa phân công"}</span>
+                            {currentUserId && String(inc.assigned_staff_id || "") === currentUserId && (
+                              <span className="inline-flex w-fit items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
+                                Giao cho bạn
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td>{getSeverityBadge(inc.severity)}</td>
                         <td>{getStatusBadge(inc.status)}</td>
@@ -452,6 +509,12 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
                   <span className="text-[var(--sr-text-muted)]">Thời gian tiếp nhận</span>
                   <span className="font-semibold text-right">{selectedIncident.created_at}</span>
                 </div>
+                {staffMode && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[var(--sr-text-muted)]">Phụ trách</span>
+                    <span className="font-semibold text-right">{selectedIncident.assigned_staff}</span>
+                  </div>
+                )}
               </div>
 
               <div className="sr-field">
@@ -464,35 +527,39 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
                 />
               </div>
 
-              <div className="sr-field">
-                <span className="sr-field-label">Cán bộ / đội phụ trách</span>
-                <SaasSelect
-                  value={updateForm.assigned_staff}
-                  options={effectiveStaffOptions}
-                  onChange={(val) => setUpdateForm({ ...updateForm, assigned_staff: val })}
-                  className="w-full"
-                />
-              </div>
+              {!staffMode && (
+                <>
+                  <div className="sr-field">
+                    <span className="sr-field-label">Cán bộ / đội phụ trách</span>
+                    <SaasSelect
+                      value={updateForm.assigned_staff}
+                      options={effectiveStaffOptions}
+                      onChange={(val) => setUpdateForm({ ...updateForm, assigned_staff: val })}
+                      className="w-full"
+                    />
+                  </div>
 
-              <div className="sr-field">
-                <label htmlFor="inc-points" className="sr-field-label">
-                  Thưởng Green Points cho người báo cáo
-                </label>
-                <input
-                  id="inc-points"
-                  type="number"
-                  min="0"
-                  step="10"
-                  value={updateForm.points_awarded}
-                  onChange={(e) =>
-                    setUpdateForm({
-                      ...updateForm,
-                      points_awarded: parseInt(e.target.value, 10) || 0,
-                    })
-                  }
-                  className="sr-input"
-                />
-              </div>
+                  <div className="sr-field">
+                    <label htmlFor="inc-points" className="sr-field-label">
+                      Thưởng Green Points cho người báo cáo
+                    </label>
+                    <input
+                      id="inc-points"
+                      type="number"
+                      min="0"
+                      step="10"
+                      value={updateForm.points_awarded}
+                      onChange={(e) =>
+                        setUpdateForm({
+                          ...updateForm,
+                          points_awarded: parseInt(e.target.value, 10) || 0,
+                        })
+                      }
+                      className="sr-input !bg-white !border-[var(--sr-border-strong)]"
+                    />
+                  </div>
+                </>
+              )}
 
               <div className="sr-field">
                 <label htmlFor="inc-notes" className="sr-field-label">
@@ -506,27 +573,35 @@ export const AdminIncidentsPage = ({ embedded = false }) => {
                     setUpdateForm({ ...updateForm, resolution_notes: e.target.value })
                   }
                   placeholder="Nhập chi tiết biện pháp đã xử lý thực địa..."
-                  className="sr-textarea"
+                  className="sr-textarea !bg-white !border-[var(--sr-border-strong)]"
                 />
               </div>
 
               <div className="flex items-center gap-2 pt-3 border-t border-[var(--sr-border)]">
-                <button
-                  type="button"
-                  onClick={handleDeleteIncident}
-                  disabled={isUpdating}
-                  className="sr-btn sr-btn-sm sr-btn-destructive"
-                >
-                  <Trash2 size={14} aria-hidden="true" />
-                  <span>Xóa</span>
-                </button>
+                {!staffMode && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteIncident}
+                    disabled={isUpdating}
+                    className="sr-btn sr-btn-sm sr-btn-destructive"
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    <span>Xóa</span>
+                  </button>
+                )}
                 <button
                   type="submit"
                   disabled={isUpdating}
                   className="sr-btn sr-btn-sm sr-btn-primary flex-1"
                 >
                   <Check size={14} aria-hidden="true" />
-                  <span>{isUpdating ? "Đang lưu..." : "Cập nhật & Điều phối"}</span>
+                  <span>
+                    {isUpdating
+                      ? "Đang lưu..."
+                      : staffMode
+                        ? "Cập nhật kết quả xử lý"
+                        : "Cập nhật & Điều phối"}
+                  </span>
                 </button>
               </div>
             </form>

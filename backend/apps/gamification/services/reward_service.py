@@ -1,7 +1,7 @@
 from datetime import timedelta
 import uuid
 from django.db import transaction
-from django.db.models import F, Max
+from django.db.models import F, Max, Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError, NotFound
 
@@ -18,7 +18,10 @@ class RewardService:
 
     @staticmethod
     def get_active_rewards():
-        """Returns all currently active system vouchers, point-redemption vouchers, and eco-gifts."""
+        """Returns all currently active system vouchers, point-redemption vouchers, and eco-gifts.
+        Excludes event-triggered vouchers (e.g., weather_cancel 100%, referral, review_approved, order_completed)
+        so users cannot self-claim restricted vouchers from the public catalog.
+        """
         now = timezone.now()
         return Vouchers.objects.filter(
             is_active=True,
@@ -27,6 +30,10 @@ class RewardService:
             effective_to__gte=now,
             approval_status='approved',
             reward_type__in=CATALOG_REWARD_TYPES,
+        ).filter(
+            Q(reward_type__in=SYSTEM_AUTO_TYPES)
+            | Q(trigger__isnull=True)
+            | Q(trigger__in=['', 'manual'])
         ).select_related('vendor', 'applicable_tour').order_by('points_required', '-id')
 
     @staticmethod
@@ -91,6 +98,19 @@ class RewardService:
             condition_summary = f'Đổi bằng {points_required:,} RE-Points'.replace(',', '.')
         else:
             condition_summary = 'Ưu đãi miễn phí từ hệ thống'
+
+        extra_parts = []
+        min_order = getattr(voucher, 'min_order_value', None)
+        if min_order is not None and min_order > 0:
+            extra_parts.append(f'Đơn từ {int(min_order):,}đ'.replace(',', '.'))
+        max_disc = getattr(voucher, 'max_discount', None)
+        if getattr(voucher, 'discount_percent', None) and max_disc is not None and max_disc > 0:
+            extra_parts.append(f'Tối đa {int(max_disc):,}đ'.replace(',', '.'))
+        app_tour = getattr(voucher, 'applicable_tour', None)
+        if app_tour is not None and getattr(app_tour, 'title', None):
+            extra_parts.append(f'Tour: {app_tour.title}')
+        if extra_parts:
+            condition_summary = f"{condition_summary} · {' · '.join(extra_parts)}"
 
         if not ctx or not ctx.get('is_authenticated'):
             return {
@@ -253,6 +273,11 @@ class RewardService:
                 raise ValidationError({'error': 'Bạn đã đạt giới hạn đổi phần thưởng này.'})
 
             reward_type = getattr(voucher, 'reward_type', 'discount') or 'discount'
+            trigger = (getattr(voucher, 'trigger', 'manual') or 'manual').strip()
+            if reward_type not in SYSTEM_AUTO_TYPES and trigger not in ('', 'manual'):
+                raise ValidationError({
+                    'error': 'Voucher này chỉ được hệ thống phát tự động theo sự kiện, không thể đổi hoặc lưu thủ công.'
+                })
             if reward_type == 'first_trip':
                 completed_count = OrderVendors.objects.filter(
                     order__customer=user,

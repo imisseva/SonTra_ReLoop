@@ -5,6 +5,7 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
+from apps.accounts.models.notification_models import Notifications
 from apps.orders.models import OrderItems, OrderVendors
 from apps.payments.models import LedgerEntries, PaymentTransactions
 from apps.payments.services.payment_settlement import restore_unpaid_booking_benefits
@@ -145,6 +146,15 @@ def request_customer_refund(customer, order_vendor_id, reason, bank_info=None):
             payout_status='recorded',
         ).update(payout_status='on_hold')
 
+        if getattr(ov.vendor, 'user_id', None):
+            date_str = ov.scheduled_date.strftime('%d/%m/%Y') if ov.scheduled_date else 'sắp tới'
+            Notifications.objects.create(
+                user_id=ov.vendor.user_id,
+                notification_type='system',
+                title=f"Yêu cầu hoàn tiền đơn #{ov.order.order_code}",
+                body=f"Du khách vừa gửi yêu cầu hủy & hoàn tiền cho chuyến ngày {date_str}. Lý do: {clean_reason[:120]}",
+            )
+
     return {
         'id': ov.id,
         'refund_status': ov.refund_status,
@@ -154,8 +164,17 @@ def request_customer_refund(customer, order_vendor_id, reason, bank_info=None):
     }
 
 
+def _fifo_timestamp(dt):
+    if dt is None:
+        return float('inf')
+    try:
+        return dt.timestamp()
+    except Exception:
+        return float('inf')
+
+
 def list_admin_refunds():
-    """Return all refund requests / processed refunds and flagged PayPal transactions for BQL."""
+    """Return all refund requests / processed refunds and flagged PayPal transactions for BQL in FIFO order."""
     flagged_order_ids = set()
     tx_by_order = {}
     for tx in PaymentTransactions.objects.order_by('-id'):
@@ -167,7 +186,7 @@ def list_admin_refunds():
     qs = (
         OrderVendors.objects.select_related('order', 'order__customer', 'vendor')
         .prefetch_related('orderitems_set__tour')
-        .order_by('-refund_requested_at', '-id')
+        .order_by('refund_requested_at', 'id')
     )
 
     rows = []
@@ -187,8 +206,15 @@ def list_admin_refunds():
             (ov.deposit_amount is not None and Decimal(ov.deposit_amount) > 0)
             or (max_refundable > 0 and Decimal(ov.subtotal or 0) > max_refundable)
         )
+        order_created_at = getattr(order, 'created_at', None) or getattr(ov, 'created_at', None)
+        fifo_dt = ov.refund_requested_at or order_created_at
 
         rows.append({
+            '_fifo_key': (
+                0 if (ov.refund_status in ('requested', 'in_review', 'approved') or bool(meta.get('needs_review'))) else 1,
+                _fifo_timestamp(fifo_dt),
+                ov.id,
+            ),
             'id': ov.id,
             'order_vendor_id': ov.id,
             'order_id': order.id,
@@ -211,6 +237,7 @@ def list_admin_refunds():
             'refund_status': ov.refund_status,
             'refund_status_label': REFUND_STATUS_LABELS.get(ov.refund_status, ov.refund_status),
             'refund_reason': ov.refund_reason or ov.cancellation_reason or '',
+            'order_created_at': order_created_at.isoformat() if order_created_at else None,
             'refund_requested_at': ov.refund_requested_at.isoformat() if ov.refund_requested_at else None,
             'refunded_at': ov.refunded_at.isoformat() if ov.refunded_at else None,
             'payment_gateway': gateway,
@@ -219,6 +246,8 @@ def list_admin_refunds():
             'refund_reference': meta.get('refund_reference') or '',
             'refund_provider_mode': meta.get('refund_provider_mode') or '',
         })
+
+    rows.sort(key=lambda row: row.pop('_fifo_key'))
 
     return {
         'total': len(rows),
@@ -244,7 +273,7 @@ def _release_booking_slots(ov):
                 sch.booked_count = max(0, (sch.booked_count or 0) - qty)
                 new_rem = max(0, (sch.max_capacity or 0) - sch.booked_count)
                 if sch.status in (*BOOKABLE_SCHEDULE_STATUSES, 'full'):
-                    sch.status = 'full' if new_rem <= 0 else ('almost_full' if new_rem <= 3 else 'open')
+                    sch.status = 'full' if new_rem <= 0 else 'open'
                 sch.save(update_fields=['booked_count', 'status', 'updated_at'])
                 released_tour_ids.add(sch.tour_id)
         if getattr(item, 'campaign_item_id', None):
@@ -294,6 +323,14 @@ def process_admin_refund(order_vendor_id, decision, admin_note='', amount_vnd=No
                 order_vendor=ov,
                 payout_status='on_hold',
             ).update(payout_status='recorded')
+            if getattr(ov.order, 'customer_id', None):
+                reason_suffix = f" Lý do: {clean_note}" if clean_note else ""
+                Notifications.objects.create(
+                    user_id=ov.order.customer_id,
+                    notification_type='system',
+                    title=f"Từ chối hoàn tiền đơn #{ov.order.order_code}",
+                    body=f"Yêu cầu hoàn tiền cho đơn #{ov.order.order_code} chưa được BQL chấp thuận.{reason_suffix}",
+                )
             return {
                 'success': True,
                 'id': ov.id,
@@ -372,7 +409,7 @@ def process_admin_refund(order_vendor_id, decision, admin_note='', amount_vnd=No
         provider_mode = f"payos_{payout_resp.get('mode', 'mock')}"
 
     with transaction.atomic():
-        ov = OrderVendors.objects.select_for_update().select_related('order').get(pk=ov.id)
+        ov = OrderVendors.objects.select_for_update().select_related('order', 'vendor').get(pk=ov.id)
         if ov.refund_status == 'refunded':
             return {
                 'success': True,
@@ -461,6 +498,22 @@ def process_admin_refund(order_vendor_id, decision, admin_note='', amount_vnd=No
                 meta.pop('needs_review', None)
                 locked_tx.raw_response = meta
                 locked_tx.save(update_fields=['raw_response', 'updated_at'])
+
+        amount_fmt = f"{int(refund_vnd):,} đ".replace(',', '.')
+        if getattr(ov.order, 'customer_id', None):
+            Notifications.objects.create(
+                user_id=ov.order.customer_id,
+                notification_type='system',
+                title=f"Đã hoàn tiền {amount_fmt} · Đơn #{order_code}",
+                body=f"BQL đã hoàn {amount_fmt} cho đơn #{order_code} (mã tham chiếu: {refund_ref}).",
+            )
+        if getattr(ov.vendor, 'user_id', None):
+            Notifications.objects.create(
+                user_id=ov.vendor.user_id,
+                notification_type='system',
+                title=f"Đơn #{order_code} đã hủy & hoàn tiền",
+                body=f"BQL đã hoàn {amount_fmt} cho khách và giải phóng lại chỗ trên lịch khởi hành.",
+            )
 
     return {
         'success': True,

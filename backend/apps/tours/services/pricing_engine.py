@@ -19,7 +19,7 @@ DEFAULT_PRICING_CONFIG = {
     'min_age_default': 6,
     'guide_ratio_max': 15,
     'hold_minutes': 15,
-    'payout_hold_hours': 72,
+    'payout_hold_hours': 0,
     'default_floor_price': 170000,
 }
 
@@ -90,39 +90,110 @@ def _resolve_child_rate(age, child_bands):
 
 
 def _compute_voucher_discount(voucher, base_amount):
-    if not voucher or base_amount <= 0:
+    base = Decimal(str(base_amount or 0))
+    if not voucher or base <= 0:
         return Decimal('0')
 
     if isinstance(voucher, dict):
-        discount_type = voucher.get('discount_type', 'fixed')
+        discount_type = voucher.get('discount_type')
         discount_amount = voucher.get('discount_amount')
         discount_percent = voucher.get('discount_percent')
         max_discount = voucher.get('max_discount')
         min_order = voucher.get('min_order_value')
     else:
-        discount_type = getattr(voucher, 'discount_type', 'fixed')
+        discount_type = getattr(voucher, 'discount_type', None)
         discount_amount = getattr(voucher, 'discount_amount', None)
         discount_percent = getattr(voucher, 'discount_percent', None)
         max_discount = getattr(voucher, 'max_discount', None)
         min_order = getattr(voucher, 'min_order_value', None)
 
-    if min_order is not None and base_amount < Decimal(str(min_order)):
+    if min_order is not None and Decimal(str(min_order)) > 0 and base < Decimal(str(min_order)):
         raise PricingValidationError(
             'VOUCHER_MIN_ORDER_NOT_MET',
-            f'Đơn hàng phải đạt tối thiểu {int(min_order):,} đ để áp dụng voucher.',
+            f'Đơn hàng phải đạt tối thiểu {int(Decimal(str(min_order))):,} đ để áp dụng voucher.',
             field='voucher',
         )
 
-    if discount_type == 'percent' or (discount_percent and not discount_amount):
-        pct = Decimal(str(discount_percent or 0)) / Decimal('100')
-        discount = round_vnd(base_amount * pct)
+    has_pct = discount_percent is not None and Decimal(str(discount_percent)) > 0
+    has_amt = discount_amount is not None and Decimal(str(discount_amount)) > 0
+    if discount_type == 'percent' or (has_pct and not has_amt):
+        if not has_pct:
+            return Decimal('0')
+        pct = Decimal(str(discount_percent)) / Decimal('100')
+        discount = round_vnd(base * pct)
+    elif has_amt:
+        discount = Decimal(str(discount_amount))
     else:
-        discount = Decimal(str(discount_amount or 0))
+        return Decimal('0')
 
-    if max_discount is not None:
+    if max_discount is not None and Decimal(str(max_discount)) > 0:
         discount = min(discount, Decimal(str(max_discount)))
 
-    return min(discount, base_amount)
+    return max(Decimal('0'), min(discount, base))
+
+
+def validate_platform_and_combined_discount(
+    *,
+    subtotal_before_vouchers,
+    price_vendor_net,
+    vendor_discount=Decimal('0'),
+    platform_voucher=None,
+    platform_voucher_discount=Decimal('0'),
+    eco_points_discount=Decimal('0'),
+    eco_voucher_discount=Decimal('0'),
+    platform_rate=Decimal('0.05'),
+):
+    """
+    Enforce platform/eco discount caps and maximum combined stacking discount (30% on regular orders).
+    Weather compensation vouchers (trigger='weather_cancel') are exempt from cap checks.
+    """
+    def _vget(obj, key, default=None):
+        if obj is None:
+            return default
+        if isinstance(obj, dict):
+            return obj.get(key, default)
+        return getattr(obj, key, default)
+
+    funding_source = _vget(platform_voucher, 'funding_source', 'platform') or 'platform'
+    trigger = _vget(platform_voucher, 'trigger', 'manual') or 'manual'
+    is_weather_comp = trigger == 'weather_cancel'
+
+    pv_disc = Decimal(str(platform_voucher_discount or 0))
+    v_disc = Decimal(str(vendor_discount or 0))
+    eco_pts = Decimal(str(eco_points_discount or 0))
+    eco_v = Decimal(str(eco_voucher_discount or 0))
+    net = Decimal(str(price_vendor_net or 0))
+    gross = Decimal(str(subtotal_before_vouchers or 0))
+    p_rate = Decimal(str(platform_rate or Decimal('0.05')))
+
+    if pv_disc > 0 and not is_weather_comp:
+        if funding_source == 'eco_budget':
+            max_eco_discount = round_vnd(net * Decimal('0.15'))
+            if pv_disc > max_eco_discount:
+                raise PricingValidationError(
+                    'DISCOUNT_EXCEEDS_LIMIT',
+                    f'Giảm giá quỹ Eco ({int(pv_disc):,} đ) vượt quá giới hạn 15% ({int(max_eco_discount):,} đ).',
+                    field='platform_voucher',
+                )
+        else:
+            max_platform_discount = round_vnd(net * p_rate)
+            if pv_disc > max_platform_discount:
+                raise PricingValidationError(
+                    'DISCOUNT_EXCEEDS_LIMIT',
+                    f'Giảm giá sàn ({int(pv_disc):,} đ) vượt quá giới hạn phí sàn ({int(max_platform_discount):,} đ).',
+                    field='platform_voucher',
+                )
+
+    combined = v_disc + pv_disc + eco_pts + eco_v
+    has_voucher = (v_disc > 0) or (pv_disc > 0) or (eco_v > 0)
+    if has_voucher and not is_weather_comp and gross > 0:
+        max_combined = round_vnd(gross * Decimal('0.30'))
+        if combined > max_combined:
+            raise PricingValidationError(
+                'COMBINED_DISCOUNT_EXCEEDS_LIMIT',
+                f'Tổng mức giảm giá cộng dồn ({int(combined):,} đ) vượt quá 30% giá trị đơn hàng ({int(max_combined):,} đ).',
+                field='voucher',
+            )
 
 
 def calculate_tour_pricing(
@@ -297,16 +368,18 @@ def calculate_tour_pricing(
             )
 
     platform_voucher_discount = _compute_voucher_discount(platform_voucher, price_vendor_net)
-    max_platform_discount = round_vnd(price_vendor_net * platform_rate)
-    if platform_voucher_discount > max_platform_discount:
-        raise PricingValidationError(
-            'DISCOUNT_EXCEEDS_LIMIT',
-            f'Giảm giá sàn ({int(platform_voucher_discount):,} đ) vượt quá giới hạn phí sàn ({int(max_platform_discount):,} đ).',
-            field='platform_voucher',
-        )
-
     eco_points_dec = Decimal(str(eco_points_discount or 0))
     eco_voucher_dec = Decimal(str(eco_voucher_discount or 0))
+    validate_platform_and_combined_discount(
+        subtotal_before_vouchers=step3_total,
+        price_vendor_net=price_vendor_net,
+        vendor_discount=vendor_discount,
+        platform_voucher=platform_voucher,
+        platform_voucher_discount=platform_voucher_discount,
+        eco_points_discount=eco_points_dec,
+        eco_voucher_discount=eco_voucher_dec,
+        platform_rate=platform_rate,
+    )
     total_platform_discount = min(
         price_vendor_net,
         platform_voucher_discount + eco_points_dec + eco_voucher_dec,

@@ -40,11 +40,7 @@ export const PartnerLoginPage = () => {
       });
 
       const { access, refresh, user } = res.data || {};
-      if (user?.role === 'guide') {
-        setErrorMessage('Tài khoản Hướng dẫn viên (Guide) chỉ sử dụng trên ứng dụng di động thực địa.');
-        return;
-      }
-      if (!access || !user || !['vendor_admin', 'vendor'].includes(user.role)) {
+      if (!access || !user || !['vendor_admin', 'vendor', 'guide'].includes(user.role)) {
         setErrorMessage('Tài khoản này không có quyền truy cập Cổng Đối tác.');
         return;
       }
@@ -53,9 +49,9 @@ export const PartnerLoginPage = () => {
       if (refresh) localStorage.setItem('refresh_token', refresh);
       localStorage.setItem('user_info', JSON.stringify(user));
       localStorage.setItem('user_role', user.role);
-      localStorage.setItem('user_name', user.name || 'Đối tác lữ hành');
+      localStorage.setItem('user_name', user.name || (user.role === 'guide' ? 'Hướng dẫn viên' : 'Đối tác lữ hành'));
 
-      navigate('/vendor/dashboard', { replace: true });
+      navigate(user.role === 'guide' ? '/guide/schedules' : '/vendor/dashboard', { replace: true });
     } catch (err) {
       setErrorMessage(extractErrorMessage(err, 'Email hoặc mật khẩu đối tác không chính xác.'));
     } finally {
