@@ -249,7 +249,7 @@ class _TourCartSheetState extends State<TourCartSheet> {
   }
 
   int _finalTotal(List<TourCartItem> selected) {
-    final quoted = _quote?['total_price'];
+    final quoted = _quote?['grand_total'] ?? _quote?['total_price'];
     if (quoted != null) return _asInt(quoted);
     final sub = _rawSubtotal(selected);
     final total =

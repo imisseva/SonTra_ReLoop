@@ -199,13 +199,23 @@ def build_welcome_content(facts):
     if facts['special_notes']:
         lines.append(f'• Ghi chú: {facts["special_notes"]}')
 
+    if facts['start_time_str'] and facts['end_time_str']:
+        departure_line = (
+            f'• Khởi hành lúc {facts["start_time_str"]} ngày {facts["departure_date_str"]} '
+            f'(giờ Việt Nam) · Dự kiến kết thúc lúc {facts["end_time_str"]}.'
+        )
+    elif facts['start_time_str']:
+        departure_line = (
+            f'• Khởi hành lúc {facts["start_time_str"]} ngày {facts["departure_date_str"]} '
+            f'(giờ Việt Nam).'
+        )
+    else:
+        departure_line = f'• Ngày khởi hành: {facts["departure_date_str"]} (giờ Việt Nam).'
+
     lines.extend([
         '',
         '2. Ngày và giờ khởi hành',
-        (
-            f'• Khởi hành lúc {facts["start_time_str"]} ngày {facts["departure_date_str"]} '
-            f'(giờ Việt Nam) · Dự kiến kết thúc lúc {facts["end_time_str"]}.'
-        ),
+        departure_line,
     ])
     if facts['duration_hours']:
         lines.append(f'• Thời lượng dự kiến: {facts["duration_hours"]:g} giờ')

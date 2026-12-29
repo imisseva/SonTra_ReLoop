@@ -1,18 +1,25 @@
 import datetime
 from decimal import Decimal
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.orders.models import OrderVendors, UserVouchers, VoucherClaims, Vouchers
 from apps.tours.services.pricing_engine import PricingValidationError
 
 
-def _lock_unused_user_voucher(customer, code_or_id):
+def _lock_unused_user_voucher(customer, code_or_id, now=None):
     if not code_or_id:
         return None
     raw = str(code_or_id).strip()
     if not raw:
         return None
+    if ',' in raw or ';' in raw:
+        raise PricingValidationError(
+            'VOUCHER_STACKING_NOT_ALLOWED',
+            'Chỉ được áp dụng tối đa 1 mã voucher cho mỗi vị trí.',
+            field='voucher',
+        )
     q = Q(voucher__code=raw)
     if raw.isdigit():
         q = q | Q(id=int(raw))
@@ -24,18 +31,98 @@ def _lock_unused_user_voucher(customer, code_or_id):
         .first()
     )
     if not uv:
-        raise PricingValidationError('VOUCHER_INVALID', f'Mã voucher "{raw}" không hợp lệ hoặc đã được sử dụng.', field='voucher')
+        current_dt = now or timezone.now()
+        already_used = UserVouchers.objects.filter(user=customer, status='used').filter(q).exists()
+        if already_used:
+            raise PricingValidationError(
+                'VOUCHER_ALREADY_USED',
+                f'Bạn đã sử dụng mã voucher "{raw}" trước đó.',
+                field='voucher',
+            )
+        voucher_obj = Vouchers.objects.filter(code=raw).first()
+        if voucher_obj is not None:
+            if (
+                not getattr(voucher_obj, 'is_active', True)
+                or getattr(voucher_obj, 'deleted_at', None) is not None
+                or getattr(voucher_obj, 'approval_status', 'approved') != 'approved'
+            ):
+                raise PricingValidationError(
+                    'VOUCHER_INACTIVE',
+                    f'Voucher {voucher_obj.code} hiện đang tạm khóa hoặc ngừng áp dụng.',
+                    field='voucher',
+                )
+            if getattr(voucher_obj, 'effective_from', None) and current_dt < voucher_obj.effective_from:
+                raise PricingValidationError(
+                    'VOUCHER_NOT_STARTED',
+                    f'Voucher {voucher_obj.code} chưa đến thời gian áp dụng.',
+                    field='voucher',
+                )
+            if getattr(voucher_obj, 'effective_to', None) and current_dt > voucher_obj.effective_to:
+                raise PricingValidationError(
+                    'VOUCHER_EXPIRED',
+                    f'Voucher {voucher_obj.code} đã hết hạn sử dụng.',
+                    field='voucher',
+                )
+            qty_total = getattr(voucher_obj, 'quantity_total', None)
+            if qty_total is not None and int(getattr(voucher_obj, 'quantity_redeemed', 0) or 0) >= int(qty_total):
+                raise PricingValidationError(
+                    'VOUCHER_EXHAUSTED',
+                    f'Voucher {voucher_obj.code} đã hết lượt phát trên hệ thống.',
+                    field='voucher',
+                )
+            raise PricingValidationError(
+                'VOUCHER_NOT_OWNED',
+                f'Bạn chưa lưu mã voucher "{voucher_obj.code}" trong ví. Vui lòng lưu/đổi voucher trước khi áp dụng.',
+                field='voucher',
+            )
+        raise PricingValidationError(
+            'VOUCHER_INVALID',
+            f'Mã voucher "{raw}" không hợp lệ hoặc không tồn tại.',
+            field='voucher',
+        )
     return uv
 
 
 def _validate_single_voucher(uv, *, customer, tour_obj, subtotal, is_flash_sale, device_id, now):
     v = uv.voucher
-    if not getattr(v, 'is_active', True) or getattr(v, 'deleted_at', None) is not None:
+    if (
+        not getattr(v, 'is_active', True)
+        or getattr(v, 'deleted_at', None) is not None
+        or getattr(v, 'approval_status', 'approved') != 'approved'
+    ):
         raise PricingValidationError('VOUCHER_INACTIVE', f'Voucher {v.code} hiện không còn hiệu lực.', field='voucher')
+    if getattr(v, 'reward_type', 'discount') in ('gift', 'donation'):
+        raise PricingValidationError(
+            'VOUCHER_NOT_APPLICABLE_TO_BOOKING',
+            f'Mã {v.code} là quà tặng/quyên góp, không thể áp dụng giảm giá đơn đặt tour.',
+            field='voucher',
+        )
     if getattr(v, 'effective_from', None) and now < v.effective_from:
         raise PricingValidationError('VOUCHER_NOT_STARTED', f'Voucher {v.code} chưa đến thời gian áp dụng.', field='voucher')
     if getattr(v, 'effective_to', None) and now > v.effective_to:
         raise PricingValidationError('VOUCHER_EXPIRED', f'Voucher {v.code} đã hết hạn sử dụng.', field='voucher')
+
+    valid_days = getattr(v, 'valid_days', None)
+    acquired_at = getattr(uv, 'acquired_at', None)
+    if valid_days and acquired_at and now > (acquired_at + datetime.timedelta(days=int(valid_days))):
+        raise PricingValidationError(
+            'VOUCHER_EXPIRED',
+            f'Voucher {v.code} đã hết thời hạn {int(valid_days)} ngày kể từ khi nhận.',
+            field='voucher',
+        )
+
+    if isinstance(v, Vouchers) and getattr(v, 'per_user_limit', None) is not None:
+        used_by_user = UserVouchers.objects.filter(
+            user=customer,
+            voucher=v,
+            status='used',
+        ).count()
+        if used_by_user >= int(v.per_user_limit):
+            raise PricingValidationError(
+                'VOUCHER_USER_LIMIT_REACHED',
+                f'Bạn đã dùng hết giới hạn {int(v.per_user_limit)} lượt cho voucher {v.code}.',
+                field='voucher',
+            )
 
     tour_type = getattr(tour_obj, 'tour_type', 'shared')
     applicable_types = getattr(v, 'applicable_tour_types', None) or []
@@ -59,10 +146,10 @@ def _validate_single_voucher(uv, *, customer, tour_obj, subtotal, is_flash_sale,
         )
 
     funding_source = getattr(v, 'funding_source', 'platform')
-    if funding_source == 'platform' and is_flash_sale and not getattr(v, 'stackable_with_flash', False):
+    if funding_source in ('platform', 'eco_budget') and is_flash_sale and not getattr(v, 'stackable_with_flash', False):
         raise PricingValidationError(
             'VOUCHER_NOT_STACKABLE_WITH_FLASH',
-            'Voucher sàn không được dùng chung với giá Flash Sale.',
+            'Voucher sàn/quỹ Eco không được dùng chung với giá Flash Sale.',
             field='platform_voucher_code',
         )
 
@@ -140,16 +227,41 @@ def resolve_and_validate_booking_vouchers(
     consume=False validates a price preview without consuming vouchers or claims.
     """
     current_dt = now or timezone.now()
-    p_uv = _lock_unused_user_voucher(customer, platform_voucher_code)
-    v_uv = _lock_unused_user_voucher(customer, vendor_voucher_code)
+    clean_platform = str(platform_voucher_code or '').strip()
+    clean_vendor = str(vendor_voucher_code or '').strip()
+    clean_legacy = str(legacy_voucher_code or '').strip()
 
-    if legacy_voucher_code and not (p_uv or v_uv):
-        legacy_uv = _lock_unused_user_voucher(customer, legacy_voucher_code)
+    # Prevent stacking multiple distinct codes through legacy + explicit fields
+    if clean_legacy and (clean_platform or clean_vendor):
+        if clean_legacy not in {clean_platform, clean_vendor}:
+            raise PricingValidationError(
+                'VOUCHER_STACKING_NOT_ALLOWED',
+                'Không được áp dụng nhiều mã voucher cùng loại trên một đơn hàng.',
+                field='voucher',
+            )
+
+    p_uv = _lock_unused_user_voucher(customer, clean_platform, now=current_dt)
+    v_uv = _lock_unused_user_voucher(customer, clean_vendor, now=current_dt)
+
+    if clean_legacy and not (p_uv or v_uv):
+        legacy_uv = _lock_unused_user_voucher(customer, clean_legacy, now=current_dt)
         src = getattr(legacy_uv.voucher, 'funding_source', 'platform')
         if src == 'vendor':
             v_uv = legacy_uv
         else:
             p_uv = legacy_uv
+
+    if p_uv and v_uv:
+        p_id = getattr(p_uv, 'id', None)
+        v_id = getattr(v_uv, 'id', None)
+        p_vid = getattr(p_uv, 'voucher_id', None) or getattr(p_uv.voucher, 'id', None)
+        v_vid = getattr(v_uv, 'voucher_id', None) or getattr(v_uv.voucher, 'id', None)
+        if (p_id is not None and p_id == v_id) or (p_vid is not None and p_vid == v_vid):
+            raise PricingValidationError(
+                'VOUCHER_STACKING_NOT_ALLOWED',
+                'Không thể áp dụng trùng lặp cùng một mã voucher trên một đơn hàng.',
+                field='voucher',
+            )
 
     if p_uv and getattr(p_uv.voucher, 'funding_source', 'platform') == 'vendor':
         raise PricingValidationError(
@@ -201,6 +313,7 @@ def issue_event_voucher(*, trigger, user, vendor=None, now=None):
     """
     Auto-issue event vouchers (SR-BACK-5P, SR-REV-10K, SR-REF-10K, SR-WX-105)
     when the corresponding lifecycle event occurs (Section 8).
+    Enforces validity window, quantity_total, and per_user_limit atomically.
     """
     current_dt = now or timezone.now()
     q = Vouchers.objects.filter(
@@ -208,15 +321,43 @@ def issue_event_voucher(*, trigger, user, vendor=None, now=None):
         is_active=True,
         approval_status='approved',
         deleted_at__isnull=True,
+    ).filter(
+        Q(effective_from__isnull=True) | Q(effective_from__lte=current_dt)
+    ).filter(
+        Q(effective_to__isnull=True) | Q(effective_to__gte=current_dt)
     )
     if vendor is not None:
         q = q.filter(Q(vendor=vendor) | Q(vendor__isnull=True))
-    voucher = q.order_by('-vendor_id', 'id').first()
-    if not voucher:
+    candidate = q.order_by('-vendor_id', 'id').first()
+    if not candidate:
         return None
-    return UserVouchers.objects.create(
-        user=user,
-        voucher=voucher,
-        status='unused',
-        acquired_at=current_dt,
-    )
+    with transaction.atomic():
+        voucher = Vouchers.objects.select_for_update().filter(
+            pk=candidate.pk,
+            is_active=True,
+            approval_status='approved',
+            deleted_at__isnull=True,
+        ).first()
+        if not voucher:
+            return None
+        if voucher.effective_from and voucher.effective_from > current_dt:
+            return None
+        if voucher.effective_to and voucher.effective_to < current_dt:
+            return None
+        if voucher.quantity_total is not None and (voucher.quantity_redeemed or 0) >= voucher.quantity_total:
+            return None
+        limit = voucher.per_user_limit
+        if limit is not None:
+            owned = UserVouchers.objects.filter(user=user, voucher=voucher).count()
+            if owned >= int(limit):
+                return None
+        uv = UserVouchers.objects.create(
+            user=user,
+            voucher=voucher,
+            status='unused',
+            acquired_at=current_dt,
+        )
+        Vouchers.objects.filter(pk=voucher.pk).update(
+            quantity_redeemed=F('quantity_redeemed') + 1
+        )
+        return uv

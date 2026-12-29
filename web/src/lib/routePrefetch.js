@@ -548,8 +548,8 @@ function getQuerySpecs(canonicalPath) {
         {
           queryKey: qk.adminVouchers({ filterType: '' }),
           queryFn: async () => {
-            const items = await rewardService.fetchAdminVouchers('')
-            if (Array.isArray(items)) return items
+            const workspace = await rewardService.fetchAdminVoucherWorkspace('')
+            if (workspace && typeof workspace === 'object' && Array.isArray(workspace.results)) return workspace
             throw new Error('Invalid admin vouchers payload')
           },
           ...QUERY_TIERS.PORTAL,

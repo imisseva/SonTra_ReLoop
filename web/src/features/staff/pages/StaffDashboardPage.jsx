@@ -104,8 +104,8 @@ export const StaffDashboardPage = () => {
   ].filter(Boolean);
 
   return (
-    <div className="min-h-[100dvh] min-w-0 bg-[#F7F8F5] text-[#26352E] flex flex-col font-sans overflow-x-clip">
-      <header className="sticky top-0 z-30 bg-[#F5F5F5]/95 backdrop-blur-md border-b border-black/10 px-4 sm:px-8 py-3.5">
+    <div className="min-h-[100dvh] min-w-0 bg-[var(--sr-bg-page)] text-[var(--sr-text-primary)] flex flex-col font-sans overflow-x-clip">
+      <header className="sticky top-0 z-30 bg-[var(--sr-bg-surface)]/95 backdrop-blur-md border-b border-[var(--sr-border)] px-4 sm:px-8 py-3.5 relative">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <BrandLogo className="w-9 h-9 md:w-10 md:h-10 shrink-0" alt="Logo Sơn Trà REloop" />
@@ -129,7 +129,7 @@ export const StaffDashboardPage = () => {
               <p className="font-semibold text-sm text-[#191C1A] m-0 leading-tight">
                 {userName}
               </p>
-              <span className="inline-block mt-0.5 px-2.5 py-0.5 bg-[#EBF3EF] text-[#214637] text-xs font-semibold rounded-full border border-[#C5DDD2]">
+              <span className="sr-badge sr-badge-moss mt-0.5">
                 {isCollaboratorOnly ? 'Vai trò: cộng tác viên BQL' : 'Vai trò: nhân viên BQL'}
               </span>
             </div>
@@ -144,10 +144,11 @@ export const StaffDashboardPage = () => {
             </button>
           </div>
         </div>
+        <div className="sr-topbar-accent-bar" aria-hidden="true" />
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 flex flex-col gap-5">
-        <section className="bg-white rounded-2xl px-6 py-5 border border-[var(--sr-border)] shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <section className="bg-[var(--sr-bg-surface)] rounded-2xl px-6 py-5 border-0 shadow-[var(--sr-card-shadow)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <span className="sr-badge sr-badge-moss mb-2">
               <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -238,7 +239,7 @@ export const StaffDashboardPage = () => {
 
         {canViewIncidents && (
           <section
-            className="bg-white rounded-2xl p-5 sm:p-6 border border-[var(--sr-border)] shadow-2xs flex flex-col gap-4"
+            className="bg-[var(--sr-bg-surface)] rounded-2xl p-5 sm:p-6 border-0 shadow-[var(--sr-card-shadow)] flex flex-col gap-4"
             aria-label="Tiếp nhận và xử lý sự cố thực địa"
           >
             <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[var(--sr-border)]">
@@ -267,7 +268,7 @@ export const StaffDashboardPage = () => {
               {modules.map(({ id, icon: Icon, iconBg, title, description, cta, to }) => (
                 <div
                   key={id}
-                  className="bg-white rounded-2xl p-6 border border-[var(--sr-border)] shadow-2xs hover:border-[var(--sr-accent)] transition-all flex flex-col justify-between"
+                  className="bg-[var(--sr-bg-surface)] rounded-2xl p-6 border-0 shadow-[var(--sr-card-shadow)] hover:shadow-[var(--sr-card-shadow-hover)] transition-all flex flex-col justify-between"
                 >
                   <div>
                     <div className={`w-12 h-12 ${iconBg} rounded-xl flex items-center justify-center mb-4`}>
@@ -279,7 +280,7 @@ export const StaffDashboardPage = () => {
                   <button
                     type="button"
                     onClick={() => navigate(to)}
-                    className="mt-6 flex items-center justify-between text-sm font-bold text-white bg-[#2F5D4A] hover:bg-[#254B3C] px-5 py-3 rounded-xl transition-colors cursor-pointer"
+                    className="mt-6 flex items-center justify-between text-sm font-bold text-white bg-[var(--sr-accent)] hover:bg-[var(--sr-accent-hover)] px-5 py-3 rounded-xl transition-colors cursor-pointer"
                   >
                     <span>{cta}</span>
                     <ChevronRight className="w-5 h-5" />

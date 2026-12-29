@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useCallback, useMemo } from 'react';
 import authService from '../features/auth/api/authService';
 import missionService from '../services/missionService';
-import { useSyncedQueryState } from '../lib/queryClient';
+import { appQueryClient, useSyncedQueryState } from '../lib/queryClient';
 import { QUERY_TIERS, qk } from '../lib/queryKeys';
 
 const UserEcoContext = createContext(null);
@@ -204,7 +204,7 @@ export function UserEcoProvider({ children }) {
     try {
       const res = await missionService.completeMission(taskId, evidence);
       if (res.success) {
-        const { new_total_points, message, status } = res.data;
+        const { new_total_points, message, status, certificate_code } = res.data;
         
         // Update Points everywhere
         if (typeof new_total_points === 'number') updatePoints(new_total_points);
@@ -222,7 +222,13 @@ export function UserEcoProvider({ children }) {
           return t;
         }));
 
-        return { success: true, message, new_total_points, status };
+        if (appQueryClient) {
+          void appQueryClient.invalidateQueries({ queryKey: qk.userCertificates() });
+          void appQueryClient.invalidateQueries({ queryKey: qk.marketplace('my-certificates') });
+          void appQueryClient.invalidateQueries({ queryKey: qk.userBadges() });
+        }
+
+        return { success: true, message, new_total_points, status, certificate_code };
       }
       return { success: false, error: res.error };
     } catch (e) {

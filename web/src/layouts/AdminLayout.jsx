@@ -8,7 +8,6 @@ import {
   Compass,
   FileText,
   LayoutDashboard,
-  Menu,
   Search,
   ShieldCheck,
   Sparkles,
@@ -29,7 +28,7 @@ import NotificationBell from "../components/notifications/NotificationBell";
 import AdminProfileModal from "../features/admin/components/AdminProfileModal";
 import BrandLogo from "../components/BrandLogo";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
-import { SidebarRailTooltip, SidebarUserMenu } from "../components/ui/SaasPrimitives";
+import { PortalTopbar, SidebarRailTooltip, SidebarUserMenu } from "../components/ui/SaasPrimitives";
 import {
   canAccessAdminRoute,
   getHomePathForStaff,
@@ -355,12 +354,12 @@ function AdminLayoutContent() {
               className="sr-brand-link"
               onClick={() => setSidebarOpen(false)}
             >
-              <span className="sr-brand-mark overflow-hidden bg-transparent" aria-hidden="true">
+              <span className="sr-brand-mark overflow-hidden" aria-hidden="true">
                 <BrandLogo className="w-full h-full object-contain" alt="" />
               </span>
               <span className="sr-brand-copy">
-                <span className="sr-brand-name">Sơn Trà REloop</span>
-                <span className="sr-brand-sub">Cổng quản trị BQL</span>
+                <span className="sr-brand-name">Sơn Trà ReLoop</span>
+                <span className="sr-brand-sub">Trang quản trị</span>
               </span>
             </Link>
 
@@ -370,7 +369,7 @@ function AdminLayoutContent() {
               className="sr-drawer-close"
               onClick={() => setSidebarOpen(false)}
             >
-              <X size={16} />
+              <X size={18} strokeWidth={1.75} />
             </button>
           </div>
 
@@ -405,7 +404,7 @@ function AdminLayoutContent() {
                         `sr-nav-item ${isActive ? "is-selected" : ""}`
                       }
                     >
-                      <IconComp size={15} className="sr-nav-icon" aria-hidden="true" />
+                      <IconComp size={18} strokeWidth={1.75} className="sr-nav-icon" aria-hidden="true" />
                       <span className="sr-nav-label flex-1 truncate">{item.label}</span>
                       {item.hasDot ? (
                         <span
@@ -464,42 +463,35 @@ function AdminLayoutContent() {
       </aside>
 
       <div className="sr-workspace">
-        <header className="sr-topbar">
-          <div className="sr-topbar-left">
-            <button
-              type="button"
-              aria-label="Mở menu quản trị"
-              className="sr-menu-btn"
-              onClick={() => setSidebarOpen(true)}
-            >
-              <Menu size={18} />
-            </button>
-
-            <h1 className="sr-topbar-title m-0">{pageTitle}</h1>
-
+        <PortalTopbar
+          title={pageTitle}
+          menuAriaLabel="Mở menu quản trị"
+          onOpenMenu={() => setSidebarOpen(true)}
+          leftExtra={
             <span className="sr-badge sr-badge-moss hidden sm:inline-flex">
               <span className="sr-badge-dot" aria-hidden="true" />
               <span>{isCollaborator ? "Cộng tác viên BQL" : "Ban Quản lý Sơn Trà"}</span>
             </span>
-          </div>
+          }
+          rightContent={
+            <>
+              {!isFlushPage && (
+                <div className="sr-search-box">
+                  <Search size={16} aria-hidden="true" />
+                  <input
+                    type="text"
+                    aria-label={isCollaborator ? "Tìm bài viết, chiến dịch, voucher" : "Tìm đối tác, sự cố, hồ sơ"}
+                    placeholder={isCollaborator ? "Tìm bài viết, chiến dịch, voucher..." : "Tìm đối tác, sự cố, hồ sơ..."}
+                    value={globalSearch}
+                    onChange={(e) => setGlobalSearch(e.target.value)}
+                  />
+                </div>
+              )}
 
-          <div className="sr-topbar-right">
-            {!isFlushPage && (
-              <div className="sr-search-box">
-                <Search size={14} aria-hidden="true" />
-                <input
-                  type="text"
-                  aria-label={isCollaborator ? "Tìm bài viết, chiến dịch, voucher" : "Tìm đối tác, sự cố, hồ sơ"}
-                  placeholder={isCollaborator ? "Tìm bài viết, chiến dịch, voucher..." : "Tìm đối tác, sự cố, hồ sơ..."}
-                  value={globalSearch}
-                  onChange={(e) => setGlobalSearch(e.target.value)}
-                />
-              </div>
-            )}
-
-            <NotificationBell role={userRole === "staff" ? "staff" : "admin"} />
-          </div>
-        </header>
+              <NotificationBell role={userRole === "staff" ? "staff" : "admin"} />
+            </>
+          }
+        />
 
         <main
           key={location.pathname}

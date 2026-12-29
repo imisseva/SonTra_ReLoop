@@ -755,7 +755,18 @@ export default function TourCartDrawer({ onOrderSuccess }) {
                                   </div>
                                   <div className="text-[11px] text-[var(--sr-text-muted)]">
                                     {eligible
-                                      ? `Giảm ${money(discountPreview)}${scopedVendorName ? ` (chỉ áp cho ${scopedVendorName})` : ''}`
+                                      ? [
+                                          `Giảm ${money(discountPreview)}`,
+                                          v.discount_percent && v.max_discount && Number(v.max_discount) > 0
+                                            ? `tối đa ${money(v.max_discount)}`
+                                            : "",
+                                          v.min_order_value && Number(v.min_order_value) > 0
+                                            ? `đơn từ ${money(v.min_order_value)}`
+                                            : "",
+                                          scopedVendorName ? `chỉ áp cho ${scopedVendorName}` : "",
+                                        ]
+                                          .filter(Boolean)
+                                          .join(' · ')
                                       : reason}
                                   </div>
                                 </div>

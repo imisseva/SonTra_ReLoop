@@ -262,46 +262,46 @@ export default function FundAllocationPage() {
       {/* Khu vực 1: Cân bằng 7/5 Tổng quan tài chính & Biểu đồ phân bổ */}
       <section className="sr-grid-7-5" aria-label="Tổng quan tài chính và cơ cấu phân bổ quỹ bảo tồn">
         {/* Bên trái: Financial Summary + Allocation Progress */}
-        <article className="rounded-[14px] border border-[#E7EBE5] bg-white p-5 sm:p-6 shadow-[0_2px_10px_rgba(37,49,43,0.03)] flex flex-col justify-between gap-5">
+        <article className="rounded-2xl border-0 bg-[var(--sr-bg-surface)] p-5 sm:p-6 shadow-[var(--sr-card-shadow)] flex flex-col justify-between gap-5">
           {/* Compact 3-metric Financial Summary */}
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="sr-h2 m-0 text-[#25312B]">Tổng quan tài chính quỹ</h2>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#CFE2D7] bg-[#EDF5F0] px-2.5 py-1 text-xs font-medium text-[#176B50]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#176B50]" aria-hidden="true" />
+              <h2 className="sr-h2 m-0 text-[var(--sr-text-primary)]">Tổng quan tài chính quỹ</h2>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--sr-accent-border)] bg-[var(--sr-accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--sr-accent)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--sr-accent)]" aria-hidden="true" />
                 <span>10% trích từ split payment</span>
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-[12px] border border-[#E7EBE5] bg-[#F7F8F4] p-4">
-              <div className="flex flex-col gap-1 sm:pr-3 sm:border-r sm:border-[#E7EBE5]">
-                <span className="text-xs font-medium text-[#78827B]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-xl bg-[var(--sr-bg-page)] ring-1 ring-forest-900/5 p-4">
+              <div className="flex flex-col gap-1 sm:pr-3 sm:border-r sm:border-[var(--sr-border)]">
+                <span className="text-xs font-medium text-[var(--sr-text-muted)]">
                   Số dư khả dụng
                 </span>
-                <strong className="text-xl sm:text-[22px] font-bold tracking-tight text-[#176B50] sr-tabular leading-tight">
+                <strong className="text-xl sm:text-[22px] font-bold tracking-tight text-[var(--sr-accent)] sr-tabular leading-tight">
                   {remainingFormatted}
                 </strong>
-                <span className="text-[11px] text-[#78827B]">Sẵn sàng phân bổ</span>
+                <span className="text-[11px] text-[var(--sr-text-muted)]">Sẵn sàng phân bổ</span>
               </div>
 
-              <div className="flex flex-col gap-1 sm:px-2 sm:border-r sm:border-[#E7EBE5]">
-                <span className="text-xs font-medium text-[#78827B]">
+              <div className="flex flex-col gap-1 sm:px-2 sm:border-r sm:border-[var(--sr-border)]">
+                <span className="text-xs font-medium text-[var(--sr-text-muted)]">
                   Tổng thu tích lũy
                 </span>
-                <strong className="text-lg sm:text-[19px] font-semibold tracking-tight text-[#25312B] sr-tabular leading-tight">
+                <strong className="text-lg sm:text-[19px] font-semibold tracking-tight text-[var(--sr-text-primary)] sr-tabular leading-tight">
                   {accumulatedFormatted}
                 </strong>
-                <span className="text-[11px] text-[#78827B]">Nguồn thu bảo tồn</span>
+                <span className="text-[11px] text-[var(--sr-text-muted)]">Nguồn thu bảo tồn</span>
               </div>
 
               <div className="flex flex-col gap-1 sm:pl-2">
-                <span className="text-xs font-medium text-[#78827B]">
+                <span className="text-xs font-medium text-[var(--sr-text-muted)]">
                   Tổng giải ngân
                 </span>
-                <strong className="text-lg sm:text-[19px] font-semibold tracking-tight text-[#25312B] sr-tabular leading-tight">
+                <strong className="text-lg sm:text-[19px] font-semibold tracking-tight text-[var(--sr-text-primary)] sr-tabular leading-tight">
                   {disbursedFormatted}
                 </strong>
-                <span className="text-[11px] text-[#78827B] sr-tabular">
+                <span className="text-[11px] text-[var(--sr-text-muted)] sr-tabular">
                   {allocations.length} lệnh đã duyệt
                 </span>
               </div>
@@ -309,16 +309,16 @@ export default function FundAllocationPage() {
           </div>
 
           {/* Allocation Progress */}
-          <div className="flex flex-col gap-3.5 border-t border-[#E7EBE5] pt-4">
+          <div className="flex flex-col gap-3.5 border-t border-[var(--sr-border)] pt-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="m-0 text-sm font-semibold text-[#25312B]">
+              <h3 className="m-0 text-sm font-semibold text-[var(--sr-text-primary)]">
                 Tiến trình phân bổ theo hạng mục
               </h3>
-              <span className="text-xs text-[#78827B]">Tỷ lệ trên tổng giải ngân</span>
+              <span className="text-xs text-[var(--sr-text-muted)]">Tỷ lệ trên tổng giải ngân</span>
             </div>
 
             {shares.length === 0 ? (
-              <p className="m-0 py-4 text-sm text-[#78827B]">
+              <p className="m-0 py-4 text-sm text-[var(--sr-text-muted)]">
                 {loading ? "Đang tải cơ cấu phân bổ quỹ..." : "Chưa có dữ liệu phân bổ theo hạng mục."}
               </p>
             ) : (
@@ -335,7 +335,7 @@ export default function FundAllocationPage() {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-3 text-[13px]">
-                        <span className="flex items-center gap-2 font-medium text-[#25312B] min-w-0">
+                        <span className="flex items-center gap-2 font-medium text-[var(--sr-text-primary)] min-w-0">
                           <span
                             className="h-2.5 w-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: item.color }}
@@ -344,13 +344,13 @@ export default function FundAllocationPage() {
                           <span className="truncate">{item.label}</span>
                         </span>
                         <span className="shrink-0 sr-tabular text-right">
-                          <strong className="font-semibold text-[#25312B]">{item.amount}</strong>
-                          <span className="ml-1.5 text-xs font-medium text-[#78827B]">
+                          <strong className="font-semibold text-[var(--sr-text-primary)]">{item.amount}</strong>
+                          <span className="ml-1.5 text-xs font-medium text-[var(--sr-text-muted)]">
                             ({item.pct}%)
                           </span>
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#EDF1EB]">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--sr-bg-subtle)]">
                         <div
                           className="h-full rounded-full transition-[width] duration-300"
                           style={{ width: `${item.pct}%`, backgroundColor: item.color }}
@@ -365,14 +365,14 @@ export default function FundAllocationPage() {
         </article>
 
         {/* Bên phải: Biểu đồ phân bổ + Xác nhận minh bạch */}
-        <article className="rounded-[14px] border border-[#E7EBE5] bg-white p-5 sm:p-6 shadow-[0_2px_10px_rgba(37,49,43,0.03)] flex flex-col justify-between gap-5">
+        <article className="rounded-2xl border-0 bg-[var(--sr-bg-surface)] p-5 sm:p-6 shadow-[var(--sr-card-shadow)] flex flex-col justify-between gap-5">
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="sr-h2 m-0 text-[#25312B]">Tỷ trọng giải ngân</h2>
-            <span className="text-xs text-[#78827B]">Theo chuyên đề</span>
+            <h2 className="sr-h2 m-0 text-[var(--sr-text-primary)]">Tỷ trọng giải ngân</h2>
+            <span className="text-xs text-[var(--sr-text-muted)]">Theo chuyên đề</span>
           </div>
 
           {shares.length === 0 ? (
-            <p className="m-0 py-10 text-center text-sm text-[#78827B]">
+            <p className="m-0 py-10 text-center text-sm text-[var(--sr-text-muted)]">
               {loading ? "Đang tải biểu đồ phân bổ..." : "Chưa có dữ liệu tỷ trọng giải ngân."}
             </p>
           ) : (
@@ -419,10 +419,10 @@ export default function FundAllocationPage() {
                 </svg>
 
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
-                  <span className="text-[11px] font-medium text-[#78827B]">
+                  <span className="text-[11px] font-medium text-[var(--sr-text-muted)]">
                     Tổng giải ngân
                   </span>
-                  <strong className="mt-0.5 text-[14px] font-bold leading-tight text-[#25312B] sr-tabular">
+                  <strong className="mt-0.5 text-[14px] font-bold leading-tight text-[var(--sr-text-primary)] sr-tabular">
                     {disbursedFormatted}
                   </strong>
                 </div>
@@ -437,10 +437,10 @@ export default function FundAllocationPage() {
                       onMouseEnter={() => setHoveredCategory(slice.key)}
                       onMouseLeave={() => setHoveredCategory(null)}
                       className={`flex items-center justify-between gap-2.5 rounded-[8px] px-2 py-1.5 text-[13px] transition-colors cursor-default ${
-                        hoveredCategory === slice.key ? "bg-[#F7F8F4]" : ""
+                        hoveredCategory === slice.key ? "bg-[var(--sr-bg-page)]" : ""
                       } ${dimmed ? "opacity-45" : "opacity-100"}`}
                     >
-                      <span className="flex items-center gap-2 text-[#515E57] min-w-0">
+                      <span className="flex items-center gap-2 text-[var(--sr-text-secondary)] min-w-0">
                         <span
                           className="h-2.5 w-2.5 rounded-full shrink-0"
                           style={{ backgroundColor: slice.color }}
@@ -448,7 +448,7 @@ export default function FundAllocationPage() {
                         />
                         <span className="truncate">{slice.label}</span>
                       </span>
-                      <strong className="shrink-0 font-semibold text-[#25312B] sr-tabular">
+                      <strong className="shrink-0 font-semibold text-[var(--sr-text-primary)] sr-tabular">
                         {slice.pct}%
                       </strong>
                     </div>
@@ -459,8 +459,8 @@ export default function FundAllocationPage() {
           )}
 
           {/* Khu vực xác nhận minh bạch */}
-          <div className="flex items-center gap-2.5 rounded-[10px] border border-[#CFE2D7] bg-[#EDF5F0] px-3.5 py-2.5 text-[13px] text-[#176B50]">
-            <ShieldCheck size={17} className="shrink-0 text-[#176B50]" aria-hidden="true" />
+          <div className="flex items-center gap-2.5 rounded-[10px] border border-[var(--sr-accent-border)] bg-[var(--sr-accent-soft)] px-3.5 py-2.5 text-[13px] text-[var(--sr-accent)]">
+            <ShieldCheck size={17} className="shrink-0 text-[var(--sr-accent)]" aria-hidden="true" />
             <span className="font-medium leading-snug">
               {evidenceCoverage === null
                 ? "Chưa có dữ liệu xác thực chứng từ nghiệm thu."
@@ -474,10 +474,10 @@ export default function FundAllocationPage() {
       <section className="flex flex-col gap-3" aria-label="Sổ cái giải ngân quỹ bảo tồn">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-baseline gap-2.5">
-            <h2 className="sr-h2 m-0 text-[#25312B]">
+            <h2 className="sr-h2 m-0 text-[var(--sr-text-primary)]">
               Sổ cái phân bổ & giải ngân ({filteredAllocations.length})
             </h2>
-            <span className="text-xs text-[#78827B]">
+            <span className="text-xs text-[var(--sr-text-muted)]">
               Đồng bộ thời gian thực từ cơ sở dữ liệu
             </span>
           </div>
@@ -498,33 +498,33 @@ export default function FundAllocationPage() {
           </div>
         </div>
 
-        <div className="rounded-[14px] border border-[#E7EBE5] bg-white shadow-[0_2px_10px_rgba(37,49,43,0.03)] overflow-hidden">
+        <div className="rounded-2xl bg-surface-card shadow-sm ring-1 ring-forest-900/5 overflow-hidden">
           <div className="sr-table-scroll">
             <table className="w-full border-collapse text-left text-[13.5px]">
               <caption className="sr-only">Danh sách các hạng mục giải ngân quỹ bảo tồn</caption>
               <thead>
-                <tr className="border-b border-[#E7EBE5] bg-[#F9FAF8]">
-                  <th scope="col" className="px-4 py-3 text-xs font-semibold text-[#78827B] whitespace-nowrap">
+                <tr className="border-b border-[var(--sr-border)] bg-[var(--sr-bg-subtle)]">
+                  <th scope="col" className="px-4 py-3 text-xs font-semibold text-[var(--sr-text-muted)] whitespace-nowrap">
                     Hạng mục dự án bảo tồn
                   </th>
-                  <th scope="col" className="px-4 py-3 text-xs font-semibold text-[#78827B] whitespace-nowrap">
+                  <th scope="col" className="px-4 py-3 text-xs font-semibold text-[var(--sr-text-muted)] whitespace-nowrap">
                     Chuyên đề
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right text-xs font-semibold text-[#78827B] whitespace-nowrap">
+                  <th scope="col" className="px-4 py-3 text-right text-xs font-semibold text-[var(--sr-text-muted)] whitespace-nowrap">
                     Số tiền duyệt
                   </th>
-                  <th scope="col" className="px-4 py-3 text-xs font-semibold text-[#78827B] whitespace-nowrap">
+                  <th scope="col" className="px-4 py-3 text-xs font-semibold text-[var(--sr-text-muted)] whitespace-nowrap">
                     Ngày giải ngân
                   </th>
-                  <th scope="col" className="px-4 py-3 text-xs font-semibold text-[#78827B] whitespace-nowrap">
+                  <th scope="col" className="px-4 py-3 text-xs font-semibold text-[var(--sr-text-muted)] whitespace-nowrap">
                     Trạng thái
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right text-xs font-semibold text-[#78827B] whitespace-nowrap">
+                  <th scope="col" className="px-4 py-3 text-right text-xs font-semibold text-[var(--sr-text-muted)] whitespace-nowrap">
                     Chi tiết
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E7EBE5]">
+              <tbody className="divide-y divide-[var(--sr-border)]">
                 {filteredAllocations.length > 0 ? (
                   filteredAllocations.map((alloc) => {
                     const catColor = CATEGORY_COLOR_MAP[alloc.category] || "#176B50";
@@ -539,22 +539,22 @@ export default function FundAllocationPage() {
                             setSelectedAlloc(alloc);
                           }
                         }}
-                        className="cursor-pointer transition-colors hover:bg-[#F3F6F2] focus-visible:bg-[#F3F6F2] focus-visible:outline-none"
+                        className="cursor-pointer transition-colors hover:bg-[var(--sr-bg-hover)] focus-visible:bg-[var(--sr-bg-hover)] focus-visible:outline-none"
                       >
                         <td className="px-4 py-3.5 align-middle">
                           <div className="flex flex-col gap-0.5">
-                            <span className="font-semibold text-[#25312B]">
+                            <span className="font-semibold text-[var(--sr-text-primary)]">
                               {alloc.project_name}
                             </span>
                             {(alloc.notes || alloc.description) && (
-                              <span className="text-xs text-[#78827B] line-clamp-1">
+                              <span className="text-xs text-[var(--sr-text-muted)] line-clamp-1">
                                 {alloc.notes || alloc.description}
                               </span>
                             )}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 align-middle">
-                          <span className="inline-flex items-center gap-2 text-xs font-medium text-[#515E57]">
+                          <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--sr-text-secondary)]">
                             <span
                               className="h-2 w-2 rounded-full shrink-0"
                               style={{ backgroundColor: catColor }}
@@ -563,20 +563,20 @@ export default function FundAllocationPage() {
                             <span>{alloc.category_label}</span>
                           </span>
                         </td>
-                        <td className="px-4 py-3.5 align-middle text-right font-semibold text-[#25312B] sr-tabular whitespace-nowrap">
+                        <td className="px-4 py-3.5 align-middle text-right font-semibold text-[var(--sr-text-primary)] sr-tabular whitespace-nowrap">
                           {alloc.allocated_amount_formatted}
                         </td>
-                        <td className="px-4 py-3.5 align-middle text-xs text-[#78827B] sr-tabular whitespace-nowrap">
+                        <td className="px-4 py-3.5 align-middle text-xs text-[var(--sr-text-muted)] sr-tabular whitespace-nowrap">
                           {alloc.disbursed_at}
                         </td>
                         <td className="px-4 py-3.5 align-middle whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#CFE2D7] bg-[#EDF5F0] px-2.5 py-0.5 text-xs font-medium text-[#176B50]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#176B50]" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--sr-accent-border)] bg-[var(--sr-accent-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--sr-accent)]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[var(--sr-accent)]" aria-hidden="true" />
                             <span>Đã giải ngân</span>
                           </span>
                         </td>
                         <td className="px-4 py-3.5 align-middle text-right">
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#176B50]">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--sr-accent)]">
                             <span>Xem</span>
                             <ChevronRight size={14} aria-hidden="true" />
                           </span>
@@ -586,7 +586,7 @@ export default function FundAllocationPage() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center text-sm text-[#78827B]">
+                    <td colSpan={6} className="px-4 py-10 text-center text-sm text-[var(--sr-text-muted)]">
                       {loading
                         ? "Đang tải sổ cái quỹ bảo tồn..."
                         : allocations.length > 0
@@ -613,12 +613,12 @@ export default function FundAllocationPage() {
           className="sr-modal-backdrop motion-backdrop-enter"
         >
           <div className="sr-modal-panel p-6 gap-4 motion-modal-enter" style={{ maxWidth: "36rem" }}>
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E7EBE5]">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[var(--sr-border)]">
               <div className="min-w-0">
-                <span className="text-xs font-medium text-[#78827B] sr-tabular">
+                <span className="text-xs font-medium text-[var(--sr-text-muted)] sr-tabular">
                   Mã lệnh #QBT-{String(selectedAlloc.id).padStart(4, "0")}
                 </span>
-                <h2 id="alloc-detail-title" className="sr-h2 m-0 mt-0.5 text-[#25312B]">
+                <h2 id="alloc-detail-title" className="sr-h2 m-0 mt-0.5 text-[var(--sr-text-primary)]">
                   {selectedAlloc.project_name}
                 </h2>
               </div>
@@ -632,45 +632,45 @@ export default function FundAllocationPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-[12px] border border-[#E7EBE5] bg-[#F7F8F4] p-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-[var(--sr-bg-page)] ring-1 ring-forest-900/5 p-4">
               <div>
-                <span className="text-xs text-[#78827B]">Số tiền duyệt chi</span>
-                <p className="m-0 mt-1 text-lg font-bold text-[#176B50] sr-tabular">
+                <span className="text-xs text-[var(--sr-text-muted)]">Số tiền duyệt chi</span>
+                <p className="m-0 mt-1 text-lg font-bold text-[var(--sr-accent)] sr-tabular">
                   {selectedAlloc.allocated_amount_formatted}
                 </p>
               </div>
               <div>
-                <span className="text-xs text-[#78827B]">Trạng thái</span>
+                <span className="text-xs text-[var(--sr-text-muted)]">Trạng thái</span>
                 <div className="mt-1">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#CFE2D7] bg-[#EDF5F0] px-2.5 py-0.5 text-xs font-medium text-[#176B50]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#176B50]" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--sr-accent-border)] bg-[var(--sr-accent-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--sr-accent)]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--sr-accent)]" aria-hidden="true" />
                     <span>Đã giải ngân</span>
                   </span>
                 </div>
               </div>
               <div>
-                <span className="flex items-center gap-1 text-xs text-[#78827B]">
+                <span className="flex items-center gap-1 text-xs text-[var(--sr-text-muted)]">
                   <Calendar size={12} aria-hidden="true" />
                   <span>Ngày giải ngân</span>
                 </span>
-                <p className="m-0 mt-1 text-sm font-medium text-[#25312B] sr-tabular">
+                <p className="m-0 mt-1 text-sm font-medium text-[var(--sr-text-primary)] sr-tabular">
                   {selectedAlloc.disbursed_at}
                 </p>
               </div>
               <div>
-                <span className="flex items-center gap-1 text-xs text-[#78827B]">
+                <span className="flex items-center gap-1 text-xs text-[var(--sr-text-muted)]">
                   <UserCheck size={12} aria-hidden="true" />
                   <span>Đơn vị thụ hưởng</span>
                 </span>
-                <p className="m-0 mt-1 text-sm font-medium text-[#25312B]">
+                <p className="m-0 mt-1 text-sm font-medium text-[var(--sr-text-primary)]">
                   {selectedAlloc.beneficiary_name || "Đội Tuần Tra & Cứu Hộ BQL"}
                 </p>
               </div>
             </div>
 
             <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-[#78827B]">Chuyên đề bảo tồn</span>
-              <div className="inline-flex items-center gap-2 text-sm font-medium text-[#25312B]">
+              <span className="text-xs font-medium text-[var(--sr-text-muted)]">Chuyên đề bảo tồn</span>
+              <div className="inline-flex items-center gap-2 text-sm font-medium text-[var(--sr-text-primary)]">
                 <span
                   className="h-2.5 w-2.5 rounded-full shrink-0"
                   style={{
@@ -683,16 +683,16 @@ export default function FundAllocationPage() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <span className="flex items-center gap-1 text-xs font-medium text-[#78827B]">
+              <span className="flex items-center gap-1 text-xs font-medium text-[var(--sr-text-muted)]">
                 <FileText size={12} aria-hidden="true" />
                 <span>Thuyết minh / Ghi chú nghiệm thu</span>
               </span>
-              <p className="m-0 rounded-[10px] border border-[#E7EBE5] bg-white p-3 text-sm text-[#25312B] leading-relaxed">
+              <p className="m-0 rounded-[10px] border border-[#E7EBE5] bg-white p-3 text-sm text-[var(--sr-text-primary)] leading-relaxed">
                 {selectedAlloc.notes || selectedAlloc.description || "Không có ghi chú bổ sung."}
               </p>
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#E7EBE5]">
+            <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--sr-border)]">
               {selectedAlloc.evidence_url ? (
                 <a
                   href={selectedAlloc.evidence_url}
@@ -704,7 +704,7 @@ export default function FundAllocationPage() {
                   <span>Xem chứng từ nghiệm thu</span>
                 </a>
               ) : (
-                <span className="text-xs text-[#78827B]">
+                <span className="text-xs text-[var(--sr-text-muted)]">
                   Chứng từ bản cứng lưu tại văn phòng BQL Sơn Trà
                 </span>
               )}

@@ -45,6 +45,7 @@ import {
   uploadImageToSupabase,
   validateImageFile,
 } from "../../../utils/imageUpload";
+import SystemWelcomeCard, { isSystemWelcomeMessage } from "../components/SystemWelcomeCard";
 
 const SEEN_STORAGE_KEY = "sr_trip_chat_seen_v1";
 
@@ -639,9 +640,7 @@ export const UserTripChatPage = () => {
   const [pendingPreview, setPendingPreview] = useState("");
   const [lightboxImage, setLightboxImage] = useState(null);
 
-  const [infoPanelOpen, setInfoPanelOpen] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth >= 1280 : true
-  );
+  const [infoPanelOpen, setInfoPanelOpen] = useState(false);
   const [listDrawerOpen, setListDrawerOpen] = useState(false);
   const [mobileView, setMobileView] = useState(() => (targetTourId ? "chat" : "list"));
   const [seenMap, setSeenMap] = useState(readSeenMap);
@@ -1186,8 +1185,9 @@ export const UserTripChatPage = () => {
               const status = getTripStatus(trip);
               const unread = isTripUnread(trip);
               const lastMsg = trip.last_message;
+              const previewContent = String(lastMsg?.content || "").replace(/\s*\n+\s*/g, " · ");
               const previewText = lastMsg
-                ? `${lastMsg.sender_name ? `${lastMsg.sender_name}: ` : ""}${lastMsg.content || ""}`
+                ? `${lastMsg.sender_name ? `${lastMsg.sender_name}: ` : ""}${previewContent}`
                 : "Chưa có tin nhắn · Bắt đầu trò chuyện";
 
               return (
@@ -1409,16 +1409,18 @@ export const UserTripChatPage = () => {
                 </button>
                 <button
                   type="button"
-                  className={`tc-btn tc-btn-secondary tc-btn-icon ${infoPanelOpen ? "is-active" : ""}`}
+                  className={`tc-btn tc-btn-secondary tc-btn-sm ${infoPanelOpen ? "is-active" : ""}`}
                   aria-label={infoPanelOpen ? "Thu gọn thông tin chuyến đi" : "Mở thông tin chuyến đi"}
+                  aria-expanded={infoPanelOpen}
                   title={infoPanelOpen ? "Thu gọn thông tin" : "Xem thông tin chuyến đi"}
                   onClick={() => setInfoPanelOpen((prev) => !prev)}
                 >
                   {infoPanelOpen ? (
-                    <PanelRightClose size={16} aria-hidden="true" />
+                    <PanelRightClose size={15} aria-hidden="true" />
                   ) : (
-                    <PanelRightOpen size={16} aria-hidden="true" />
+                    <PanelRightOpen size={15} aria-hidden="true" />
                   )}
+                  <span className="hidden sm:inline">Thông tin</span>
                 </button>
               </div>
             </header>
@@ -1478,6 +1480,10 @@ export const UserTripChatPage = () => {
                       </div>
 
                       {group.items.map((msg) => {
+                        if (isSystemWelcomeMessage(msg)) {
+                          return <SystemWelcomeCard key={msg.id} message={msg} />;
+                        }
+
                         const isMe = Boolean(
                           msg.is_me ||
                             (currentUserId && msg.sender_id && Number(msg.sender_id) === Number(currentUserId))

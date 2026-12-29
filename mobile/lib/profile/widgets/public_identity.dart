@@ -39,6 +39,7 @@ String identityRole(dynamic role) =>
       'vendor': 'Đơn vị tổ chức',
       'staff': 'Nhân viên',
       'system_admin': 'Quản trị viên',
+      'system': 'Hệ thống SONTRARELOOP',
     }[role] ??
     'Thành viên';
 

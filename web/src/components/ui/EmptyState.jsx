@@ -10,16 +10,16 @@ export function EmptyState({
 }) {
   return (
     <div
-      className={`flex flex-col items-center justify-center p-10 sm:p-14 bg-cream-50 rounded-3xl border border-dashed border-slate-300 text-center gap-3.5 transition-all ${className}`.trim()}
+      className={`flex flex-col items-center justify-center p-10 sm:p-14 bg-surface-card rounded-2xl shadow-sm ring-1 ring-forest-900/5 text-center gap-3.5 transition-all ${className}`.trim()}
     >
       {Icon && (
-        <div className="w-14 h-14 rounded-2xl bg-white text-forest-700 flex items-center justify-center border border-slate-200 shadow-2xs">
-          <Icon className="w-7 h-7 stroke-[1.5]" />
+        <div className="w-14 h-14 rounded-2xl bg-forest-50 text-forest-600 flex items-center justify-center ring-1 ring-forest-600/15">
+          <Icon className="w-7 h-7 stroke-[1.6]" />
         </div>
       )}
 
       {title && (
-        <h3 className="text-base sm:text-lg font-bold font-fraunces text-slate-800 m-0">
+        <h3 className="text-base sm:text-lg font-bold font-fraunces text-forest-900 m-0">
           {title}
         </h3>
       )}
@@ -34,7 +34,7 @@ export function EmptyState({
         <button
           type="button"
           onClick={onAction}
-          className="mt-2 min-h-10 py-2.5 px-6 rounded-full bg-forest-700 hover:bg-forest-800 text-white text-sm font-bold font-be-vietnam border-0 cursor-pointer transition-all shadow-xs focus-visible:ring-2 focus-visible:ring-forest-600/40"
+          className="mt-2 min-h-10 py-2.5 px-6 rounded-xl bg-forest-600 hover:bg-forest-700 text-white text-sm font-bold font-be-vietnam border-0 cursor-pointer transition-all shadow-sm focus-visible:ring-2 focus-visible:ring-forest-600/40"
         >
           {actionText}
         </button>

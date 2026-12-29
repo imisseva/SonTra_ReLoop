@@ -7,7 +7,6 @@ import {
   Compass,
   Leaf,
   Map as MapIcon,
-  Menu,
   MessageSquare,
   Search,
   ShoppingCart,
@@ -29,7 +28,7 @@ import { prefetchPortalRoute } from "../lib/routePrefetch";
 import authService from "../features/auth/api/authService";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { useUserTheme } from "../hooks/useUserTheme";
-import { SidebarRailTooltip, SidebarUserMenu } from "../components/ui/SaasPrimitives";
+import { PortalTopbar, SidebarRailTooltip, SidebarUserMenu } from "../components/ui/SaasPrimitives";
 import ThemeSlideToggle from "../components/ui/ThemeSlideToggle";
 import "../styles/user-figma.css";
 import "../styles/user-dashboard.css";
@@ -266,7 +265,7 @@ function UserDashboardContent() {
               className="sr-brand-link"
               onClick={() => setSidebarOpen(false)}
             >
-              <span className="sr-brand-mark overflow-hidden bg-transparent" aria-hidden="true">
+              <span className="sr-brand-mark overflow-hidden" aria-hidden="true">
                 <BrandLogo className="w-full h-full object-contain" alt="" />
               </span>
               <span className="sr-brand-copy">
@@ -375,62 +374,56 @@ function UserDashboardContent() {
       </aside>
 
       <div className="sr-workspace">
-        <header className="sr-topbar">
-          <div className="sr-topbar-left">
-            <button
-              type="button"
-              aria-label="Mở menu điều hướng"
-              className="sr-menu-btn"
-              onClick={() => setSidebarOpen(true)}
-            >
-              <Menu size={18} strokeWidth={1.75} />
-            </button>
-
-            <h1 className="sr-topbar-title m-0">{pageTitle || getPageTitle(location.pathname)}</h1>
-
-            {isHomePage && (
+        <PortalTopbar
+          title={pageTitle || getPageTitle(location.pathname)}
+          menuAriaLabel="Mở menu điều hướng"
+          onOpenMenu={() => setSidebarOpen(true)}
+          leftExtra={
+            isHomePage && (
               <span className="sr-weather-inline" role="status">
                 <span className="sr-weather-dot" aria-hidden="true" />
                 <span>{weatherLine}</span>
               </span>
-            )}
-          </div>
+            )
+          }
+          rightContent={
+            <>
+              {(isHomePage || isTrekkingPage || isFlashSalePage) && (
+                <div className="sr-search-box">
+                  <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <input
+                    type="text"
+                    aria-label="Tìm kiếm tuyến trekking hoặc voucher"
+                    placeholder="Tìm tuyến, voucher..."
+                    value={globalSearch}
+                    onChange={(e) => setGlobalSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && isHomePage && globalSearch.trim()) {
+                        navigate("/dashboard/trekking");
+                      }
+                    }}
+                  />
+                </div>
+              )}
 
-          <div className="sr-topbar-right">
-            {(isHomePage || isTrekkingPage || isFlashSalePage) && (
-              <div className="sr-search-box">
-                <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-                <input
-                  type="text"
-                  aria-label="Tìm kiếm tuyến trekking hoặc voucher"
-                  placeholder="Tìm tuyến, voucher..."
-                  value={globalSearch}
-                  onChange={(e) => setGlobalSearch(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && isHomePage && globalSearch.trim()) {
-                      navigate("/dashboard/trekking");
-                    }
-                  }}
-                />
-              </div>
-            )}
+              <ThemeSlideToggle isDark={isDark} onToggle={toggleTheme} />
 
-            <ThemeSlideToggle isDark={isDark} onToggle={toggleTheme} />
+              <button
+                type="button"
+                className="sr-pts-pill sr-tabular"
+                aria-label={`Điểm thưởng hiện tại: ${points} RE-Points`}
+                onClick={() => navigate("/dashboard/marketplace")}
+              >
+                <Sparkles size={13} strokeWidth={2.2} aria-hidden="true" />
+                <span>{Number(points || 0).toLocaleString("vi-VN")} RE-Points</span>
+              </button>
 
-            <button
-              type="button"
-              className="sr-pts-link sr-tabular"
-              aria-label={`Điểm thưởng hiện tại: ${points} RE-Points`}
-              onClick={() => navigate("/dashboard/marketplace")}
-            >
-              {Number(points || 0).toLocaleString("vi-VN")} RE-Points
-            </button>
+              <TopbarCartButton />
 
-            <TopbarCartButton />
-
-            <NotificationBell role="customer" />
-          </div>
-        </header>
+              <NotificationBell role="customer" />
+            </>
+          }
+        />
 
         <main
           key={location.pathname}

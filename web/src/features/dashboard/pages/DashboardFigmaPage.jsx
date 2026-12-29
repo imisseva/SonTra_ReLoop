@@ -293,7 +293,7 @@ export default function DashboardFigmaPage() {
         actions={
           <button
             type="button"
-            className="sr-btn sr-btn-secondary"
+            className="sr-btn sr-btn-secondary shadow-xs shrink-0"
             onClick={() => navigate("/dashboard/bookings")}
           >
             <Calendar size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -461,7 +461,7 @@ export default function DashboardFigmaPage() {
 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[var(--sr-text-secondary)]">Tiến trình mở voucher giảm 20%</span>
+                <span className="font-medium text-[var(--sr-text-secondary)]">Tiến trình mở voucher ưu đãi xanh</span>
                 <span className="font-semibold text-[var(--sr-accent)] sr-tabular">{milestonePct}%</span>
               </div>
               <div
@@ -470,14 +470,14 @@ export default function DashboardFigmaPage() {
                 aria-valuenow={milestonePct}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-label="Tiến độ mở voucher giảm 20%"
+                aria-label="Tiến độ mở voucher ưu đãi xanh"
               >
                 <div className="sr-home-progress-fill" style={{ width: `${milestonePct}%` }} />
               </div>
               <p className="m-0 text-xs text-[var(--sr-text-muted)]">
                 {milestoneRemaining > 0
-                  ? `Còn thiếu ${milestoneRemaining.toLocaleString("vi-VN")} điểm nữa để đổi voucher giảm 20%`
-                  : "Bạn đã đủ điểm để mở voucher giảm 20% ngay"}
+                  ? `Còn thiếu ${milestoneRemaining.toLocaleString("vi-VN")} điểm nữa để đổi voucher ưu đãi xanh`
+                  : "Bạn đã đủ điểm để mở voucher ưu đãi xanh ngay"}
               </p>
             </div>
 

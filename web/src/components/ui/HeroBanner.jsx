@@ -14,22 +14,22 @@ export function HeroBanner({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 transition-all ${
+      className={`relative overflow-hidden rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 transition-all ${
         isDark
-          ? "bg-gradient-to-r from-forest-800 to-forest-700 text-white shadow-xs"
-          : "bg-cream-50 text-slate-800 border border-slate-200 shadow-2xs"
+          ? "bg-gradient-to-r from-forest-900 via-forest-700 to-forest-600 text-white shadow-md ring-1 ring-forest-900/10"
+          : "bg-surface-card text-forest-900 shadow-sm ring-1 ring-forest-900/5"
       } ${className}`.trim()}
     >
       {/* Subtle Eco Accent bar for light variant */}
-      {!isDark && <div className="absolute top-0 left-0 right-0 h-1.5 bg-forest-700" />}
+      {!isDark && <div className="absolute top-0 left-0 right-0 h-1 bg-forest-600" />}
 
       <div className="space-y-2.5 max-w-2xl z-10">
         {badgeText && (
           <div
             className={`inline-flex items-center gap-1.5 min-h-6 px-3 py-1 rounded-full text-xs font-bold font-be-vietnam ${
               isDark
-                ? "bg-white/10 backdrop-blur-md text-emerald-200 border border-white/10"
-                : "bg-forest-50 text-forest-700 border border-forest-200"
+                ? "bg-white/15 backdrop-blur-md text-forest-50 ring-1 ring-white/20"
+                : "bg-forest-50 text-forest-700 ring-1 ring-forest-600/15"
             }`}
           >
             {BadgeIcon && <BadgeIcon className="w-3.5 h-3.5" />}
