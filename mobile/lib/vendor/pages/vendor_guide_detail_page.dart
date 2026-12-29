@@ -84,7 +84,6 @@ class _VendorGuideDetailPageState extends State<VendorGuideDetailPage> {
                   'name': 'Họ và tên',
                   'email': 'Email',
                   'phone': 'Số điện thoại',
-                  'license_number': 'Số thẻ hướng dẫn viên',
                   'experience_years': 'Số năm kinh nghiệm',
                   'languages': 'Ngôn ngữ',
                   'avg_rating': 'Đánh giá trung bình',

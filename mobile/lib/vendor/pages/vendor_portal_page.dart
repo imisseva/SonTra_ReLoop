@@ -883,7 +883,6 @@ class _GuideFormState extends State<_GuideForm> {
     'email': 'Email',
     'password': 'Mật khẩu',
     'phone': 'Số điện thoại',
-    'license_number': 'Số thẻ hướng dẫn viên'
   };
   late final _controllers = {
     for (final key in _fields.keys) key: TextEditingController()
@@ -916,8 +915,7 @@ class _GuideFormState extends State<_GuideForm> {
                               obscureText: e.key == 'password',
                               decoration: InputDecoration(labelText: e.value),
                               validator: (v) {
-                                if (e.key == 'phone' ||
-                                    e.key == 'license_number') {
+                                if (e.key == 'phone') {
                                   return null;
                                 }
                                 if (v == null || v.trim().isEmpty) {

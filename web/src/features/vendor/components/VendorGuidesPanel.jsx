@@ -36,7 +36,6 @@ const emptyForm = {
   email: "",
   phone: "",
   password: "",
-  license_number: "",
   languages: "",
   experience_years: "0",
 };
@@ -125,14 +124,6 @@ export default function VendorGuidesPanel() {
 
   const submit = async (event) => {
     event.preventDefault();
-    const normalizedLicense = form.license_number.trim().toLowerCase();
-    if (
-      normalizedLicense &&
-      guides.some((g) => (g.license_number || "").trim().toLowerCase() === normalizedLicense)
-    ) {
-      setError("Số thẻ / giấy phép HDV này đã tồn tại trong danh sách hướng dẫn viên.");
-      return;
-    }
     setSaving(true);
     setError("");
     try {
@@ -170,7 +161,7 @@ export default function VendorGuidesPanel() {
     <div className="sr-page">
       <PageHeader
         title="Đội ngũ hướng dẫn viên"
-        subtitle="Cấp tài khoản ứng dụng thực địa cho hướng dẫn viên thuộc đơn vị và quản lý thẻ hành nghề."
+        subtitle="Cấp tài khoản ứng dụng thực địa cho hướng dẫn viên thuộc đơn vị."
       />
 
       {error && (
@@ -250,7 +241,6 @@ export default function VendorGuidesPanel() {
                   <tr>
                     <th scope="col">Hướng dẫn viên</th>
                     <th scope="col">Đánh giá HDV</th>
-                    <th scope="col">Số thẻ HDV</th>
                     <th scope="col" className="sr-hide-mobile">Ngoại ngữ</th>
                     <th scope="col" className="sr-hide-mobile">Thâm niên</th>
                     <th scope="col">Trạng thái</th>
@@ -297,7 +287,6 @@ export default function VendorGuidesPanel() {
                           <span className="text-[var(--sr-text-muted)]">HDV mới</span>
                         )}
                       </td>
-                      <td className="sr-tabular">{guide.license_number || "Chưa có số thẻ"}</td>
                       <td className="sr-hide-mobile">
                         {guide.languages?.length ? guide.languages.join(", ") : "Tiếng Việt"}
                       </td>
@@ -319,7 +308,7 @@ export default function VendorGuidesPanel() {
           <p className="flex items-start gap-2 text-xs text-[var(--sr-text-muted)] pt-2">
             <KeyRound size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Mật khẩu do đơn vị đối tác cấp ban đầu. Chỉ email, họ tên và thông tin hành nghề được lưu trong danh sách quản lý.
+              Mật khẩu do đơn vị đối tác cấp ban đầu. Chỉ email, họ tên, ngoại ngữ và thâm niên được lưu trong danh sách quản lý.
             </span>
           </p>
         </section>
@@ -400,18 +389,6 @@ export default function VendorGuidesPanel() {
                 onChange={update}
               />
             </div>
-          </div>
-
-          <div className="sr-field">
-            <label className="sr-field-label" htmlFor="guide-license">Số thẻ / giấy phép HDV</label>
-            <input
-              id="guide-license"
-              className="sr-input"
-              name="license_number"
-              value={form.license_number}
-              onChange={update}
-              placeholder="48-2026-0192"
-            />
           </div>
 
           <div className="sr-field">
