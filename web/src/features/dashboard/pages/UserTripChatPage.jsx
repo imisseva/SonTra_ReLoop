@@ -649,6 +649,7 @@ export const UserTripChatPage = () => {
   const [profileModal, setProfileModal] = useState(null);
 
   const messagesContainerRef = useRef(null);
+  const shouldStickToBottomRef = useRef(true);
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -666,6 +667,7 @@ export const UserTripChatPage = () => {
   };
 
   const selectTripRoom = (trip) => {
+    shouldStickToBottomRef.current = true;
     setSelectedTrip(trip);
     setMessagesError("");
     setSendError("");
@@ -747,9 +749,17 @@ export const UserTripChatPage = () => {
     );
   };
 
+  const handleMessagesScroll = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    shouldStickToBottomRef.current =
+      el.scrollHeight - el.scrollTop - el.clientHeight <= 60;
+  };
+
   const scrollToBottom = (behavior = "auto") => {
     const el = messagesContainerRef.current;
     if (!el) return;
+    shouldStickToBottomRef.current = true;
     el.scrollTo({ top: el.scrollHeight, behavior });
   };
 
@@ -827,9 +837,14 @@ export const UserTripChatPage = () => {
   }, [selectedTrip?.tour_id, selectedTrip?.scheduled_date]);
 
   useEffect(() => {
+    shouldStickToBottomRef.current = true;
+  }, [selectedTrip?.tour_id, selectedTrip?.scheduled_date]);
+
+  useEffect(() => {
+    if (!shouldStickToBottomRef.current) return undefined;
     const frame = window.requestAnimationFrame(() => scrollToBottom());
     return () => window.cancelAnimationFrame(frame);
-  }, [messages.length, selectedTrip?.tour_id]);
+  }, [messages.length, messages[messages.length - 1]?.id, selectedTrip?.tour_id]);
 
   // Close overlays on Escape
   useEffect(() => {
@@ -891,6 +906,7 @@ export const UserTripChatPage = () => {
     setSendError("");
     setInputMessage("");
     clearPendingAttachment();
+    shouldStickToBottomRef.current = true;
     setSending(true);
 
     const optimisticMsg = {
@@ -1435,7 +1451,11 @@ export const UserTripChatPage = () => {
             </div>
 
             {/* Messages Stream */}
-            <div ref={messagesContainerRef} className="tc-messages">
+            <div
+              ref={messagesContainerRef}
+              className="tc-messages"
+              onScroll={handleMessagesScroll}
+            >
               <div className="tc-messages-inner">
                 {loadingMessages ? (
                   <div className="tc-stream-notice" role="status">

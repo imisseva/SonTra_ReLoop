@@ -54,11 +54,20 @@ export const VendorInboxPage = () => {
   const [messageType, setMessageType] = useState("text");
 
   const messagesContainerRef = useRef(null);
+  const shouldStickToBottomRef = useRef(true);
   const vendorName = localStorage.getItem("user_name")?.trim() || "Đối tác Sơn Trà";
+
+  const handleMessagesScroll = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    shouldStickToBottomRef.current =
+      el.scrollHeight - el.scrollTop - el.clientHeight <= 60;
+  };
 
   const scrollToBottom = () => {
     const el = messagesContainerRef.current;
     if (el) {
+      shouldStickToBottomRef.current = true;
       el.scrollTop = el.scrollHeight;
     }
   };
@@ -104,9 +113,14 @@ export const VendorInboxPage = () => {
   }, [selectedTrip]);
 
   useEffect(() => {
+    shouldStickToBottomRef.current = true;
+  }, [selectedTrip?.tour_id, selectedTrip?.scheduled_date]);
+
+  useEffect(() => {
+    if (!shouldStickToBottomRef.current) return undefined;
     const frame = window.requestAnimationFrame(() => scrollToBottom());
     return () => window.cancelAnimationFrame(frame);
-  }, [messages]);
+  }, [messages.length, messages[messages.length - 1]?.id, selectedTrip?.tour_id]);
 
   const [sendError, setSendError] = useState("");
 
@@ -136,6 +150,7 @@ export const VendorInboxPage = () => {
       is_me: true,
     };
 
+    shouldStickToBottomRef.current = true;
     setMessages((prev) => [...prev, optimisticMsg]);
 
     try {
@@ -307,7 +322,11 @@ export const VendorInboxPage = () => {
               </div>
             </header>
 
-            <div ref={messagesContainerRef} className="sr-chat-messages">
+            <div
+              ref={messagesContainerRef}
+              className="sr-chat-messages"
+              onScroll={handleMessagesScroll}
+            >
               {loadingMessages && messages.length === 0 ? (
                 <p className="py-10 text-center text-sm text-[var(--sr-text-muted)]" role="status">
                   Đang tải hội thoại...
